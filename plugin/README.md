@@ -8,7 +8,9 @@ Dual **Cursor** and **Claude Code** plugin that bundles three agent skills plus 
 pip install "skillgate-ai[mcp]"
 ```
 
-Install `skillgate-ai[mcp]` so `skillgate` is available (typically `~/.local/bin` via pipx). The plugin starts MCP through `bin/skillgate-mcp` with `--root .` as the **workspace project root** (the folder that contains your `skills/` directory). Set `SKILLGATE_ROOT` in the client MCP environment to override.
+Install `skillgate-ai[mcp]` so the `skillgate` CLI is available (typically `~/.local/bin` via pip or pipx). The plugin starts MCP through `bin/skillgate-mcp` with `--root .` as the **workspace project root** (the folder that contains your `skills/` directory). Set `SKILLGATE_ROOT` in the client MCP environment to override.
+
+If `skillgate` is not on `PATH`, the launcher (`plugin/bin/skillgate-mcp`) falls back to **`uvx`**, which fetches and runs the PyPI package `skillgate-ai[mcp]` and then `skillgate mcp`. No separate install step is required when `uv` / `uvx` is available.
 
 ## Components
 
@@ -23,5 +25,5 @@ Full install instructions: [docs/plugin.md](../docs/plugin.md) in the repository
 
 ```bash
 claude plugin marketplace add https://github.com/vigneshm1995personal/skillgate
-claude plugin install skillgate@skillgate
+claude plugin install skillgate-ai@skillgate-ai
 ```

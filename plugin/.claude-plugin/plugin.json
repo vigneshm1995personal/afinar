@@ -1,5 +1,6 @@
 {
-  "name": "skillgate",
+  "name": "skillgate-ai",
+  "displayName": "Skill Gate AI",
   "description": "Evaluate agent skills locally via MCP: validate packs, edit datasets, run checks, and read reports.",
   "version": "0.7.19",
   "author": {
@@ -9,7 +10,7 @@
   "repository": "https://github.com/vigneshm1995personal/skillgate",
   "license": "Apache-2.0",
   "keywords": [
-    "skillgate",
+    "skillgate-ai",
     "agent-skills",
     "evals",
     "mcp",

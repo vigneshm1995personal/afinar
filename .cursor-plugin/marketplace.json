@@ -1,5 +1,5 @@
 {
-  "name": "skillgate",
+  "name": "skillgate-ai",
   "owner": {
     "name": "Skill Gate AI contributors"
   },
@@ -8,7 +8,7 @@
   },
   "plugins": [
     {
-      "name": "skillgate",
+      "name": "skillgate-ai",
       "source": "./plugin",
       "description": "Validate skill packs, manage eval datasets, run checks, and read reports via the skillgate MCP server."
     }

@@ -102,7 +102,7 @@ claude mcp add skillgate -- skillgate mcp --root /absolute/path/to/your/project
 
 ```bash
 claude plugin marketplace add /path/to/skillgate
-claude plugin install skillgate@skillgate
+claude plugin install skillgate-ai@skillgate-ai
 ```
 
 That loads [`plugin/.mcp.json`](../plugin/.mcp.json) (`${CLAUDE_PLUGIN_ROOT}/bin/skillgate-mcp`, `args: ["--root", "."]`).
