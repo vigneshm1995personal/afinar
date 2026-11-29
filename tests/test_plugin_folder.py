@@ -44,14 +44,15 @@ def _skill_frontmatter(skill_dir: Path) -> dict:
 
 def test_plugin_cursor_manifest_name_and_skills() -> None:
     manifest = _read_json(PLUGIN / ".cursor-plugin" / "plugin.json")
-    assert manifest["name"] == "skillgate"
+    assert manifest["name"] == "skillgate-ai"
     assert manifest["skills"] == "./skills/"
     assert manifest["mcpServers"] == "./mcp.json"
 
 
 def test_plugin_claude_manifest_name_and_skills() -> None:
     manifest = _read_json(PLUGIN / ".claude-plugin" / "plugin.json")
-    assert manifest["name"] == "skillgate"
+    assert manifest["name"] == "skillgate-ai"
+    assert manifest["displayName"] == "Skill Gate AI"
     assert manifest["skills"] == "./skills/"
     assert manifest["mcpServers"] == "./.mcp.json"
 
@@ -70,7 +71,7 @@ def test_cursor_marketplace_lists_plugin_source() -> None:
     market = _read_json(ROOT / ".cursor-plugin" / "marketplace.json")
     assert len(market["plugins"]) == 1
     entry = market["plugins"][0]
-    assert entry["name"] == "skillgate"
+    assert entry["name"] == "skillgate-ai"
     assert entry["source"] == "./plugin"
 
 
@@ -78,7 +79,7 @@ def test_claude_marketplace_lists_plugin_source() -> None:
     market = _read_json(ROOT / ".claude-plugin" / "marketplace.json")
     assert len(market["plugins"]) == 1
     entry = market["plugins"][0]
-    assert entry["name"] == "skillgate"
+    assert entry["name"] == "skillgate-ai"
     assert entry["source"] == "./plugin"
 
 

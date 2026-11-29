@@ -45,7 +45,7 @@ skillgate/                              # repo root — no src/ or workflow edit
 
 | Field | Value |
 | --- | --- |
-| `name` | `"skillgate"` |
+| `name` | `"skillgate-ai"` |
 | `displayName` | `"Skill Gate"` |
 | `version` | same as `pyproject.toml` `[project].version` |
 | `description` | Evaluate agent skills locally via MCP: validate packs, edit datasets, run checks, read reports. |
@@ -53,7 +53,7 @@ skillgate/                              # repo root — no src/ or workflow edit
 | `homepage` | `https://www.skill-gate-ai.app/` |
 | `repository` | `https://github.com/vigneshm1995personal/skillgate` |
 | `license` | `"Apache-2.0"` |
-| `keywords` | `skillgate`, `agent-skills`, `evals`, `mcp`, **`cursor`** |
+| `keywords` | `skillgate-ai`, `agent-skills`, `evals`, `mcp`, **`cursor`** |
 | `skills` | `"./skills/"` |
 | `mcpServers` | `"./mcp.json"` |
 
@@ -63,7 +63,7 @@ Same as §2.1 except:
 
 | Field | Claude value |
 | --- | --- |
-| `displayName` | **omitted** |
+| `displayName` | `Skill Gate AI` |
 | `keywords` | … includes **`claude-code`** instead of `cursor` |
 | `mcpServers` | `"./.mcp.json"` (not `./mcp.json`) |
 
@@ -71,14 +71,14 @@ Same as §2.1 except:
 
 ```json
 {
-  "name": "skillgate",
+  "name": "skillgate-ai",
   "owner": { "name": "Skill Gate AI contributors" },
   "metadata": {
     "description": "Skill Gate: evaluate agent skills with MCP tools for Cursor and Claude Code."
   },
   "plugins": [
     {
-      "name": "skillgate",
+      "name": "skillgate-ai",
       "source": "./plugin",
       "description": "Validate skill packs, manage eval datasets, run checks, and read reports via the skillgate MCP server."
     }
@@ -90,12 +90,12 @@ Same as §2.1 except:
 
 ```json
 {
-  "name": "skillgate",
+  "name": "skillgate-ai",
   "description": "Skill Gate plugins for Claude Code",
   "owner": { "name": "Skill Gate AI contributors" },
   "plugins": [
     {
-      "name": "skillgate",
+      "name": "skillgate-ai",
       "source": "./plugin",
       "description": "Validate skill packs, manage eval datasets, run checks, and read reports via the skillgate MCP server."
     }
@@ -127,7 +127,7 @@ pip install "skillgate-ai[mcp]"
 
 ### 2.7 `plugin/README.md` install hint
 
-Document the same flow as `docs/plugin.md`: `claude plugin marketplace add <repo>` then `claude plugin install skillgate@skillgate`. Do **not** rely on a single `/plugin install … --marketplace owner/repo` line (not the documented CLI shape).
+Document the same flow as `docs/plugin.md`: `claude plugin marketplace add <repo>` then `claude plugin install skillgate-ai@skillgate-ai`. Mention `bin/skillgate-mcp` `uvx` fallback to PyPI `skillgate-ai[mcp]`. Do **not** rely on a single `/plugin install … --marketplace owner/repo` line (not the documented CLI shape).
 
 ---
 
@@ -162,10 +162,10 @@ Each `SKILL.md` includes a full table of all **13** tools. Headless Claude: `--a
 
 | Test | Asserts |
 | --- | --- |
-| `test_plugin_cursor_manifest_name_and_skills` | Cursor manifest: `name == "skillgate"`, `skills == "./skills/"`, `mcpServers == "./mcp.json"` |
-| `test_plugin_claude_manifest_name_and_skills` | Claude manifest: `name == "skillgate"`, `skills == "./skills/"`, **`mcpServers == "./.mcp.json"`** |
+| `test_plugin_cursor_manifest_name_and_skills` | Cursor manifest: `name == "skillgate-ai"`, `skills == "./skills/"`, `mcpServers == "./mcp.json"` |
+| `test_plugin_claude_manifest_name_and_skills` | Claude manifest: `name == "skillgate-ai"`, `skills == "./skills/"`, **`mcpServers == "./.mcp.json"`** |
 | `test_plugin_version_matches_pyproject` | Both manifest `version` values equal `pyproject.toml` `[project].version` |
-| `test_cursor_marketplace_lists_plugin_source` | One plugin entry; `name == "skillgate"`, `source == "./plugin"` |
+| `test_cursor_marketplace_lists_plugin_source` | One plugin entry; `name == "skillgate-ai"`, `source == "./plugin"` |
 | `test_claude_marketplace_lists_plugin_source` | Same |
 | `test_mcp_json_skillgate_stdio_no_secrets` | MCP JSON: plugin-root wrapper commands; `args == ["--root", "."]`; no `sk-`, `API_KEY`, `/Users/` in file text; wrapper executable exists |
 | `test_skillgate_mcp_wrapper_prefers_path_not_secrets` | `bin/skillgate-mcp` mentions `SKILLGATE_BIN`; no `.skillgate/` or `sk-` |
@@ -206,7 +206,7 @@ Single absolute link under `## Documentation` (avoids `test_readme_points_at_doc
 | --- | --- | --- |
 | `claude plugin validate ./plugin` | exit 0 | Pass |
 | `claude plugin validate` marketplaces | both JSON pass | Pass |
-| `claude plugin marketplace add` + `install skillgate@skillgate` | 3 skills + MCP `skillgate` in `claude plugin details` | Pass |
+| `claude plugin marketplace add` + `install skillgate-ai@skillgate-ai` | 3 skills + MCP `skillgate` in `claude plugin details` | Pass |
 | `claude -p --model opus --allowedTools mcp__skillgate` calls `doctor` | `mcp__plugin_skillgate_skillgate__doctor` invoked; reply `{"can_check": true}` (Mini 2026-11-23; after `plugin/bin/skillgate-mcp` + clear stale `~/.claude/mcp-needs-auth-cache.json` entry) | Pass |
 
 ### 6.3 Cursor (manual, Mini)
