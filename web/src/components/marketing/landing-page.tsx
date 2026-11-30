@@ -3,9 +3,8 @@ import { useEffect, useRef } from "react"
 import { SignInWithVercelButton } from "@/components/auth/sign-in-with-vercel"
 import { SgMark } from "@/components/brand/sg-mark"
 
+import { MarketingFooter } from "./marketing-footer"
 import styles from "./landing-page.module.css"
-
-const GITHUB = "https://github.com/vigneshm1995personal/skillgate"
 const AUTH = "/api/auth/authorize"
 
 export function LandingPage({ configured }: { configured?: boolean }) {
@@ -222,14 +221,7 @@ export function LandingPage({ configured }: { configured?: boolean }) {
         </section>
       </main>
 
-      <footer className={styles.footer}>
-        <div className={styles.footerInner}>
-          <span>Skill Gate</span>
-          <a href={GITHUB} rel="noreferrer" target="_blank">
-            Open source on GitHub
-          </a>
-        </div>
-      </footer>
+      <MarketingFooter />
     </div>
   )
 }

@@ -403,6 +403,13 @@
   color: var(--sg-muted);
 }
 
+.footerLinks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+
 .unavailable {
   font-size: 14px;
   color: var(--sg-muted);

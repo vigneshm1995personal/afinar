@@ -9,6 +9,7 @@
   "homepage": "https://www.skill-gate-ai.app/",
   "repository": "https://github.com/vigneshm1995personal/skillgate",
   "license": "Apache-2.0",
+  "logo": "assets/logo.svg",
   "keywords": [
     "skillgate-ai",
     "agent-skills",

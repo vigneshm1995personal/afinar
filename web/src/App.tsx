@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react"
 
 import { LoginPage } from "@/components/auth/login-page"
+import { DefaultPublicRoute } from "@/components/marketing/default-public-route"
 import { LandingPage } from "@/components/marketing/landing-page"
 import { AppSidebar } from "@/components/dashboard/app-sidebar"
 import { AppTopbar } from "@/components/dashboard/app-topbar"
@@ -143,15 +144,12 @@ function AuthGate({ children }: { children: ReactNode }) {
     )
   }
 
-  const PublicRoute = slots.PublicRoute
-  if (PublicRoute) {
-    return (
-      <PublicRoute pathname={pathname} configured={configured}>
-        {screen}
-      </PublicRoute>
-    )
-  }
-  return screen
+  const PublicRoute = slots.PublicRoute ?? DefaultPublicRoute
+  return (
+    <PublicRoute pathname={pathname} configured={configured}>
+      {screen}
+    </PublicRoute>
+  )
 }
 
 export function App() {
