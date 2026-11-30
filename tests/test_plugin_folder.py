@@ -47,6 +47,10 @@ def test_plugin_cursor_manifest_name_and_skills() -> None:
     assert manifest["name"] == "skillgate-ai"
     assert manifest["skills"] == "./skills/"
     assert manifest["mcpServers"] == "./mcp.json"
+    assert manifest["logo"] == "assets/logo.svg"
+    logo = PLUGIN / manifest["logo"]
+    assert logo.is_file()
+    assert logo.suffix == ".svg"
 
 
 def test_plugin_claude_manifest_name_and_skills() -> None:
@@ -73,6 +77,8 @@ def test_cursor_marketplace_lists_plugin_source() -> None:
     entry = market["plugins"][0]
     assert entry["name"] == "skillgate-ai"
     assert entry["source"] == "./plugin"
+    assert entry.get("logo") == "assets/logo.svg"
+    assert (PLUGIN / entry["logo"]).is_file()
 
 
 def test_claude_marketplace_lists_plugin_source() -> None:

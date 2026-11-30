@@ -1,0 +1,75 @@
+.page {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 48px 40px 32px;
+}
+
+.nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 48px;
+}
+
+.back {
+  font-size: 14px;
+  color: var(--sg-dim);
+}
+
+.back:hover {
+  color: var(--sg-muted);
+}
+
+.title {
+  font-size: clamp(32px, 5vw, 40px);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  color: var(--sg-text);
+  margin: 0 0 12px;
+}
+
+.updated {
+  font-size: 13px;
+  color: var(--sg-dim);
+  margin: 0 0 32px;
+}
+
+.prose {
+  font-size: 15px;
+  line-height: 1.65;
+  color: var(--sg-muted);
+}
+
+.prose h2 {
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--sg-text);
+  margin: 28px 0 10px;
+  letter-spacing: -0.02em;
+}
+
+.prose p {
+  margin: 0 0 14px;
+}
+
+.prose ul {
+  margin: 0 0 14px;
+  padding-left: 1.25rem;
+}
+
+.prose li {
+  margin-bottom: 6px;
+}
+
+.prose a {
+  color: var(--sg-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (max-width: 720px) {
+  .page {
+    padding: 32px 20px 24px;
+  }
+}

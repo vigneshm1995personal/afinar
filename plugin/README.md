@@ -27,3 +27,8 @@ Full install instructions: [docs/plugin.md](../docs/plugin.md) in the repository
 claude plugin marketplace add https://github.com/vigneshm1995personal/skillgate
 claude plugin install skillgate-ai@skillgate-ai
 ```
+
+## Legal
+
+- [Privacy policy](https://www.skill-gate-ai.app/privacy)
+- [Terms of use](https://www.skill-gate-ai.app/terms)

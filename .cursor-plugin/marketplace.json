@@ -10,6 +10,7 @@
     {
       "name": "skillgate-ai",
       "source": "./plugin",
+      "logo": "assets/logo.svg",
       "description": "Validate skill packs, manage eval datasets, run checks, and read reports via the skillgate MCP server."
     }
   ]
