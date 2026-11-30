@@ -26,18 +26,17 @@ export function PrivacyPage() {
         <div className={legal.prose}>
           <p>
             Skill Gate is designed to run on your machine. The open-source CLI,
-            local UI, stdio MCP server, and Cursor / Claude Code plugin do not
-            require a Skill Gate account and do not send your skill packs, eval
-            data, or source code to a Skill Gate-operated cloud service for
-            checking or scoring.
+            local UI, stdio MCP server, and editor MCP plugins do not require a
+            Skill Gate account and do not send your skill packs, eval data, or
+            source code to a Skill Gate-operated cloud service for checking or
+            scoring.
           </p>
 
           <h2>Local tools and the plugin</h2>
           <ul>
             <li>
-              Checks and judges call model providers you configure (for example
-              OpenAI, Anthropic, or OpenRouter) using API keys and credentials
-              stored on your computer.
+              Checks and judges call the model and agent APIs you configure,
+              using API keys and credentials stored on your computer.
             </li>
             <li>
               The plugin starts a local MCP server on your machine. It does not
