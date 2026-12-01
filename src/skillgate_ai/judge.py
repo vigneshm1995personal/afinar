@@ -177,23 +177,13 @@ def resolve_judge(cfg: LLMConfig, *, harness_name: str) -> Judge:
 
 
 def _auto_decision_endpoint(cfg: LLMConfig, harness_name: str) -> str | None:
-    name = (harness_name or "").strip().lower()
-    if name in {"claude", "claude-code"}:
-        if (cfg.anthropic_api_key or "").strip():
-            return "clef"
-        if (getattr(cfg, "jev_api_key", None) or "").strip():
-            return "jev"
-    if name == "codex" and (cfg.codex_api_key or cfg.openai_api_key or "").strip():
-        return "openai"
-    if name in {"cursor-agent", "cursor", "agent"} and (cfg.openai_api_key or "").strip():
-        return "openai"
-    if (cfg.openai_api_key or "").strip():
-        return "openai"
-    if (getattr(cfg, "jev_api_key", None) or "").strip():
-        return "jev"
-    if (cfg.anthropic_api_key or "").strip():
-        return "clef"
-    return None
+    del harness_name
+    if not bool(getattr(cfg, "judge_chosen", False)):
+        return None
+    selected = (getattr(cfg, "judge_provider", None) or "").strip().lower()
+    if selected in {"", "auto", "skip"}:
+        return None
+    return selected
 
 
 def _agent_session_judge(cfg: LLMConfig, harness_name: str) -> Judge | None:

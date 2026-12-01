@@ -54,17 +54,19 @@ def test_resolve_judge_auto_asks_for_a_decision_model() -> None:
     assert caught.value.exit_code == 2
 
 
-def test_resolve_judge_auto_uses_openai_key_when_present() -> None:
+def test_resolve_judge_uses_openai_when_provider_chosen() -> None:
     from skillgate_ai.judge_openai import OutcomeJudge
 
-    judge = resolve_judge(_cfg(openai_api_key="sk-test"), harness_name="cursor-agent")
+    judge = resolve_judge(
+        _cfg(openai_api_key="sk-test", judge_provider="openai", judge_chosen=True),
+        harness_name="cursor-agent",
+    )
     assert isinstance(judge, OutcomeJudge)
 
 
 def test_resolve_judge_agent_session_when_cli_logged_in(monkeypatch: pytest.MonkeyPatch) -> None:
-    from skillgate_ai.judge import AgentSessionJudge
-
     from skillgate_ai.harness.auth import AUTH_CLI_LOGIN
+    from skillgate_ai.judge import AgentSessionJudge
 
     monkeypatch.setattr(
         "skillgate_ai.harness.auth.harness_auth_status",

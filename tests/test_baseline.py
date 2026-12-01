@@ -74,6 +74,7 @@ def test_skill_arm_none_staging(tmp_path: Path) -> None:
         prompt="do",
         expect_skill="demo",
         files=[],
+        scorers=[],
     )
     harness = SimpleNamespace(name="cursor-agent")
     sandbox = open_sandbox("local", "skillgate-sandbox:v0")

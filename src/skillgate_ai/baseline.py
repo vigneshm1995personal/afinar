@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Literal
+from typing import Literal, cast
 
 from skillgate_ai.gate import CheckResult, run_check
 
@@ -45,7 +45,7 @@ class BaselineComparison:
     activation_pct: float
     message: str | None = None
 
-    def to_dict(self) -> dict[str, Any]:
+    def to_dict(self) -> dict[str, object]:
         return {
             "pack": str(self.pack),
             "arms": [
@@ -257,8 +257,8 @@ def _delta_cell(none_pass: bool | None, skill_pass: bool | None) -> str:
 
 
 def merge_baseline_into_report(
-    report_dict: dict[str, Any], comp: BaselineComparison
-) -> dict[str, Any]:
+    report_dict: dict[str, object], comp: BaselineComparison
+) -> dict[str, object]:
     out = dict(report_dict)
     out["baseline"] = comp.to_dict()
     return out
@@ -270,7 +270,7 @@ def load_recorded_baseline(path: Path) -> BaselineComparison:
     data = json.loads(path.read_text(encoding="utf-8"))
     arms = [
         BaselineArm(
-            str(a["id"]),  # type: ignore[arg-type]
+            cast(ArmId, str(a["id"])),
             str(a["label"]),
             Path(a["skill_path"]) if a.get("skill_path") else None,
             "none" if a["id"] == "none" else "with",

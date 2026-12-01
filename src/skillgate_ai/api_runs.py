@@ -20,7 +20,7 @@ from skillgate_ai.api_payloads import (
     state_of,
 )
 from skillgate_ai.catalog import find_skill
-from skillgate_ai.config import get_llm_config, load_env, missing_key_error
+from skillgate_ai.config import get_llm_config, load_env, no_agent_available_error
 from skillgate_ai.live import get_control
 from skillgate_ai.run_registry import RunRegistry, RunRequest
 from skillgate_ai.run_registry import attach_stamped_config as attach_stamped_config
@@ -34,8 +34,9 @@ def start_run(state: AppState, body: dict[str, Any]) -> dict[str, Any]:
     skill_path = find_skill(state.root, skill_raw)
     tryout = bool(body.get("tryout"))
     checks = body.get("checks") if isinstance(body.get("checks"), list) else None
-    if not get_llm_config(state.root).has_any_key:
-        raise missing_key_error()
+    cfg = get_llm_config(state.root)
+    if not cfg.has_any_key:
+        raise no_agent_available_error(cfg)
     raw_config = body.get("config")
     config: dict[str, Any] = raw_config if isinstance(raw_config, dict) else {}
     if state.gate_busy():

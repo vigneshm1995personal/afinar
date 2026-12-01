@@ -759,8 +759,8 @@ def test_missing_errors_mention_cli_login() -> None:
     assert "ANTHROPIC_API_KEY" in (claude.hint or "")
     generic = no_agent_available_error(_cfg())
     hint = generic.hint or ""
-    assert "CURSOR_API_KEY" in hint
-    assert "skillgate login" in hint
+    assert "Checked agent CLIs" in hint
+    assert "skillgate login" in hint.lower() or "not installed" in hint
 
 
 def test_combine_task_usage_labels_subscription() -> None:

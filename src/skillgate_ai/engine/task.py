@@ -95,7 +95,7 @@ def _missing_golden_report(task: TaskSpec, skill_root: Path | None) -> TaskRepor
     )
 
 
-def _skill_arm_from_config(run_config: dict[str, Any] | None) -> str:
+def _skill_arm_from_config(run_config: Mapping[str, Any] | None) -> str:
     if not run_config:
         return "with"
     arm = str(run_config.get("skill_arm") or "with").strip().lower()
@@ -111,7 +111,7 @@ def _stage_workspace(
     root: Path,
     suite_dir: Path,
     skill_root: Path | None,
-    run_config: dict[str, Any] | None = None,
+    run_config: Mapping[str, Any] | None = None,
 ) -> tuple[list[tuple[Path, str]], Any]:
     copies: list[tuple[Path, str]] = []
     for item in task.files:
