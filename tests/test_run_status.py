@@ -185,8 +185,9 @@ def test_find_status_file_under_workspace(tmp_path: Path) -> None:
     )
     found = find_status_file(tmp_path, run_id)
     assert found is not None
-    payload, path = found
-    assert path == status_path(pack, run_id)
+    payload, pack_root = found
+    assert pack_root.resolve() == pack.resolve()
+    assert status_path(pack, run_id).is_file()
     record = record_from_status(payload)
     assert record is not None
     assert record["status"] == "done"
