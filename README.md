@@ -47,6 +47,7 @@ pip install skillgate-ai==0.7.19
 skillgate examples install
 skillgate check skills/json-response
 skillgate check skills/json-response-sabotaged
+skillgate check skills/json-response --baseline --case flatten-orders
 ```
 
 To check a pack **outside** your project workspace (not under `skills/` or agent install dirs), opt in explicitly: `skillgate check /path/to/pack --allow-root /path/to/pack` (or a parent directory), or put one absolute path on the first line of `~/.skillgate/allow-root`. A pack cannot grant itself access via repo `.env` or `.skillgate/` files.
@@ -99,7 +100,7 @@ printf '%s\n' "$CURSOR_API_KEY" | skillgate keys set CURSOR_API_KEY
 
 A decision model scores each live check, and one is required. Each option below takes one key and only the fields listed. `skillgate keys set` prompts, or reads the value from stdin. Do not put the key on the command line.
 
-Skill Gate reads `.skillgate/judge` in this project first, then `~/.skillgate/judge` when the project has no model picked. Keys use the project vault first, then `SKILLGATE_*` / `--key-env`, with `~/.skillgate/keys` filling gaps only. Writes always go to the project. See [Where settings are read from](https://github.com/vigneshm1995personal/skillgate/blob/main/docs/judge.md#where-settings-are-read-from).
+Skill Gate reads `.skillgate/judge` in this project first, then `~/.skillgate/judge` when the project has no model picked. Keys use the project vault first, then `SKILLGATE_*` / `--key-env`, with `~/.skillgate/keys` filling gaps only. Writes go to the project by default; add `--global` on `skillgate judge provider set` to save judge settings under `~/.skillgate/judge` instead. See [Where settings are read from](https://github.com/vigneshm1995personal/skillgate/blob/main/docs/judge.md#where-settings-are-read-from).
 
 ### OpenRouter
 
@@ -191,6 +192,8 @@ skillgate judge test
 - Deploy copies skill files after a passing check
 - Local UI with `skillgate ui`
 - Compare two versions of the same dataset
+- Baseline and version compares (`skillgate check PACK --baseline`, `--baseline --case ID`) and MCP tools `baseline_compare` / `version_compare` (see [MCP setup](https://github.com/vigneshm1995personal/skillgate/blob/main/docs/mcp.md))
+- Dataset `contains` checks are **substring** matches (not whole-file exact); optional per-case `pass_rubric` is included in judge scoring text when set
 
 ## Usage
 

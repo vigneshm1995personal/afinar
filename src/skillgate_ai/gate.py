@@ -133,6 +133,8 @@ def run_check(
         from skillgate_ai.paths import config_root_for
 
         project = config_root_for(suite_path)
+    if root is not None:
+        os.environ.setdefault("SKILLGATE_ROOT", str(project.expanduser().resolve()))
     load_env(project)
     cfg = get_llm_config(project)
     sandbox_kind = sandbox or cfg.sandbox_pref

@@ -5,6 +5,7 @@ Shared by the local UI (api_runs) and the MCP server. No FastAPI.
 
 from __future__ import annotations
 
+import contextlib
 import copy
 import json
 import os
@@ -252,19 +253,46 @@ class RunRegistry:
             return None
         return copy.deepcopy(record)
 
+    def _signal_detached(self, run_id: str, mode: str) -> bool:
+        record = self.get(run_id)
+        if record is None:
+            return False
+        if str(record.get("status") or "") not in ("running", "started"):
+            return False
+        pack = self._skill_path_for_run(run_id, record)
+        if pack is None:
+            return False
+        from skillgate_ai.run_status import queue_control_request
+
+        if not queue_control_request(pack, run_id, mode):
+            return False
+        pid = int(record.get("worker_pid") or 0)
+        proc = self._procs.get(run_id)
+        if proc is not None and mode == "kill":
+            with contextlib.suppress(OSError):
+                if proc.poll() is None:
+                    proc.terminate()
+            return True
+        if mode == "kill" and pid > 0:
+            import signal
+
+            with contextlib.suppress(OSError):
+                os.kill(pid, signal.SIGTERM)
+        return True
+
     def skip(self, run_id: str) -> bool:
         control = get_control(run_id)
-        if control is None:
-            return False
-        control.request_skip()
-        return True
+        if control is not None:
+            control.request_skip()
+            return True
+        return self._signal_detached(run_id, "skip")
 
     def kill(self, run_id: str) -> bool:
         control = get_control(run_id)
-        if control is None:
-            return False
-        control.request_kill()
-        return True
+        if control is not None:
+            control.request_kill()
+            return True
+        return self._signal_detached(run_id, "kill")
 
     def join(self, run_id: str, timeout: float | None = None) -> bool:
         proc = self._procs.get(run_id)

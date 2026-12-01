@@ -175,6 +175,23 @@ def test_assert_valid_run_id_accepts_uuid_style() -> None:
     assert assert_valid_run_id("deadbeefcafe") == "deadbeefcafe"
 
 
+def test_queue_control_request_writes_kill(tmp_path: Path) -> None:
+    from skillgate_ai.run_status import queue_control_request, read_run_status, status_path
+
+    pack = _pdf_pack(tmp_path)
+    run_id = "ctlque0001"
+    persist_run_status(
+        pack,
+        run_id,
+        {"id": run_id, "status": "running", "skill_path": str(pack)},
+    )
+    assert queue_control_request(pack, run_id, "kill") is True
+    snap = read_run_status(status_path(pack, run_id))
+    record = record_from_status(snap) if snap else None
+    assert record is not None
+    assert record.get("control_request") == "kill"
+
+
 def test_find_status_file_under_workspace(tmp_path: Path) -> None:
     pack = _pdf_pack(tmp_path)
     run_id = "findrun00001"

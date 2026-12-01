@@ -20,6 +20,29 @@ from skillgate_ai.scorers import score_task_completion
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def _fake_suite(dest: Path):
+    from skillgate_ai.engine import SuiteReport, TaskReport
+    from skillgate_ai.scorers import Score
+
+    task = TaskReport(
+        task_id="extract-hello",
+        prompt="demo",
+        expect_skill="pdf",
+        passed=True,
+        scores=[Score(scorer="task_completion", passed=True, detail="", headline="")],
+    )
+    return SuiteReport(
+        suite="pdf-pack",
+        title="Dataset",
+        skill="pdf",
+        harness="cursor-agent",
+        sandbox="local",
+        passed=True,
+        tasks=[task],
+        skill_path=str(dest),
+    )
+
+
 def test_reference_twin_none_when_skill_missing(tmp_path: Path) -> None:
     assert _reference_twin(tmp_path, None) is None
 
@@ -57,8 +80,8 @@ def test_reference_twin_does_not_walk_parents(tmp_path: Path) -> None:
     (parent / "skills" / "pdf").mkdir(parents=True)
     skill_md = "---\nname: pdf\ndescription: x\n---\n"
     (parent / "skills" / "pdf" / "SKILL.md").write_text(skill_md, encoding="utf-8")
-    skill_dir = tmp_path / "mine"
-    skill_dir.mkdir()
+    skill_dir = parent / "sub" / "mine"
+    skill_dir.mkdir(parents=True)
     (skill_dir / "SKILL.md").write_text("---\nname: mine\ndescription: y\n---\n", encoding="utf-8")
     from skillgate_ai.ingest import Skill
 
@@ -66,7 +89,7 @@ def test_reference_twin_does_not_walk_parents(tmp_path: Path) -> None:
     assert _reference_twin(skill_dir, skill) is None
 
 
-def test_baseline_unknown_case_exits(tmp_path: Path) -> None:
+def test_baseline_unknown_case_exits_2(tmp_path: Path) -> None:
     pack = tmp_path / "pack"
     pack.mkdir()
     (pack / "SKILL.md").write_text("---\nname: p\ndescription: d\n---\n", encoding="utf-8")
@@ -80,7 +103,7 @@ def test_baseline_unknown_case_exits(tmp_path: Path) -> None:
     assert exc.value.exit_code == 2
 
 
-def test_jev_openrouter_output_parsing() -> None:
+def test_jev_parses_openrouter_output_choices() -> None:
     blob = {
         "output": {
             "task_completion": {"choice": "Fully completed", "reason": "done"},
@@ -202,7 +225,7 @@ def test_agent_session_judge_parses_claude_cli_wrapper() -> None:
     assert verdict.get("passed") is True
 
 
-def test_agent_session_judge_fake_cli() -> None:
+def test_agent_session_judge_parses_verdict() -> None:
     payload = {
         "answers": {
             "task_completion": {"choice": "Fully completed"},
@@ -250,7 +273,7 @@ def test_ingest_rejects_invalid_cases_yaml(tmp_path: Path) -> None:
         validate_skill_pack_cases(pack)
 
 
-def test_task_completion_contains_is_substring(tmp_path: Path) -> None:
+def test_contains_substring_not_exact(tmp_path: Path) -> None:
     from skillgate_ai.suite import FileExpect
 
     out = tmp_path / "out.txt"
@@ -624,3 +647,230 @@ def test_mcp_version_compare_smoke(mcp_env, monkeypatch: pytest.MonkeyPatch) -> 
     )
     assert out["ok"] is True
     assert out["exit_code"] == 0
+
+
+def test_run_check_sets_skillgate_root_when_root_kwarg(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import os
+
+    from conftest import enable_cursor_agent
+    from skillgate_ai.engine import SuiteReport
+    from skillgate_ai.gate import run_check
+
+    enable_cursor_agent(monkeypatch, tmp_path)
+    proj = tmp_path / "proj"
+    pack = proj / "skills" / "p"
+    pack.mkdir(parents=True)
+    (pack / "SKILL.md").write_text("---\nname: p\ndescription: d\n---\n", encoding="utf-8")
+    (pack / "evals").mkdir()
+    (pack / "evals" / "cases.yaml").write_text(
+        "schema: 1\nskill: p\ncases:\n  - id: one\n    prompt: hi\n    status: pinned\n",
+        encoding="utf-8",
+    )
+    monkeypatch.delenv("SKILLGATE_ROOT", raising=False)
+    monkeypatch.setattr(
+        "skillgate_ai.gate.run_eval",
+        lambda *_a, **_k: SuiteReport(
+            suite="p",
+            title="p",
+            skill="p",
+            harness="cursor-agent",
+            sandbox="local",
+            passed=True,
+            tasks=[],
+            skill_path=str(pack),
+        ),
+    )
+    run_check(pack, root=proj, no_judge=True)
+    assert os.environ.get("SKILLGATE_ROOT") == str(proj.resolve())
+
+
+def test_baseline_check_no_parent_crash(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from conftest import enable_cursor_agent
+
+    from skillgate_ai.engine import SuiteReport
+
+    enable_cursor_agent(monkeypatch, tmp_path)
+    proj = tmp_path / "proj"
+    pack = proj / "skills" / "xlsx"
+    pack.mkdir(parents=True)
+    (pack / "SKILL.md").write_text("---\nname: xlsx\ndescription: d\n---\n", encoding="utf-8")
+    (pack / "evals").mkdir()
+    (pack / "evals" / "cases.yaml").write_text(
+        "schema: 1\nskill: xlsx\ncases:\n  - id: one\n    prompt: hi\n    status: pinned\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("SKILLGATE_ROOT", str(proj))
+    monkeypatch.setattr(
+        "skillgate_ai.gate.run_eval",
+        lambda *_a, **_k: SuiteReport(
+            suite="xlsx",
+            title="xlsx",
+            skill="xlsx",
+            harness="cursor-agent",
+            sandbox="local",
+            passed=True,
+            tasks=[],
+            skill_path=str(pack),
+        ),
+    )
+    cmp = run_baseline_comparison(pack, no_judge=True, case_id="one")
+    assert cmp.exit_code in (0, 1)
+
+
+def test_baseline_honors_case_filter(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    pack = tmp_path / "pack"
+    pack.mkdir()
+    (pack / "SKILL.md").write_text("---\nname: pack\ndescription: d\n---\n", encoding="utf-8")
+    (pack / "evals").mkdir()
+    (pack / "evals" / "cases.yaml").write_text(
+        "schema: 1\nskill: pack\ncases:\n"
+        "  - id: first\n    prompt: one\n    status: pinned\n"
+        "  - id: second\n    prompt: two\n    status: pinned\n",
+        encoding="utf-8",
+    )
+
+    def fake_run_check(target, **kwargs):
+        checks = kwargs.get("checks")
+        task_id = str(checks[0]["id"]) if checks else "first"
+        from skillgate_ai.engine.models import SuiteReport, TaskReport
+        from skillgate_ai.gate import CheckResult
+        from skillgate_ai.scorers import Score
+
+        task = TaskReport(
+            task_id=task_id,
+            prompt="p",
+            expect_skill="pack",
+            passed=True,
+            scores=[Score(scorer="task_completion", passed=True, detail="", headline="")],
+            selected_skill="pack",
+        )
+        return CheckResult(
+            report=SuiteReport(
+                suite="pack",
+                title="pack",
+                skill="pack",
+                harness="cursor-agent",
+                sandbox="local",
+                passed=True,
+                tasks=[task],
+            ),
+            exit_code=0,
+        )
+
+    monkeypatch.setattr("skillgate_ai.baseline.run_check", fake_run_check)
+    cmp = run_baseline_comparison(pack, no_judge=True, case_id="first")
+    assert len(cmp.rows) == 1
+    assert cmp.rows[0].case_id == "first"
+
+
+def test_pass_rubric_scored_by_judge() -> None:
+    from skillgate_ai.judge_openai.payload import _expected_outcome_text
+
+    text = _expected_outcome_text(
+        {
+            "golden": {
+                "contains": ["hello"],
+                "pass_rubric": "Mentions the product name twice.",
+            }
+        }
+    )
+    assert text is not None
+    assert "Pass rubric" in text
+    assert "Mentions the product name twice" in text
+    assert "substring" in text.lower()
+
+
+def test_validate_skill_same_as_ingest_cases(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from skillgate_ai.mcp import tools as mcp_tools
+    from skillgate_ai.mcp.context import McpContext
+
+    pack = tmp_path / "skills" / "bad"
+    pack.mkdir(parents=True)
+    (pack / "SKILL.md").write_text("---\nname: bad\ndescription: d\n---\n", encoding="utf-8")
+    (pack / "evals").mkdir()
+    (pack / "evals" / "cases.yaml").write_text(
+        "schema: 1\nskill: bad\ncases: not-a-list\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    ctx = McpContext.for_root(tmp_path)
+    out = mcp_tools.validate_skill(ctx, skill="bad")
+    assert out.get("ok") is False
+    assert out.get("error")
+
+
+def test_check_poll_compact_under_8k(mcp_env) -> None:
+    from skillgate_ai.mcp import tools as mcp_tools
+
+    ctx, dest = mcp_env
+    tasks = [
+        {
+            "task_id": f"t{i}",
+            "passed": True,
+            "transcript": "x" * 4000,
+            "failures": [],
+        }
+        for i in range(4)
+    ]
+    run_id = "compact8k01"
+    ctx.registry.runs[run_id] = {
+        "id": run_id,
+        "status": "done",
+        "passed": True,
+        "gate": "green",
+        "gate_decision": "cleared",
+        "skill": "pdf",
+        "skill_path": str(dest),
+        "report": {"tasks": tasks, "task_count": 4, "passed": True},
+    }
+    polled = mcp_tools.check_poll(ctx, run_id=run_id, include_report=False)
+    assert len(json.dumps(polled)) < 8000
+    assert polled.get("report_omitted") is True
+
+
+def test_report_get_full_only_when_requested(mcp_env) -> None:
+    from skillgate_ai.history import append_eval
+    from skillgate_ai.mcp import tools as mcp_tools
+
+    ctx, dest = mcp_env
+    tasks = [{"task_id": "t1", "transcript": "y" * 6000, "passed": True}]
+    append_eval(
+        dest,
+        run_id="fullrep01",
+        passed=True,
+        report={"tasks": tasks, "task_count": 1, "passed": True, "suite": "pdf"},
+    )
+    slim = mcp_tools.report_get(ctx, run_id="fullrep01", skill="pdf", include_report=False)
+    full = mcp_tools.report_get(ctx, run_id="fullrep01", skill="pdf", include_report=True)
+    assert slim.get("report_omitted") is True
+    assert (full.get("report") or {}).get("tasks")[0].get("transcript")
+    assert slim.get("report") is None
+
+
+def test_check_poll_wait_until_done(mcp_env, monkeypatch: pytest.MonkeyPatch) -> None:
+    import itertools
+
+    from skillgate_ai.mcp import tools as mcp_tools
+
+    ctx, dest = mcp_env
+    run_id = "waitpoll01"
+    status_cycle = itertools.chain(["running", "running"], itertools.repeat("done"))
+
+    def fake_resolve(_ctx, rid: str) -> dict:
+        return {
+            "id": rid,
+            "status": next(status_cycle),
+            "passed": True,
+            "gate": "green",
+            "gate_decision": "cleared",
+            "skill": "pdf",
+            "skill_path": str(dest),
+        }
+
+    monkeypatch.setattr(mcp_tools, "_resolve_run_record", fake_resolve)
+    polled = mcp_tools.check_poll(ctx, run_id=run_id, wait_seconds=5)
+    assert polled["status"] == "done"

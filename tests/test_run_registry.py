@@ -325,6 +325,31 @@ def test_resolve_harness_pref_wins_over_requested() -> None:
     assert resolve_harness({}, "") == "auto"
 
 
+def test_registry_kill_queues_detached_control(tmp_path: Path) -> None:
+    from skillgate_ai.run_status import persist_run_status, read_run_status, status_path
+
+    pack = _pdf_pack(tmp_path)
+    run_id = "detkill0001"
+    reg = RunRegistry(tmp_path)
+    with reg.lock:
+        reg.runs[run_id] = {
+            "id": run_id,
+            "status": "running",
+            "skill_path": str(pack),
+            "worker_pid": 12345,
+        }
+    persist_run_status(
+        pack,
+        run_id,
+        reg.runs[run_id],
+    )
+    assert reg.kill(run_id) is True
+    snap = read_run_status(status_path(pack, run_id))
+    record = (snap or {}).get("record") if isinstance(snap, dict) else None
+    assert isinstance(record, dict)
+    assert record.get("control_request") == "kill"
+
+
 def test_registry_imports_without_fastapi(tmp_path: Path) -> None:
     import subprocess
 

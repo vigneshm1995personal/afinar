@@ -153,8 +153,9 @@ Transport: stdio. Initialize the session, then `tools/list` and `tools/call`. To
 2. `validate_skill` — strict SKILL.md + cases.
 3. `dataset_get` (compact) or `case_get` for one check in full.
 4. `case_add` / `case_edit` / `case_import` (`dry_run` first) / `pack_tool_checks_set` as needed.
-5. `check_start` → `check_poll` until `status` is not `running` (use `include_report` when finished).
-6. `report_get` for the full saved report shape, or `report_latest` for the newest run on a pack.
+5. `check_start` → `check_poll` until `status` is not `running` (use `include_report` when finished; optional `wait_seconds` long-poll up to 120s).
+6. Optional: `baseline_compare` / `version_compare` for with-vs-without-skill or two folder versions.
+7. `report_get` for the full saved report shape, or `report_latest` for the newest run on a pack.
 
 ## Tools
 
@@ -332,6 +333,23 @@ When `include_report` is false and the run is finished, the response sets `repor
 | `mode` | `kill` \| `skip` | `kill` | `skip` skips current case |
 
 Async: returns `{ok: true, id, mode, status: "running"}`; keep polling. Error: `Run … is not running.`
+
+Detached workers (MCP client exited, check still running in `skillgate_ai.run_worker`): `kill`/`skip` queue a `control_request` on the pack’s run status file and signal the worker `pid` when known, so `check_cancel` works from a **new** MCP process the same as in-process runs.
+
+### Baseline and version compare
+
+#### `baseline_compare`
+
+Runs with/without-skill arms on the pack (same semantics as `skillgate check PACK --baseline`). Supports `case_ids` tryout filtering, `no_judge`, harness/model overrides.
+
+#### `version_compare`
+
+Compares the pack against a `baseline_skill` folder (or alternate version path). Returns exit code, activation %, and per-case arm pass map.
+
+### Dataset scoring notes (CLI parity)
+
+- **`contains`**: golden `contains` entries are **substrings** anywhere in the output text, not a full-file exact match.
+- **`pass_rubric`**: optional per-case prose rule; when set, it is included in the decision-model payload so the judge can score against it (see [pack.md](pack.md)).
 
 ### Reports
 

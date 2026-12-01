@@ -694,6 +694,58 @@ def test_report_latest_overlays_tryout_reason_from_run_meta(mcp_env) -> None:
     assert run["tryout_reason"] == "subset"
 
 
+def test_mcp_run_survives_registry_reconnect(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import threading
+
+    from conftest import enable_cursor_agent
+
+    monkeypatch.delenv("SKILLGATE_MCP_INPROC", raising=False)
+    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    dest = tmp_path / "skills" / "pdf"
+    shutil.copytree(ROOT / "skills" / "pdf", dest)
+    ensure_demo_pdfs(dest / "evals" / "fixtures")
+    enable_cursor_agent(monkeypatch, tmp_path)
+    ctx = McpContext.for_root(tmp_path)
+    monkeypatch.setattr("skillgate_ai.gate.run_eval", lambda *_a, **_k: _fake_suite(dest))
+
+    def fake_popen(argv, stdout=None, stderr=None, start_new_session=None, text=None):  # noqa: ANN001
+        spec_path = Path(argv[-1])
+        request = json.loads(spec_path.read_text(encoding="utf-8"))
+
+        def worker() -> None:
+            from skillgate_ai.run_worker import run_from_request
+
+            run_from_request(request)
+
+        thread = threading.Thread(target=worker, daemon=True)
+        thread.start()
+
+        class _Proc:
+            pid = 424242
+
+            def poll(self) -> int | None:
+                return 0 if not thread.is_alive() else None
+
+            def wait(self, timeout: float | None = None) -> int:
+                thread.join(timeout=timeout)
+                return 0
+
+            def terminate(self) -> None:
+                return None
+
+        return _Proc()
+
+    monkeypatch.setattr("subprocess.Popen", fake_popen)
+    started = mcp_tools.check_start(ctx, skill="pdf", no_judge=True)
+    run_id = started["id"]
+    assert run_id
+    fresh = McpContext.for_root(tmp_path)
+    polled = mcp_tools.check_poll(fresh, run_id=run_id, wait_seconds=30)
+    assert polled["status"] == "done"
+
+
 def test_tools_import_without_fastapi_or_mcp_sdk(tmp_path: Path) -> None:
     code = (
         "import sys\n"

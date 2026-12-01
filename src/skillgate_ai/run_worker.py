@@ -10,7 +10,7 @@ from typing import Any
 from skillgate_ai.gate import run_check
 from skillgate_ai.live import create_control, drop_control
 from skillgate_ai.report import progress_to_dict, report_to_dict
-from skillgate_ai.run_status import persist_run_status
+from skillgate_ai.run_status import apply_queued_control, persist_run_status
 
 
 def run_from_request(request: dict[str, Any]) -> int:
@@ -36,8 +36,10 @@ def run_from_request(request: dict[str, Any]) -> int:
     }
     persist_run_status(pack, run_id, record, meta=meta)
     control = create_control(run_id)
+    apply_queued_control(pack, run_id, control=control)
 
     def on_progress(progress) -> None:
+        apply_queued_control(pack, run_id, control=control)
         payload = progress_to_dict(progress)
         record["report"] = payload
         record["completed_count"] = payload.get("completed_count")
