@@ -14,6 +14,7 @@ module (``packages.find`` only includes ``skillgate_ai*``).
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -57,15 +58,23 @@ def bundle_web_static(
 ) -> Path | None:
     """Place ``index.html`` under ``dest``.
 
-    When ``web/`` and pnpm are present, always rebuild so a leftover
-    ``web_static`` cannot ship an older asset hash than ``pnpm build``.
+    Rebuild from ``web/`` only when pnpm is available and packaged assets are
+    missing (or ``SKILLGATE_FORCE_WEB_BUILD`` is set). ``pip install`` from git
+    must succeed on machines without pnpm by reusing committed ``web_static``.
     Docker copies ``src/`` only — then the committed ``web_static`` is used.
     """
     dest = dest.resolve()
     web_dist = web_dist.resolve()
     package_json = web_dir / "package.json"
     pnpm = shutil.which("pnpm")
-    if package_json.is_file() and pnpm:
+    dest_ready = (dest / "index.html").is_file()
+    dist_ready = (web_dist / "index.html").is_file()
+    force_build = os.environ.get("SKILLGATE_FORCE_WEB_BUILD", "").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+    }
+    if package_json.is_file() and pnpm and (force_build or (not dest_ready and not dist_ready)):
         # Corepack reads packageManager from cwd — not from --dir web.
         subprocess.check_call(  # noqa: S603 - pnpm resolved by shutil.which; fixed args
             [pnpm, "install", "--frozen-lockfile"],
@@ -73,6 +82,11 @@ def bundle_web_static(
         )
         subprocess.check_call(  # noqa: S603 - pnpm resolved by shutil.which; fixed args
             [pnpm, "build"], cwd=web_dir
+        )
+    elif package_json.is_file() and not pnpm and not dest_ready and not dist_ready and required:
+        raise SystemExit(
+            "React UI is missing and pnpm is not installed. Install pnpm, or install "
+            "from a wheel that already includes src/skillgate_ai/web_static/."
         )
     if (web_dist / "index.html").is_file():
         if dest.exists():
@@ -115,13 +129,13 @@ class build_py(_build_py):
         # committed tree so CI can diff git vs a fresh `pnpm build`.
         # CLI Docker has no web/; it packages the committed folder.
         if not editable:
-            bundle_web_static(required=web_tree_present())
+            bundle_web_static(required=False)
         bundle_examples()
         super().run()
 
 
 class sdist(_sdist):
     def run(self) -> None:
-        bundle_web_static(required=True)
+        bundle_web_static(required=False)
         bundle_examples()
         super().run()

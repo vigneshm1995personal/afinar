@@ -49,6 +49,46 @@ def test_bundle_copies_built_dist(tmp_path: Path) -> None:
     assert (dest / "assets" / "app.js").is_file()
 
 
+def test_bundle_skips_pnpm_when_packaged_ui_present(tmp_path: Path, monkeypatch) -> None:
+    """Git installs must not require pnpm when web_static is already in src/."""
+    module = _load_build()
+    dest = tmp_path / "web_static"
+    dest.mkdir(parents=True)
+    (dest / "index.html").write_text("<html>ok</html>\n", encoding="utf-8")
+    web_dir = tmp_path / "web"
+    web_dir.mkdir()
+    (web_dir / "package.json").write_text("{}", encoding="utf-8")
+
+    def _fail_pnpm(*_args, **_kwargs):
+        raise AssertionError("pnpm install must not run when web_static already exists")
+
+    monkeypatch.setattr(shutil, "which", lambda name: "pnpm" if name == "pnpm" else None)
+    monkeypatch.setattr(subprocess, "check_call", _fail_pnpm)
+    out = module.bundle_web_static(
+        dest=dest,
+        web_dist=tmp_path / "dist",
+        web_dir=web_dir,
+        required=False,
+    )
+    assert out == dest.resolve()
+    assert "ok" in (dest / "index.html").read_text(encoding="utf-8")
+
+
+def test_bundle_required_without_pnpm_or_assets_exits(tmp_path: Path, monkeypatch) -> None:
+    module = _load_build()
+    web_dir = tmp_path / "web"
+    web_dir.mkdir()
+    (web_dir / "package.json").write_text("{}", encoding="utf-8")
+    monkeypatch.setattr(shutil, "which", lambda _name: None)
+    with pytest.raises(SystemExit, match="pnpm is not installed"):
+        module.bundle_web_static(
+            dest=tmp_path / "web_static",
+            web_dist=tmp_path / "dist",
+            web_dir=web_dir,
+            required=True,
+        )
+
+
 def test_bundle_is_optional_without_web(tmp_path: Path) -> None:
     module = _load_build()
     out = module.bundle_web_static(

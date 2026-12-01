@@ -37,6 +37,7 @@
 - Actionable no-agent errors list each agent CLI with install and `skillgate login` commands.
 - Bundled `credit-guard` judgment example with recorded `skillgate examples show` (no skill / broken / fixed).
 - Quickstart path for Mac + Claude Code signed in to a first baseline table.
+- Follow-up: the xlsx scorer reads cell values only (formulas are not distinguished from literal numbers).
 
 ## 0.7.15
 

@@ -151,6 +151,10 @@ def run_baseline_comparison(
             eval_config_extra=cfg_patch,
         )
         if result.exit_code == 2:
+            message = result.error.get("message") if result.error else "Cannot run checks."
+            hint = (result.error or {}).get("hint")
+            if hint:
+                message = f"{message}\n\n{hint}"
             return BaselineComparison(
                 pack=pack,
                 arms=arms,
@@ -158,7 +162,7 @@ def run_baseline_comparison(
                 exit_code=2,
                 regression=False,
                 activation_pct=0.0,
-                message=result.error.get("message") if result.error else "Cannot run checks.",
+                message=message,
             )
         passed_map = _task_pass_map(result)
         if not case_ids:
