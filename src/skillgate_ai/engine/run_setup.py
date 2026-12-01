@@ -125,17 +125,16 @@ def _resolve_path(root: Path, suite_dir: Path, rel: str) -> Path:
 
 
 def _reference_twin(root: Path, skill: Skill | None) -> Skill | None:
-    for base in (root, *root.parents):
-        twin = base / "skills" / "pdf"
-        if not skill or not twin.is_dir():
-            continue
-        if twin.resolve() == skill.path.resolve():
-            return None
-        try:
-            return ingest_skill(twin)
-        except IngestError:
-            continue
-    return None
+    """Bundled pdf reference skill, only under this project root (never parent repos)."""
+    if skill is None:
+        return None
+    twin = root / "skills" / "pdf"
+    if not twin.is_dir() or twin.resolve() == skill.path.resolve():
+        return None
+    try:
+        return ingest_skill(twin)
+    except IngestError:
+        return None
 
 
 def _resolve_pack_stamp(

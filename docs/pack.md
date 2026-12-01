@@ -80,7 +80,8 @@ Pick who scores in Settings or `skillgate judge provider set`. Keys stay in `.sk
 `skillgate check <pack>` expands pinned cases into scorers:
 
 - `skill_trigger` — description-only match (progressive disclosure)
-- `task_completion` — expected output path / contains / min_pages
+- `task_completion` — expected output path / `contains` / `min_pages` (`contains` is **substring** match on text files, not exact-string equality)
+- `pass_rubric` — optional prose rule for the decision model when pass/fail is not purely structural
 - `rubric` — optional extra checks
 
 ## History

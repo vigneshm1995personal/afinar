@@ -228,11 +228,16 @@ def _judge_task(
     errors: Any,
     had_path: Any,
     file_baseline: Any,
+    run_config: Mapping[str, Any] | None = None,
 ) -> tuple[bool | None, list[str], Any, bool]:
     tool_failures = tool_check_failures(scores)
     det_passed = all(s.passed for s in scores)
     det_failures = [s.headline or s.detail for s in scores if not s.passed]
-    trigger_passed = all(s.passed for s in scores if s.scorer == "skill_trigger")
+    skill_arm = _skill_arm_from_config(run_config)
+    if skill_arm == "none":
+        trigger_passed = True
+    else:
+        trigger_passed = all(s.passed for s in scores if s.scorer == "skill_trigger")
     review = False
     passed: bool | None
     if task.expect_skill is None:
@@ -364,6 +369,7 @@ def _score_and_judge_task(
     judge: Judge | None,
     skill_root: Path | None,
     file_baseline: Any,
+    run_config: Mapping[str, Any] | None = None,
 ) -> tuple[list[Score], Any, bool | None, list[str], Any, bool, Any]:
     from skillgate_ai.workspace_outputs import persist_harness_answer
 
@@ -397,6 +403,7 @@ def _score_and_judge_task(
         errors=errors,
         had_path=had_path,
         file_baseline=file_baseline,
+        run_config=run_config,
     )
     return scores, spans, passed, failures, judged, review, file_baseline
 
@@ -522,6 +529,7 @@ def _run_task(
             judge=judge,
             skill_root=skill_root,
             file_baseline=file_baseline,
+            run_config=run_config,
         )
         task_usage = _combined_usage(task_usage, judged, result, run_config)
         advice = _task_advice(

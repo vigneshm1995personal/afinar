@@ -27,6 +27,11 @@ def judge_provider_set(
     provider: str = typer.Argument(
         ..., help="A decision-model endpoint id, or auto to clear the selection"
     ),
+    global_store: bool = typer.Option(
+        False,
+        "--global",
+        help="Write to ~/.skillgate/judge instead of this project's .skillgate/",
+    ),
     base_url: str | None = typer.Option(None, "--base-url"),
     region: str | None = typer.Option(None, "--region"),
     model: str | None = typer.Option(None, "--model"),
@@ -38,8 +43,10 @@ def judge_provider_set(
 ) -> None:
     """Write `.skillgate/judge`. Stores env var names, never key values."""
     from skillgate_ai.judge_settings import save_judge_settings
+    from skillgate_ai.paths import project_write_root, user_skillgate_dir
 
-    root = base._boot()
+    base._boot()
+    root = user_skillgate_dir() if global_store else project_write_root()
     try:
         settings = save_judge_settings(
             root,

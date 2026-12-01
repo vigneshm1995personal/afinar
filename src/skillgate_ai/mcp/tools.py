@@ -82,11 +82,11 @@ def _resolve_run_record(ctx: McpContext, run_id: str) -> dict[str, Any]:
     except SkillGateError:
         found = find_status_file(ctx.root, run_id)
         if found is None:
-            raise SkillGateError(f"Unknown run {run_id}") from None
+            raise SkillGateError(f"No run named {run_id}.") from None
         payload, _pack = found
         record = record_from_status(payload)
         if record is None:
-            raise SkillGateError(f"Unknown run {run_id}") from None
+            raise SkillGateError(f"No run named {run_id}.") from None
         return record
 
 
@@ -395,17 +395,30 @@ def check_poll(
     *,
     run_id: str,
     include_report: bool = False,
+    wait_seconds: int | None = None,
 ) -> dict[str, Any]:
+    import time
+
+    from skillgate_ai.mcp.compact import compact_run_payload
+
     record = _resolve_run_record(ctx, run_id)
-    out = dict(scrub_browser_payload(record))
+    if wait_seconds is not None:
+        cap = max(0, min(int(wait_seconds), 120))
+        deadline = time.monotonic() + cap
+        while cap and str(record.get("status") or "") in {"running", "started"}:
+            if time.monotonic() >= deadline:
+                break
+            time.sleep(min(2.0, max(0.1, deadline - time.monotonic())))
+            record = _resolve_run_record(ctx, run_id)
+    out = compact_run_payload(
+        dict(scrub_browser_payload(record)),
+        include_report=include_report,
+    )
     reason = _meta_reason(ctx, run_id)
     out["run_gate"] = run_gate_summary(out, tryout_reason=reason)
     if reason is not None:
         out["run_gate"] = {**out["run_gate"], "tryout_reason": reason}
     out["tryout_reason"] = out["run_gate"].get("tryout_reason")
-    if not include_report and out.get("status") != "running":
-        out["report"] = None
-        out["report_omitted"] = True
     return out
 
 
@@ -440,15 +453,84 @@ def report_get(
     *,
     run_id: str,
     skill: str | None = None,
+    include_report: bool = True,
 ) -> dict[str, Any]:
-    row, skill_path = _history_row(ctx, run_id, skill)
-    out = history_row_to_run(row, skill_path)
+    from skillgate_ai.mcp.compact import compact_run_payload
+
+    try:
+        row, skill_path = _history_row(ctx, run_id, skill)
+        out = history_row_to_run(row, skill_path)
+    except SkillGateError as hist_exc:
+        found = find_status_file(ctx.root, run_id)
+        if found is None:
+            raise hist_exc
+        payload, _pack = found
+        record = record_from_status(payload)
+        if record is None:
+            raise hist_exc
+        out = compact_run_payload(
+            dict(scrub_browser_payload(record)),
+            include_report=include_report,
+        )
+        reason = _meta_reason(ctx, run_id)
+        if reason is not None:
+            out = dict(out)
+            out["run_gate"] = {**out["run_gate"], "tryout_reason": reason}
+            out["tryout_reason"] = reason
+        return out
+    if not include_report:
+        out = compact_run_payload(out, include_report=False)
     reason = _meta_reason(ctx, run_id)
     if reason is not None:
         out = dict(out)
         out["run_gate"] = {**out["run_gate"], "tryout_reason": reason}
         out["tryout_reason"] = reason
     return out
+
+
+def baseline_compare(
+    ctx: McpContext,
+    *,
+    skill: str,
+    baseline_skill: str | None = None,
+    no_judge: bool = False,
+) -> dict[str, Any]:
+    from skillgate_ai.baseline import run_baseline_comparison
+
+    pack = resolve_pack(ctx, skill)
+    baseline_path = resolve_pack(ctx, baseline_skill) if baseline_skill else None
+    comp = run_baseline_comparison(
+        pack,
+        baseline_skill=baseline_path,
+        source="mcp",
+        no_judge=no_judge,
+    )
+    return {"ok": comp.exit_code != 2, "exit_code": comp.exit_code, "baseline": comp.to_dict()}
+
+
+def version_compare(
+    ctx: McpContext,
+    *,
+    skill: str,
+    baseline_skill: str,
+    skill_version: str | None = None,
+    no_judge: bool = False,
+) -> dict[str, Any]:
+    from skillgate_ai.baseline import run_baseline_comparison
+
+    pack = resolve_pack(ctx, skill)
+    base = resolve_pack(ctx, baseline_skill)
+    version = resolve_pack(ctx, skill_version) if skill_version else pack
+    comp = run_baseline_comparison(
+        pack,
+        baseline_skill=base,
+        skill_version=version,
+        skill_label="skill (current)",
+        baseline_label="skill (baseline)",
+        source="mcp",
+        no_judge=no_judge,
+    )
+    return {"ok": comp.exit_code != 2, "exit_code": comp.exit_code, "baseline": comp.to_dict()}
 
 
 def doctor(ctx: McpContext) -> dict[str, Any]:

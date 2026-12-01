@@ -116,7 +116,14 @@ def _expected_outcome_text(state: Mapping[str, Any]) -> str | None:
     if isinstance(contains, list):
         needles = [str(item).strip() for item in contains if str(item).strip()]
         if needles:
-            bits.append("Required: " + "; ".join(needles))
+            bits.append(
+                "Required substrings (each must appear somewhere in the output text, "
+                "not necessarily as an exact whole-file match): "
+                + "; ".join(needles)
+            )
+    rubric = golden.get("pass_rubric") if isinstance(golden, dict) else None
+    if isinstance(rubric, str) and rubric.strip():
+        bits.append("Pass rubric (judge prose rule): " + rubric.strip())
     return "\n".join(bits) or None
 
 
@@ -181,7 +188,8 @@ def _answer_row(key: str, item: Any) -> dict[str, Any]:
     else:
         mapping = {}
     raw_choice = extract_choice(mapping)
-    row: dict[str, Any] = {"choice": canonical_choice(key, raw_choice) or raw_choice}
+    canonical = canonical_choice(key, raw_choice)
+    row: dict[str, Any] = {"choice": canonical or raw_choice}
     confidence = extract_confidence(mapping)
     if confidence is not None:
         row["confidence"] = confidence
@@ -221,11 +229,23 @@ def _answers_from_decisions_list(payload: Mapping[str, Any]) -> dict[str, Any]:
         for item in rows:
             if not isinstance(item, Mapping):
                 continue
-            name = item.get("name")
+            name = item.get("name") or item.get("id") or item.get("key")
             if isinstance(name, str) and name.strip():
-                mapped[name] = _lift_decision_answer(item)
+                mapped[name.strip()] = _lift_decision_answer(item)
     elif isinstance(rows, Mapping):
         mapped = {str(key): _lift_decision_answer(item) for key, item in rows.items()}
+    output = payload.get("output")
+    if isinstance(output, Mapping):
+        for key, item in output.items():
+            name = str(key).strip()
+            if name and name not in mapped:
+                mapped[name] = _lift_decision_answer(item)
+    decisions = payload.get("decisions")
+    if isinstance(decisions, Mapping):
+        for key, item in decisions.items():
+            name = str(key).strip()
+            if name and name not in mapped:
+                mapped[name] = _lift_decision_answer(item)
     return mapped
 
 

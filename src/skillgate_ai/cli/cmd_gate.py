@@ -49,6 +49,7 @@ def _run_baseline_gate(
     timeout: int | None,
     key_env: list[str] | None,
     no_judge: bool,
+    case_id: str | None = None,
 ) -> None:
     from skillgate_ai.baseline import (
         format_baseline_table,
@@ -58,7 +59,8 @@ def _run_baseline_gate(
 
     base._bind_key_env(key_env)
     machine = json_out or summary == "json"
-    comp = run_baseline_comparison(
+    try:
+        comp = run_baseline_comparison(
         target,
         baseline_skill=baseline_skill,
         skill_version=skill_version,
@@ -68,7 +70,10 @@ def _run_baseline_gate(
         timeout=timeout,
         no_judge=no_judge,
         source="cli",
-    )
+        case_id=case_id,
+        )
+    except SkillGateError as exc:
+        _exit_with_error(exc, machine=machine)
     table = format_baseline_table(comp)
     if machine:
         payload = comp.to_dict()
@@ -131,6 +136,7 @@ def _run_gate(
             key_env=key_env,
             no_judge=no_judge,
             skill_version=skill_version,
+            case_id=case_id,
         )
     base._bind_key_env(key_env)
     machine = json_out or summary == "json"

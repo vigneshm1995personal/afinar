@@ -157,14 +157,9 @@ def ingest_skill(path: str | Path, *, strict: bool = True) -> Skill:
 
 
 def _require_cases_match(folder: Path) -> None:
-    from skillgate_ai.pack_io import is_pack_file
+    from skillgate_ai.pack_validate import validate_skill_pack_cases
 
-    for name in ("cases.yaml", "cases.yml"):
-        if is_pack_file(folder, f"evals/{name}"):
-            from skillgate_ai.case_pack import load_case_pack
-
-            load_case_pack(folder)
-            return
+    validate_skill_pack_cases(folder)
 
 
 def ingest_skills(paths: list[str | Path], *, strict: bool = True) -> list[Skill]:

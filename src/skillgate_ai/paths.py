@@ -215,6 +215,18 @@ def user_skillgate_dir() -> Path:
     return Path.home() / ".skillgate"
 
 
+def project_write_root(start: str | Path | None = None) -> Path:
+    """Directory for writes (`judge provider set`, keys): cwd or pack, not walked `~`."""
+    origin = Path(start).expanduser().resolve() if start is not None else Path.cwd().resolve()
+    if (origin / ".skillgate").is_dir() or (origin / "skills").is_dir():
+        return origin
+    if (origin / "SKILL.md").is_file():
+        return origin
+    if (origin / "evals").is_dir():
+        return origin
+    return origin
+
+
 def config_root_for(path: str | Path | None = None) -> Path:
     """Folder that holds `.skillgate/keys`, walking up from a pack if given.
 
@@ -228,6 +240,7 @@ def config_root_for(path: str | Path | None = None) -> Path:
     pack = None
     nearest_workspace: Path | None = None
     nearest_keys: Path | None = None
+    home = Path.home().resolve()
     for candidate in (start, *start.parents):
         if nearest_workspace is None and _has_workspace_skills(candidate):
             nearest_workspace = candidate
@@ -240,7 +253,9 @@ def config_root_for(path: str | Path | None = None) -> Path:
 
             cand = os.path.realpath(os.fsdecode(candidate))
             if nearest_keys is None and layout_keys_file(cand):
-                nearest_keys = candidate
+                cand_path = Path(cand).resolve()
+                if cand_path != home or is_under_root(start, home):
+                    nearest_keys = candidate
             has_skill_md, has_evals, is_pack = layout_pack_markers(cand)
             start_dir = candidate == start and layout_is_directory(cand)
         except OSError:

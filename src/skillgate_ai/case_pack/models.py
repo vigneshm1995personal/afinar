@@ -94,6 +94,7 @@ class PackCase(BaseModel):
     input: CaseInput = Field(default_factory=CaseInput)
     golden: CaseGolden | None = None
     contains: list[str] = Field(default_factory=list)
+    pass_rubric: str | None = None
     min_pages: int | None = None
     budgets: CaseBudgets | None = None
     judge: JudgeBlock | None = None
