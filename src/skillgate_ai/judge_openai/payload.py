@@ -118,8 +118,7 @@ def _expected_outcome_text(state: Mapping[str, Any]) -> str | None:
         if needles:
             bits.append(
                 "Required substrings (each must appear somewhere in the output text, "
-                "not necessarily as an exact whole-file match): "
-                + "; ".join(needles)
+                "not necessarily as an exact whole-file match): " + "; ".join(needles)
             )
     rubric = golden.get("pass_rubric") if isinstance(golden, dict) else None
     if isinstance(rubric, str) and rubric.strip():

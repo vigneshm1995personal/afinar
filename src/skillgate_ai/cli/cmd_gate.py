@@ -61,16 +61,16 @@ def _run_baseline_gate(
     machine = json_out or summary == "json"
     try:
         comp = run_baseline_comparison(
-        target,
-        baseline_skill=baseline_skill,
-        skill_version=skill_version,
-        harness=harness,
-        sandbox=sandbox,
-        model=model,
-        timeout=timeout,
-        no_judge=no_judge,
-        source="cli",
-        case_id=case_id,
+            target,
+            baseline_skill=baseline_skill,
+            skill_version=skill_version,
+            harness=harness,
+            sandbox=sandbox,
+            model=model,
+            timeout=timeout,
+            no_judge=no_judge,
+            source="cli",
+            case_id=case_id,
         )
     except SkillGateError as exc:
         _exit_with_error(exc, machine=machine)
