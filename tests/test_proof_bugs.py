@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -59,6 +60,21 @@ def test_jev_openrouter_output_parsing() -> None:
     assert answers["task_completion"]["choice"] == "Fully completed"
 
 
+def test_agent_session_judge_timeout() -> None:
+    def runner(_argv: list[str], _timeout: float) -> tuple[int, str, str]:
+        raise subprocess.TimeoutExpired(cmd="claude", timeout=1)
+
+    judge = AgentSessionJudge(runner=runner)
+    verdict = judge.judge("goal", [], "")
+    assert verdict.get("status") == "error"
+    assert "timed out" in (verdict.get("reason") or "").lower()
+
+
+def test_agent_session_judge_explain_fail_is_none() -> None:
+    judge = AgentSessionJudge(runner=lambda _a, _t: (0, "{}", ""))
+    assert judge.explain_fail(["x"]) is None
+
+
 def test_agent_session_judge_cli_error() -> None:
     def runner(argv: list[str], _timeout: float) -> tuple[int, str, str]:
         del argv
@@ -81,6 +97,16 @@ def test_agent_session_judge_bad_json() -> None:
     assert "parse" in (verdict.get("reason") or "").lower()
 
 
+def test_agent_session_judge_empty_stdout() -> None:
+    def runner(argv: list[str], _timeout: float) -> tuple[int, str, str]:
+        del argv
+        return 0, "", ""
+
+    judge = AgentSessionJudge(runner=runner)
+    verdict = judge.judge("goal", [], "")
+    assert verdict.get("status") == "error"
+
+
 def test_agent_session_judge_fake_cli() -> None:
     payload = {
         "answers": {
@@ -100,6 +126,12 @@ def test_agent_session_judge_fake_cli() -> None:
     verdict = judge.judge("goal", [], "")
     assert verdict.get("passed") is True
     assert verdict.get("status") == "completed"
+
+
+def test_compact_run_payload_keeps_small_report() -> None:
+    slim = compact_run_payload({"report": {"tasks": [{"task_id": "t1"}]}}, include_report=True)
+    assert slim.get("report_omitted") is not True
+    assert slim["report"]["tasks"][0]["task_id"] == "t1"
 
 
 def test_compact_run_payload_omits_report_bulk() -> None:
@@ -290,6 +322,27 @@ def test_run_worker_main_reads_job_file(tmp_path: Path, monkeypatch: pytest.Monk
     assert exc.value.code == 0
 
 
+def test_pack_validate_wraps_suite_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from skillgate_ai.errors import SuiteError
+
+    pack = tmp_path / "suite-bad"
+    pack.mkdir()
+    (pack / "SKILL.md").write_text("---\nname: suite-bad\ndescription: d\n---\n", encoding="utf-8")
+    (pack / "evals").mkdir()
+    cases = "schema: 1\nskill: suite-bad\ncases: []\n"
+    (pack / "evals" / "cases.yaml").write_text(cases, encoding="utf-8")
+
+    def boom(_root):
+        raise SuiteError("suite broke", exit_code=2)
+
+    monkeypatch.setattr("skillgate_ai.case_pack.load_case_pack", boom)
+    with pytest.raises(IngestError) as exc:
+        validate_skill_pack_cases(pack)
+    assert exc.value.exit_code == 2
+
+
 def test_pack_validate_wraps_skill_gate_error(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -378,6 +431,36 @@ def test_run_worker_smoke(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> No
 
     monkeypatch.setattr("skillgate_ai.run_worker.run_check", fake_run_check)
     assert run_from_request(json.loads(spec.read_text(encoding="utf-8"))) == 0
+
+
+def test_run_worker_records_error_result(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from skillgate_ai.gate import CheckResult
+    from skillgate_ai.run_worker import run_from_request
+
+    pack = tmp_path / "pack"
+    pack.mkdir()
+    (pack / "SKILL.md").write_text("---\nname: pack\ndescription: d\n---\n", encoding="utf-8")
+    (pack / "evals").mkdir()
+
+    def fake_run_check(*_a, **_k):
+        return CheckResult(
+            exit_code=2,
+            report=None,
+            error={"message": "boom", "hint": None},
+        )
+
+    monkeypatch.setattr("skillgate_ai.run_worker.run_check", fake_run_check)
+    assert (
+        run_from_request(
+            {
+                "run_id": "err1",
+                "skill_path": str(pack),
+                "root": str(tmp_path),
+                "no_judge": True,
+            }
+        )
+        == 2
+    )
 
 
 def test_mcp_version_compare_smoke(mcp_env, monkeypatch: pytest.MonkeyPatch) -> None:
