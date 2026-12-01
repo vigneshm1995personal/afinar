@@ -59,6 +59,28 @@ def test_jev_openrouter_output_parsing() -> None:
     assert answers["task_completion"]["choice"] == "Fully completed"
 
 
+def test_agent_session_judge_cli_error() -> None:
+    def runner(argv: list[str], _timeout: float) -> tuple[int, str, str]:
+        del argv
+        return 1, "", "session limit"
+
+    judge = AgentSessionJudge(runner=runner)
+    verdict = judge.judge("goal", [], "")
+    assert verdict.get("status") == "error"
+    assert verdict.get("passed") is None
+
+
+def test_agent_session_judge_bad_json() -> None:
+    def runner(argv: list[str], _timeout: float) -> tuple[int, str, str]:
+        del argv
+        return 0, "not-json", ""
+
+    judge = AgentSessionJudge(runner=runner)
+    verdict = judge.judge("goal", [], "")
+    assert verdict.get("status") == "error"
+    assert "parse" in (verdict.get("reason") or "").lower()
+
+
 def test_agent_session_judge_fake_cli() -> None:
     payload = {
         "answers": {
@@ -237,6 +259,125 @@ def test_mcp_baseline_compare_smoke(mcp_env, monkeypatch: pytest.MonkeyPatch) ->
     assert out["ok"] is True
     assert out["exit_code"] == 0
     assert "baseline" in out
+
+
+def test_pack_validate_skips_when_no_cases_file(tmp_path: Path) -> None:
+    pack = tmp_path / "bare"
+    pack.mkdir()
+    (pack / "SKILL.md").write_text("---\nname: bare\ndescription: d\n---\n", encoding="utf-8")
+    validate_skill_pack_cases(pack)
+
+
+def test_run_worker_main_requires_one_arg() -> None:
+    from skillgate_ai.run_worker import main
+
+    with pytest.raises(SystemExit) as exc:
+        main([])
+    assert exc.value.code == 2
+
+
+def test_run_worker_main_reads_job_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from skillgate_ai.run_worker import main
+
+    spec = tmp_path / "job.json"
+    spec.write_text(
+        json.dumps({"run_id": "w", "skill_path": str(tmp_path), "no_judge": True}),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr("skillgate_ai.run_worker.run_from_request", lambda _r: 0)
+    with pytest.raises(SystemExit) as exc:
+        main([str(spec)])
+    assert exc.value.code == 0
+
+
+def test_pack_validate_wraps_skill_gate_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pack = tmp_path / "bad"
+    pack.mkdir()
+    (pack / "SKILL.md").write_text("---\nname: bad\ndescription: d\n---\n", encoding="utf-8")
+    (pack / "evals").mkdir()
+    cases = "schema: 1\nskill: bad\ncases: []\n"
+    (pack / "evals" / "cases.yaml").write_text(cases, encoding="utf-8")
+
+    def boom(_root):
+        raise SkillGateError("nope", exit_code=2)
+
+    monkeypatch.setattr("skillgate_ai.case_pack.load_case_pack", boom)
+    with pytest.raises(IngestError) as exc:
+        validate_skill_pack_cases(pack)
+    assert exc.value.exit_code == 2
+
+
+def test_pack_validate_accepts_good_cases(tmp_path: Path) -> None:
+    pack = tmp_path / "good"
+    pack.mkdir()
+    (pack / "SKILL.md").write_text("---\nname: good\ndescription: d\n---\n", encoding="utf-8")
+    (pack / "evals").mkdir()
+    (pack / "evals" / "cases.yaml").write_text(
+        "schema: 1\nskill: good\ncases:\n  - id: one\n    prompt: hi\n    status: pinned\n",
+        encoding="utf-8",
+    )
+    validate_skill_pack_cases(pack)
+
+
+def test_run_worker_smoke(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from skillgate_ai.engine.models import SuiteReport
+    from skillgate_ai.gate import CheckResult
+    from skillgate_ai.run_worker import run_from_request
+
+    pack = tmp_path / "pack"
+    pack.mkdir()
+    (pack / "SKILL.md").write_text("---\nname: pack\ndescription: d\n---\n", encoding="utf-8")
+    (pack / "evals").mkdir()
+    spec = tmp_path / "job.json"
+    spec.write_text(
+        json.dumps(
+            {
+                "run_id": "abc123",
+                "skill_path": str(pack),
+                "root": str(tmp_path),
+                "harness": "auto",
+                "checks": None,
+                "config": {},
+                "tryout": False,
+                "no_judge": True,
+                "source": "mcp",
+                "meta": {},
+            }
+        ),
+        encoding="utf-8",
+    )
+    empty = SuiteReport(
+        suite="pack",
+        title="pack",
+        skill="pack",
+        harness="auto",
+        sandbox="local",
+        passed=True,
+        tasks=[],
+    )
+
+    def fake_run_check(*_a, on_progress=None, **_k):
+        if on_progress is not None:
+            from skillgate_ai.engine.models import EvalProgress
+
+            on_progress(
+                EvalProgress(
+                    suite="pack",
+                    title="pack",
+                    skill="pack",
+                    harness="auto",
+                    task_count=1,
+                    completed_count=0,
+                    current_task_id="t1",
+                    tasks=[],
+                )
+            )
+        return CheckResult(exit_code=0, report=empty)
+
+    monkeypatch.setattr("skillgate_ai.run_worker.run_check", fake_run_check)
+    assert run_from_request(json.loads(spec.read_text(encoding="utf-8"))) == 0
 
 
 def test_mcp_version_compare_smoke(mcp_env, monkeypatch: pytest.MonkeyPatch) -> None:
