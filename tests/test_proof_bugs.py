@@ -655,6 +655,7 @@ def test_run_check_sets_skillgate_root_when_root_kwarg(
     import os
 
     from conftest import enable_cursor_agent
+
     from skillgate_ai.engine import SuiteReport
     from skillgate_ai.gate import run_check
 
