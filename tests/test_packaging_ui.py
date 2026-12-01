@@ -23,6 +23,21 @@ def _load_build() -> object:
     return module
 
 
+def test_web_tree_present() -> None:
+    module = _load_build()
+    assert module.web_tree_present(WEB_DIR) is True
+    assert module.web_tree_present(ROOT / "missing-web") is False
+
+
+def test_bundle_examples_includes_credit_guard(tmp_path: Path, monkeypatch) -> None:
+    module = _load_build()
+    monkeypatch.chdir(ROOT)
+    dest = tmp_path / "examples"
+    out = module.bundle_examples(dest=dest)
+    assert out is not None
+    assert (dest / "credit-guard" / "SKILL.md").is_file()
+
+
 def test_pyproject_packages_web_static() -> None:
     text = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
     assert "web_static/*" in text

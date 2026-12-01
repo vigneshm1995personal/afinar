@@ -77,6 +77,66 @@ def test_try_requires_skill_md(tmp_path: Path, monkeypatch) -> None:
     assert "SKILL.md" in result.stdout or "SKILL.md" in result.stderr
 
 
+def test_try_cmd_loose_skill_dry_run(tmp_path: Path, monkeypatch) -> None:
+    from skillgate_ai.cli import cmd_try
+
+    monkeypatch.setattr(cmd_try, "project_root", lambda: tmp_path)
+    monkeypatch.setattr(cmd_try, "resolve_user_path", lambda path, _root: path.resolve())
+    monkeypatch.setattr(cmd_try, "is_skill_pack", lambda _path: False)
+    skill = tmp_path / "loose-skill"
+    skill.mkdir()
+    (skill / "SKILL.md").write_text("# Title\n- First rule\n", encoding="utf-8")
+    with pytest.raises(typer.Exit) as caught:
+        cmd_try.try_cmd(
+            skill,
+            harness=None,
+            sandbox="local",
+            json_out=False,
+            model=None,
+            timeout=None,
+            no_judge=False,
+            key_env=None,
+            write_cases=False,
+        )
+    assert caught.value.exit_code == 0
+
+
+def test_try_cmd_write_cases(tmp_path: Path, monkeypatch) -> None:
+    from skillgate_ai.cli import cmd_try
+
+    monkeypatch.setattr(cmd_try, "project_root", lambda: tmp_path)
+    monkeypatch.setattr(cmd_try, "resolve_user_path", lambda path, _root: path.resolve())
+    monkeypatch.setattr(
+        cmd_try,
+        "run_baseline_comparison",
+        lambda *_a, **_k: BaselineComparison(
+            pack=tmp_path,
+            arms=[BaselineArm("none", "no skill", None, "none")],
+            rows=[],
+            exit_code=0,
+            regression=False,
+            activation_pct=0.0,
+        ),
+    )
+    skill = tmp_path / "loose-skill"
+    skill.mkdir()
+    (skill / "SKILL.md").write_text("# Title\n", encoding="utf-8")
+    with pytest.raises(typer.Exit) as caught:
+        cmd_try.try_cmd(
+            skill,
+            harness=None,
+            sandbox="local",
+            json_out=False,
+            model=None,
+            timeout=None,
+            no_judge=False,
+            key_env=None,
+            write_cases=True,
+        )
+    assert caught.value.exit_code == 0
+    assert (skill / "evals" / "cases.yaml").is_file()
+
+
 def test_delta_rejects_baseline_without_skill_md(tmp_path: Path) -> None:
     root = Path(__file__).resolve().parents[1]
     pack = root / "skills" / "pdf"

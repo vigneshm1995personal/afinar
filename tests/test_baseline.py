@@ -20,6 +20,22 @@ from skillgate_ai.engine.models import SuiteReport, TaskReport
 from skillgate_ai.gate import CheckResult
 
 
+def test_load_recorded_baseline_preserves_message(tmp_path: Path) -> None:
+    data = {
+        "pack": str(tmp_path),
+        "arms": [{"id": "none", "label": "no skill", "skill_path": None}],
+        "cases": [{"id": "c1", "passed": {"none": True, "skill": True}}],
+        "exit_code": 0,
+        "message": "saved message",
+    }
+    import json
+
+    path = tmp_path / "baseline.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    comp = load_recorded_baseline(path)
+    assert comp.message == "saved message"
+
+
 def test_pass_and_delta_cells() -> None:
     assert _pass_cell(True) == "pass"
     assert _pass_cell(False) == "fail"
@@ -161,6 +177,36 @@ def test_analyze_no_trigger_rows() -> None:
     )
     assert not regression
     assert activation == 0.0
+
+
+def test_run_baseline_zero_activation_message(tmp_path: Path, monkeypatch) -> None:
+    def fake_run_check(_pack, **kwargs):
+        arm = (kwargs.get("eval_config_extra") or {}).get("baseline_arm", "none")
+        passed = {"none": False, "skill": False}.get(str(arm), False)
+        task = TaskReport(
+            task_id="c1",
+            prompt="p",
+            expect_skill=None,
+            passed=passed,
+            scores=[],
+            selected_skill=None,
+        )
+        report = SuiteReport(
+            suite="s",
+            title="t",
+            skill="sk",
+            harness="h",
+            sandbox="local",
+            passed=passed,
+            tasks=[task],
+        )
+        return CheckResult(report=report, exit_code=0)
+
+    monkeypatch.setattr("skillgate_ai.baseline.run_check", fake_run_check)
+    comp = run_baseline_comparison(tmp_path)
+    assert comp.exit_code == 1
+    assert comp.activation_pct == 0.0
+    assert "0% activation" in (comp.message or "")
 
 
 def test_run_baseline_regression_exit_code(tmp_path: Path, monkeypatch) -> None:
