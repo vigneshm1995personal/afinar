@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import shutil
 import subprocess
 import sys
@@ -225,6 +226,16 @@ def test_kill_requests_control_on_live_run(tmp_path: Path, monkeypatch: pytest.M
     assert control is not None
     event.set()
     reg.join(run_id, timeout=30.0)
+
+
+def test_skill_path_resolves_from_worker_spec(tmp_path: Path) -> None:
+    pack = _pdf_pack(tmp_path)
+    reg = RunRegistry(tmp_path)
+    run_id = "specpath001"
+    spec = tmp_path / "worker.json"
+    spec.write_text(json.dumps({"skill_path": str(pack)}), encoding="utf-8")
+    reg._worker_specs[run_id] = spec
+    assert reg._skill_path_for_run(run_id, None) == pack.resolve()
 
 
 def test_busy_clears_finished_detached_run(tmp_path: Path) -> None:

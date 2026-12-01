@@ -14,6 +14,8 @@ from skillgate_ai.run_status import (
     _atomic_write_json,
     _iso_now,
     assert_valid_run_id,
+    find_status_file,
+    persist_run_status,
     read_run_status,
     record_from_status,
     status_path,
@@ -171,6 +173,23 @@ def test_atomic_write_keeps_old_file_on_replace_failure(
 
 def test_assert_valid_run_id_accepts_uuid_style() -> None:
     assert assert_valid_run_id("deadbeefcafe") == "deadbeefcafe"
+
+
+def test_find_status_file_under_workspace(tmp_path: Path) -> None:
+    pack = _pdf_pack(tmp_path)
+    run_id = "findrun00001"
+    persist_run_status(
+        pack,
+        run_id,
+        {"id": run_id, "status": "done", "passed": True, "skill_path": str(pack)},
+    )
+    found = find_status_file(tmp_path, run_id)
+    assert found is not None
+    payload, path = found
+    assert path == status_path(pack, run_id)
+    record = record_from_status(payload)
+    assert record is not None
+    assert record["status"] == "done"
 
 
 def test_worker_pid_alive_not_orphaned(tmp_path: Path) -> None:
