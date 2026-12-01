@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import shutil
+import subprocess
 import sys
 import threading
 from pathlib import Path
@@ -224,6 +225,29 @@ def test_kill_requests_control_on_live_run(tmp_path: Path, monkeypatch: pytest.M
     assert control is not None
     event.set()
     reg.join(run_id, timeout=30.0)
+
+
+def test_busy_clears_finished_detached_run(tmp_path: Path) -> None:
+    from skillgate_ai.run_status import persist_run_status
+
+    pack = _pdf_pack(tmp_path)
+    run_id = "busydone0001"
+    reg = RunRegistry(tmp_path)
+    proc = subprocess.Popen([sys.executable, "-c", "pass"], stdout=subprocess.PIPE, text=True)
+    proc.wait(timeout=10)
+    with reg.lock:
+        reg.runs[run_id] = {
+            "id": run_id,
+            "status": "running",
+            "skill_path": str(pack),
+        }
+        reg._procs[run_id] = proc
+    persist_run_status(
+        pack,
+        run_id,
+        {"id": run_id, "status": "done", "passed": True, "skill_path": str(pack)},
+    )
+    assert reg.busy() is False
 
 
 def test_get_merges_disk_status_for_detached_run(tmp_path: Path) -> None:

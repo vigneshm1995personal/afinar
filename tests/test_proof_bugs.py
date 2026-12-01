@@ -153,6 +153,12 @@ def test_unwrap_cli_json_accepts_bare_object() -> None:
     assert _unwrap_cli_json(json.dumps(inner)) == inner
 
 
+def test_unwrap_cli_json_parses_nested_json_string() -> None:
+    inner = {"answers": {"task_completion": {"choice": "Fully completed"}}}
+    wrapped = json.dumps({"result": json.dumps(inner)})
+    assert _unwrap_cli_json(wrapped) == inner
+
+
 def test_agent_session_judge_parses_claude_cli_wrapper_dict_result() -> None:
     payload = {
         "answers": {
