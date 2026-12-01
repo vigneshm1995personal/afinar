@@ -2,7 +2,7 @@
   "name": "skillgate-ai",
   "displayName": "Skill Gate AI",
   "description": "Evaluate agent skills locally via MCP: validate packs, edit datasets, run checks, and read reports.",
-  "version": "0.7.19",
+  "version": "0.7.20",
   "author": {
     "name": "Skill Gate AI contributors"
   },
