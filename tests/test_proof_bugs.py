@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from skillgate_ai.agent_session_judge import AgentSessionJudge
+from skillgate_ai.agent_session_judge import AgentSessionJudge, _unwrap_cli_json
 from skillgate_ai.baseline import run_baseline_comparison
 from skillgate_ai.engine.run_setup import _reference_twin
 from skillgate_ai.errors import SkillGateError
@@ -146,6 +146,32 @@ def test_agent_session_judge_empty_stdout() -> None:
     judge = AgentSessionJudge(runner=runner)
     verdict = judge.judge("goal", [], "")
     assert verdict.get("status") == "error"
+
+
+def test_unwrap_cli_json_accepts_bare_object() -> None:
+    inner = {"answers": {"task_completion": {"choice": "Fully completed"}}}
+    assert _unwrap_cli_json(json.dumps(inner)) == inner
+
+
+def test_agent_session_judge_parses_claude_cli_wrapper_dict_result() -> None:
+    payload = {
+        "answers": {
+            "task_completion": {"choice": "Fully completed"},
+            "correctness": {"choice": "Correct"},
+            "instruction_adherence": {"choice": "Fully followed"},
+            "evidence_action_validity": {"choice": "Fully supported"},
+            "result_quality": {"choice": "Clear and complete"},
+        }
+    }
+    wrapper = json.dumps({"result": payload})
+
+    def runner(argv: list[str], _timeout: float) -> tuple[int, str, str]:
+        del argv
+        return 0, wrapper, ""
+
+    judge = AgentSessionJudge(runner=runner)
+    verdict = judge.judge("goal", [], "")
+    assert verdict.get("status") == "completed"
 
 
 def test_agent_session_judge_parses_claude_cli_wrapper() -> None:
