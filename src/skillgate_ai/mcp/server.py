@@ -178,9 +178,19 @@ def build_server(ctx: McpContext) -> FastMCP:
         )
 
     @server.tool()
-    def check_poll(run_id: str, include_report: bool = False) -> dict[str, Any]:
-        """Poll an in-flight or finished check run."""
-        return _call(ctx, mcp_tools.check_poll, run_id=run_id, include_report=include_report)
+    def check_poll(
+        run_id: str,
+        include_report: bool = False,
+        wait_seconds: int | None = None,
+    ) -> dict[str, Any]:
+        """Poll an in-flight or finished check run. Optional wait_seconds (max 120)."""
+        return _call(
+            ctx,
+            mcp_tools.check_poll,
+            run_id=run_id,
+            include_report=include_report,
+            wait_seconds=wait_seconds,
+        )
 
     @server.tool()
     def check_cancel(
@@ -196,9 +206,51 @@ def build_server(ctx: McpContext) -> FastMCP:
         return _call(ctx, mcp_tools.report_latest, skill=skill)
 
     @server.tool()
-    def report_get(run_id: str, skill: str | None = None) -> dict[str, Any]:
-        """Return one history run (same shape as skillgate history show --json)."""
-        return _call(ctx, mcp_tools.report_get, run_id=run_id, skill=skill)
+    def report_get(
+        run_id: str,
+        skill: str | None = None,
+        include_report: bool = False,
+    ) -> dict[str, Any]:
+        """Return one run. Compact summary by default; include_report for full payload."""
+        return _call(
+            ctx,
+            mcp_tools.report_get,
+            run_id=run_id,
+            skill=skill,
+            include_report=include_report,
+        )
+
+    @server.tool()
+    def baseline_compare(
+        skill: str,
+        baseline_skill: str | None = None,
+        no_judge: bool = False,
+    ) -> dict[str, Any]:
+        """With/without skill baseline table (same as skillgate check --baseline)."""
+        return _call(
+            ctx,
+            mcp_tools.baseline_compare,
+            skill=skill,
+            baseline_skill=baseline_skill,
+            no_judge=no_judge,
+        )
+
+    @server.tool()
+    def version_compare(
+        skill: str,
+        baseline_skill: str,
+        skill_version: str | None = None,
+        no_judge: bool = False,
+    ) -> dict[str, Any]:
+        """Compare baseline skill, current skill, and no-skill arms (delta)."""
+        return _call(
+            ctx,
+            mcp_tools.version_compare,
+            skill=skill,
+            baseline_skill=baseline_skill,
+            skill_version=skill_version,
+            no_judge=no_judge,
+        )
 
     @server.tool()
     def doctor() -> dict[str, Any]:

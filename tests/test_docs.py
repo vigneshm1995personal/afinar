@@ -450,6 +450,8 @@ MCP_DOC_TOOLS = (
     "report_latest",
     "report_get",
     "doctor",
+    "baseline_compare",
+    "version_compare",
 )
 
 

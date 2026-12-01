@@ -31,6 +31,8 @@ EXPECTED_TOOLS = frozenset(
         "report_latest",
         "report_get",
         "doctor",
+        "baseline_compare",
+        "version_compare",
     }
 )
 
@@ -43,7 +45,7 @@ def ctx(tmp_path: Path) -> McpContext:
     return McpContext.for_root(tmp_path)
 
 
-def test_build_server_registers_fifteen_tools(ctx: McpContext) -> None:
+def test_build_server_registers_seventeen_tools(ctx: McpContext) -> None:
     server = build_server(ctx)
     names = {tool.name for tool in server._tool_manager.list_tools()}
     assert names == EXPECTED_TOOLS
@@ -206,6 +208,7 @@ def test_stdio_stays_valid_while_harness_abuses_stdio(tmp_path: Path) -> None:
     env["CURSOR_AGENT_BIN"] = str(agent)
     env["PATH"] = f"{bin_dir}{os.pathsep}{env.get('PATH', '')}"
     env["ANTHROPIC_API_KEY"] = "sk-test-dummy"
+    env["SKILLGATE_MCP_INPROC"] = "1"
 
     params = StdioServerParameters(
         command=sys.executable,

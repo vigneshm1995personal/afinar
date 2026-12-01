@@ -5,7 +5,13 @@ Shared by the local UI (api_runs) and the MCP server. No FastAPI.
 
 from __future__ import annotations
 
+import contextlib
 import copy
+import json
+import os
+import subprocess
+import sys
+import tempfile
 import threading
 import uuid
 from collections.abc import Callable, Mapping, Sequence
@@ -18,7 +24,7 @@ from skillgate_ai.errors import SkillGateError, error_payload, timeout_harness_e
 from skillgate_ai.gate import run_check
 from skillgate_ai.live import create_control, drop_control, get_control
 from skillgate_ai.report import progress_to_dict, report_to_dict
-from skillgate_ai.run_status import persist_run_status, start_heartbeat
+from skillgate_ai.run_status import persist_run_status, read_run_status, runs_dir, start_heartbeat
 
 RunRecord = dict[str, Any]
 
@@ -79,12 +85,20 @@ class RunRegistry:
         self.lock = lock if lock is not None else threading.Lock()
         self._busy_pred = busy
         self._threads: dict[str, threading.Thread] = {}
+        self._procs: dict[str, subprocess.Popen[str]] = {}
+        self._worker_specs: dict[str, Path] = {}
         self._heartbeat_stop: dict[str, threading.Event] = {}
         self._run_meta: dict[str, Mapping[str, Any]] = {}
 
     def busy(self) -> bool:
         if self._busy_pred is not None:
             return self._busy_pred()
+        with self.lock:
+            detached = list(self._procs)
+        for run_id in detached:
+            with self.lock:
+                record = self.runs.get(run_id)
+            self._merge_disk_status(run_id, record)
         with self.lock:
             return any(record.get("status") == "running" for record in self.runs.values())
 
@@ -125,6 +139,9 @@ class RunRegistry:
         with self.lock:
             self.runs[run_id] = seed
         persist_run_status(request.skill_path, run_id, seed)
+        if request.source == "mcp" and os.environ.get("SKILLGATE_MCP_INPROC") != "1":
+            self._start_detached(run_id, request, seed)
+            return {"id": run_id, "status": "running"}
         stop = threading.Event()
         self._heartbeat_stop[run_id] = stop
         start_heartbeat(request.skill_path, run_id, stop=stop)
@@ -139,28 +156,152 @@ class RunRegistry:
         thread.start()
         return {"id": run_id, "status": "running"}
 
+    def _start_detached(self, run_id: str, request: RunRequest, seed: RunRecord) -> None:
+        meta = self._run_meta.get(run_id)
+        payload = {
+            "run_id": run_id,
+            "skill_path": str(request.skill_path),
+            "root": str(self.root),
+            "harness": request.harness,
+            "checks": [dict(item) for item in request.checks] if request.checks else None,
+            "config": dict(request.config),
+            "tryout": request.tryout,
+            "no_judge": request.no_judge,
+            "source": request.source,
+            "meta": dict(meta) if meta else {},
+        }
+        fd, tmp = tempfile.mkstemp(
+            prefix=f"skillgate-run-{run_id}-",
+            suffix=".json",
+            dir=runs_dir(request.skill_path),
+        )
+        import os
+
+        os.close(fd)
+        spec_path = Path(tmp)
+        spec_path.write_text(json.dumps(payload, ensure_ascii=True), encoding="utf-8")
+        self._worker_specs[run_id] = spec_path
+        # S603: spawn fixed interpreter + run_worker with pack-local spec path
+        proc = subprocess.Popen(  # noqa: S603
+            [sys.executable, "-m", "skillgate_ai.run_worker", str(spec_path)],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+            text=True,
+        )
+        self._procs[run_id] = proc
+        with self.lock:
+            next_seed = dict(seed)
+            next_seed["worker_pid"] = proc.pid
+            self.runs[run_id] = next_seed
+        persist_run_status(request.skill_path, run_id, next_seed, meta=meta)
+
+    def _skill_path_for_run(self, run_id: str, record: RunRecord | None) -> Path | None:
+        if record is not None:
+            raw = record.get("skill_path")
+            if raw:
+                return Path(str(raw))
+        spec = self._worker_specs.get(run_id)
+        if spec is not None and spec.is_file():
+            try:
+                data = json.loads(spec.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                return None
+            raw = data.get("skill_path")
+            if raw:
+                return Path(str(raw))
+        return None
+
+    def _merge_disk_status(self, run_id: str, record: RunRecord | None) -> RunRecord | None:
+        from skillgate_ai.run_status import record_from_status, status_path
+
+        pack = self._skill_path_for_run(run_id, record)
+        if pack is None:
+            return record
+        snapshot = read_run_status(status_path(pack, run_id))
+        if snapshot is None:
+            return record
+        disk = record_from_status(snapshot)
+        if disk is None:
+            return record
+        merged = {**(record or {}), **disk}
+        with self.lock:
+            self.runs[run_id] = merged
+            proc = self._procs.get(run_id)
+            if proc is not None and proc.poll() is not None:
+                self._procs.pop(run_id, None)
+                spec = self._worker_specs.pop(run_id, None)
+                if spec is not None:
+                    spec.unlink(missing_ok=True)
+        return merged
+
     def get(self, run_id: str) -> RunRecord | None:
         with self.lock:
             record = self.runs.get(run_id)
-            if record is None:
-                return None
-            return copy.deepcopy(record)
+            detached = run_id in self._procs or bool((record or {}).get("worker_pid"))
+        if detached:
+            record = self._merge_disk_status(run_id, record)
+        elif record is None:
+            pack = self._skill_path_for_run(run_id, None)
+            if pack is not None:
+                from skillgate_ai.run_status import record_from_status, status_path
+
+                snapshot = read_run_status(status_path(pack, run_id))
+                if snapshot is not None:
+                    record = record_from_status(snapshot)
+        if record is None:
+            return None
+        return copy.deepcopy(record)
+
+    def _signal_detached(self, run_id: str, mode: str) -> bool:
+        record = self.get(run_id)
+        if record is None:
+            return False
+        if str(record.get("status") or "") not in ("running", "started"):
+            return False
+        pack = self._skill_path_for_run(run_id, record)
+        if pack is None:
+            return False
+        from skillgate_ai.run_status import queue_control_request
+
+        if not queue_control_request(pack, run_id, mode):
+            return False
+        pid = int(record.get("worker_pid") or 0)
+        proc = self._procs.get(run_id)
+        if proc is not None and mode == "kill":
+            with contextlib.suppress(OSError):
+                if proc.poll() is None:
+                    proc.terminate()
+            return True
+        if mode == "kill" and pid > 0:
+            import signal
+
+            with contextlib.suppress(OSError):
+                os.kill(pid, signal.SIGTERM)
+        return True
 
     def skip(self, run_id: str) -> bool:
         control = get_control(run_id)
-        if control is None:
-            return False
-        control.request_skip()
-        return True
+        if control is not None:
+            control.request_skip()
+            return True
+        return self._signal_detached(run_id, "skip")
 
     def kill(self, run_id: str) -> bool:
         control = get_control(run_id)
-        if control is None:
-            return False
-        control.request_kill()
-        return True
+        if control is not None:
+            control.request_kill()
+            return True
+        return self._signal_detached(run_id, "kill")
 
     def join(self, run_id: str, timeout: float | None = None) -> bool:
+        proc = self._procs.get(run_id)
+        if proc is not None:
+            try:
+                proc.wait(timeout=timeout)
+            except subprocess.TimeoutExpired:
+                return False
+            return proc.poll() is not None
         thread = self._threads.get(run_id)
         if thread is None:
             return True

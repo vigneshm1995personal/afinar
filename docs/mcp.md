@@ -4,7 +4,7 @@ Skill Gate ships a **local Model Context Protocol (MCP) server** over **stdio**.
 
 Use **`skillgate mcp`** when an IDE or headless agent needs programmatic access (Cursor, Claude Code, Codex, custom MCP clients). Use the **CLI** for scripts and CI (`skillgate check`, `skillgate deploy`). Use **`skillgate ui`** when you want the browser UI.
 
-Fifteen tools are registered (see [Tools](#tools)). Checks need `skillgate login` or a configured provider key.
+Seventeen tools are registered (see [Tools](#tools)). Checks need `skillgate login` or a configured provider key.
 
 ## Install
 
@@ -153,8 +153,9 @@ Transport: stdio. Initialize the session, then `tools/list` and `tools/call`. To
 2. `validate_skill` — strict SKILL.md + cases.
 3. `dataset_get` (compact) or `case_get` for one check in full.
 4. `case_add` / `case_edit` / `case_import` (`dry_run` first) / `pack_tool_checks_set` as needed.
-5. `check_start` → `check_poll` until `status` is not `running` (use `include_report` when finished).
-6. `report_get` for the full saved report shape, or `report_latest` for the newest run on a pack.
+5. `check_start` → `check_poll` until `status` is not `running` (use `include_report` when finished; optional `wait_seconds` long-poll up to 120s).
+6. Optional: `baseline_compare` / `version_compare` for with-vs-without-skill or two folder versions.
+7. `report_get` for the full saved report shape, or `report_latest` for the newest run on a pack.
 
 ## Tools
 
@@ -177,6 +178,8 @@ Summary:
 | `report_latest` | Latest saved run for a skill |
 | `report_get` | One history run (`history show --json` shape) |
 | `doctor` | Agents, key presence (booleans), version |
+| `baseline_compare` | With/without-skill baseline on the pack |
+| `version_compare` | Compare two skill versions (delta-style) |
 
 Pack-editing tools return a compact `dataset` (`include_files=false`) unless noted. For `tool_checks` schema details see [writing-a-dataset.md#tool-call-checks](writing-a-dataset.md#tool-call-checks) and [pack.md](pack.md).
 
@@ -315,11 +318,12 @@ Errors: missing API key (from `missing_key_error()`), busy when another run hold
 | Parameter | Type | Default | Notes |
 | --- | --- | --- | --- |
 | `run_id` | string | (required) | `[A-Za-z0-9_-]{1,128}` |
-| `include_report` | boolean | false | Full report when run finished |
+| `include_report` | boolean | false | Full `report` body when done |
+| `wait_seconds` | integer \| null | null | Long-poll (cap 120); omit for a single snapshot |
 
-Resolves a run in order: in-memory registry → pack **history** (`evals/history/*.jsonl`) → on-disk **run status** at `<pack>/evals/history/runs/<run_id>.json`. Errors: `Invalid run id.`, `Unknown run …`
+Resolves a run in order: in-memory registry → pack **history** (`evals/history/*.jsonl`) → on-disk **run status** at `<pack>/evals/history/runs/<run_id>.json`. Errors: `Invalid run id.`, `No run named …`
 
-When the run is finished and `include_report` is false, response includes `report: null` and `report_omitted: true`. Finished rows include top-level **`gate`** (`green` / `red` / `needs review` — eval outcome), **`gate_decision`** (`pending` / `blocked` / `cleared` — whether this run changes Deploy), plus **`run_gate`** and **`tryout_reason`** when known (see [Gate fields](#gate-fields-run_gate-vs-gate)).
+When `include_report` is false and the run is finished, the response sets `report: null`, adds a compact **`report_summary`**, and sets `report_omitted: true`. Finished rows include top-level **`gate`** (`green` / `red` / `needs review` — eval outcome), **`gate_decision`** (`pending` / `blocked` / `cleared` — whether this run changes Deploy), plus **`run_gate`** and **`tryout_reason`** when known (see [Gate fields](#gate-fields-run_gate-vs-gate)).
 
 #### `check_cancel`
 
@@ -329,6 +333,23 @@ When the run is finished and `include_report` is false, response includes `repor
 | `mode` | `kill` \| `skip` | `kill` | `skip` skips current case |
 
 Async: returns `{ok: true, id, mode, status: "running"}`; keep polling. Error: `Run … is not running.`
+
+Detached workers (MCP client exited, check still running in `skillgate_ai.run_worker`): `kill`/`skip` queue a `control_request` on the pack’s run status file and signal the worker `pid` when known, so `check_cancel` works from a **new** MCP process the same as in-process runs.
+
+### Baseline and version compare
+
+#### `baseline_compare`
+
+Runs with/without-skill arms on the pack (same semantics as `skillgate check PACK --baseline`). Supports `case_ids` tryout filtering, `no_judge`, harness/model overrides.
+
+#### `version_compare`
+
+Compares the pack against a `baseline_skill` folder (or alternate version path). Returns exit code, activation %, and per-case arm pass map.
+
+### Dataset scoring notes (CLI parity)
+
+- **`contains`**: golden `contains` entries are **substrings** anywhere in the output text, not a full-file exact match.
+- **`pass_rubric`**: optional per-case prose rule; when set, it is included in the decision-model payload so the judge can score against it (see [pack.md](pack.md)).
 
 ### Reports
 
@@ -346,8 +367,9 @@ Async: returns `{ok: true, id, mode, status: "running"}`; keep polling. Error: `
 | --- | --- | --- | --- |
 | `run_id` | string | (required) | |
 | `skill` | string \| null | null | Narrow search to one pack |
+| `include_report` | boolean | true | `false` compacts like `check_poll` |
 
-Same JSON shape as `skillgate history show --json` (history rows only — **no** on-disk run-status fallback). A run that is still in flight after an MCP server restart is **not** visible here until it is appended to history; use **`check_poll`** for in-flight or disk-backed status. Error: `No run named <id>.`
+Matches `skillgate history show --json` when `include_report` is true. Falls back to on-disk run status for in-flight runs (same snapshot as **`check_poll`**). Error: `No run named <id>.`
 
 ### Diagnostics
 

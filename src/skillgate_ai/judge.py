@@ -201,47 +201,9 @@ def _agent_session_judge(cfg: LLMConfig, harness_name: str) -> Judge | None:
     auth = kinds.get(harness_kind, "")
     if auth != AUTH_CLI_LOGIN:
         return None
+    from skillgate_ai.agent_session_judge import AgentSessionJudge
+
     return AgentSessionJudge()
-
-
-class AgentSessionJudge:
-    """Uses the signed-in agent subscription; no separate decision-model key."""
-
-    name = "agent"
-
-    def __init__(self, harness_kind: str = "") -> None:
-        self.harness_kind = harness_kind
-
-    def judge(
-        self,
-        goal: str,
-        artifacts: list[dict[str, Any]],
-        transcript_tail: str,
-        **kwargs: Any,
-    ) -> dict[str, Any]:
-        del goal, artifacts, transcript_tail, kwargs
-        return {
-            "status": "agent",
-            "passed": None,
-            "cells": [],
-            "provider": "agent",
-            "backend": "agent",
-            "display_name": "Agent",
-            "reason": "Scored by the signed-in agent (no separate judge key).",
-        }
-
-    def explain_fail(
-        self,
-        reasons: list[str],
-        *,
-        judged: Mapping[str, Any] | None = None,
-        check: str = "",
-        transcript_tail: str = "",
-        expected_output: Any = None,
-        actual_output: Any = None,
-    ) -> str | None:
-        del reasons, judged, check, transcript_tail, expected_output, actual_output
-        return None
 
 
 def _openai_from_cfg(cfg: LLMConfig) -> Judge:

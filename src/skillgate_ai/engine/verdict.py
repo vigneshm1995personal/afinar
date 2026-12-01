@@ -115,6 +115,9 @@ def _run_outcome_judge(
                 contains=case.contains,
                 output_optional=case.output_optional,
             )
+        if case is not None and getattr(case, "pass_rubric", None):
+            golden_payload = dict(golden_payload or {})
+            golden_payload["pass_rubric"] = str(case.pass_rubric).strip()
             output_path = case.golden.output_path if case.golden is not None else None
             actual_payload = (
                 actual_output_state(output_path, artifacts.workspace) if output_path else None

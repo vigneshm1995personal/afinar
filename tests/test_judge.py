@@ -65,8 +65,8 @@ def test_resolve_judge_uses_openai_when_provider_chosen() -> None:
 
 
 def test_resolve_judge_agent_session_when_cli_logged_in(monkeypatch: pytest.MonkeyPatch) -> None:
+    from skillgate_ai.agent_session_judge import AgentSessionJudge
     from skillgate_ai.harness.auth import AUTH_CLI_LOGIN
-    from skillgate_ai.judge import AgentSessionJudge
 
     monkeypatch.setattr(
         "skillgate_ai.harness.auth.harness_auth_status",

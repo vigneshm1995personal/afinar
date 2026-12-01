@@ -111,6 +111,67 @@ def persist_run_status(
         return
 
 
+def queue_control_request(pack_root: str | Path, run_id: str, mode: str) -> bool:
+    """Best-effort kill/skip signal for a detached worker (parent MCP process)."""
+    want = (mode or "").strip().lower()
+    if want not in ("kill", "skip"):
+        return False
+    path = status_path(pack_root, run_id)
+    if not path.is_file():
+        return False
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return False
+    if not isinstance(raw, dict):
+        return False
+    record_obj = raw.get("record")
+    record = dict(record_obj) if isinstance(record_obj, dict) else {}
+    if str(record.get("status") or raw.get("status")) not in ("running", "started"):
+        return False
+    record["control_request"] = want
+    raw["record"] = record
+    raw["updated_at"] = _iso_now()
+    try:
+        _atomic_write_json(path, raw)
+    except OSError:
+        return False
+    return True
+
+
+def apply_queued_control(
+    pack_root: str | Path,
+    run_id: str,
+    *,
+    control: Any,
+) -> None:
+    """Worker side: honor control_request written by a different process."""
+    path = status_path(pack_root, run_id)
+    if not path.is_file():
+        return
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return
+    if not isinstance(raw, dict):
+        return
+    record_obj = raw.get("record")
+    if not isinstance(record_obj, dict):
+        return
+    want = str(record_obj.get("control_request") or "").strip().lower()
+    if want not in ("kill", "skip"):
+        return
+    if want == "kill":
+        control.request_kill()
+    else:
+        control.request_skip()
+    next_record = dict(record_obj)
+    next_record.pop("control_request", None)
+    raw["record"] = next_record
+    with contextlib.suppress(OSError):
+        _atomic_write_json(path, raw)
+
+
 def touch_heartbeat(pack_root: str | Path, run_id: str) -> None:
     path = status_path(pack_root, run_id)
     if not path.is_file():
@@ -161,6 +222,12 @@ def _apply_orphan(payload: Mapping[str, Any], path: Path) -> Mapping[str, Any]:
     record = record_obj if isinstance(record_obj, dict) else {}
     status = str(record.get("status") or payload.get("status") or "running")
     if status not in ("running", "started"):
+        return dict(payload)
+    worker_pid = int(record.get("worker_pid") or 0)
+    if worker_pid and _pid_alive(worker_pid):
+        return dict(payload)
+    run_id = str(payload.get("run_id") or record.get("id") or "")
+    if run_id and list(path.parent.glob(f"skillgate-run-{run_id}-*.json")):
         return dict(payload)
     owner_obj = payload.get("owner")
     owner = owner_obj if isinstance(owner_obj, dict) else {}

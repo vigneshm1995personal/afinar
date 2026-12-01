@@ -14,6 +14,8 @@ from skillgate_ai.run_status import (
     _atomic_write_json,
     _iso_now,
     assert_valid_run_id,
+    find_status_file,
+    persist_run_status,
     read_run_status,
     record_from_status,
     status_path,
@@ -171,3 +173,83 @@ def test_atomic_write_keeps_old_file_on_replace_failure(
 
 def test_assert_valid_run_id_accepts_uuid_style() -> None:
     assert assert_valid_run_id("deadbeefcafe") == "deadbeefcafe"
+
+
+def test_queue_control_request_writes_kill(tmp_path: Path) -> None:
+    from skillgate_ai.run_status import queue_control_request, read_run_status, status_path
+
+    pack = _pdf_pack(tmp_path)
+    run_id = "ctlque0001"
+    persist_run_status(
+        pack,
+        run_id,
+        {"id": run_id, "status": "running", "skill_path": str(pack)},
+    )
+    assert queue_control_request(pack, run_id, "kill") is True
+    snap = read_run_status(status_path(pack, run_id))
+    record = record_from_status(snap) if snap else None
+    assert record is not None
+    assert record.get("control_request") == "kill"
+
+
+def test_find_status_file_under_workspace(tmp_path: Path) -> None:
+    pack = _pdf_pack(tmp_path)
+    run_id = "findrun00001"
+    persist_run_status(
+        pack,
+        run_id,
+        {"id": run_id, "status": "done", "passed": True, "skill_path": str(pack)},
+    )
+    found = find_status_file(tmp_path, run_id)
+    assert found is not None
+    payload, pack_root = found
+    assert pack_root.resolve() == pack.resolve()
+    assert status_path(pack, run_id).is_file()
+    record = record_from_status(payload)
+    assert record is not None
+    assert record["status"] == "done"
+
+
+def test_worker_pid_alive_not_orphaned(tmp_path: Path) -> None:
+    pack = _pdf_pack(tmp_path)
+    run_id = "workeralive"
+    path = status_path(pack, run_id)
+    payload = {
+        "version": 1,
+        "run_id": run_id,
+        "heartbeat_at": _iso_now(),
+        "owner": {"pid": 999999999, "hostname": socket.gethostname()},
+        "record": {
+            "id": run_id,
+            "status": "running",
+            "skill_path": str(pack),
+            "worker_pid": os.getpid(),
+        },
+    }
+    _atomic_write_json(path, payload)
+    out = read_run_status(path)
+    assert out is not None
+    record = record_from_status(out)
+    assert record is not None
+    assert record["status"] == "running"
+
+
+def test_detached_spec_prevents_orphan(tmp_path: Path) -> None:
+    pack = _pdf_pack(tmp_path)
+    run_id = "detachspec01"
+    path = status_path(pack, run_id)
+    spec = path.parent / f"skillgate-run-{run_id}-worker.json"
+    spec.write_text("{}", encoding="utf-8")
+    payload = {
+        "version": 1,
+        "run_id": run_id,
+        "heartbeat_at": "2020-01-01T00:00:00+00:00",
+        "owner": {"pid": 999999999, "hostname": socket.gethostname()},
+        "record": {"id": run_id, "status": "running", "skill_path": str(pack)},
+    }
+    _atomic_write_json(path, payload)
+    out = read_run_status(path)
+    assert out is not None
+    record = record_from_status(out)
+    assert record is not None
+    assert record["status"] == "running"

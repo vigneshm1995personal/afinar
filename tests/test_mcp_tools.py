@@ -30,6 +30,7 @@ def mcp_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     from conftest import enable_cursor_agent
 
     monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.setenv("SKILLGATE_MCP_INPROC", "1")
     dest = tmp_path / "skills" / "pdf"
     shutil.copytree(ROOT / "skills" / "pdf", dest)
     ensure_demo_pdfs(dest / "evals" / "fixtures")
@@ -163,6 +164,7 @@ def test_validate_skill_invalid_returns_ok_false(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.setenv("SKILLGATE_MCP_INPROC", "1")
     bad = tmp_path / "skills" / "bad"
     bad.mkdir(parents=True)
     (bad / "SKILL.md").write_text("not valid frontmatter\n", encoding="utf-8")
@@ -176,6 +178,7 @@ def test_dataset_scaffold_new_name_creates_skill(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.setenv("SKILLGATE_MCP_INPROC", "1")
     ctx = McpContext.for_root(tmp_path)
     out = mcp_tools.dataset_scaffold(ctx, name="fresh-skill")
     assert out["created"] is True
@@ -250,6 +253,7 @@ def test_check_start_refuses_without_key_or_login(
     shutil.copytree(ROOT / "skills" / "pdf", dest)
     ensure_demo_pdfs(dest / "evals" / "fixtures")
     monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.setenv("SKILLGATE_MCP_INPROC", "1")
 
     class _NoKey:
         has_any_key = False
@@ -336,7 +340,7 @@ def test_check_poll_falls_back_to_history(mcp_env) -> None:
 
 def test_check_poll_unknown_run_errors(mcp_env) -> None:
     ctx, _ = mcp_env
-    with pytest.raises(SkillGateError, match="Unknown run"):
+    with pytest.raises(SkillGateError, match="No run named"):
         mcp_tools.check_poll(ctx, run_id="missing-run")
 
 
@@ -688,6 +692,58 @@ def test_report_latest_overlays_tryout_reason_from_run_meta(mcp_env) -> None:
     assert run is not None
     assert run["run_gate"]["tryout_reason"] == "subset"
     assert run["tryout_reason"] == "subset"
+
+
+def test_mcp_run_survives_registry_reconnect(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import threading
+
+    from conftest import enable_cursor_agent
+
+    monkeypatch.delenv("SKILLGATE_MCP_INPROC", raising=False)
+    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    dest = tmp_path / "skills" / "pdf"
+    shutil.copytree(ROOT / "skills" / "pdf", dest)
+    ensure_demo_pdfs(dest / "evals" / "fixtures")
+    enable_cursor_agent(monkeypatch, tmp_path)
+    ctx = McpContext.for_root(tmp_path)
+    monkeypatch.setattr("skillgate_ai.gate.run_eval", lambda *_a, **_k: _fake_suite(dest))
+
+    def fake_popen(argv, stdout=None, stderr=None, start_new_session=None, text=None):  # noqa: ANN001
+        spec_path = Path(argv[-1])
+        request = json.loads(spec_path.read_text(encoding="utf-8"))
+
+        def worker() -> None:
+            from skillgate_ai.run_worker import run_from_request
+
+            run_from_request(request)
+
+        thread = threading.Thread(target=worker, daemon=True)
+        thread.start()
+
+        class _Proc:
+            pid = 424242
+
+            def poll(self) -> int | None:
+                return 0 if not thread.is_alive() else None
+
+            def wait(self, timeout: float | None = None) -> int:
+                thread.join(timeout=timeout)
+                return 0
+
+            def terminate(self) -> None:
+                return None
+
+        return _Proc()
+
+    monkeypatch.setattr("subprocess.Popen", fake_popen)
+    started = mcp_tools.check_start(ctx, skill="pdf", no_judge=True)
+    run_id = started["id"]
+    assert run_id
+    fresh = McpContext.for_root(tmp_path)
+    polled = mcp_tools.check_poll(fresh, run_id=run_id, wait_seconds=30)
+    assert polled["status"] == "done"
 
 
 def test_tools_import_without_fastapi_or_mcp_sdk(tmp_path: Path) -> None:

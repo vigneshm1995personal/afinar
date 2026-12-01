@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, cast
 
+from skillgate_ai.errors import SkillGateError
 from skillgate_ai.gate import CheckResult, run_check
 
 ArmId = Literal["none", "skill", "baseline"]
@@ -123,9 +124,23 @@ def run_baseline_comparison(
     source: str = "cli",
     skill_label: str = "skill",
     baseline_label: str = "baseline skill",
+    case_id: str | None = None,
 ) -> BaselineComparison:
     """Run each arm on the pack and return per-case pass rates."""
     pack = pack.expanduser().resolve()
+    checks = None
+    tryout = False
+    if case_id is not None:
+        from skillgate_ai.pack_edit import tryout_checks
+
+        text = case_id.strip()
+        if not text:
+            raise SkillGateError("No check named .", exit_code=2)
+        try:
+            checks = tryout_checks(pack, text)
+        except SkillGateError as exc:
+            raise SkillGateError(exc.message, hint=exc.hint, exit_code=2) from exc
+        tryout = True
     arms = build_arms(
         pack,
         baseline_skill=baseline_skill,
@@ -149,6 +164,8 @@ def run_baseline_comparison(
             source=source,
             no_judge=no_judge,
             eval_config_extra=cfg_patch,
+            checks=checks,
+            tryout=tryout,
         )
         if result.exit_code == 2:
             message = result.error.get("message") if result.error else "Cannot run checks."

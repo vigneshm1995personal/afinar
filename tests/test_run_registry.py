@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import json
 import shutil
+import subprocess
 import sys
 import threading
 from pathlib import Path
@@ -226,6 +228,80 @@ def test_kill_requests_control_on_live_run(tmp_path: Path, monkeypatch: pytest.M
     reg.join(run_id, timeout=30.0)
 
 
+def test_skill_path_resolves_from_worker_spec(tmp_path: Path) -> None:
+    pack = _pdf_pack(tmp_path)
+    reg = RunRegistry(tmp_path)
+    run_id = "specpath001"
+    spec = tmp_path / "worker.json"
+    spec.write_text(json.dumps({"skill_path": str(pack)}), encoding="utf-8")
+    reg._worker_specs[run_id] = spec
+    assert reg._skill_path_for_run(run_id, None) == pack.resolve()
+
+
+def test_busy_clears_finished_detached_run(tmp_path: Path) -> None:
+    from skillgate_ai.run_status import persist_run_status
+
+    pack = _pdf_pack(tmp_path)
+    run_id = "busydone0001"
+    reg = RunRegistry(tmp_path)
+    proc = subprocess.Popen([sys.executable, "-c", "pass"], stdout=subprocess.PIPE, text=True)
+    proc.wait(timeout=10)
+    with reg.lock:
+        reg.runs[run_id] = {
+            "id": run_id,
+            "status": "running",
+            "skill_path": str(pack),
+        }
+        reg._procs[run_id] = proc
+    persist_run_status(
+        pack,
+        run_id,
+        {"id": run_id, "status": "done", "passed": True, "skill_path": str(pack)},
+    )
+    assert reg.busy() is False
+
+
+def test_get_merges_disk_status_for_detached_run(tmp_path: Path) -> None:
+    from skillgate_ai.run_status import persist_run_status, status_path
+
+    pack = tmp_path / "skills" / "pdf"
+    pack.mkdir(parents=True)
+    run_id = "abc123def456"
+    reg = RunRegistry(tmp_path)
+    with reg.lock:
+        reg.runs[run_id] = {
+            "id": run_id,
+            "status": "running",
+            "passed": None,
+            "skill_path": str(pack),
+            "worker_pid": 999999,
+        }
+        reg._procs[run_id] = __import__("subprocess").Popen(
+            [sys.executable, "-c", "import time; time.sleep(60)"],
+            stdout=__import__("subprocess").PIPE,
+            text=True,
+        )
+    persist_run_status(
+        pack,
+        run_id,
+        {
+            "id": run_id,
+            "status": "done",
+            "passed": True,
+            "skill_path": str(pack),
+        },
+    )
+    got = reg.get(run_id)
+    assert got is not None
+    assert got["status"] == "done"
+    assert got["passed"] is True
+    assert status_path(pack, run_id).is_file()
+    proc = reg._procs.get(run_id)
+    if proc is not None:
+        proc.terminate()
+        proc.wait(timeout=5)
+
+
 def test_get_returns_deep_copy(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from conftest import enable_cursor_agent
 
@@ -247,6 +323,31 @@ def test_resolve_harness_pref_wins_over_requested() -> None:
     assert resolve_harness({"harness_pref": "codex"}, "claude") == "codex"
     assert resolve_harness({}, "claude") == "claude"
     assert resolve_harness({}, "") == "auto"
+
+
+def test_registry_kill_queues_detached_control(tmp_path: Path) -> None:
+    from skillgate_ai.run_status import persist_run_status, read_run_status, status_path
+
+    pack = _pdf_pack(tmp_path)
+    run_id = "detkill0001"
+    reg = RunRegistry(tmp_path)
+    with reg.lock:
+        reg.runs[run_id] = {
+            "id": run_id,
+            "status": "running",
+            "skill_path": str(pack),
+            "worker_pid": 12345,
+        }
+    persist_run_status(
+        pack,
+        run_id,
+        reg.runs[run_id],
+    )
+    assert reg.kill(run_id) is True
+    snap = read_run_status(status_path(pack, run_id))
+    record = (snap or {}).get("record") if isinstance(snap, dict) else None
+    assert isinstance(record, dict)
+    assert record.get("control_request") == "kill"
 
 
 def test_registry_imports_without_fastapi(tmp_path: Path) -> None:
