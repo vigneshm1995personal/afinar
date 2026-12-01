@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.20
+
+- Fix eleven proof-run bugs (#106): baseline `--case` filtering, no-skill arm scoring without `skill_trigger`, and `_reference_twin` that no longer walks parent repos; `SKILLGATE_ROOT` pinned when `run_check` gets an explicit `root`.
+- Judge: `AgentSessionJudge` via signed-in `claude -p` with CLI JSON wrapper parsing; OpenRouter/Jev choice parsing; substring `contains`; per-case `pass_rubric` in judge text; `skillgate judge provider set --global` for `~/.skillgate/judge`.
+- MCP: compact `check_poll` / `report_get` payloads, `wait_seconds` long-poll (cap 120s), `baseline_compare` and `version_compare`; detached workers outlive the MCP client with disk-backed poll and cancel.
+- Ingest: shared `validate_skill_pack_cases` for ingest and MCP `validate_skill`; orphan detection respects live worker processes.
+
 ## 0.7.19
 
 - MCP: compact `dataset_get` and `case_get` responses; `case_add` and `case_edit` accept pack/case `tool_checks`; pack history shows cwd; clearer `run_gate` / tryout messaging. (#93)
