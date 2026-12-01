@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 from pathlib import Path
 
 import pytest
@@ -14,6 +15,8 @@ from skillgate_ai.judge_openai.payload import _answers_from_decisions_list
 from skillgate_ai.mcp.compact import compact_run_payload
 from skillgate_ai.pack_validate import validate_skill_pack_cases
 from skillgate_ai.scorers import score_task_completion
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_reference_twin_does_not_walk_parents(tmp_path: Path) -> None:
@@ -105,3 +108,162 @@ def test_task_completion_contains_is_substring(tmp_path: Path) -> None:
     out.write_text("hello world", encoding="utf-8")
     score = score_task_completion([FileExpect(path="out.txt", contains="world")], tmp_path)
     assert score.passed is True
+
+
+@pytest.fixture
+def mcp_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    from conftest import enable_cursor_agent
+
+    from skillgate_ai.demo_files import ensure_demo_pdfs
+    from skillgate_ai.mcp.context import McpContext
+
+    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.setenv("SKILLGATE_MCP_INPROC", "1")
+    dest = tmp_path / "skills" / "pdf"
+    shutil.copytree(ROOT / "skills" / "pdf", dest)
+    ensure_demo_pdfs(dest / "evals" / "fixtures")
+    enable_cursor_agent(monkeypatch, tmp_path)
+    ctx = McpContext.for_root(tmp_path)
+    yield ctx, dest
+
+
+def test_baseline_none_arm_ignores_skill_trigger(tmp_path: Path) -> None:
+    from types import SimpleNamespace
+
+    from skillgate_ai.engine.task import _judge_task
+    from skillgate_ai.harness.base import HarnessResult
+    from skillgate_ai.judge import SkipJudge
+    from skillgate_ai.scorers import RunArtifacts, Score, TriggerEvidence
+    from skillgate_ai.suite import TaskSpec
+
+    task = TaskSpec(id="t1", prompt="do thing", expect_skill="mine", scorers=[])
+    scores = [
+        Score(scorer="skill_trigger", passed=False, headline="no trigger", detail=""),
+        Score(scorer="task_completion", passed=True, headline="ok", detail=""),
+    ]
+    result = HarnessResult(
+        stdout="",
+        stderr="",
+        returncode=0,
+        transcript="",
+        trigger=TriggerEvidence(selected_skill=None),
+    )
+    artifacts = RunArtifacts(workspace=tmp_path, trigger=result.trigger, stdout="", stderr="")
+    passed, failures, judged, review = _judge_task(
+        task,
+        artifacts=artifacts,
+        result=result,
+        scores=scores,
+        skills=[],
+        harness=SimpleNamespace(name="cursor-agent"),
+        judge=SkipJudge(),
+        skill_root=None,
+        spans=[],
+        steps=0,
+        errors=0,
+        had_path=False,
+        file_baseline=None,
+        run_config={"skill_arm": "none"},
+    )
+    assert passed is True
+    assert failures == []
+
+
+def test_judge_provider_set_writes_project_skillgate(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from typer.testing import CliRunner
+
+    from skillgate_ai.cli import app
+
+    home = tmp_path / "home"
+    home.mkdir()
+    proj = tmp_path / "proj"
+    proj.mkdir()
+    (proj / "skills").mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("SKILLGATE_ROOT", str(proj))
+    monkeypatch.chdir(proj)
+    from skillgate_ai.keys import set_vault_key
+
+    set_vault_key(proj, "OPENAI_API_KEY", "sk-test")
+    result = CliRunner().invoke(app, ["judge", "provider", "set", "openai"])
+    assert result.exit_code == 0, result.output
+    assert (proj / ".skillgate" / "judge").is_file()
+    assert not (home / ".skillgate" / "judge").is_file()
+
+
+def test_judge_provider_set_global_writes_home(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from typer.testing import CliRunner
+
+    from skillgate_ai.cli import app
+
+    home = tmp_path / "home"
+    home.mkdir()
+    proj = tmp_path / "proj"
+    proj.mkdir()
+    (proj / "skills").mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("SKILLGATE_ROOT", str(proj))
+    monkeypatch.chdir(proj)
+    from skillgate_ai.keys import set_vault_key
+
+    set_vault_key(proj, "OPENAI_API_KEY", "sk-test")
+    result = CliRunner().invoke(app, ["judge", "provider", "set", "openai", "--global"])
+    assert result.exit_code == 0, result.output
+    assert (home / ".skillgate" / "judge").is_file()
+
+
+def test_mcp_baseline_compare_smoke(mcp_env, monkeypatch: pytest.MonkeyPatch) -> None:
+    from skillgate_ai.baseline import BaselineArm, BaselineComparison
+    from skillgate_ai.mcp import tools as mcp_tools
+
+    ctx, _dest = mcp_env
+
+    def fake_compare(*_a, **_k):
+        return BaselineComparison(
+            pack=ctx.root,
+            arms=[BaselineArm("none", "no skill", None, "none")],
+            rows=[],
+            exit_code=0,
+            regression=False,
+            activation_pct=50.0,
+        )
+
+    monkeypatch.setattr("skillgate_ai.baseline.run_baseline_comparison", fake_compare)
+    out = mcp_tools.baseline_compare(ctx, skill="pdf", no_judge=True)
+    assert out["ok"] is True
+    assert out["exit_code"] == 0
+    assert "baseline" in out
+
+
+def test_mcp_version_compare_smoke(mcp_env, monkeypatch: pytest.MonkeyPatch) -> None:
+    from skillgate_ai.baseline import BaselineArm, BaselineComparison
+    from skillgate_ai.mcp import tools as mcp_tools
+
+    ctx, _dest = mcp_env
+
+    def fake_compare(*_a, **_k):
+        return BaselineComparison(
+            pack=ctx.root,
+            arms=[
+                BaselineArm("skill", "current", ctx.root, "with"),
+                BaselineArm("baseline", "base", ctx.root, "with"),
+            ],
+            rows=[],
+            exit_code=0,
+            regression=False,
+            activation_pct=100.0,
+        )
+
+    monkeypatch.setattr("skillgate_ai.baseline.run_baseline_comparison", fake_compare)
+    out = mcp_tools.version_compare(
+        ctx,
+        skill="pdf",
+        baseline_skill="pdf",
+        no_judge=True,
+    )
+    assert out["ok"] is True
+    assert out["exit_code"] == 0

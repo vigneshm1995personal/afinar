@@ -231,13 +231,15 @@ def _judge_task(
     run_config: Mapping[str, Any] | None = None,
 ) -> tuple[bool | None, list[str], Any, bool]:
     tool_failures = tool_check_failures(scores)
-    det_passed = all(s.passed for s in scores)
-    det_failures = [s.headline or s.detail for s in scores if not s.passed]
     skill_arm = _skill_arm_from_config(run_config)
     if skill_arm == "none":
         trigger_passed = True
+        det_scores = [s for s in scores if s.scorer != "skill_trigger"]
     else:
         trigger_passed = all(s.passed for s in scores if s.scorer == "skill_trigger")
+        det_scores = scores
+    det_passed = all(s.passed for s in det_scores)
+    det_failures = [s.headline or s.detail for s in det_scores if not s.passed]
     review = False
     passed: bool | None
     if task.expect_skill is None:

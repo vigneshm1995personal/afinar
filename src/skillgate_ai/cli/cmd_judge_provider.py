@@ -42,11 +42,13 @@ def judge_provider_set(
     key_env: list[str] | None = typer.Option(None, "--key-env", help=base._KEY_ENV_HELP),
 ) -> None:
     """Write `.skillgate/judge`. Stores env var names, never key values."""
+    from pathlib import Path
+
     from skillgate_ai.judge_settings import save_judge_settings
-    from skillgate_ai.paths import project_write_root, user_skillgate_dir
+    from skillgate_ai.paths import project_write_root
 
     base._boot()
-    root = user_skillgate_dir() if global_store else project_write_root()
+    root = Path.home() if global_store else project_write_root()
     try:
         settings = save_judge_settings(
             root,
