@@ -250,9 +250,7 @@ def test_baseline_none_arm_ignores_skill_trigger(tmp_path: Path) -> None:
     assert failures == []
 
 
-def test_judge_provider_show_auto_exits(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_judge_provider_show_auto_exits(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from typer.testing import CliRunner
 
     from skillgate_ai.cli import app
@@ -288,6 +286,32 @@ def test_judge_provider_set_writes_project_skillgate(
     assert result.exit_code == 0, result.output
     assert (proj / ".skillgate" / "judge").is_file()
     assert not (home / ".skillgate" / "judge").is_file()
+
+
+def test_judge_provider_set_rejects_invalid_provider(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from typer.testing import CliRunner
+
+    from skillgate_ai.cli import app
+
+    proj = tmp_path / "proj"
+    proj.mkdir()
+    (proj / "skills").mkdir()
+    monkeypatch.setenv("SKILLGATE_ROOT", str(proj))
+    monkeypatch.chdir(proj)
+    result = CliRunner().invoke(app, ["judge", "provider", "set", "not-a-real-provider"])
+    assert result.exit_code != 0
+
+
+def test_resolve_path_finds_skill_under_root(tmp_path: Path) -> None:
+    from skillgate_ai.engine.run_setup import _resolve_path
+
+    skill = tmp_path / "skills" / "mine"
+    skill.mkdir(parents=True)
+    (skill / "SKILL.md").write_text("---\nname: mine\ndescription: d\n---\n", encoding="utf-8")
+    resolved = _resolve_path(tmp_path, tmp_path / "evals", "skills/mine")
+    assert resolved == skill.resolve()
 
 
 def test_judge_provider_set_global_writes_home(
