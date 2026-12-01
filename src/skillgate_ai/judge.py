@@ -211,7 +211,7 @@ def _agent_session_judge(cfg: LLMConfig, harness_name: str) -> Judge | None:
     auth = kinds.get(harness_kind, "")
     if auth != AUTH_CLI_LOGIN:
         return None
-        return AgentSessionJudge()
+    return AgentSessionJudge()
 
 
 class AgentSessionJudge:
