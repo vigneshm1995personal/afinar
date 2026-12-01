@@ -42,7 +42,10 @@ jobs:
       (github.event_name == 'push' && startsWith(github.ref_name, 'v0.'))
       || (github.event_name == 'workflow_dispatch' && startsWith(github.event.inputs.tag, 'v0.'))
     permissions:
+      actions: read
       contents: read
+      pull-requests: read
+      security-events: write
     uses: ./.github/workflows/gate.yml
     with:
       ref: ${{ github.event.inputs.tag || github.ref }}
