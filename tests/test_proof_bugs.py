@@ -20,6 +20,20 @@ from skillgate_ai.scorers import score_task_completion
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def test_reference_twin_none_when_skill_missing(tmp_path: Path) -> None:
+    assert _reference_twin(tmp_path, None) is None
+
+
+def test_reference_twin_skips_when_skill_is_pdf(tmp_path: Path) -> None:
+    pdf = tmp_path / "skills" / "pdf"
+    pdf.mkdir(parents=True)
+    (pdf / "SKILL.md").write_text("---\nname: pdf\ndescription: ref\n---\n", encoding="utf-8")
+    from skillgate_ai.ingest import Skill
+
+    skill = Skill(path=pdf, name="pdf", display_name="pdf", description="ref", body="")
+    assert _reference_twin(tmp_path, skill) is None
+
+
 def test_reference_twin_loads_pdf_under_project_root(tmp_path: Path) -> None:
     root = tmp_path / "proj"
     root.mkdir()
