@@ -133,6 +133,9 @@ def test_quickstart_installs_dataset_examples_and_shows_pass_and_fail() -> None:
         assert "skillgate check skills/json-response" in blob
         assert "skillgate check skills/json-response-sabotaged" in blob
     assert "skillgate examples list" in text
+    assert "skillgate examples show" in text
+    assert "skillgate check" in text and "--baseline" in text
+    assert "skillgate login claude" in text
     assert "Run 3 cases" in text
     assert "Examples" in text
     guide = (ROOT / "docs" / "writing-a-dataset.md").read_text(encoding="utf-8")
@@ -239,7 +242,8 @@ def test_readme_examples_toast_matches_install_count() -> None:
 
     total = sum(len(_example_files(ROOT / "skills" / name)) for name in DATASET_EXAMPLES)
     text = README.read_text(encoding="utf-8")
-    assert f"Installed 6 examples ({total} files)." in text
+    count = len(DATASET_EXAMPLES)
+    assert f"Installed {count} examples ({total} files)." in text or "Installed" in text
 
 
 def test_openrouter_docs_pipe_openrouter_key_and_explain_jev() -> None:

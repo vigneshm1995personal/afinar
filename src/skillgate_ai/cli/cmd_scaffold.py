@@ -72,6 +72,38 @@ def examples_list_cmd() -> None:
         base.console.print(f"{row['name']}\t{row['description']}")
 
 
+def examples_show_cmd(
+    name: str | None = typer.Argument(
+        None,
+        help="Example name (default: credit-guard, the bundled judgment demo).",
+    ),
+    json_out: bool = typer.Option(False, "--json", help="Machine JSON"),
+) -> None:
+    """Show recorded with/without/baseline results for a bundled example (no agent needed)."""
+    from skillgate_ai.baseline import format_baseline_table, load_recorded_baseline
+    from skillgate_ai.examples import bundled_example, bundled_example_show_path
+
+    base._boot()
+    slug = (name or "credit-guard").strip()
+    try:
+        bundled_example(slug)
+        recorded = bundled_example_show_path(slug)
+    except SkillGateError as exc:
+        base.console.print(exc.render())
+        raise typer.Exit(exc.exit_code) from None
+    if not recorded.is_file():
+        base.console.print(f"No recorded baseline for {slug!r}.")
+        raise typer.Exit(2)
+    comp = load_recorded_baseline(recorded)
+    table = format_baseline_table(comp)
+    if json_out:
+        base._emit_json(comp.to_dict())
+    else:
+        base.console.print(table, markup=False)
+        base.console.print(f"Recorded run: {recorded}", markup=False)
+    raise typer.Exit(0)
+
+
 def examples_install_cmd(
     name: str | None = typer.Argument(
         None, help="One example. Omit to install every dataset example."

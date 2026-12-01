@@ -15,6 +15,7 @@ from skillgate_ai.cli.base import (
 from skillgate_ai.cli.cmd_agents import doctor, ingest, login, version
 from skillgate_ai.cli.cmd_case import case_add_cmd
 from skillgate_ai.cli.cmd_compare import register_compare_commands
+from skillgate_ai.cli.cmd_delta import delta_cmd
 from skillgate_ai.cli.cmd_deploy import connect, deploy, helper, list_assets, sync
 from skillgate_ai.cli.cmd_gate import check_pack, run_suite
 from skillgate_ai.cli.cmd_judge import (
@@ -35,9 +36,11 @@ from skillgate_ai.cli.cmd_scaffold import (
     example_cmd,
     examples_install_cmd,
     examples_list_cmd,
+    examples_show_cmd,
     init_cmd,
     new_cmd,
 )
+from skillgate_ai.cli.cmd_try import try_cmd
 from skillgate_ai.cli.cmd_ui import ui_cmd
 from skillgate_ai.cli.pack_commands import register_pack_commands
 
@@ -48,6 +51,8 @@ def register_all() -> None:
     app.command()(doctor)
     app.command()(ingest)
     app.command("check")(check_pack)
+    app.command("delta")(delta_cmd)
+    app.command("try")(try_cmd)
     app.command("run")(run_suite)
     app.command()(deploy)
     app.command()(sync)
@@ -62,6 +67,7 @@ def register_all() -> None:
     app.command("example")(example_cmd)
     examples_app.command("list")(examples_list_cmd)
     examples_app.command("install")(examples_install_cmd)
+    examples_app.command("show")(examples_show_cmd)
     checks_app.command("show")(checks_show_cmd)
     judge_app.command("show")(judge_show)
     judge_app.command("reset")(judge_reset)

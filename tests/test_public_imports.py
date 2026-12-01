@@ -750,6 +750,8 @@ TOP_COMMANDS = (
     "doctor",
     "ingest",
     "check",
+    "delta",
+    "try",
     "run",
     "deploy",
     "sync",
@@ -773,7 +775,7 @@ TOP_COMMANDS = (
 )
 SUB_COMMANDS: dict[str, tuple[str, ...]] = {
     "keys": ("set", "clear", "list"),
-    "examples": ("list", "install"),
+    "examples": ("list", "install", "show"),
     "judge": (
         "show",
         "reset",
@@ -790,7 +792,7 @@ SUB_COMMANDS: dict[str, tuple[str, ...]] = {
     "history": ("show",),
     "compare": ("models", "versions", "show", "cancel", "list"),
 }
-CLI_SURFACE_SHA256 = "3f89a036548dcd193161cc57665ade72c130d1370ef94c2562d78994f00a2539"
+CLI_SURFACE_SHA256 = "b5dbec0a7d75a4e95f095824bc7811fa6f32939a0cdc51d320a1c45ff41c80d7"
 
 _ALL = [(m, n) for m, names in REGISTRY.items() for n in names]
 _ALL += [(m, n) for m, names in PASS_THROUGH.items() for n in names]

@@ -54,10 +54,24 @@ def test_resolve_judge_auto_asks_for_a_decision_model() -> None:
     assert caught.value.exit_code == 2
 
 
-def test_resolve_judge_auto_does_not_use_a_saved_key() -> None:
-    with pytest.raises(SkillGateError) as caught:
-        resolve_judge(_cfg(openai_api_key="sk-test"), harness_name="cursor-agent")
-    assert "Pick a decision model" in caught.value.message
+def test_resolve_judge_auto_uses_openai_key_when_present() -> None:
+    from skillgate_ai.judge_openai import OutcomeJudge
+
+    judge = resolve_judge(_cfg(openai_api_key="sk-test"), harness_name="cursor-agent")
+    assert isinstance(judge, OutcomeJudge)
+
+
+def test_resolve_judge_agent_session_when_cli_logged_in(monkeypatch: pytest.MonkeyPatch) -> None:
+    from skillgate_ai.judge import AgentSessionJudge
+
+    from skillgate_ai.harness.auth import AUTH_CLI_LOGIN
+
+    monkeypatch.setattr(
+        "skillgate_ai.harness.auth.harness_auth_status",
+        lambda _c: [{"kind": "cursor-agent", "auth": AUTH_CLI_LOGIN}],
+    )
+    judge = resolve_judge(_cfg(), harness_name="cursor-agent")
+    assert isinstance(judge, AgentSessionJudge)
 
 
 def test_resolve_judge_skip_is_not_a_live_judge() -> None:

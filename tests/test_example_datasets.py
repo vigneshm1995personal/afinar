@@ -113,8 +113,13 @@ def test_each_dataset_pack_is_valid() -> None:
     assert saw_negative
 
 
+_SCRIPTLESS = frozenset({"credit-guard"})
+
+
 def test_script_matches_golden_and_sabotaged_misses_it(tmp_path: Path) -> None:
     for name in DATASET_EXAMPLES:
+        if name in _SCRIPTLESS:
+            continue
         pack = ROOT / "skills" / name
         cases = load_case_pack(pack)
         assert cases is not None

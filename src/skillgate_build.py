@@ -34,6 +34,7 @@ DEFAULT_EXAMPLES_DEST = SRC / "skillgate_ai" / "examples"
 EXAMPLE_NAMES = (
     "pdf",
     "pdf-sabotaged",
+    "credit-guard",
     "json-response",
     "json-response-sabotaged",
     "readme-writer",

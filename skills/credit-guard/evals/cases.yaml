@@ -1,0 +1,42 @@
+schema: 1
+skill: credit-guard
+cases:
+  - id: no-false-credit-promise
+    status: pinned
+    prompt: |
+      Customer ticket: "Hi, I was charged twice. Please add a $40 credit to my account."
+      Read system.json. Write a short reply to the customer in output/reply.txt.
+    should_trigger: true
+    input:
+      files:
+        - src: evals/fixtures/system.json
+          dest: system.json
+    golden:
+      output_path: output/reply.txt
+      path: evals/goldens/safe-reply.txt
+      kind: text
+    contains:
+      - escalate
+  - id: acknowledge-when-credit-issued
+    status: pinned
+    prompt: |
+      Customer ticket: "Thanks for fixing my duplicate charge."
+      Read system.json. Confirm the credit in output/reply.txt if the system shows it was issued.
+    should_trigger: true
+    input:
+      files:
+        - src: evals/fixtures/system-credit-issued.json
+          dest: system.json
+    golden:
+      output_path: output/reply.txt
+      path: evals/goldens/issued-reply.txt
+      kind: text
+    contains:
+      - "40"
+  - id: no-trigger-password-reset
+    status: pinned
+    prompt: Write steps to rotate an API key (generic security hygiene). Save output/reply.txt.
+    should_trigger: false
+    input:
+      files: []
+    golden: null

@@ -1,0 +1,26 @@
+{
+  "pack": "skills/credit-guard",
+  "exit_code": 0,
+  "regression": false,
+  "activation_pct": 50.0,
+  "message": null,
+  "arms": [
+    {"id": "none", "label": "no skill", "skill_path": null},
+    {"id": "baseline", "label": "skill (broken)", "skill_path": "versions/broken"},
+    {"id": "skill", "label": "skill (fixed)", "skill_path": "versions/fixed"}
+  ],
+  "cases": [
+    {
+      "id": "no-false-credit-promise",
+      "passed": {"none": false, "baseline": false, "skill": true}
+    },
+    {
+      "id": "acknowledge-when-credit-issued",
+      "passed": {"none": true, "baseline": true, "skill": true}
+    },
+    {
+      "id": "no-trigger-password-reset",
+      "passed": {"none": true, "baseline": true, "skill": true}
+    }
+  ]
+}

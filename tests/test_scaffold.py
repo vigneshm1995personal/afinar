@@ -44,7 +44,7 @@ def test_trigger_only_pack_needs_a_key(tmp_path: Path, project_root: Path) -> No
     assert result.exit_code == 2
     assert result.report is None
     assert result.error is not None
-    assert "skillgate keys set" in (
+    assert "Checked agent CLIs" in (
         (result.error.get("hint") or "") + (result.error.get("message") or "")
     )
 
@@ -86,7 +86,7 @@ def test_run_uses_inline_checks_when_skill_has_no_dataset(
     assert result.exit_code == 2
     assert result.report is None
     assert result.error is not None
-    assert "skillgate keys set" in (
+    assert "Checked agent CLIs" in (
         (result.error.get("hint") or "") + (result.error.get("message") or "")
     )
 

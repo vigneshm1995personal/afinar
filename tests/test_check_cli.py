@@ -27,7 +27,7 @@ def test_check_without_key_exits_2(project_root: Path) -> None:
     result = runner.invoke(app, ["check", str(project_root / "skills" / "pdf")])
     out = plain_text(result.stdout + result.stderr)
     assert result.exit_code == 2, out
-    assert "skillgate keys set" in out
+    assert "Checked agent CLIs" in out
     assert "SKILLGATE_OPENAI_API_KEY" not in out
     assert "--key-env" not in out
     assert "built-in checker" not in out.lower()
