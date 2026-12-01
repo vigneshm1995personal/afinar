@@ -322,9 +322,7 @@ def test_run_worker_main_reads_job_file(tmp_path: Path, monkeypatch: pytest.Monk
     assert exc.value.code == 0
 
 
-def test_pack_validate_wraps_suite_error(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_pack_validate_wraps_suite_error(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from skillgate_ai.errors import SuiteError
 
     pack = tmp_path / "suite-bad"
