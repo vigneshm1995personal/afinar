@@ -37,6 +37,7 @@ skillgate examples install
 
 | Skill | What the dataset checks |
 | --- | --- |
+| `credit-guard` | Judgment-only billing replies — broken vs fixed skill (see `skillgate examples show`) |
 | `json-response` | Flatten a JSON API body to `id`, `status`, and `total` |
 | `json-response-sabotaged` | The same JSON cases, with instructions that ignore them |
 | `readme-writer` | Turn a project brief into a README |
@@ -66,12 +67,37 @@ printf '%s\n' "$ANTHROPIC_API_KEY" | skillgate keys set ANTHROPIC_API_KEY
 # Terminal agent:
 printf '%s\n' "$CODEX_API_KEY" | skillgate keys set CODEX_API_KEY
 # or paste in Settings (`skillgate ui`)
-skillgate judge provider set <endpoint>
+skillgate judge provider set <endpoint>   # CI / explicit judge only
 ```
 
-Already picked a decision model in another project? Put it in `~/.skillgate/judge` (and its key in `~/.skillgate/keys`). Every project without its own pick uses it. A project's own `.skillgate/judge` and `.skillgate/keys` always win. See [Where settings are read from](judge.md#where-settings-are-read-from).
+On a **Mac with Claude Code signed in**, you can skip a separate judge key: `skillgate check` uses your agent session when no decision model is selected. For CI, keep `skillgate judge provider set` in the workflow.
 
-A decision-model key is not an agent login. Pick a decision model before a live check. With none selected here or in `~/.skillgate/judge`, `skillgate check` exits 2 and asks you to pick one. Commands for each option are in [Set up a decision model](judge.md#set-up-a-decision-model). Every check is a live agent run. Without `skillgate login` or a key, `skillgate check` exits 2. Default results say "Scored by the judge" when a decision model scored the run.
+### First with/without table (about five minutes)
+
+```bash
+skillgate examples show credit-guard          # recorded red/green, no agent
+skillgate login claude                          # or cursor | codex
+skillgate examples install credit-guard
+cd skills/credit-guard && skillgate check --baseline --skill versions/fixed
+```
+
+The table lists each case with pass rates for **no skill**, optional **baseline skill**, and **skill**. Exit **1** on regression or when the skill never changes outcomes (0% activation).
+
+Compare two skill versions:
+
+```bash
+skillgate delta versions/broken .. --skill versions/fixed
+```
+
+Try your own skill from Claude Code or Cursor:
+
+```bash
+skillgate try ~/.claude/skills/your-skill --write-cases
+```
+
+Already picked a decision model in another project? Put it in `~/.skillgate/judge` (and its key in `~/.skillgate/keys`). Every project without its own pick uses it unless the agent session default applies. See [Where settings are read from](judge.md#where-settings-are-read-from).
+
+Every check is a live agent run. Without `skillgate login` or a key, `skillgate check` exits 2 with install/login commands for each agent CLI checked.
 
 ## A pass and a fail
 

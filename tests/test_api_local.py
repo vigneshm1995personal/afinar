@@ -174,7 +174,7 @@ def test_run_without_key_is_conflict(tmp_path: Path, monkeypatch) -> None:
     assert started.status_code == 409
     detail = started.json()["detail"]
     assert "No agent is available" in (detail.get("message") or "")
-    assert "skillgate keys set" in (detail.get("hint") or "")
+    assert "Checked agent CLIs" in (detail.get("hint") or "")
     hint = detail.get("hint") or ""
     assert "SKILLGATE_" not in hint
     assert "--key-env" not in hint

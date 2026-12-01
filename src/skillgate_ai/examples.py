@@ -11,6 +11,7 @@ from skillgate_ai.errors import SkillGateError
 
 EXAMPLE_NAMES = ("pdf", "pdf-sabotaged")
 DATASET_EXAMPLES = (
+    "credit-guard",
     "json-response",
     "json-response-sabotaged",
     "readme-writer",
@@ -35,6 +36,25 @@ def is_bundled_example_path(folder: Path) -> bool:
     except SkillGateError:
         return False
     return folder == canonical
+
+
+def bundled_example_show_path(name: str) -> Path:
+    """Recorded baseline comparison JSON shipped with an example."""
+    root = bundled_example(name)
+    recorded = root / "evals" / "recorded" / "baseline-show.json"
+    packaged = (
+        Path(__file__).resolve().parent
+        / "examples"
+        / name
+        / "evals"
+        / "recorded"
+        / "baseline-show.json"
+    )
+    if recorded.is_file():
+        return recorded
+    if packaged.is_file():
+        return packaged
+    return recorded
 
 
 def bundled_example(name: str) -> Path:

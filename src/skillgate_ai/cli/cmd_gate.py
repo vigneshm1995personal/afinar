@@ -36,6 +36,62 @@ def _tryout_checks(target: Path, case_id: str, *, machine: bool) -> list:
     raise AssertionError("unreachable")
 
 
+def _run_baseline_gate(
+    *,
+    target: Path,
+    baseline_skill: Path | None,
+    skill_version: Path | None,
+    harness: str | None,
+    sandbox: str,
+    summary: str,
+    json_out: bool,
+    model: str | None,
+    timeout: int | None,
+    key_env: list[str] | None,
+    no_judge: bool,
+) -> None:
+    from skillgate_ai.baseline import (
+        format_baseline_table,
+        merge_baseline_into_report,
+        run_baseline_comparison,
+    )
+
+    base._bind_key_env(key_env)
+    machine = json_out or summary == "json"
+    comp = run_baseline_comparison(
+        target,
+        baseline_skill=baseline_skill,
+        skill_version=skill_version,
+        harness=harness,
+        sandbox=sandbox,
+        model=model,
+        timeout=timeout,
+        no_judge=no_judge,
+        source="cli",
+    )
+    table = format_baseline_table(comp)
+    if machine:
+        payload = comp.to_dict()
+        if comp.exit_code != 2:
+            payload["report"] = merge_baseline_into_report({}, comp)
+        base._emit_json(payload)
+    elif summary == "github":
+        import os
+        from pathlib import Path as P
+
+        base.console.print(table, markup=False)
+        gh = os.environ.get("GITHUB_STEP_SUMMARY")
+        if gh:
+            path = P(gh)
+            prev = path.read_text(encoding="utf-8") if path.exists() else ""
+            path.write_text(prev + table + "\n", encoding="utf-8")
+    else:
+        base.console.print(table, markup=False)
+    if comp.message:
+        base.console.print(comp.message, markup=False)
+    raise typer.Exit(comp.exit_code)
+
+
 def _run_gate(
     *,
     target: Path,
@@ -54,11 +110,28 @@ def _run_gate(
     no_judge: bool = False,
     verbose: bool = False,
     allow_root: Path | None = None,
+    baseline: bool = False,
+    baseline_skill: Path | None = None,
+    skill_version: Path | None = None,
 ) -> None:
     from skillgate_ai.allow_root import set_cli_allow_root
 
     if allow_root is not None:
         set_cli_allow_root(allow_root)
+    if baseline or baseline_skill is not None:
+        _run_baseline_gate(
+            target=target,
+            baseline_skill=baseline_skill,
+            harness=harness,
+            sandbox=sandbox,
+            summary=summary,
+            json_out=json_out,
+            model=model,
+            timeout=timeout,
+            key_env=key_env,
+            no_judge=no_judge,
+            skill_version=skill_version,
+        )
     base._bind_key_env(key_env)
     machine = json_out or summary == "json"
     checks = None
@@ -126,6 +199,21 @@ def check_pack(
         "--allow-root",
         help="Absolute directory that may hold a skill pack outside the workspace (user opt-in).",
     ),
+    baseline: bool = typer.Option(
+        False,
+        "--baseline",
+        help="Compare with and without the skill (plus optional --baseline-skill path).",
+    ),
+    baseline_skill: Path | None = typer.Option(
+        None,
+        "--baseline-skill",
+        help="Older skill folder to compare (SKILL.md only is fine). Implies --baseline.",
+    ),
+    skill_version: Path | None = typer.Option(
+        None,
+        "--skill",
+        help="With --baseline, use this folder for the skill arm (defaults to the pack).",
+    ),
 ) -> None:
     """Exit 0 if green, 1 if red, 2 if it cannot run. Runs pack-local evals/cases.yaml."""
     _run_gate(
@@ -145,6 +233,9 @@ def check_pack(
         no_judge=no_judge,
         verbose=verbose,
         allow_root=allow_root,
+        baseline=baseline or baseline_skill is not None,
+        baseline_skill=baseline_skill,
+        skill_version=skill_version,
     )
 
 

@@ -57,7 +57,7 @@ def test_gate_without_key_exits_2(project_root: Path) -> None:
     assert result.error is not None
     assert "No agent is available" in (result.error.get("message") or "")
     hint = result.error.get("hint") or ""
-    assert "skillgate keys set" in hint
+    assert "Checked agent CLIs" in hint
     assert "SKILLGATE_" not in hint
     assert "--key-env" not in hint
 

@@ -52,15 +52,15 @@ def test_openai_key_does_not_select_llm_harness(monkeypatch: pytest.MonkeyPatch)
     with pytest.raises(MissingLLMKeyError) as caught:
         live_harness_or_error("auto", cfg)
     assert "No agent is available" in caught.value.message
-    assert "skillgate keys set" in (caught.value.hint or "")
+    assert "Checked agent CLIs" in (caught.value.hint or "")
 
 
 def test_no_agent_error_is_actionable() -> None:
     err = no_agent_available_error(_cfg())
     assert err.exit_code == 2
-    assert "CURSOR_API_KEY" in (err.hint or "")
-    assert "CODEX_API_KEY" in (err.hint or "")
-    assert "ANTHROPIC_API_KEY" in (err.hint or "")
+    hint = err.hint or ""
+    assert "Checked agent CLIs" in hint
+    assert "install" in hint.lower() or "skillgate login" in hint
 
 
 def test_removed_llm_harness_errors() -> None:

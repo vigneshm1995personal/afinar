@@ -95,6 +95,13 @@ def _missing_golden_report(task: TaskSpec, skill_root: Path | None) -> TaskRepor
     )
 
 
+def _skill_arm_from_config(run_config: Mapping[str, Any] | None) -> str:
+    if not run_config:
+        return "with"
+    arm = str(run_config.get("skill_arm") or "with").strip().lower()
+    return arm if arm in {"with", "none"} else "with"
+
+
 def _stage_workspace(
     task: TaskSpec,
     skills: list[Skill],
@@ -104,6 +111,7 @@ def _stage_workspace(
     root: Path,
     suite_dir: Path,
     skill_root: Path | None,
+    run_config: Mapping[str, Any] | None = None,
 ) -> tuple[list[tuple[Path, str]], Any]:
     copies: list[tuple[Path, str]] = []
     for item in task.files:
@@ -122,7 +130,11 @@ def _stage_workspace(
                 hint="Add the file under evals/fixtures/, or remove it from this check.",
             )
         copies.append((src, item.dest))
-    staged = skills if task.expect_skill is not None else []
+    skill_arm = _skill_arm_from_config(run_config)
+    if skill_arm == "none" and task.expect_skill is not None:
+        staged: list[Skill] = []
+    else:
+        staged = skills if task.expect_skill is not None else []
     from skillgate_ai.harness import claude_native_skills_enabled
 
     prepare_workspace(
@@ -138,6 +150,8 @@ def _stage_workspace(
         selected = sandbox.workspace / ".skillgate" / "selected.json"
         if selected.is_file():
             selected.unlink()
+    elif skill_arm == "none" and task.expect_skill is not None:
+        _write_selection(sandbox.workspace, None)
     else:
         _seed_skill_selection(sandbox.workspace, task.expect_skill)
     from skillgate_ai.workspace_outputs import snapshot_workspace
@@ -492,6 +506,7 @@ def _run_task(
             root=root,
             suite_dir=suite_dir,
             skill_root=skill_root,
+            run_config=run_config,
         )
         result, skipped = _harness_result_or_skip(task, harness, sandbox, skills, timeout, control)
         if skipped is not None:

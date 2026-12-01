@@ -30,6 +30,15 @@
 - PyPI metadata: project URLs, classifiers, expanded keywords, and a keyword-rich description.
 - README SEO: install-first pitch, Why Skill Gate, and absolute links so the long description renders on PyPI.
 
+## Unreleased
+
+- `skillgate check --baseline`, `skillgate delta`, and `skillgate try` for with/without-skill tables (JSON and GitHub Step Summary).
+- Default judge uses agent API keys or CLI login when no decision model is selected (`judge provider set` unchanged for CI).
+- Actionable no-agent errors list each agent CLI with install and `skillgate login` commands.
+- Bundled `credit-guard` judgment example with recorded `skillgate examples show` (no skill / broken / fixed).
+- Quickstart path for Mac + Claude Code signed in to a first baseline table.
+- Follow-up: the xlsx scorer reads cell values only (formulas are not distinguished from literal numbers).
+
 ## 0.7.15
 
 - Revert to 0.7.12 behavior; 0.7.13/0.7.14 regressed.

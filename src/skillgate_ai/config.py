@@ -343,8 +343,19 @@ def missing_key_error(
 
 def no_agent_available_error(cfg: LLMConfig) -> MissingLLMKeyError:
     """Exit 2 when auto cannot pick an agent."""
-    del cfg
-    return missing_key_error()
+    from skillgate_ai.harness.auth import AUTH_NONE, harness_auth_status
+
+    rows = harness_auth_status(cfg)
+    lines = [NO_KEY_MESSAGE, "", "Checked agent CLIs:"]
+    for row in rows:
+        name = str(row.get("name") or "")
+        if not row.get("installed"):
+            lines.append(f"  {name}: not installed — run `{row.get('install')}`")
+        elif row.get("auth") == AUTH_NONE:
+            lines.append(f"  {name}: not signed in — run `{row.get('command')}`")
+        else:
+            lines.append(f"  {name}: {row.get('status')}")
+    return MissingLLMKeyError(NO_KEY_MESSAGE, hint="\n".join(lines))
 
 
 def merge_env_file(path: Path, updates: dict[str, str]) -> None:

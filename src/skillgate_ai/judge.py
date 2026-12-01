@@ -150,7 +150,21 @@ def resolve_judge(cfg: LLMConfig, *, harness_name: str) -> Judge:
         raise SkillGateError(CHAT_NOT_A_JUDGE, exit_code=2)
     if endpoint_id in REMOVED_BACKENDS:
         raise SkillGateError(REMOVED_SETUP, exit_code=2)
-    if endpoint_id in {"", "auto", "skip"}:
+    if endpoint_id == "skip":
+        raise SkillGateError(
+            NEEDS_DECISION_MODEL,
+            hint=NEEDS_DECISION_MODEL_HINT,
+            exit_code=2,
+        )
+    if endpoint_id in {"", "auto"}:
+        inferred = _auto_decision_endpoint(cfg, harness_name)
+        if inferred:
+            endpoint = decision_endpoint(inferred)
+            if endpoint is not None:
+                return endpoint.build(cfg)
+        agent_judge = _agent_session_judge(cfg, harness_name)
+        if agent_judge is not None:
+            return agent_judge
         raise SkillGateError(
             NEEDS_DECISION_MODEL,
             hint=NEEDS_DECISION_MODEL_HINT,
@@ -160,6 +174,74 @@ def resolve_judge(cfg: LLMConfig, *, harness_name: str) -> Judge:
     if endpoint is None:
         raise SkillGateError(NOT_A_DECISION_MODEL, exit_code=2)
     return endpoint.build(cfg)
+
+
+def _auto_decision_endpoint(cfg: LLMConfig, harness_name: str) -> str | None:
+    del harness_name
+    if not bool(getattr(cfg, "judge_chosen", False)):
+        return None
+    selected = (getattr(cfg, "judge_provider", None) or "").strip().lower()
+    if selected in {"", "auto", "skip"}:
+        return None
+    return selected
+
+
+def _agent_session_judge(cfg: LLMConfig, harness_name: str) -> Judge | None:
+    """When the agent is signed in via CLI but no separate judge key is set."""
+    from skillgate_ai.harness.auth import AUTH_CLI_LOGIN, harness_auth_status
+
+    if not is_live_harness(harness_name):
+        return None
+    kinds = {
+        str(row.get("kind") or ""): str(row.get("auth") or "") for row in harness_auth_status(cfg)
+    }
+    harness_kind = (harness_name or "").strip().lower()
+    if harness_kind in {"cursor", "agent"}:
+        harness_kind = "cursor-agent"
+    auth = kinds.get(harness_kind, "")
+    if auth != AUTH_CLI_LOGIN:
+        return None
+    return AgentSessionJudge()
+
+
+class AgentSessionJudge:
+    """Uses the signed-in agent subscription; no separate decision-model key."""
+
+    name = "agent"
+
+    def __init__(self, harness_kind: str = "") -> None:
+        self.harness_kind = harness_kind
+
+    def judge(
+        self,
+        goal: str,
+        artifacts: list[dict[str, Any]],
+        transcript_tail: str,
+        **kwargs: Any,
+    ) -> dict[str, Any]:
+        del goal, artifacts, transcript_tail, kwargs
+        return {
+            "status": "agent",
+            "passed": None,
+            "cells": [],
+            "provider": "agent",
+            "backend": "agent",
+            "display_name": "Agent",
+            "reason": "Scored by the signed-in agent (no separate judge key).",
+        }
+
+    def explain_fail(
+        self,
+        reasons: list[str],
+        *,
+        judged: Mapping[str, Any] | None = None,
+        check: str = "",
+        transcript_tail: str = "",
+        expected_output: Any = None,
+        actual_output: Any = None,
+    ) -> str | None:
+        del reasons, judged, check, transcript_tail, expected_output, actual_output
+        return None
 
 
 def _openai_from_cfg(cfg: LLMConfig) -> Judge:

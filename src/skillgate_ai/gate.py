@@ -122,6 +122,7 @@ def run_check(
     checks: Sequence[Mapping[str, Any]] | None = None,
     tryout: bool = False,
     no_judge: bool = False,
+    eval_config_extra: Mapping[str, Any] | None = None,
 ) -> CheckResult:
     """Run pack-local evals. Exit 0 green, 1 red, 2 live-without-key."""
     project = root if root is not None else project_root()
@@ -200,6 +201,7 @@ def run_check(
             source=source,
             tryout=tryout,
             no_judge=no_judge,
+            eval_config_extra=eval_config_extra,
         )
     finally:
         lock.__exit__(None, None, None)
@@ -226,6 +228,7 @@ def _execute_check(
     source: str,
     tryout: bool,
     no_judge: bool = False,
+    eval_config_extra: Mapping[str, Any] | None = None,
 ) -> CheckResult:
     rid = run_id or uuid.uuid4().hex[:12]
     run_cfg: EvalRunConfig | None = None
@@ -254,6 +257,9 @@ def _execute_check(
         outcome_judge = SkipJudge() if no_judge else resolve_judge(cfg, harness_name=resolved.name)
         run_cfg = with_judge(run_cfg, judge_stamp(outcome_judge))
         started = True
+        run_config = run_cfg.to_dict()
+        if eval_config_extra:
+            run_config.update(eval_config_extra)
         report = run_eval(
             None if spec is not None else suite_path,
             spec=spec,
@@ -264,7 +270,7 @@ def _execute_check(
             skill_override=skill_path or (suite_path if spec is not None else None),
             run_id=rid,
             timeout_override=run_cfg.timeout_sec,
-            config=run_cfg.to_dict(),
+            config=run_config,
             on_progress=on_progress,
             control=control,
             judge=outcome_judge,

@@ -29,7 +29,7 @@ def test_check_without_key_exits_2(tmp_path: Path, monkeypatch) -> None:
     result = runner.invoke(app, ["check", str(pack)])
     out = plain_text(result.stdout + result.stderr)
     assert result.exit_code == 2, out
-    assert "skillgate keys set" in out
+    assert "Checked agent CLIs" in out
     assert "SKILLGATE_OPENAI_API_KEY" not in out
     assert "--key-env" not in out
     assert "built-in checker" not in out.lower()
@@ -44,7 +44,7 @@ def test_run_check_without_key_does_not_start(tmp_path: Path) -> None:
     assert result.report is None
     assert result.error is not None
     message = (result.error.get("message") or "") + " " + (result.error.get("hint") or "")
-    assert "skillgate keys set" in (result.error.get("hint") or "")
+    assert "Checked agent CLIs" in (result.error.get("hint") or "")
     assert "SKILLGATE_" not in message
     assert "--key-env" not in message
 
