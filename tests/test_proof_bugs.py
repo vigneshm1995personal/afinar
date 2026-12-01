@@ -20,6 +20,23 @@ from skillgate_ai.scorers import score_task_completion
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def test_reference_twin_loads_pdf_under_project_root(tmp_path: Path) -> None:
+    root = tmp_path / "proj"
+    root.mkdir()
+    pdf = root / "skills" / "pdf"
+    pdf.mkdir(parents=True)
+    (pdf / "SKILL.md").write_text("---\nname: pdf\ndescription: ref\n---\n", encoding="utf-8")
+    mine = root / "skills" / "mine"
+    mine.mkdir()
+    (mine / "SKILL.md").write_text("---\nname: mine\ndescription: y\n---\n", encoding="utf-8")
+    from skillgate_ai.ingest import Skill
+
+    skill = Skill(path=mine, name="mine", display_name="mine", description="y", body="")
+    twin = _reference_twin(root, skill)
+    assert twin is not None
+    assert twin.name == "pdf"
+
+
 def test_reference_twin_does_not_walk_parents(tmp_path: Path) -> None:
     parent = tmp_path / "parent"
     parent.mkdir()
@@ -95,6 +112,16 @@ def test_agent_session_judge_bad_json() -> None:
     verdict = judge.judge("goal", [], "")
     assert verdict.get("status") == "error"
     assert "parse" in (verdict.get("reason") or "").lower()
+
+
+def test_agent_session_judge_missing_answers() -> None:
+    def runner(argv: list[str], _timeout: float) -> tuple[int, str, str]:
+        del argv
+        return 0, json.dumps({"not_answers": {}}), ""
+
+    judge = AgentSessionJudge(runner=runner)
+    verdict = judge.judge("goal", [{"name": "a"}], "tail")
+    assert verdict.get("status") == "error"
 
 
 def test_agent_session_judge_empty_stdout() -> None:
@@ -221,6 +248,22 @@ def test_baseline_none_arm_ignores_skill_trigger(tmp_path: Path) -> None:
     )
     assert passed is True
     assert failures == []
+
+
+def test_judge_provider_show_auto_exits(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from typer.testing import CliRunner
+
+    from skillgate_ai.cli import app
+
+    proj = tmp_path / "proj"
+    proj.mkdir()
+    (proj / "skills").mkdir()
+    monkeypatch.setenv("SKILLGATE_ROOT", str(proj))
+    monkeypatch.chdir(proj)
+    result = CliRunner().invoke(app, ["judge", "provider", "show"])
+    assert result.exit_code == 2
 
 
 def test_judge_provider_set_writes_project_skillgate(
