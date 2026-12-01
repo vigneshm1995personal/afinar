@@ -93,6 +93,12 @@ class RunRegistry:
         if self._busy_pred is not None:
             return self._busy_pred()
         with self.lock:
+            detached = list(self._procs)
+        for run_id in detached:
+            with self.lock:
+                record = self.runs.get(run_id)
+            self._merge_disk_status(run_id, record)
+        with self.lock:
             return any(record.get("status") == "running" for record in self.runs.values())
 
     def set_run_meta(self, run_id: str, meta: Mapping[str, Any]) -> None:
@@ -189,16 +195,59 @@ class RunRegistry:
             self.runs[run_id] = next_seed
         persist_run_status(request.skill_path, run_id, next_seed, meta=meta)
 
+    def _skill_path_for_run(self, run_id: str, record: RunRecord | None) -> Path | None:
+        if record is not None:
+            raw = record.get("skill_path")
+            if raw:
+                return Path(str(raw))
+        spec = self._worker_specs.get(run_id)
+        if spec is not None and spec.is_file():
+            try:
+                data = json.loads(spec.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                return None
+            raw = data.get("skill_path")
+            if raw:
+                return Path(str(raw))
+        return None
+
+    def _merge_disk_status(self, run_id: str, record: RunRecord | None) -> RunRecord | None:
+        from skillgate_ai.run_status import record_from_status, status_path
+
+        pack = self._skill_path_for_run(run_id, record)
+        if pack is None:
+            return record
+        snapshot = read_run_status(status_path(pack, run_id))
+        if snapshot is None:
+            return record
+        disk = record_from_status(snapshot)
+        if disk is None:
+            return record
+        merged = {**(record or {}), **disk}
+        with self.lock:
+            self.runs[run_id] = merged
+            proc = self._procs.get(run_id)
+            if proc is not None and proc.poll() is not None:
+                self._procs.pop(run_id, None)
+                spec = self._worker_specs.pop(run_id, None)
+                if spec is not None:
+                    spec.unlink(missing_ok=True)
+        return merged
+
     def get(self, run_id: str) -> RunRecord | None:
         with self.lock:
             record = self.runs.get(run_id)
-        if record is None and run_id in self._procs:
-            path = runs_dir(self.root) / f"{run_id}.json"
-            snapshot = read_run_status(path)
-            if snapshot is not None:
-                from skillgate_ai.run_status import record_from_status
+            detached = run_id in self._procs or bool((record or {}).get("worker_pid"))
+        if detached:
+            record = self._merge_disk_status(run_id, record)
+        elif record is None:
+            pack = self._skill_path_for_run(run_id, None)
+            if pack is not None:
+                from skillgate_ai.run_status import record_from_status, status_path
 
-                record = record_from_status(snapshot)
+                snapshot = read_run_status(status_path(pack, run_id))
+                if snapshot is not None:
+                    record = record_from_status(snapshot)
         if record is None:
             return None
         return copy.deepcopy(record)

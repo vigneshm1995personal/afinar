@@ -53,7 +53,7 @@ def _build_prompt(goal: str, transcript_tail: str, artifacts: Sequence[Mapping[s
     )
 
 
-def _parse_verdict(stdout: str, judge: AgentSessionJudge) -> dict[str, Any]:
+def _unwrap_cli_json(stdout: str) -> dict[str, object]:
     text = stdout.strip()
     if not text:
         raise ValueError("empty stdout")
@@ -62,6 +62,23 @@ def _parse_verdict(stdout: str, judge: AgentSessionJudge) -> dict[str, Any]:
     if start < 0 or end <= start:
         raise ValueError("no JSON object in stdout")
     blob = json.loads(text[start : end + 1])
+    if not isinstance(blob, dict):
+        raise ValueError("expected JSON object")
+    inner = blob.get("result")
+    if isinstance(inner, str) and inner.strip():
+        try:
+            nested = json.loads(inner)
+        except json.JSONDecodeError:
+            nested = None
+        if isinstance(nested, dict):
+            return nested
+    if isinstance(inner, dict):
+        return inner
+    return blob
+
+
+def _parse_verdict(stdout: str, judge: AgentSessionJudge) -> dict[str, Any]:
+    blob = _unwrap_cli_json(stdout)
     answers = blob.get("answers") if isinstance(blob, dict) else None
     if not isinstance(answers, Mapping):
         raise ValueError("missing answers mapping")

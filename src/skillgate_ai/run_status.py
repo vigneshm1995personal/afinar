@@ -162,6 +162,12 @@ def _apply_orphan(payload: Mapping[str, Any], path: Path) -> Mapping[str, Any]:
     status = str(record.get("status") or payload.get("status") or "running")
     if status not in ("running", "started"):
         return dict(payload)
+    worker_pid = int(record.get("worker_pid") or 0)
+    if worker_pid and _pid_alive(worker_pid):
+        return dict(payload)
+    run_id = str(payload.get("run_id") or record.get("id") or "")
+    if run_id and list(path.parent.glob(f"skillgate-run-{run_id}-*.json")):
+        return dict(payload)
     owner_obj = payload.get("owner")
     owner = owner_obj if isinstance(owner_obj, dict) else {}
     pid = int(owner.get("pid") or 0)

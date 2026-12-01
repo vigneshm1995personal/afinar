@@ -226,6 +226,47 @@ def test_kill_requests_control_on_live_run(tmp_path: Path, monkeypatch: pytest.M
     reg.join(run_id, timeout=30.0)
 
 
+def test_get_merges_disk_status_for_detached_run(tmp_path: Path) -> None:
+    from skillgate_ai.run_status import persist_run_status, status_path
+
+    pack = tmp_path / "skills" / "pdf"
+    pack.mkdir(parents=True)
+    run_id = "abc123def456"
+    reg = RunRegistry(tmp_path)
+    with reg.lock:
+        reg.runs[run_id] = {
+            "id": run_id,
+            "status": "running",
+            "passed": None,
+            "skill_path": str(pack),
+            "worker_pid": 999999,
+        }
+        reg._procs[run_id] = __import__("subprocess").Popen(
+            [sys.executable, "-c", "import time; time.sleep(60)"],
+            stdout=__import__("subprocess").PIPE,
+            text=True,
+        )
+    persist_run_status(
+        pack,
+        run_id,
+        {
+            "id": run_id,
+            "status": "done",
+            "passed": True,
+            "skill_path": str(pack),
+        },
+    )
+    got = reg.get(run_id)
+    assert got is not None
+    assert got["status"] == "done"
+    assert got["passed"] is True
+    assert status_path(pack, run_id).is_file()
+    proc = reg._procs.get(run_id)
+    if proc is not None:
+        proc.terminate()
+        proc.wait(timeout=5)
+
+
 def test_get_returns_deep_copy(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from conftest import enable_cursor_agent
 

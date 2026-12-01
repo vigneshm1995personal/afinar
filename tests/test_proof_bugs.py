@@ -148,6 +148,28 @@ def test_agent_session_judge_empty_stdout() -> None:
     assert verdict.get("status") == "error"
 
 
+def test_agent_session_judge_parses_claude_cli_wrapper() -> None:
+    payload = {
+        "answers": {
+            "task_completion": {"choice": "Fully completed"},
+            "correctness": {"choice": "Correct"},
+            "instruction_adherence": {"choice": "Fully followed"},
+            "evidence_action_validity": {"choice": "Fully supported"},
+            "result_quality": {"choice": "Clear and complete"},
+        }
+    }
+    wrapper = json.dumps({"result": json.dumps(payload)})
+
+    def runner(argv: list[str], _timeout: float) -> tuple[int, str, str]:
+        del argv
+        return 0, wrapper, ""
+
+    judge = AgentSessionJudge(runner=runner)
+    verdict = judge.judge("goal", [], "")
+    assert verdict.get("status") == "completed"
+    assert verdict.get("passed") is True
+
+
 def test_agent_session_judge_fake_cli() -> None:
     payload = {
         "answers": {
