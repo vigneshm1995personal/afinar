@@ -2,17 +2,18 @@
 
 ## Unreleased
 
+- Harness isolation: the cursor-agent harness now runs with `--sandbox enabled` scoped to the run workspace. Run workspaces are never created inside the project, pack, or skills folders (falls back to the user cache dir; override with `SKILLGATE_TMPDIR`). After every agent run, Skill Gate checks the tool calls (reads, globs, greps, listings, shell paths, including glob results) for Cursor, Claude Code, and Codex. A run that touched files outside its workspace is not scored: the check exits 2 (cannot run) and lists the paths (`escaped_paths` in `--json`).
+- `check`: a parent `skills/pdf` outside the allowed root no longer crashes the run (reference twin skipped).
+- An all-draft pack exits 2 with a count of draft checks and a `status: pinned` hint.
+- `judge show` lists per-check extra questions (`case_questions` in `--json`).
+- Built-in judge checks fail a run only at confidence ≥ 0.70 (`judge.builtin_block_confidence`); a passing case criterion with higher confidence takes precedence for job-done/correct/quality; reasons are the judge's own or say none was given.
+- Extra-question reasons explain the verdict instead of echoing the question.
 - `skillgate check --baseline`, `skillgate delta`, and `skillgate try` for with/without-skill tables (JSON and GitHub Step Summary).
 - Default judge uses agent API keys or CLI login when no decision model is selected (`judge provider set` unchanged for CI).
 - Actionable no-agent errors list each agent CLI with install and `skillgate login` commands.
 - Bundled `credit-guard` judgment example with recorded `skillgate examples show` (no skill / broken / fixed).
 - Quickstart path for Mac + Claude Code signed in to a first baseline table.
 - Follow-up: the xlsx scorer reads cell values only (formulas are not distinguished from literal numbers).
-- `check`: a parent `skills/pdf` outside the allowed root no longer crashes the run (reference twin skipped).
-- An all-draft pack exits 2 with a count of draft checks and a `status: pinned` hint.
-- `judge show` lists per-check extra questions (`case_questions` in `--json`).
-- Built-in judge checks fail a run only at confidence ≥ 0.70 (`judge.builtin_block_confidence`); a passing case criterion with higher confidence takes precedence for job-done/correct/quality; reasons are the judge's own or say none was given.
-- Extra-question reasons explain the verdict instead of echoing the question.
 
 ## 0.7.20
 
@@ -51,20 +52,6 @@
 - PyPI metadata: project URLs, classifiers, expanded keywords, and a keyword-rich description.
 - README SEO: install-first pitch, Why Skill Gate, and absolute links so the long description renders on PyPI.
 
-## Unreleased
-
-- Harness isolation: the cursor-agent harness now runs with `--sandbox enabled` scoped to the run workspace. Run workspaces are never created inside the project, pack, or skills folders (falls back to the user cache dir; override with `SKILLGATE_TMPDIR`). After every agent run, Skill Gate checks the tool calls (reads, globs, greps, listings, shell paths, including glob results) for Cursor, Claude Code, and Codex. A run that touched files outside its workspace is not scored: the check exits 2 (cannot run) and lists the paths (`escaped_paths` in `--json`).
-- `check`: a parent `skills/pdf` outside the allowed root no longer crashes the run (reference twin skipped).
-- An all-draft pack exits 2 with a count of draft checks and a `status: pinned` hint.
-- `judge show` lists per-check extra questions (`case_questions` in `--json`).
-- Built-in judge checks fail a run only at confidence ≥ 0.70 (`judge.builtin_block_confidence`); a passing case criterion with higher confidence takes precedence for job-done/correct/quality; reasons are the judge's own or say none was given.
-- Extra-question reasons explain the verdict instead of echoing the question.
-- `skillgate check --baseline`, `skillgate delta`, and `skillgate try` for with/without-skill tables (JSON and GitHub Step Summary).
-- Default judge uses agent API keys or CLI login when no decision model is selected (`judge provider set` unchanged for CI).
-- Actionable no-agent errors list each agent CLI with install and `skillgate login` commands.
-- Bundled `credit-guard` judgment example with recorded `skillgate examples show` (no skill / broken / fixed).
-- Quickstart path for Mac + Claude Code signed in to a first baseline table.
-- Follow-up: the xlsx scorer reads cell values only (formulas are not distinguished from literal numbers).
 ## 0.7.15
 
 - Revert to 0.7.12 behavior; 0.7.13/0.7.14 regressed.
