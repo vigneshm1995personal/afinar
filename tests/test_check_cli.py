@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
 from pathlib import Path
 
@@ -250,3 +251,103 @@ def test_ui_help() -> None:
     assert "127.0.0.1" in combined
     assert "no account" in combined.lower()
     assert "8765" in combined
+
+
+def _cursor_read_jsonl(path: str) -> str:
+    return json.dumps(
+        {
+            "type": "tool_call",
+            "subtype": "started",
+            "tool_call": {"readToolCall": {"args": {"path": path}}},
+        }
+    )
+
+
+def _escape_check_setup(
+    project_root: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    in_workspace: bool,
+) -> tuple[Path, str | None]:
+    from skillgate_ai.harness import HarnessResult
+    from skillgate_ai.scorers import TriggerEvidence
+
+    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    dest = tmp_path / "pdf"
+    shutil.copytree(project_root / "skills" / "pdf", dest)
+    ensure_demo_pdfs(dest / "evals" / "fixtures")
+    other_pack = tmp_path / "other-pack"
+    other_pack.mkdir(parents=True)
+    (other_pack / "evals").mkdir(parents=True)
+    outside = other_pack / "evals" / "cases.yaml"
+    outside.write_text("cases:\n", encoding="utf-8")
+    outside_real = os.path.realpath(str(outside))
+
+    class CursorStub:
+        name = "cursor-agent"
+
+        def run(self, sandbox, *_args, **_kwargs):
+            if in_workspace:
+                ws = sandbox.workspace
+                inside = ws / ".skillgate" / "skills" / "pdf" / "SKILL.md"
+                stdout = _cursor_read_jsonl(str(inside))
+            else:
+                stdout = _cursor_read_jsonl(outside_real)
+            return HarnessResult(
+                trigger=TriggerEvidence(selected_skill="pdf"),
+                stdout=stdout,
+                returncode=0,
+            )
+
+    monkeypatch.setattr("skillgate_ai.gate.live_harness_or_error", lambda *_a, **_k: CursorStub())
+    return dest, None if in_workspace else outside_real
+
+
+def test_check_out_of_workspace_read_exits_2_and_lists_paths(
+    project_root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    dest, outside_real = _escape_check_setup(
+        project_root, tmp_path, monkeypatch, in_workspace=False
+    )
+    result = runner.invoke(app, ["check", str(dest), "--no-judge"])
+    out = plain_text(result.stdout + result.stderr)
+    assert result.exit_code == 2, out
+    assert "outside its workspace" in out
+    assert outside_real in out or "other-pack/evals/cases.yaml" in out
+    assert "GREEN" not in out
+
+
+def test_check_json_out_of_workspace_includes_escaped_paths(
+    project_root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    dest, outside_real = _escape_check_setup(
+        project_root, tmp_path, monkeypatch, in_workspace=False
+    )
+    result = runner.invoke(app, ["check", str(dest), "--no-judge", "--json"])
+    payload = json.loads(result.stdout)
+    assert payload["exit_code"] == 2
+    assert payload["escaped_paths"] == [outside_real]
+    assert payload["escaped_path_count"] == 1
+    assert "cannot run" in payload["error"].lower()
+
+
+def test_check_expect_fail_does_not_mask_workspace_escape(
+    project_root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    dest, _ = _escape_check_setup(project_root, tmp_path, monkeypatch, in_workspace=False)
+    result = runner.invoke(app, ["check", str(dest), "--no-judge", "--expect-fail"])
+    assert result.exit_code == 2
+
+
+def test_check_in_workspace_reads_score_normally(
+    project_root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    dest, _ = _escape_check_setup(project_root, tmp_path, monkeypatch, in_workspace=True)
+    result = runner.invoke(
+        app,
+        ["check", str(dest), "--no-judge", "--case", "extract-hello"],
+    )
+    out = plain_text(result.stdout + result.stderr)
+    assert result.exit_code in (0, 1), out
+    assert "outside its workspace" not in out

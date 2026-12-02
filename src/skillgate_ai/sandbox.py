@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import IO, Protocol, cast
@@ -31,6 +32,98 @@ def _kill_live_groups() -> None:
         procs = list(_LIVE)
     for proc in procs:
         kill_group(proc)
+
+
+WORKSPACE_PREFIX = "skillgate-"
+TMPDIR_ENV = "SKILLGATE_TMPDIR"
+_CHILD_TMP_VARS = ("TMPDIR", "TMP", "TEMP")
+
+
+def _is_within(path: str, root: str) -> bool:
+    """normcase(realpath) equality or commonpath containment; False on ValueError/OSError."""
+    try:
+        path_c = os.path.normcase(os.path.realpath(path))
+        root_c = os.path.normcase(os.path.realpath(root))
+        if path_c == root_c:
+            return True
+        return os.path.commonpath([path_c, root_c]) == root_c
+    except (ValueError, OSError):
+        return False
+
+
+def _user_cache_tmp() -> Path:
+    """User cache dir for skillgate temp workspaces."""
+    xdg = os.environ.get("XDG_CACHE_HOME", "").strip()
+    if xdg:
+        return Path(xdg).expanduser() / "skillgate" / "tmp"
+    if sys.platform == "darwin":
+        return Path.home() / "Library" / "Caches" / "skillgate" / "tmp"
+    if os.name == "nt":
+        local = os.environ.get("LOCALAPPDATA", "").strip()
+        if local:
+            return Path(local) / "skillgate" / "tmp"
+        return Path.home() / "AppData" / "Local" / "skillgate" / "tmp"
+    return Path.home() / ".cache" / "skillgate" / "tmp"
+
+
+def safe_workspace_parent(protected_roots: Sequence[Path]) -> Path:
+    protected = [os.path.realpath(str(r)) for r in protected_roots]
+    override = os.environ.get(TMPDIR_ENV, "").strip()
+    if override:
+        parent = os.path.realpath(str(Path(override).expanduser()))
+        Path(parent).mkdir(parents=True, exist_ok=True)
+        for root in protected:
+            if _is_within(parent, root):
+                raise SandboxError(
+                    "SKILLGATE_TMPDIR is inside your project or a skill pack.",
+                    hint="Point SKILLGATE_TMPDIR at a folder outside them.",
+                    exit_code=2,
+                )
+        return Path(parent)
+    candidates: list[Path] = [Path(tempfile.gettempdir())]
+    if os.name == "posix":
+        # S108: posix fallback temp parent when gettempdir() is inside a pack
+        candidates.append(Path("/tmp"))  # noqa: S108
+    candidates.append(_user_cache_tmp())
+    for candidate in candidates:
+        try:
+            real = os.path.realpath(str(candidate))
+        except OSError:
+            continue
+        if not os.path.isdir(real) or not os.access(real, os.W_OK):
+            continue
+        blocked = any(_is_within(real, root) for root in protected)
+        if blocked:
+            continue
+        if candidate == candidates[-1]:
+            Path(real).mkdir(parents=True, exist_ok=True, mode=0o700)
+        return Path(real)
+    raise SandboxError(
+        "Couldn't find a temp folder outside your project and skill packs.",
+        hint="Set SKILLGATE_TMPDIR to a folder outside them.",
+        exit_code=2,
+    )
+
+
+def _confine_child_tmp(
+    env: dict[str, str], protected: Sequence[Path], scratch: Path | None
+) -> dict[str, str]:
+    if scratch is None:
+        return dict(env)
+    prot = [os.path.realpath(str(r)) for r in protected]
+    out = dict(env)
+    scratch_s = str(scratch)
+    for name in _CHILD_TMP_VARS:
+        val = out.get(name)
+        if not val:
+            continue
+        try:
+            real = os.path.realpath(val)
+        except OSError:
+            continue
+        if any(_is_within(real, root) for root in prot):
+            out[name] = scratch_s
+    return out
 
 
 atexit.register(_kill_live_groups)
@@ -94,11 +187,22 @@ def prepare_workspace(
 
 
 class LocalSandbox:
-    def __init__(self, workspace: Path | None = None):
+    workspace_aliases: tuple[str, ...] = ()
+
+    def __init__(
+        self,
+        workspace: Path | None = None,
+        *,
+        protected_roots: Sequence[Path] = (),
+    ) -> None:
         self._tmp: tempfile.TemporaryDirectory[str] | None
+        self._scratch: Path | None = None
+        self._protected = tuple(protected_roots)
         if workspace is None:
-            self._tmp = tempfile.TemporaryDirectory(prefix="skillgate-")
-            self.workspace = Path(self._tmp.name)
+            parent = safe_workspace_parent(protected_roots)
+            self._scratch = parent
+            self._tmp = tempfile.TemporaryDirectory(prefix=WORKSPACE_PREFIX, dir=str(parent))
+            self.workspace = Path(os.path.realpath(self._tmp.name))
         else:
             self._tmp = None
             self.workspace = workspace
@@ -115,6 +219,7 @@ class LocalSandbox:
     ) -> subprocess.CompletedProcess[str]:
         command = with_running_python(command)
         merged = _sandbox_env(env)
+        merged = _confine_child_tmp(merged, self._protected, self._scratch)
         sink = self.output_sink
         try:
             if sink is None:
@@ -149,7 +254,15 @@ class LocalSandbox:
 
 
 class DockerSandbox:
-    def __init__(self, image: str, workspace: Path | None = None):
+    workspace_aliases: tuple[str, ...] = ("/work",)
+
+    def __init__(
+        self,
+        image: str,
+        workspace: Path | None = None,
+        *,
+        protected_roots: Sequence[Path] = (),
+    ) -> None:
         if shutil.which("docker") is None:
             raise SandboxError(
                 "Docker is not installed or not on PATH.",
@@ -157,7 +270,7 @@ class DockerSandbox:
             )
         self.image = image
         _ensure_docker_image(image)
-        self._local = LocalSandbox(workspace)
+        self._local = LocalSandbox(workspace, protected_roots=protected_roots)
         self.output_sink: OutputSink | None = None
 
     @property
@@ -333,11 +446,16 @@ def _ensure_docker_image(image: str) -> None:
     )
 
 
-def open_sandbox(kind: str, docker_image: str) -> Sandbox:
+def open_sandbox(
+    kind: str,
+    docker_image: str,
+    *,
+    protected_roots: Sequence[Path] = (),
+) -> Sandbox:
     if kind in {"local", "fs", "temp"}:
-        return LocalSandbox()
+        return LocalSandbox(protected_roots=protected_roots)
     if kind in {"docker", "container"}:
-        return cast(Sandbox, DockerSandbox(docker_image))
+        return cast(Sandbox, DockerSandbox(docker_image, protected_roots=protected_roots))
     raise SandboxError(
         f"Unknown sandbox {kind!r}",
         hint="Use `local` or `docker`.",
