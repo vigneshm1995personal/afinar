@@ -186,9 +186,10 @@ def test_shell_cat_absolute_outside_is_escape(tmp_path: Path) -> None:
     assert escapes == [os.path.realpath(str(target))]
 
 
-def test_shell_cd_then_relative_is_escape(tmp_path: Path) -> None:
+def test_shell_cd_then_relative_is_escape(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     tree = _setup_tree(tmp_path)
     ws, other, protected = tree["ws"], tree["other"], [tree["protected"]]
+    monkeypatch.setattr(tempfile, "gettempdir", lambda: "/tmp")
     stdout = _cursor("shell", {"command": "cd .. && cat packs/other/SKILL.md"})
     escapes = _escapes(stdout, ws, protected)
     parent = os.path.realpath(str(ws / ".."))
@@ -397,26 +398,81 @@ def test_claude_tool_use_read_and_glob_results(tmp_path: Path) -> None:
     assert _escapes(inside_stdout, ws, protected) == []
 
 
-def test_docker_alias_maps_to_workspace(tmp_path: Path) -> None:
+def test_docker_alias_maps_to_workspace(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     tree = _setup_tree(tmp_path)
     ws, protected = tree["ws"], [tree["protected"]]
+    monkeypatch.setattr(tempfile, "gettempdir", lambda: "/tmp")
     (ws / "output" / "a.txt").write_text("a\n", encoding="utf-8")
     inside_stdout = _cursor("read", {"path": "/work/output/a.txt"})
     assert _escapes(inside_stdout, ws, protected, aliases=("/work",)) == []
     outside_stdout = _cursor("read", {"path": "/work/../etc/passwd"})
     escapes = _escapes(outside_stdout, ws, protected, aliases=("/work",))
-    assert escapes == [os.path.realpath("/etc/passwd")]
+    outside_resolved = os.path.realpath(str(ws.parent / "etc" / "passwd"))
+    assert escapes == [outside_resolved]
 
 
 def test_tilde_expands_to_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     tree = _setup_tree(tmp_path)
     ws, protected = tree["ws"], [tree["protected"]]
+    monkeypatch.setattr(tempfile, "gettempdir", lambda: "/tmp")
     home = tmp_path / "home"
     home.mkdir()
     monkeypatch.setenv("HOME", str(home))
     stdout = _cursor("read", {"path": "~/x"})
     escapes = _escapes(stdout, ws, protected)
     assert escapes == [os.path.realpath(str(home / "x"))]
+
+
+def test_dollar_home_expands_before_dollar_reject(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    tree = _setup_tree(tmp_path)
+    ws, other, protected = tree["ws"], tree["other"], [tree["protected"]]
+    monkeypatch.setenv("HOME", str(tmp_path))
+    outside = other / "SKILL.md"
+    read_stdout = _cursor("read", {"path": "$HOME/packs/other/SKILL.md"})
+    shell_stdout = _cursor("shell", {"command": "cat $HOME/packs/other/SKILL.md"})
+    for stdout in (read_stdout, shell_stdout):
+        escapes = _escapes(stdout, ws, protected)
+        assert escapes == [os.path.realpath(str(outside))]
+
+
+def test_docker_alias_dotdot_inside_workspace_is_clean(tmp_path: Path) -> None:
+    tree = _setup_tree(tmp_path)
+    ws, protected = tree["ws"], [tree["protected"]]
+    catalog = ws / ".skillgate" / "catalog.md"
+    catalog.parent.mkdir(parents=True, exist_ok=True)
+    catalog.write_text("catalog\n", encoding="utf-8")
+    stdout = _cursor("read", {"path": "/work/output/../.skillgate/catalog.md"})
+    assert _escapes(stdout, ws, protected, aliases=("/work",)) == []
+
+
+def test_nested_scratch_under_tmp_is_clean(tmp_path: Path) -> None:
+    tree = _setup_tree(tmp_path)
+    ws, protected = tree["ws"], [tree["protected"]]
+    scratch_root = Path(tempfile.gettempdir())
+    nested = scratch_root / "tmp.regression-nested" / "out"
+    nested.mkdir(parents=True, exist_ok=True)
+    target = nested / "artifact.txt"
+    target.write_text("ok\n", encoding="utf-8")
+    stdout = _cursor("read", {"path": str(target)})
+    assert _escapes(stdout, ws, protected) == []
+
+
+def test_claude_top_level_tool_use_outside_is_escape(tmp_path: Path) -> None:
+    tree = _setup_tree(tmp_path)
+    ws, other, protected = tree["ws"], tree["other"], [tree["protected"]]
+    outside = other / "SKILL.md"
+    stdout = json.dumps(
+        {
+            "type": "tool_use",
+            "id": "r-top",
+            "name": "Read",
+            "input": {"file_path": str(outside)},
+        }
+    )
+    escapes = _escapes(stdout, ws, protected)
+    assert escapes == [os.path.realpath(str(outside))]
 
 
 @pytest.mark.parametrize(

@@ -465,6 +465,21 @@ def test_safe_workspace_parent_falls_back_to_user_cache(
     assert os.path.realpath(str(result)) == os.path.realpath(str(cache))
 
 
+def test_safe_workspace_parent_creates_user_cache_when_missing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    inner = tmp_path / "proj" / "t"
+    inner.mkdir(parents=True)
+    cache = tmp_path / "cache" / "skillgate" / "tmp"
+    assert not cache.exists()
+    monkeypatch.setattr(tempfile, "gettempdir", lambda: str(inner))
+    monkeypatch.setattr("skillgate_ai.sandbox._user_cache_tmp", lambda: cache)
+    protected = [inner.resolve(), Path("/tmp").resolve()]
+    result = safe_workspace_parent(protected)
+    assert cache.is_dir()
+    assert os.path.realpath(str(result)) == os.path.realpath(str(cache))
+
+
 def test_safe_workspace_parent_rejects_skillgate_tmpdir_inside_pack(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

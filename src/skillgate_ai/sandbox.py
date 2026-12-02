@@ -86,8 +86,14 @@ def safe_workspace_parent(protected_roots: Sequence[Path]) -> Path:
         candidates.append(Path("/tmp"))  # noqa: S108
     candidates.append(_user_cache_tmp())
     for candidate in candidates:
+        path = candidate
+        if candidate == candidates[-1]:
+            try:
+                path.mkdir(parents=True, exist_ok=True, mode=0o700)
+            except OSError:
+                continue
         try:
-            real = os.path.realpath(str(candidate))
+            real = os.path.realpath(str(path))
         except OSError:
             continue
         if not os.path.isdir(real) or not os.access(real, os.W_OK):
@@ -95,8 +101,6 @@ def safe_workspace_parent(protected_roots: Sequence[Path]) -> Path:
         blocked = any(_is_within(real, root) for root in protected)
         if blocked:
             continue
-        if candidate == candidates[-1]:
-            Path(real).mkdir(parents=True, exist_ok=True, mode=0o700)
         return Path(real)
     raise SandboxError(
         "Couldn't find a temp folder outside your project and skill packs.",

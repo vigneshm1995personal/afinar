@@ -173,23 +173,18 @@ def resolve_tool_path(raw: str, *, base: str, scope: WorkspaceScope) -> str | No
     text = raw.strip().strip("'\"")
     if not text or "://" in text:
         return None
-    if "$" in text or "`" in text:
-        return None
     path = os.path.expanduser(text)
     home = os.environ.get("HOME", "")
     if home:
         path = path.replace("${HOME}", home).replace("$HOME", home)
+    if "$" in path or "`" in path:
+        return None
     for alias in scope.aliases:
         if path == alias or path.startswith(alias + "/"):
             tail = path[len(alias) :]
             if tail.startswith("/"):
                 tail = tail[1:]
-            if not tail:
-                path = scope.workspace
-            elif ".." in tail.split("/"):
-                path = os.path.normpath("/" + tail)
-            else:
-                path = os.path.join(scope.workspace, tail)
+            path = scope.workspace if not tail else os.path.join(scope.workspace, tail)
             break
     if not os.path.isabs(path):
         path = os.path.join(base, path)
@@ -233,7 +228,7 @@ def is_escape(resolved: str, scope: WorkspaceScope) -> bool:
             first = rel.split(os.sep)[0]
             if first.startswith(WORKSPACE_PREFIX):
                 break
-            return len(rel.split(os.sep)) != 1
+            return False
     return True
 
 

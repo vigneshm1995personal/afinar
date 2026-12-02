@@ -184,6 +184,33 @@ def _parse_executable_commands(
     return out
 
 
+def _claude_tool_use_block(
+    block: dict[str, object],
+    *,
+    workspace: str,
+    scope: WorkspaceScope,
+    accesses: list[PathAccess],
+    claude_pending: dict[str, str],
+) -> None:
+    name = str(block.get("name") or "").lower()
+    tool_id = str(block.get("id") or "")
+    raw_inp = block.get("input")
+    inp: dict[str, object] = cast(dict[str, object], raw_inp) if isinstance(raw_inp, dict) else {}
+    if tool_id:
+        claude_pending[tool_id] = name
+    if name in {"read", "write", "edit", "multiedit", "notebookedit"}:
+        _file_arg_paths(name, inp, base=workspace, scope=scope, accesses=accesses)
+    elif name == "glob":
+        _glob_paths(name, inp, workspace=workspace, scope=scope, accesses=accesses)
+    elif name == "grep" or name == "ls":
+        path = _first_non_empty(inp, ("path",)) or workspace
+        _record_path(accesses, name, path, base=workspace, scope=scope)
+    elif name == "bash":
+        cmd = str(inp.get("command") or "")
+        for raw, resolved in shell_path_args(cmd, cwd=workspace, scope=scope):
+            accesses.append(PathAccess(tool=name, raw=raw, resolved=resolved))
+
+
 def tool_path_accesses(stdout: str, scope: WorkspaceScope) -> list[PathAccess]:
     accesses: list[PathAccess] = []
     workspace = scope.workspace
@@ -284,25 +311,21 @@ def tool_path_accesses(stdout: str, scope: WorkspaceScope) -> list[PathAccess]:
             for block in content:
                 if not isinstance(block, dict) or block.get("type") != "tool_use":
                     continue
-                name = str(block.get("name") or "").lower()
-                tool_id = str(block.get("id") or "")
-                raw_inp = block.get("input")
-                inp: dict[str, object] = (
-                    cast(dict[str, object], raw_inp) if isinstance(raw_inp, dict) else {}
+                _claude_tool_use_block(
+                    block,
+                    workspace=workspace,
+                    scope=scope,
+                    accesses=accesses,
+                    claude_pending=claude_pending,
                 )
-                if tool_id:
-                    claude_pending[tool_id] = name
-                if name in {"read", "write", "edit", "multiedit", "notebookedit"}:
-                    _file_arg_paths(name, inp, base=workspace, scope=scope, accesses=accesses)
-                elif name == "glob":
-                    _glob_paths(name, inp, workspace=workspace, scope=scope, accesses=accesses)
-                elif name == "grep" or name == "ls":
-                    path = _first_non_empty(inp, ("path",)) or workspace
-                    _record_path(accesses, name, path, base=workspace, scope=scope)
-                elif name == "bash":
-                    cmd = str(inp.get("command") or "")
-                    for raw, resolved in shell_path_args(cmd, cwd=workspace, scope=scope):
-                        accesses.append(PathAccess(tool=name, raw=raw, resolved=resolved))
+        elif kind == "tool_use":
+            _claude_tool_use_block(
+                obj,
+                workspace=workspace,
+                scope=scope,
+                accesses=accesses,
+                claude_pending=claude_pending,
+            )
         elif kind == "user":
             message = obj.get("message")
             if not isinstance(message, dict):
