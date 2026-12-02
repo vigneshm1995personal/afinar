@@ -61,14 +61,31 @@ def _cursor(
 
 
 def _escapes(
-    stdout: str, ws: Path, protected: list[Path], *, aliases: tuple[str, ...] = ()
+    stdout: str,
+    ws: Path,
+    protected: list[Path],
+    *,
+    aliases: tuple[str, ...] = (),
+    scratch_roots: tuple[str, ...] | None = None,
 ) -> list[str]:
     return find_workspace_escapes(
         stdout,
         ws,
         protected_roots=protected,
         aliases=aliases,
+        scratch_roots=scratch_roots,
     )
+
+
+def _escapes_no_tmp_scratch(
+    stdout: str,
+    ws: Path,
+    protected: list[Path],
+    *,
+    aliases: tuple[str, ...] = (),
+) -> list[str]:
+    """Scope scratch with no temp roots (pytest tmp_path lives under /tmp on Linux CI)."""
+    return _escapes(stdout, ws, protected, aliases=aliases, scratch_roots=())
 
 
 @pytest.fixture(autouse=True)
@@ -186,12 +203,11 @@ def test_shell_cat_absolute_outside_is_escape(tmp_path: Path) -> None:
     assert escapes == [os.path.realpath(str(target))]
 
 
-def test_shell_cd_then_relative_is_escape(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_shell_cd_then_relative_is_escape(tmp_path: Path) -> None:
     tree = _setup_tree(tmp_path)
     ws, other, protected = tree["ws"], tree["other"], [tree["protected"]]
-    monkeypatch.setattr(tempfile, "gettempdir", lambda: "/tmp")
     stdout = _cursor("shell", {"command": "cd .. && cat packs/other/SKILL.md"})
-    escapes = _escapes(stdout, ws, protected)
+    escapes = _escapes_no_tmp_scratch(stdout, ws, protected)
     parent = os.path.realpath(str(ws / ".."))
     target = os.path.realpath(str(other / "SKILL.md"))
     assert parent in escapes
@@ -398,28 +414,26 @@ def test_claude_tool_use_read_and_glob_results(tmp_path: Path) -> None:
     assert _escapes(inside_stdout, ws, protected) == []
 
 
-def test_docker_alias_maps_to_workspace(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_docker_alias_maps_to_workspace(tmp_path: Path) -> None:
     tree = _setup_tree(tmp_path)
     ws, protected = tree["ws"], [tree["protected"]]
-    monkeypatch.setattr(tempfile, "gettempdir", lambda: "/tmp")
     (ws / "output" / "a.txt").write_text("a\n", encoding="utf-8")
     inside_stdout = _cursor("read", {"path": "/work/output/a.txt"})
     assert _escapes(inside_stdout, ws, protected, aliases=("/work",)) == []
     outside_stdout = _cursor("read", {"path": "/work/../etc/passwd"})
     escapes = _escapes(outside_stdout, ws, protected, aliases=("/work",))
-    outside_resolved = os.path.realpath(str(ws.parent / "etc" / "passwd"))
+    outside_resolved = os.path.realpath("/etc/passwd")
     assert escapes == [outside_resolved]
 
 
 def test_tilde_expands_to_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     tree = _setup_tree(tmp_path)
     ws, protected = tree["ws"], [tree["protected"]]
-    monkeypatch.setattr(tempfile, "gettempdir", lambda: "/tmp")
     home = tmp_path / "home"
     home.mkdir()
     monkeypatch.setenv("HOME", str(home))
     stdout = _cursor("read", {"path": "~/x"})
-    escapes = _escapes(stdout, ws, protected)
+    escapes = _escapes_no_tmp_scratch(stdout, ws, protected)
     assert escapes == [os.path.realpath(str(home / "x"))]
 
 

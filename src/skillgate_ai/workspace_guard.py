@@ -9,6 +9,7 @@ Known limitations:
 from __future__ import annotations
 
 import os
+import posixpath
 import re
 import shlex
 import tempfile
@@ -130,13 +131,7 @@ def protected_roots_for(
     return tuple(out)
 
 
-def scope_for(
-    workspace: Path,
-    *,
-    protected_roots: Sequence[Path],
-    aliases: Sequence[str] = (),
-) -> WorkspaceScope:
-    protected = tuple(os.path.realpath(str(p)) for p in protected_roots)
+def _default_scratch_roots() -> tuple[str, ...]:
     scratch: list[str] = []
     seen: set[str] = set()
 
@@ -150,11 +145,23 @@ def scope_for(
         if real not in seen:
             seen.add(real)
             scratch.append(real)
+    return tuple(scratch)
+
+
+def scope_for(
+    workspace: Path,
+    *,
+    protected_roots: Sequence[Path],
+    aliases: Sequence[str] = (),
+    scratch_roots: Sequence[str] | None = None,
+) -> WorkspaceScope:
+    protected = tuple(os.path.realpath(str(p)) for p in protected_roots)
+    scratch = tuple(scratch_roots) if scratch_roots is not None else _default_scratch_roots()
     return WorkspaceScope(
         workspace=os.path.realpath(str(workspace)),
         aliases=tuple(aliases),
         protected=protected,
-        scratch=tuple(scratch),
+        scratch=scratch,
     )
 
 
@@ -181,10 +188,14 @@ def resolve_tool_path(raw: str, *, base: str, scope: WorkspaceScope) -> str | No
         return None
     for alias in scope.aliases:
         if path == alias or path.startswith(alias + "/"):
-            tail = path[len(alias) :]
-            if tail.startswith("/"):
-                tail = tail[1:]
-            path = scope.workspace if not tail else os.path.join(scope.workspace, tail)
+            normalized = posixpath.normpath(path)
+            if normalized == alias or normalized.startswith(alias + "/"):
+                tail = normalized[len(alias) :]
+                if tail.startswith("/"):
+                    tail = tail[1:]
+                path = scope.workspace if not tail else os.path.join(scope.workspace, tail)
+            else:
+                path = normalized
             break
     if not os.path.isabs(path):
         path = os.path.join(base, path)
@@ -321,10 +332,16 @@ def find_workspace_escapes(
     *,
     protected_roots: Sequence[Path],
     aliases: Sequence[str] = (),
+    scratch_roots: Sequence[str] | None = None,
 ) -> list[str]:
     from skillgate_ai.workspace_guard_transcript import tool_path_accesses
 
-    scope = scope_for(workspace, protected_roots=protected_roots, aliases=aliases)
+    scope = scope_for(
+        workspace,
+        protected_roots=protected_roots,
+        aliases=aliases,
+        scratch_roots=scratch_roots,
+    )
     seen: set[str] = set()
     escapes: list[str] = []
     for access in tool_path_accesses(stdout, scope):
@@ -361,6 +378,7 @@ def raise_if_workspace_escaped(
     *,
     protected_roots: Sequence[Path],
     aliases: Sequence[str] = (),
+    scratch_roots: Sequence[str] | None = None,
 ) -> None:
     if harness_name.strip().lower() not in GUARDED_HARNESSES:
         return
@@ -369,6 +387,7 @@ def raise_if_workspace_escaped(
         workspace,
         protected_roots=protected_roots,
         aliases=aliases,
+        scratch_roots=scratch_roots,
     )
     if paths:
         raise WorkspaceEscapeError(paths)
