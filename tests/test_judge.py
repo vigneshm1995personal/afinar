@@ -11,8 +11,9 @@ from skillgate_ai.config import (
 from skillgate_ai.engine import _live_verdict, _maybe_explain_fail
 from skillgate_ai.errors import MissingLLMKeyError, SkillGateError
 from skillgate_ai.judge import SkipJudge, judge_stamp, resolve_judge
-from skillgate_ai.judge_bank import LOW_CONFIDENCE_WARNING
+from skillgate_ai.judge_bank import LOW_CONFIDENCE_WARNING, NO_JUDGE_EXPLANATION, criteria_text
 from skillgate_ai.judge_openai import OutcomeJudge, make_openai_judge
+from skillgate_ai.judge_spec import resolve_judge_spec
 from skillgate_ai.output_match import REASON_MISSING_OUTPUT
 
 
@@ -421,3 +422,68 @@ def test_explain_fail_runs_only_after_gate_fail() -> None:
     )
     assert failed is not None
     assert failed["why"] == "The expected file was missing."
+
+
+class _PassBackend:
+    name = "decisions"
+    model = "fake"
+    supports_confidence = True
+
+    def __init__(self, answers):
+        self._answers = answers
+
+    def evaluate(self, *, state, images, timeout_sec, spec=None):
+        del state, images, timeout_sec, spec
+        return {"status": "completed", "answers": self._answers, "model": self.model}
+
+    def ping(self) -> None:
+        return None
+
+
+def test_stamp_marks_low_confidence_builtin_advisory() -> None:
+    answers = {
+        "task_completion": {"choice": "Fully completed", "confidence": 0.9},
+        "correctness": {"choice": "Incorrect", "confidence": 0.5},
+        "instruction_adherence": {"choice": "Fully followed", "confidence": 0.9},
+        "evidence_action_validity": {"choice": "Fully supported", "confidence": 0.9},
+        "result_quality": {"choice": "Clear and complete", "confidence": 0.9},
+        "path_efficiency": {"choice": "Efficient", "confidence": 0.9},
+    }
+    judged = OutcomeJudge(_PassBackend(answers), supports_confidence=True).judge(
+        "goal", [], "tail", path={"had_path": True, "steps": 2}
+    )
+    assert judged["passed"] is True
+    assert judged["cells"]["correctness"]["status"] == "advisory"
+    assert judged["review"] is True
+    assert judged["cells"]["correctness"]["reason"] == NO_JUDGE_EXPLANATION
+    assert judged["cells"]["correctness"]["criterion"] == criteria_text("correctness", "Incorrect")
+
+
+def test_stamp_criterion_override_not_review() -> None:
+    spec = resolve_judge_spec(
+        case={
+            "extra_questions": [
+                {
+                    "id": "matches_expected",
+                    "type": "predicate",
+                    "ask": "Matches?",
+                    "on_fail": "block",
+                    "pass_if": {"gte": 0.8},
+                }
+            ]
+        }
+    )
+    answers = {
+        "task_completion": {"choice": "Not completed", "confidence": 0.8},
+        "correctness": {"choice": "Correct", "confidence": 0.9},
+        "instruction_adherence": {"choice": "Fully followed", "confidence": 0.9},
+        "evidence_action_validity": {"choice": "Fully supported", "confidence": 0.9},
+        "result_quality": {"choice": "Clear and complete", "confidence": 0.9},
+        "path_efficiency": {"choice": "Efficient", "confidence": 0.9},
+        "matches_expected": {"probability": 0.97},
+    }
+    judged = OutcomeJudge(_PassBackend(answers), supports_confidence=True).judge(
+        "goal", [], "tail", spec=spec, path={"had_path": True, "steps": 2}
+    )
+    assert judged["passed"] is True
+    assert judged["review"] is False

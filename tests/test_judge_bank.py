@@ -139,7 +139,8 @@ def test_decisions_questions_and_schema_match_bank() -> None:
     assert all(item["type"] == "choice" for item in questions)
     task = next(item for item in questions if item["name"] == "task_completion")
     assert set(task.keys()) == {"type", "name", "instructions", "choices"}
-    assert task["instructions"] == "Got the job done? Pick exactly one."
+    assert task["instructions"].startswith("Got the job done? Pick exactly one.")
+    assert "Do not restate the question" in task["instructions"]
     assert [row["value"] for row in task["choices"]] == [
         "Fully completed",
         "Partially completed",
@@ -150,7 +151,8 @@ def test_decisions_questions_and_schema_match_bank() -> None:
     assert "Pick exactly one." in path_q["instructions"]
     for item in questions:
         if item["name"] in CHECK_CELL_ORDER:
-            assert item["instructions"].endswith("Pick exactly one.")
+            assert "Pick exactly one." in item["instructions"]
+            assert "Do not restate the question" in item["instructions"]
     schema = structured_output_schema()
     assert schema["additionalProperties"] is False
     assert set(schema["required"]) == set(schema["properties"])

@@ -255,7 +255,11 @@ def test_deploy_copies_into_agent_folder(tmp_path: Path, monkeypatch) -> None:
 
 
 def test_deploy_never_checked_without_key_names_missing_check(tmp_path: Path, monkeypatch) -> None:
-    _copy_pack(tmp_path)
+    pack = _copy_pack(tmp_path)
+    hist = pack / "evals" / "history"
+    if hist.is_dir():
+        for path in hist.glob("*.jsonl"):
+            path.unlink()
     client = _client(tmp_path, monkeypatch)
     res = client.post("/api/deploy", json={"target": "cursor", "skill": "pdf", "mode": "local"})
     assert res.status_code == 400, res.text

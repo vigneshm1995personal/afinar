@@ -356,3 +356,26 @@ def test_check_in_workspace_reads_score_normally(
     out = plain_text(result.stdout + result.stderr)
     assert result.exit_code in (0, 1), out
     assert "outside its workspace" not in out
+
+
+def test_check_all_draft_pack_exits_2(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    pack = tmp_path / "pack"
+    pack.mkdir()
+    (pack / "SKILL.md").write_text("---\nname: pack\ndescription: d\n---\n", encoding="utf-8")
+    (pack / "evals").mkdir()
+    (pack / "evals" / "cases.yaml").write_text(
+        "schema: 1\nskill: pack\ncases:\n"
+        "  - id: one\n    prompt: hi\n    status: draft\n"
+        "  - id: two\n    prompt: bye\n    status: draft\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    result = runner.invoke(app, ["check", str(pack)])
+    out = result.stdout + result.stderr
+    assert result.exit_code == 2, out
+    assert "status: draft" in out
+    assert "status: pinned" in out
+    assert "Traceback" not in out
+    json_result = runner.invoke(app, ["check", str(pack), "--json"])
+    assert json_result.exit_code == 2
+    assert "error" in json_result.stdout

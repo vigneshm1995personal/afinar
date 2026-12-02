@@ -326,3 +326,148 @@ def test_dump_seed_pack_omits_empty_judge(tmp_path: Path) -> None:
     path = save_case_pack(dest, pack)
     text = path.read_text(encoding="utf-8")
     assert "judge:" not in text
+
+
+def test_builtin_fail_below_floor_is_advisory() -> None:
+    spec = builtin_spec()
+    answers = _pass_answers()
+    answers["correctness"] = {"choice": "Incorrect", "confidence": 0.5}
+    passed, reasons, warnings = spec_verdict(spec, answers, supports_confidence=True)
+    assert passed is True
+    assert reasons == []
+    adv = "Advisory (not blocking): Got it right? Incorrect at confidence 0.50"
+    assert any(w.startswith(adv) for w in warnings)
+    assert "unsure, needs review" in warnings
+
+
+def test_builtin_fail_at_floor_blocks() -> None:
+    spec = builtin_spec()
+    answers = _pass_answers()
+    answers["correctness"] = {"choice": "Incorrect", "confidence": 0.7}
+    passed, reasons, warnings = spec_verdict(spec, answers, supports_confidence=True)
+    assert passed is False
+    assert any("Got it right?" in item for item in reasons)
+
+
+def test_builtin_floor_configurable_per_pack() -> None:
+    spec = resolve_judge_spec(pack={"builtin_block_confidence": 0.9})
+    assert spec.builtin_block_confidence == 0.9
+    answers = _pass_answers()
+    answers["correctness"] = {"choice": "Incorrect", "confidence": 0.8}
+    passed, reasons, warnings = spec_verdict(spec, answers, supports_confidence=True)
+    assert passed is True
+    assert any("Advisory" in w for w in warnings)
+
+
+def test_builtin_block_confidence_rejects_out_of_range() -> None:
+    with pytest.raises(SuiteError) as caught:
+        resolve_judge_spec(pack={"builtin_block_confidence": 1.5})
+    assert caught.value.exit_code == 2
+
+
+def test_case_criterion_overrides_lower_confidence_builtin() -> None:
+    spec = resolve_judge_spec(
+        case={
+            "extra_questions": [
+                {
+                    "id": "matches_expected",
+                    "type": "predicate",
+                    "ask": "Matches expected?",
+                    "on_fail": "block",
+                    "pass_if": {"gte": 0.8},
+                }
+            ]
+        }
+    )
+    answers = _pass_answers()
+    answers["matches_expected"] = {"probability": 0.97}
+    answers["task_completion"] = {"choice": "Not completed", "confidence": 0.8}
+    passed, reasons, warnings = spec_verdict(spec, answers, supports_confidence=True)
+    assert passed is True
+    assert any("`matches_expected`" in w and "0.97" in w for w in warnings)
+    assert "unsure, needs review" not in warnings
+
+
+def test_case_criterion_does_not_override_higher_confidence_builtin() -> None:
+    spec = resolve_judge_spec(
+        case={
+            "extra_questions": [
+                {
+                    "id": "matches_expected",
+                    "type": "predicate",
+                    "ask": "Matches expected?",
+                    "on_fail": "block",
+                    "pass_if": {"gte": 0.8},
+                }
+            ]
+        }
+    )
+    answers = _pass_answers()
+    answers["matches_expected"] = {"probability": 0.97}
+    answers["task_completion"] = {"choice": "Not completed", "confidence": 0.99}
+    passed, reasons, _ = spec_verdict(spec, answers, supports_confidence=True)
+    assert passed is False
+
+
+def test_case_criterion_never_overrides_instruction_adherence() -> None:
+    spec = resolve_judge_spec(
+        case={
+            "extra_questions": [
+                {
+                    "id": "matches_expected",
+                    "type": "predicate",
+                    "ask": "Matches expected?",
+                    "on_fail": "block",
+                    "pass_if": {"gte": 0.8},
+                }
+            ]
+        }
+    )
+    answers = _pass_answers()
+    answers["matches_expected"] = {"probability": 0.99}
+    answers["instruction_adherence"] = {"choice": "Violated", "confidence": 0.8}
+    passed, _, _ = spec_verdict(spec, answers, supports_confidence=True)
+    assert passed is False
+
+
+def test_pack_level_extra_does_not_get_precedence() -> None:
+    spec = resolve_judge_spec(
+        pack={
+            "extra_questions": [
+                {
+                    "id": "matches_expected",
+                    "type": "predicate",
+                    "ask": "Matches expected?",
+                    "on_fail": "block",
+                    "pass_if": {"gte": 0.8},
+                }
+            ]
+        }
+    )
+    answers = _pass_answers()
+    answers["matches_expected"] = {"probability": 0.97}
+    answers["task_completion"] = {"choice": "Not completed", "confidence": 0.8}
+    passed, _, _ = spec_verdict(spec, answers, supports_confidence=True)
+    assert passed is False
+
+
+def test_builtin_without_confidence_still_blocks() -> None:
+    spec = builtin_spec()
+    answers = _pass_answers()
+    answers["correctness"] = {"choice": "Incorrect"}
+    passed, _, _ = spec_verdict(spec, answers, supports_confidence=True)
+    assert passed is False
+    answers["correctness"] = {"choice": "Incorrect", "confidence": 0.5}
+    passed, _, _ = spec_verdict(spec, answers, supports_confidence=False)
+    assert passed is False
+
+
+def test_resolve_judge_spec_tags_scope() -> None:
+    q = {"type": "predicate", "ask": "P?", "pass_if": {"gte": 0.5}}
+    spec = resolve_judge_spec(
+        project={"extra_questions": [{"id": "project_q", **q}]},
+        pack={"extra_questions": [{"id": "pack_q", **q}]},
+        case={"extra_questions": [{"id": "case_q", "ask": "C?", **q}]},
+    )
+    scopes = {q.id: q.scope for q in spec.extras}
+    assert scopes == {"project_q": "project", "pack_q": "pack", "case_q": "case"}

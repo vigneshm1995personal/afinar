@@ -29,13 +29,23 @@ def resolve_judge_spec(
     pack: Mapping[str, Any] | None = None,
     case: Mapping[str, Any] | None = None,
 ) -> JudgeSpec:
-    layers = [layer for layer in (project, pack, case) if isinstance(layer, Mapping)]
+    import dataclasses
+
+    from skillgate_ai.judge_bank import BUILTIN_BLOCK_MIN_CONFIDENCE
+
     on_fail: dict[str, str] = {}
     min_confidence = DEFAULT_MIN_CONFIDENCE
+    builtin_block_confidence = BUILTIN_BLOCK_MIN_CONFIDENCE
     score_no_trigger = False
     extras: list[JudgeQuestion] = []
     seen: set[str] = set(RESERVED_IDS)
-    for layer in layers:
+    for scope, layer in (
+        ("project", project),
+        ("pack", pack),
+        ("case", case),
+    ):
+        if not isinstance(layer, Mapping):
+            continue
         raw_on_fail = layer.get("on_fail")
         if isinstance(raw_on_fail, Mapping):
             for key, value in raw_on_fail.items():
@@ -52,10 +62,26 @@ def resolve_judge_spec(
                 min_confidence = float(layer["min_confidence"])
             except (TypeError, ValueError) as exc:
                 raise SuiteError("min_confidence must be a number.") from exc
+        if (
+            "builtin_block_confidence" in layer
+            and layer.get("builtin_block_confidence") is not None
+        ):
+            try:
+                builtin_block_confidence = float(layer["builtin_block_confidence"])
+            except (TypeError, ValueError) as exc:
+                raise SuiteError(
+                    "builtin_block_confidence must be a number from 0 to 1.",
+                    exit_code=2,
+                ) from exc
+            if not 0 <= builtin_block_confidence <= 1:
+                raise SuiteError(
+                    "builtin_block_confidence must be a number from 0 to 1.",
+                    exit_code=2,
+                )
         if layer.get("score_no_trigger") is True:
             score_no_trigger = True
         for raw in _extra_list(layer.get("extra_questions")):
-            question = parse_extra_question(raw)
+            question = dataclasses.replace(parse_extra_question(raw), scope=scope)
             if question.id in RESERVED_IDS:
                 raise SuiteError(RESERVED_ID_MESSAGE.format(id=question.id), exit_code=2)
             if question.id in seen:
@@ -71,6 +97,7 @@ def resolve_judge_spec(
     return JudgeSpec(
         questions=tuple(questions),
         min_confidence=min_confidence,
+        builtin_block_confidence=builtin_block_confidence,
         score_no_trigger=score_no_trigger,
     )
 

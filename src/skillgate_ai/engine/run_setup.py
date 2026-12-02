@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+import os
 from collections.abc import Callable
 from pathlib import Path
 
@@ -12,7 +14,10 @@ from skillgate_ai.errors import IngestError, SuiteError
 from skillgate_ai.harness import Harness
 from skillgate_ai.ingest import Skill, ingest_skill, ingest_skills
 from skillgate_ai.judge import Judge, default_judge
+from skillgate_ai.path_traversal import PathTraversalError
 from skillgate_ai.suite import SuiteSpec, load_suite
+
+_log = logging.getLogger(__name__)
 
 
 def _load_eval_inputs(
@@ -129,11 +134,21 @@ def _reference_twin(root: Path, skill: Skill | None) -> Skill | None:
     if skill is None:
         return None
     twin = root / "skills" / "pdf"
-    if not twin.is_dir() or twin.resolve() == skill.path.resolve():
-        return None
     try:
+        if not twin.is_dir() or twin.resolve() == skill.path.resolve():
+            return None
+        gate_root = os.environ.get("SKILLGATE_ROOT", "").strip()
+        if gate_root:
+            skill_root = Path(gate_root).resolve()
+            if not twin.resolve().is_relative_to(skill_root):
+                _log.debug("Skipping reference twin %s: outside %s", twin, skill_root)
+                return None
+        from skillgate_ai.paths import pack_access_root
+
+        pack_access_root(twin)
         return ingest_skill(twin)
-    except IngestError:
+    except (IngestError, PathTraversalError, OSError) as exc:
+        _log.debug("Skipping reference twin %s: %s", twin, exc)
         return None
 
 

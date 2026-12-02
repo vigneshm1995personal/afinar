@@ -29,6 +29,37 @@ def checks_show_cmd(
         sys.stdout.write("\n")
 
 
+def _case_extra_questions(
+    loaded,
+    *,
+    only: str | None = None,
+) -> list[tuple[str, list]]:
+    from skillgate_ai.case_pack.models import CasePack
+    from skillgate_ai.judge_spec.model import JudgeQuestion
+    from skillgate_ai.judge_spec.parse import parse_extra_question
+
+    if loaded is None or not isinstance(loaded, CasePack):
+        return []
+    rows: list[tuple[str, list[JudgeQuestion]]] = []
+    for case in loaded.cases:
+        if only is not None and case.id != only:
+            continue
+        if case.judge is None or not case.judge.extra_questions:
+            continue
+        sparse = case.judge.to_sparse_dict()
+        extras = sparse.get("extra_questions") or []
+        questions = [parse_extra_question(item) for item in extras]
+        if questions:
+            rows.append((case.id, questions))
+    return rows
+
+
+def _question_line(question) -> str:
+    kind = {"predicate": "Yes/No", "choice": "Pick one", "score": "Score"}[question.type]
+    severity = "Warn only" if question.on_fail == "warn" else "Fail the check"
+    return f"  {question.label}  {kind}  {severity}"
+
+
 def judge_show(
     pack: Path | None = typer.Argument(
         None, help="Skill pack (default: this folder or skills/pdf)"
@@ -36,7 +67,7 @@ def judge_show(
     case_id: str | None = typer.Option(None, "--case", help="Case id"),
     json_out: bool = typer.Option(False, "--json", help="Resolved spec JSON"),
 ) -> None:
-    """Print built-in questions, then extras."""
+    """Print built-in questions, then pack and per-check extras."""
     from skillgate_ai.case_pack import load_case_pack, pack_judge_dict
     from skillgate_ai.judge_spec import resolve_judge_spec
     from skillgate_ai.project_config import load_project_judge
@@ -45,6 +76,7 @@ def judge_show(
         dest = base._resolve_pack_arg(pack)
         loaded = load_case_pack(dest)
         case_block = None
+        wanted = None
         if case_id:
             from skillgate_ai.pack_schema import case_id_slug
 
@@ -64,6 +96,9 @@ def judge_show(
             pack=pack_judge_dict(loaded),
             case=case_block,
         )
+        case_rows = _case_extra_questions(loaded, only=wanted if case_id else None)
+        case_qids = {q.id for _, qs in case_rows for q in qs}
+        pack_extras = [q for q in spec.extras if q.id not in case_qids]
         from skillgate_ai.wording_facts import (
             attach_wording_questions,
             compile_wording_rules,
@@ -92,7 +127,23 @@ def judge_show(
                     "builtin": q.builtin,
                 }
                 for q in spec.questions
-            ]
+            ],
+            "case_questions": [
+                {
+                    "case_id": cid,
+                    "questions": [
+                        {
+                            "id": q.id,
+                            "type": q.type,
+                            "ask": q.ask,
+                            "on_fail": q.on_fail,
+                            "builtin": False,
+                        }
+                        for q in qs
+                    ],
+                }
+                for cid, qs in case_rows
+            ],
         }
         if wording_label:
             payload["text_checks"] = [{"id": "wording", "ask": wording_label, "source": "text"}]
@@ -102,14 +153,21 @@ def judge_show(
     for question in spec.builtins:
         severity = "Warn only" if question.on_fail == "warn" else "Fail the check"
         base.console.print(f"  {question.label}  {severity}")
-    extras = spec.extras
-    if extras:
+    has_any_extras = bool(pack_extras) or bool(case_rows)
+    if pack_extras:
         base.console.print("Your questions")
-        for question in extras:
-            kind = {"predicate": "Yes/No", "choice": "Pick one", "score": "Score"}[question.type]
-            severity = "Warn only" if question.on_fail == "warn" else "Fail the check"
-            base.console.print(f"  {question.label}  {kind}  {severity}")
-    else:
+        for question in pack_extras:
+            base.console.print(_question_line(question))
+    if case_rows:
+        base.console.print("Questions for one check")
+        for cid, questions in case_rows:
+            base.console.print(f"  {cid}")
+            for question in questions:
+                kinds = {"predicate": "Yes/No", "choice": "Pick one", "score": "Score"}
+                kind = kinds[question.type]
+                severity = "Warn only" if question.on_fail == "warn" else "Fail the check"
+                base.console.print(f"    {question.ask}  {kind}  {severity}")
+    if not has_any_extras:
         base.console.print("No extra questions.")
     if wording_label:
         base.console.print("Text checks from the skill")

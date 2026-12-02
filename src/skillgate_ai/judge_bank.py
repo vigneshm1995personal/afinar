@@ -5,6 +5,7 @@ Shared with a future hosted TypeSafe wrapper so ordinals cannot drift.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from typing import Any
 
@@ -69,6 +70,55 @@ def with_evidence_rule(text: str) -> str:
     if not body:
         return EVIDENCE_RULE
     return f"{body} {EVIDENCE_RULE}"
+
+
+def with_explanation_rule(text: str) -> str:
+    body = (text or "").strip()
+    if "do not restate the question" in body.lower():
+        return body
+    if not body:
+        return EXPLANATION_RULE
+    return f"{body} {EXPLANATION_RULE}"
+
+
+_VERDICT_TOKENS = frozenset({"yes", "no", "true", "false"})
+
+
+def _normalize_reason_text(text: str) -> str:
+    lowered = text.lower()
+    cleaned = re.sub(r"[^\w\s]", " ", lowered)
+    return " ".join(cleaned.split())
+
+
+def is_restated_question(reason: str | None, ask: str, *, choice: str | None = None) -> bool:
+    if reason is None or not str(reason).strip():
+        return True
+    normalized_reason = _normalize_reason_text(str(reason))
+    if not normalized_reason:
+        return True
+    normalized_ask = _normalize_reason_text(ask)
+    if normalized_reason == normalized_ask:
+        return True
+    reason_tokens = normalized_reason.split()
+    if not reason_tokens:
+        return True
+    verdict_tokens: set[str] = set(_VERDICT_TOKENS)
+    if choice:
+        verdict_tokens.add(_normalize_reason_text(str(choice)))
+        if reason_tokens[0] in verdict_tokens:
+            reason_tokens = reason_tokens[1:]
+        if reason_tokens and reason_tokens[-1] in verdict_tokens:
+            reason_tokens = reason_tokens[:-1]
+    ask_tokens = set(normalized_ask.split()) if normalized_ask else set()
+    allowed = ask_tokens | verdict_tokens
+    return set(reason_tokens).issubset(allowed)
+
+
+def judge_reason(answer: Any, *, ask: str, choice: str | None = None) -> str:
+    raw = extract_reason(answer)
+    if raw is None or is_restated_question(raw, ask, choice=choice):
+        return NO_JUDGE_EXPLANATION
+    return raw
 
 
 OUTCOME_SCORING_NOTES = (
@@ -196,6 +246,25 @@ UNUSABLE_ANSWER = "The judge returned an unusable answer."
 UNSURE_REVIEW = "unsure, needs review"
 LOW_CONFIDENCE_WARNING = UNSURE_REVIEW
 DEFAULT_MIN_CONFIDENCE = 0.5
+BUILTIN_BLOCK_MIN_CONFIDENCE: float = 0.7
+CRITERION_OVERRIDABLE_CELLS: tuple[str, ...] = (
+    "task_completion",
+    "correctness",
+    "result_quality",
+)
+ADVISORY_BELOW_FLOOR = (
+    "Advisory (not blocking): {label} {choice} at confidence {conf:.2f}; "
+    "built-in checks need {floor:.2f} to fail a run."
+)
+ADVISORY_CRITERION = (
+    "Advisory (not blocking): {label} {choice} at confidence {conf:.2f}; "
+    "this case's check `{qid}` passed at {other:.2f}."
+)
+NO_JUDGE_EXPLANATION = "The judge gave no explanation for this answer."
+EXPLANATION_RULE = (
+    "In `reason`, explain in one or two sentences what in this run's output or log "
+    "led to your answer. Do not restate the question."
+)
 LOW_CONFIDENCE_MAX_ASKS = 3
 
 
@@ -427,8 +496,8 @@ def outcome_verdict(answers: Mapping[str, Any] | None) -> tuple[bool, list[str]]
         if canonical.strip().lower() not in PASS_LOCK[key]:
             display = canonical or (raw_choice or "unclear")
             reason = f"{CHECK_CELL_LABELS[key]} {display} (need {PASS_NEED_LABEL[key]})"
-            extra = extract_reason(answers.get(key)) or criteria_text(key, display)
-            if extra:
+            extra = judge_reason(answers.get(key), ask=CHECK_CELL_LABELS[key], choice=display)
+            if extra != NO_JUDGE_EXPLANATION:
                 reason += f" — {extra}"
             reasons.append(reason)
     return (not reasons), reasons
@@ -466,6 +535,7 @@ def decisions_questions(*, include_path: bool = True) -> list[dict[str, Any]]:
         instructions = str(label)
         if key in CHECK_CELL_ORDER and "Pick exactly one." not in instructions:
             instructions = f"{instructions.rstrip()} Pick exactly one."
+        instructions = with_explanation_rule(instructions)
         questions.append(
             {
                 "type": "choice",

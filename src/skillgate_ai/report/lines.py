@@ -100,6 +100,11 @@ def _cell_answer(cell: dict, answer: Any = None) -> str:
             merged["status"] = answer.get("status")
     if str(merged.get("status") or "") == "unsure":
         return UNSURE_REVIEW
+    if str(merged.get("status") or "") == "advisory":
+        choice = str(merged.get("choice") or "").strip()
+        if choice:
+            return f"{choice} (advisory, not blocking)"
+        return "advisory, not blocking"
     choice = str(merged.get("choice") or "").strip()
     if choice:
         return choice
