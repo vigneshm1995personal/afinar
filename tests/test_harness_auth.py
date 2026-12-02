@@ -1338,6 +1338,36 @@ def test_claude_model_persists_to_run_history_and_cli_summary(
     assert "claude-opus-5-5" in summary
 
 
+def test_cursor_exec_enables_sandbox_scoped_to_workspace() -> None:
+    cmd = _cursor_exec_command("/bin/agent", "/x/ws", "p")
+    assert cmd[cmd.index("--sandbox") + 1] == "enabled"
+    assert cmd[cmd.index("--workspace") + 1] == "/x/ws"
+    assert "--trust" in cmd
+    assert "--force" in cmd
+
+
+@pytest.mark.parametrize("model", [None, "composer-2.5"])
+def test_cursor_exec_never_disables_sandbox_or_adds_dirs(model: str | None) -> None:
+    cmd = _cursor_exec_command("/bin/agent", "/x/ws", "p", model=model)
+    assert "disabled" not in cmd
+    assert "--add-dir" not in cmd
+    assert cmd.count("--sandbox") == 1
+
+
+def test_cursor_harness_run_argv_uses_run_workspace(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    sandbox = _FakeSandbox(tmp_path)
+    _stub_run(monkeypatch)
+    monkeypatch.setattr("skillgate_ai.harness.auth._cursor_ready", lambda _c: True)
+    monkeypatch.setattr("skillgate_ai.harness.bins._resolve_agent_bin", lambda _p: "/bin/agent")
+    harness = CursorAgentHarness(_cfg(cursor_api_key=None))
+    harness.run(sandbox, "task", [], timeout_sec=5)
+    idx = sandbox.command.index("--sandbox")
+    assert sandbox.command[idx : idx + 2] == ["--sandbox", "enabled"]
+    assert sandbox.command[sandbox.command.index("--workspace") + 1] == str(sandbox.workspace)
+
+
 def test_login_status_probes_isolate_stdio(monkeypatch: pytest.MonkeyPatch) -> None:
     import subprocess
 

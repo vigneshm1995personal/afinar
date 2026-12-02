@@ -30,6 +30,7 @@ from skillgate_ai.judge import Judge
 from skillgate_ai.live import RunControl
 from skillgate_ai.sandbox import open_sandbox
 from skillgate_ai.suite import SuiteSpec
+from skillgate_ai.workspace_guard import protected_roots_for
 
 
 def _run_tasks_loop(
@@ -55,6 +56,8 @@ def _run_tasks_loop(
     stamp_fp: str | None,
     stamp_ids: tuple[str, ...] | None,
 ) -> tuple[list[TaskReport], bool, int | None]:
+    guard_skills = [*skills, *([reference] if reference is not None else [])]
+    protected = protected_roots_for(root, suite_dir, guard_skills)
     sliced = False
     next_task_index: int | None = None
     tasks_this_slice = 0
@@ -63,7 +66,7 @@ def _run_tasks_loop(
             continue
         if control is not None and control.kill_requested:
             break
-        sandbox = open_sandbox(sandbox_kind, docker_image)
+        sandbox = open_sandbox(sandbox_kind, docker_image, protected_roots=protected)
         try:
             reports.append(
                 _run_task(
@@ -80,6 +83,7 @@ def _run_tasks_loop(
                     control=control,
                     judge=outcome_judge,
                     run_config=config,
+                    protected_roots=protected,
                 )
             )
         finally:

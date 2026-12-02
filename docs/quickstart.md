@@ -211,3 +211,12 @@ jobs:
 ```
 
 Pin `version: "0.7.20"` on the action (same behavior as 0.7.12; do not use 0.7.13 or 0.7.14). Leave `version` unset only if you accept whatever PyPI lists as latest. Pass keys as `SKILLGATE_*` variables. Or set `SKILLGATE_OPENAI_API_KEY` instead of `--key-env`. The `SKILLGATE_*` key names are the documented CI/Docker path and are always read.
+
+## Workspace isolation
+
+If the agent reads, globs, or shells paths outside its run workspace, `skillgate check` exits **2** (cannot run) and lists the paths. This applies even with `--expect-fail`; the run is not scored.
+
+Run workspaces are created outside your project and skill pack folders. If your system temp directory lives inside the repo, Skill Gate picks another parent (or uses the user cache dir). Override the parent with `SKILLGATE_TMPDIR` pointing at a folder outside packs and the project.
+
+Agents may write ad-hoc files directly under `/tmp` (for example `/tmp/status.txt`). Other `skillgate-*` workspace folders under temp are treated as escapes. Paths under protected project or pack folders are always flagged.
+

@@ -4,6 +4,7 @@ import os
 import stat
 import subprocess
 import sys
+import tempfile
 import textwrap
 import time
 from pathlib import Path
@@ -16,7 +17,9 @@ from skillgate_ai.sandbox import (
     _LIVE,
     LocalSandbox,
     _sandbox_env,
+    open_sandbox,
     running_python,
+    safe_workspace_parent,
     with_running_python,
 )
 
@@ -409,3 +412,178 @@ def test_streaming_registers_and_clears_live_group(tmp_path: Path) -> None:
         assert not _LIVE
     finally:
         sandbox.close()
+
+
+def _is_within(path: str, root: str) -> bool:
+    try:
+        path_c = os.path.normcase(os.path.realpath(path))
+        root_c = os.path.normcase(os.path.realpath(root))
+        if path_c == root_c:
+            return True
+        return os.path.commonpath([path_c, root_c]) == root_c
+    except (ValueError, OSError):
+        return False
+
+
+def test_local_sandbox_workspace_not_under_protected_roots(tmp_path: Path) -> None:
+    proj = tmp_path / "proj"
+    tmpdir = proj / "tmp"
+    tmpdir.mkdir(parents=True)
+    os.environ["TMPDIR"] = str(tmpdir)
+    saved_tempdir = tempfile.tempdir
+    tempfile.tempdir = None
+    old_skillgate_tmp = os.environ.pop("SKILLGATE_TMPDIR", None)
+    sandbox = LocalSandbox(protected_roots=[proj])
+    try:
+        assert sandbox.workspace.is_dir()
+        assert sandbox.workspace.name.startswith("skillgate-")
+        proj_real = os.path.realpath(str(proj))
+        ws_real = os.path.realpath(str(sandbox.workspace))
+        assert not _is_within(ws_real, proj_real)
+    finally:
+        sandbox.close()
+        tempfile.tempdir = saved_tempdir
+        if old_skillgate_tmp is not None:
+            os.environ["SKILLGATE_TMPDIR"] = old_skillgate_tmp
+        os.environ.pop("TMPDIR", None)
+
+
+def _block_posix_tmp_candidate(monkeypatch: pytest.MonkeyPatch, inner_real: str) -> None:
+    """Treat the posix /tmp fallback like inner without protecting all of /tmp.
+
+    On Linux CI, pytest tmp_path lives under /tmp; protecting Path('/tmp') would
+    also block a user-cache dir under tmp_path.
+    """
+    orig_realpath = os.path.realpath
+
+    def realpath(path: str | bytes | os.PathLike[str]) -> str:
+        if os.fspath(path) == "/tmp":
+            return inner_real
+        return orig_realpath(path)
+
+    monkeypatch.setattr(os.path, "realpath", realpath)
+
+
+def test_safe_workspace_parent_falls_back_to_user_cache(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    inner = tmp_path / "proj" / "t"
+    inner.mkdir(parents=True)
+    cache = tmp_path / "cache" / "skillgate" / "tmp"
+    cache.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setattr(tempfile, "gettempdir", lambda: str(inner))
+    monkeypatch.setattr(
+        "skillgate_ai.sandbox._user_cache_tmp",
+        lambda: cache,
+    )
+    inner_real = os.path.realpath(str(inner))
+    _block_posix_tmp_candidate(monkeypatch, inner_real)
+    protected = [Path(inner_real)]
+    result = safe_workspace_parent(protected)
+    assert os.path.realpath(str(result)) == os.path.realpath(str(cache))
+
+
+def test_safe_workspace_parent_creates_user_cache_when_missing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    inner = tmp_path / "proj" / "t"
+    inner.mkdir(parents=True)
+    cache = tmp_path / "cache" / "skillgate" / "tmp"
+    assert not cache.exists()
+    monkeypatch.setattr(tempfile, "gettempdir", lambda: str(inner))
+    monkeypatch.setattr("skillgate_ai.sandbox._user_cache_tmp", lambda: cache)
+    inner_real = os.path.realpath(str(inner))
+    _block_posix_tmp_candidate(monkeypatch, inner_real)
+    protected = [Path(inner_real)]
+    result = safe_workspace_parent(protected)
+    assert cache.is_dir()
+    assert os.path.realpath(str(result)) == os.path.realpath(str(cache))
+
+
+def test_safe_workspace_parent_rejects_skillgate_tmpdir_inside_pack(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pack = tmp_path / "pack"
+    pack.mkdir()
+    monkeypatch.setenv("SKILLGATE_TMPDIR", str(pack / "t"))
+    with pytest.raises(SandboxError) as err:
+        safe_workspace_parent([pack])
+    assert err.value.exit_code == 2
+
+
+def test_safe_workspace_parent_honours_skillgate_tmpdir(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    scratch = tmp_path / "scratch"
+    monkeypatch.setenv("SKILLGATE_TMPDIR", str(scratch))
+    parent = safe_workspace_parent([tmp_path / "elsewhere"])
+    assert parent == Path(os.path.realpath(str(scratch)))
+    assert scratch.is_dir()
+
+
+def test_safe_workspace_parent_raises_when_no_candidate(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    inner = tmp_path / "proj" / "t"
+    inner.mkdir(parents=True)
+    cache = inner / "cache"
+    monkeypatch.setattr(tempfile, "gettempdir", lambda: str(inner))
+    monkeypatch.setattr("skillgate_ai.sandbox._user_cache_tmp", lambda: cache)
+    protected = [inner.resolve(), Path("/tmp").resolve(), cache.resolve()]
+    with pytest.raises(SandboxError) as err:
+        safe_workspace_parent(protected)
+    assert err.value.exit_code == 2
+    blob = f"{err.value.message} {err.value.hint or ''}"
+    assert "SKILLGATE_TMPDIR" in blob
+
+
+def test_local_sandbox_child_tmpdir_moved_out_of_protected_tree(tmp_path: Path) -> None:
+    proj = tmp_path / "proj"
+    host_tmp = proj / "host-tmp"
+    host_tmp.mkdir(parents=True)
+    old = os.environ.get("TMPDIR")
+    os.environ["TMPDIR"] = str(host_tmp)
+    sandbox = LocalSandbox(protected_roots=[proj])
+    try:
+        proc = sandbox.run([sys.executable, "-c", "import os; print(os.environ['TMPDIR'], end='')"])
+        assert proc.returncode == 0, proc.stderr
+        printed = os.path.realpath(proc.stdout)
+        proj_real = os.path.realpath(str(proj))
+        assert not _is_within(printed, proj_real)
+        parent = os.path.realpath(str(sandbox._scratch or sandbox.workspace.parent))
+        assert printed == parent
+    finally:
+        sandbox.close()
+        if old is None:
+            os.environ.pop("TMPDIR", None)
+        else:
+            os.environ["TMPDIR"] = old
+
+
+def test_open_sandbox_passes_protected_roots(tmp_path: Path) -> None:
+    p = tmp_path / "tree"
+    inner = p / "tmp"
+    inner.mkdir(parents=True)
+    old = os.environ.get("TMPDIR")
+    os.environ["TMPDIR"] = str(inner)
+    try:
+        sb = open_sandbox("local", "img", protected_roots=[p])
+        try:
+            assert not _is_within(os.path.realpath(str(sb.workspace)), os.path.realpath(str(p)))
+        finally:
+            sb.close()
+    finally:
+        if old is None:
+            os.environ.pop("TMPDIR", None)
+        else:
+            os.environ["TMPDIR"] = old
+
+
+def test_docker_sandbox_exposes_work_alias(monkeypatch: pytest.MonkeyPatch) -> None:
+    from skillgate_ai.sandbox import DockerSandbox
+
+    monkeypatch.setattr("skillgate_ai.sandbox.shutil.which", lambda _name: "/usr/bin/docker")
+    monkeypatch.setattr("skillgate_ai.sandbox._ensure_docker_image", lambda _img: None)
+    box = DockerSandbox("skillgate-sandbox:v0")
+    assert box.workspace_aliases == ("/work",)
+    box.close()

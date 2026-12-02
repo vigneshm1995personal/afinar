@@ -22,14 +22,17 @@ def _cursor_exec_command(
     *,
     model: str | None = None,
 ) -> list[str]:
-    """argv for official Cursor headless CLI (`agent -p --force`)."""
+    """Cursor sandbox on, scoped to `--workspace`; no extra roots.
+
+    The sandbox does not stop built-in reads, so `workspace_guard` checks the transcript.
+    """
     command = [
         binary,
         "-p",
         "--force",
         "--trust",
         "--sandbox",
-        "disabled",
+        "enabled",
         "--workspace",
         str(workspace),
         "--output-format",

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+import os
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -10,7 +12,7 @@ import pytest
 
 import skillgate_ai.engine as engine
 from skillgate_ai.case_pack import MISSING_GOLDEN_REASON
-from skillgate_ai.errors import HarnessError, SuiteError
+from skillgate_ai.errors import HarnessError, SuiteError, WorkspaceEscapeError
 from skillgate_ai.harness import HarnessResult
 from skillgate_ai.ingest import ingest_skill
 from skillgate_ai.judge import SkipJudge
@@ -85,6 +87,38 @@ def _rep(passed: bool | None, id: str = "t") -> engine.TaskReport:
         passed=passed,
         scores=[],
         selected_skill=None,
+    )
+
+
+class EscapeHarness:
+    name = "cursor-agent"
+    supported_models = ()
+
+    def __init__(self, stdout_for: Any) -> None:
+        self.stdout_for = stdout_for
+
+    def run(
+        self,
+        sandbox: Any,
+        prompt: str,
+        skills: Any,
+        timeout_sec: Any,
+    ) -> HarnessResult:
+        del prompt, skills, timeout_sec
+        return HarnessResult(
+            trigger=TriggerEvidence(selected_skill=None, read_paths=[], transcript=""),
+            stdout=self.stdout_for(sandbox.workspace),
+            returncode=0,
+        )
+
+
+def _cursor_read(path: str) -> str:
+    return json.dumps(
+        {
+            "type": "tool_call",
+            "subtype": "started",
+            "tool_call": {"readToolCall": {"args": {"path": path}}},
+        }
     )
 
 
@@ -1170,8 +1204,8 @@ def test_run_eval_closes_sandbox_even_when_task_raises(
 ) -> None:
     boxed: list[RecordingSandbox] = []
 
-    def open_rec(kind: str, image: str) -> RecordingSandbox:
-        del kind, image
+    def open_rec(kind: str, image: str, **_kw: Any) -> RecordingSandbox:
+        del kind, image, _kw
         sb = RecordingSandbox(LocalSandbox(tmp_path / "ws"))
         boxed.append(sb)
         return sb
@@ -1209,3 +1243,88 @@ def test_run_eval_explicit_fingerprint_stamped(
     )
     assert r.pack_fingerprint == "fp"
     assert r.pack_case_ids == ("t1", "t2")
+
+
+def test_run_eval_out_of_workspace_read_raises_cannot_run(
+    tmp_path: Path, skill_dir: Path, allow_trigger: None
+) -> None:
+    cases = skill_dir / "evals" / "cases.yaml"
+    cases.parent.mkdir(parents=True, exist_ok=True)
+    cases.write_text(
+        "schema: 1\nskill: demo\ncases:\n  - id: c1\n    prompt: do it\n",
+        encoding="utf-8",
+    )
+    outside = os.path.realpath(str(cases))
+
+    def stdout_fn(_ws: Path) -> str:
+        return _cursor_read(outside)
+
+    spec = _spec(_task("t1"))
+    with pytest.raises(WorkspaceEscapeError) as err:
+        engine.run_eval(
+            harness=EscapeHarness(stdout_fn),
+            sandbox_kind="local",
+            docker_image="x",
+            project_root=tmp_path,
+            skill_override=str(skill_dir),
+            spec=spec,
+            judge=SkipJudge(),
+            strict_ingest=False,
+        )
+    assert err.value.exit_code == 2
+    assert outside in err.value.escaped_paths
+
+
+def test_run_eval_in_workspace_reads_are_scored(
+    tmp_path: Path, skill_dir: Path, allow_trigger: None
+) -> None:
+    def stdout_fn(ws: Path) -> str:
+        inside = ws / ".skillgate" / "skills" / "demo" / "SKILL.md"
+        return _cursor_read(str(inside))
+
+    spec = _spec(_task("t1"))
+    report = engine.run_eval(
+        harness=EscapeHarness(stdout_fn),
+        sandbox_kind="local",
+        docker_image="x",
+        project_root=tmp_path,
+        skill_override=str(skill_dir),
+        spec=spec,
+        judge=SkipJudge(),
+        strict_ingest=False,
+    )
+    assert len(report.tasks) == 1
+    assert report.tasks[0].skipped is not True
+
+
+def test_run_tasks_loop_passes_protected_roots_to_open_sandbox(
+    tmp_path: Path,
+    skill_dir: Path,
+    allow_trigger: None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    recorded: list[tuple[str, str, dict[str, Any]]] = []
+
+    def open_rec(kind: str, image: str, **kw: Any) -> RecordingSandbox:
+        recorded.append((kind, image, kw))
+        return RecordingSandbox(LocalSandbox(tmp_path / "ws"))
+
+    monkeypatch.setattr("skillgate_ai.engine.run.open_sandbox", open_rec)
+    spec = _spec(_task("t1"))
+    engine.run_eval(
+        harness=FakeHarness(),
+        sandbox_kind="local",
+        docker_image="x",
+        project_root=tmp_path,
+        skill_override=str(skill_dir),
+        spec=spec,
+        judge=SkipJudge(),
+        strict_ingest=False,
+    )
+    assert recorded
+    prot = recorded[0][2]["protected_roots"]
+    skill_real = os.path.realpath(str(skill_dir))
+    root_real = os.path.realpath(str(tmp_path))
+    normed = [os.path.realpath(str(p)) for p in prot]
+    assert skill_real in normed
+    assert root_real in normed

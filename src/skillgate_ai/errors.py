@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import errno
 import re
+from collections.abc import Sequence
 from typing import Any
 
 SKILL_CHANGED_MESSAGE = "This skill changed since it passed. Run the checks again, then install."
@@ -89,12 +90,36 @@ class HarnessError(SkillGateError):
         self.diagnostics = diagnostics
 
 
+WORKSPACE_ESCAPE_MESSAGE = "The agent used files outside its workspace. This check cannot run."
+ESCAPED_PATHS_SHOWN = 50
+
+
+class WorkspaceEscapeError(HarnessError):
+    exit_code = 2
+
+    def __init__(self, paths: Sequence[str]) -> None:
+        shown = list(paths)[:ESCAPED_PATHS_SHOWN]
+        total = len(paths)
+        self.escaped_paths = shown
+        self.escaped_path_count = total
+        hint = "Skill Gate did not score this run. Paths outside the workspace:\n"
+        hint += "\n".join(f"  - {p}" for p in shown)
+        if total > len(shown):
+            hint += f"\n  … and {total - len(shown)} more"
+        hint += "\nKeep skill packs out of the temp folder (or set SKILLGATE_TMPDIR), then retry."
+        super().__init__(WORKSPACE_ESCAPE_MESSAGE, hint=hint, exit_code=2)
+
+
 def error_payload(exc: SkillGateError) -> dict[str, Any]:
     """CLI / MCP error dict. Includes sanitized auth diagnostics when present."""
     payload: dict[str, Any] = {"message": exc.message, "hint": exc.hint}
     diagnostics = getattr(exc, "diagnostics", None)
     if isinstance(diagnostics, dict) and diagnostics:
         payload["auth_diagnostics"] = diagnostics
+    escaped = getattr(exc, "escaped_paths", None)
+    if escaped:
+        payload["escaped_paths"] = list(escaped)
+        payload["escaped_path_count"] = getattr(exc, "escaped_path_count", len(escaped))
     return payload
 
 

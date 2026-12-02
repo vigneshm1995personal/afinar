@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 import subprocess
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -41,6 +41,7 @@ from skillgate_ai.sandbox import Sandbox, prepare_workspace
 from skillgate_ai.scorers import RunArtifacts, Score, score_task
 from skillgate_ai.suite import SuiteSpec, TaskSpec
 from skillgate_ai.tool_checks import score_tool_checks, tool_check_failures
+from skillgate_ai.workspace_guard import guard_harness_run, protected_roots_for
 
 
 def task_timeout_sec(
@@ -417,6 +418,8 @@ def _harness_result_or_skip(
     skills: list[Skill],
     timeout: int,
     control: RunControl | None,
+    *,
+    protected_roots: Sequence[Path] = (),
 ) -> tuple[HarnessResult | None, TaskReport | None]:
     try:
         result: HarnessResult = harness.run(sandbox, task.prompt, skills, timeout)
@@ -428,6 +431,7 @@ def _harness_result_or_skip(
             raise blocked from None
         raise
     _raise_if_run_blocked(result, timeout=timeout)
+    guard_harness_run(harness, result, sandbox, protected_roots=protected_roots)
     if control is not None and control.kill_requested:
         return None, _skipped_report(task, KILL_FAILURE)
     if control is not None and control.skip_requested:
@@ -497,7 +501,11 @@ def _run_task(
     control: RunControl | None = None,
     judge: Judge | None = None,
     run_config: dict[str, Any] | None = None,
+    protected_roots: Sequence[Path] | None = None,
 ) -> TaskReport:
+    if protected_roots is None:
+        guard_skills = [*skills, *([reference] if reference is not None else [])]
+        protected_roots = protected_roots_for(root, suite_dir, guard_skills)
     timeout = task_timeout_sec(task, spec, timeout_override=timeout_override)
     if control is not None:
         sandbox.output_sink = control
@@ -517,7 +525,9 @@ def _run_task(
             skill_root=skill_root,
             run_config=run_config,
         )
-        result, skipped = _harness_result_or_skip(task, harness, sandbox, skills, timeout, control)
+        result, skipped = _harness_result_or_skip(
+            task, harness, sandbox, skills, timeout, control, protected_roots=protected_roots
+        )
         if skipped is not None:
             return skipped
         assert result is not None  # noqa: S101 - type-narrowing invariant guaranteed by the branch above

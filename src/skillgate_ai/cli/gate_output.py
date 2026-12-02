@@ -80,6 +80,9 @@ def _exit_with_error(exc: SkillGateError, *, machine: bool) -> NoReturn:
         extra = error_payload(exc)
         if extra.get("auth_diagnostics"):
             payload["auth_diagnostics"] = extra["auth_diagnostics"]
+        if extra.get("escaped_paths"):
+            payload["escaped_paths"] = extra["escaped_paths"]
+            payload["escaped_path_count"] = extra.get("escaped_path_count")
         base._emit_json(payload)
     else:
         base.console.print(exc.render())
@@ -103,6 +106,12 @@ def _finish_gate(result, *, machine: bool, summary: str, verbose: bool) -> NoRet
             }
             if result.error.get("auth_diagnostics"):
                 payload["auth_diagnostics"] = result.error["auth_diagnostics"]
+            if result.error.get("escaped_paths"):
+                payload["escaped_paths"] = result.error["escaped_paths"]
+                payload["escaped_path_count"] = result.error.get("escaped_path_count")
+                sys.stderr.write(
+                    "Warning: the agent used files outside its workspace; run not scored.\n"
+                )
             base._emit_json(payload)
         else:
             base.console.print(result.error["message"], markup=False)
