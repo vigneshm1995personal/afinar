@@ -78,6 +78,7 @@ class ExtraQuestion(BaseModel):
 
 class JudgeBlock(BaseModel):
     min_confidence: float | None = None
+    builtin_block_confidence: float | None = Field(default=None, ge=0, le=1)
     on_fail: dict[str, Literal["block", "warn"]] | None = None
     extra_questions: list[ExtraQuestion] = Field(default_factory=list)
     score_no_trigger: bool = False
@@ -108,6 +109,7 @@ class JudgeBlock(BaseModel):
             self.min_confidence is None
             and not self.on_fail
             and not self.extra_questions
+            and self.builtin_block_confidence is None
             and not self.score_no_trigger
         )
 
@@ -115,6 +117,8 @@ class JudgeBlock(BaseModel):
         payload: dict[str, Any] = {}
         if self.min_confidence is not None:
             payload["min_confidence"] = self.min_confidence
+        if self.builtin_block_confidence is not None:
+            payload["builtin_block_confidence"] = self.builtin_block_confidence
         if self.on_fail:
             payload["on_fail"] = dict(self.on_fail)
         if self.extra_questions:
@@ -278,6 +282,8 @@ def merge_judge_block(
         updates["on_fail"] = existing.on_fail
     if incoming.min_confidence is None and existing is not None:
         updates["min_confidence"] = existing.min_confidence
+    if incoming.builtin_block_confidence is None and existing is not None:
+        updates["builtin_block_confidence"] = existing.builtin_block_confidence
     block = incoming.model_copy(update=updates)
     return None if block.is_empty() else block
 

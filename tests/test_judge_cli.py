@@ -248,3 +248,110 @@ def test_keys_list_labels_ai_gateway_key(tmp_path: Path, monkeypatch) -> None:
     saved = runner.invoke(app, ["keys", "set", "Other", "gw-from-cli"])
     assert saved.exit_code == 0, saved.stdout
     assert "AI Gateway key" in plain_text(saved.stdout)
+
+
+def _skill_with_case_extras(tmp_path: Path) -> Path:
+    from skillgate_ai.case_pack import CasePack, ExtraQuestion, JudgeBlock, PackCase, save_case_pack
+
+    dest = tmp_path / "notes"
+    dest.mkdir()
+    (dest / "SKILL.md").write_text(
+        "---\nname: notes\ndescription: Extract text from notes.\n---\n# notes\n",
+        encoding="utf-8",
+    )
+    (dest / "evals").mkdir()
+    save_case_pack(
+        dest,
+        CasePack(
+            schema_version=1,
+            skill="notes",
+            cases=[
+                PackCase(
+                    id="extract-hello",
+                    status="pinned",
+                    prompt="Extract hello",
+                    judge=JudgeBlock(
+                        extra_questions=[
+                            ExtraQuestion(
+                                id="hello_present",
+                                type="predicate",
+                                ask="Does the output contain hello?",
+                                on_fail="block",
+                                pass_if={"gte": 0.8},
+                            )
+                        ]
+                    ),
+                )
+            ],
+        ),
+    )
+    return dest
+
+
+def test_judge_show_lists_case_level_extras(tmp_path: Path, monkeypatch) -> None:
+    dest = _skill_with_case_extras(tmp_path)
+    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.chdir(tmp_path)
+    result = runner.invoke(app, ["judge", "show", str(dest)])
+    out = plain_text(result.stdout + result.stderr)
+    assert result.exit_code == 0, out
+    assert "Questions for one check" in out
+    assert "extract-hello" in out
+    assert "Does the output contain hello?" in out
+    assert "No extra questions." not in out
+
+
+def test_judge_show_json_includes_case_questions(tmp_path: Path, monkeypatch) -> None:
+    import json
+
+    dest = _skill_with_case_extras(tmp_path)
+    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.chdir(tmp_path)
+    result = runner.invoke(app, ["judge", "show", str(dest), "--json"])
+    assert result.exit_code == 0, result.stdout
+    payload = json.loads(result.stdout)
+    assert payload["case_questions"] == [
+        {
+            "case_id": "extract-hello",
+            "questions": [
+                {
+                    "id": "hello_present",
+                    "type": "predicate",
+                    "ask": "Does the output contain hello?",
+                    "on_fail": "block",
+                    "builtin": False,
+                }
+            ],
+        }
+    ]
+
+
+def test_judge_show_case_flag_no_duplicate(tmp_path: Path, monkeypatch) -> None:
+    dest = _skill_with_case_extras(tmp_path)
+    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.chdir(tmp_path)
+    result = runner.invoke(app, ["judge", "show", str(dest), "--case", "extract-hello"])
+    out = plain_text(result.stdout + result.stderr)
+    assert result.exit_code == 0, out
+    assert out.count("Does the output contain hello?") == 1
+
+
+def test_judge_show_no_extras_anywhere_prints_none(tmp_path: Path, monkeypatch) -> None:
+    dest = tmp_path / "bare"
+    dest.mkdir()
+    (dest / "SKILL.md").write_text("---\nname: bare\ndescription: d\n---\n", encoding="utf-8")
+    (dest / "evals").mkdir()
+    save_case_pack(
+        dest,
+        CasePack(
+            schema_version=1,
+            skill="bare",
+            cases=[PackCase(id="only", status="pinned", prompt="hi")],
+        ),
+    )
+    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.chdir(tmp_path)
+    result = runner.invoke(app, ["judge", "show", str(dest)])
+    out = plain_text(result.stdout + result.stderr)
+    assert result.exit_code == 0, out
+    assert "No extra questions." in out

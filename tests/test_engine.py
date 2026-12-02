@@ -663,6 +663,54 @@ def test_stabilize_keeps_unsure_failing_choice_without_extras() -> None:
     assert engine.stabilize_adherence_review(judged, scores) is judged
 
 
+def test_stabilize_keeps_review_for_below_floor_advisory() -> None:
+    judged: dict[str, Any] = {
+        "passed": True,
+        "review": True,
+        "cells": {
+            "correctness": {
+                "status": "advisory",
+                "advisory_kind": "below_floor",
+                "choice": "Incorrect",
+                "confidence": 0.55,
+            },
+            "log_q": {"source": "log", "probability": 1.0},
+        },
+        "answers": {"log_q": {"source": "log", "probability": 1.0}},
+        "questions": {"log_q": {}},
+        "extra_failures": [],
+        "reasons": ["Got it right? Incorrect (need Correct or Mostly correct)"],
+    }
+    scores = [Score(scorer="skill_trigger", passed=True, detail="ok")]
+    out = engine.stabilize_adherence_review(judged, scores)
+    assert out is not None
+    assert out["review"] is True
+    assert out["passed"] is True
+
+
+def test_stabilize_no_review_for_criterion_advisory_on_extras_log() -> None:
+    judged: dict[str, Any] = {
+        "passed": True,
+        "review": False,
+        "cells": {
+            "task_completion": {
+                "status": "advisory",
+                "advisory_kind": "criterion",
+                "choice": "Not completed",
+            },
+            "log_q": {"source": "log", "probability": 1.0},
+        },
+        "answers": {"log_q": {"source": "log", "probability": 1.0}},
+        "questions": {"log_q": {}},
+        "extra_failures": [],
+        "reasons": [],
+    }
+    scores = [Score(scorer="skill_trigger", passed=True, detail="ok")]
+    out = engine.stabilize_adherence_review(judged, scores)
+    assert out is not None
+    assert out["review"] is False
+
+
 def test_explain_fail_skipped_when_passed() -> None:
     judged = {"status": "completed", "passed": False}
     recording = RecordingJudge(verdict={"passed": False})

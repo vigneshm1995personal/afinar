@@ -75,6 +75,19 @@ def _wording_only_builtin_reason(reason: object) -> bool:
     return not _NON_WORDING_FAIL.search(str(reason or ""))
 
 
+def _cell_needs_review(cell: object) -> bool:
+    if not isinstance(cell, dict):
+        return False
+    status = cell.get("status")
+    if status == "unsure":
+        return True
+    return bool(status == "advisory" and cell.get("advisory_kind") == "below_floor")
+
+
+def _any_cell_needs_review(cells: Mapping[str, Any]) -> bool:
+    return any(_cell_needs_review(row) for row in cells.values())
+
+
 def stabilize_adherence_review(
     judged: dict[str, Any] | None,
     scores: list[Score] | list[dict[str, Any]] | None,
@@ -137,9 +150,7 @@ def stabilize_adherence_review(
     out = dict(judged)
     if changed:
         out["cells"] = next_cells
-        review = any(
-            isinstance(row, dict) and row.get("status") == "unsure" for row in next_cells.values()
-        )
+        review = _any_cell_needs_review(next_cells)
         out["review"] = review
         warnings = [
             str(item).strip()
@@ -157,9 +168,7 @@ def stabilize_adherence_review(
             if str(item).strip() and not _is_builtin_quality_reason(item)
         ]
         if not changed:
-            out["review"] = any(
-                isinstance(row, dict) and row.get("status") == "unsure" for row in cells.values()
-            )
+            out["review"] = _any_cell_needs_review(cells)
     elif extras_text:
         kept = [
             str(item).strip()

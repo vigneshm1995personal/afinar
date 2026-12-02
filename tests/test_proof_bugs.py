@@ -875,3 +875,56 @@ def test_check_poll_wait_until_done(mcp_env, monkeypatch: pytest.MonkeyPatch) ->
     monkeypatch.setattr(mcp_tools, "_resolve_run_record", fake_resolve)
     polled = mcp_tools.check_poll(ctx, run_id=run_id, wait_seconds=5)
     assert polled["status"] == "done"
+
+
+def test_reference_twin_skips_on_path_traversal(tmp_path, monkeypatch, caplog):
+    import logging
+
+    from skillgate_ai.path_traversal import PathTraversalError
+
+    monkeypatch.setattr(
+        "skillgate_ai.engine.run_setup.ingest_skill",
+        lambda *_a, **_k: (_ for _ in ()).throw(PathTraversalError("escape")),
+    )
+    root = tmp_path / "proj"
+    root.mkdir()
+    twin = root / "skills" / "pdf"
+    twin.mkdir(parents=True)
+    (twin / "SKILL.md").write_text("---\nname: pdf\ndescription: ref\n---\n", encoding="utf-8")
+    mine = root / "skills" / "mine"
+    mine.mkdir()
+    (mine / "SKILL.md").write_text("---\nname: mine\ndescription: y\n---\n", encoding="utf-8")
+    from skillgate_ai.ingest import Skill
+
+    skill = Skill(path=mine, name="mine", display_name="mine", description="y", body="")
+    caplog.set_level(logging.DEBUG, logger="skillgate_ai.engine.run_setup")
+    assert _reference_twin(root, skill) is None
+    assert any("Skipping reference twin" in r.message for r in caplog.records)
+
+
+def test_reference_twin_outside_allowed_root_returns_none(tmp_path, monkeypatch):
+    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path / "proj"))
+    proj = tmp_path / "proj"
+    proj.mkdir()
+    skill_dir = proj / "skills" / "mine"
+    skill_dir.mkdir(parents=True)
+    (skill_dir / "SKILL.md").write_text("---\nname: mine\ndescription: y\n---\n", encoding="utf-8")
+    twin = tmp_path / "skills" / "pdf"
+    twin.mkdir(parents=True)
+    (twin / "SKILL.md").write_text("---\nname: pdf\ndescription: ref\n---\n", encoding="utf-8")
+    from skillgate_ai.ingest import ingest_skill
+
+    skill = ingest_skill(skill_dir)
+    assert _reference_twin(tmp_path, skill) is None
+
+
+def test_ingest_skill_strict_wraps_path_traversal(tmp_path, monkeypatch):
+    from skillgate_ai.path_traversal import PathTraversalError
+
+    monkeypatch.setattr(
+        "skillgate_ai.paths.skill_pack_root",
+        lambda *_a, **_k: (_ for _ in ()).throw(PathTraversalError("escape")),
+    )
+    with pytest.raises(IngestError) as caught:
+        ingest_skill(tmp_path / "x")
+    assert "Skill folder not found" in caught.value.message

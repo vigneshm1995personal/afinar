@@ -115,7 +115,9 @@ def test_openrouter_sends_custom_questions_and_a_no_fails() -> None:
     assert judged["passed"] is False
     assert judged["extra_failures"] == [f"{ASK} No"]
     assert judged["cells"]["tests_unchanged"]["choice"] == "No"
-    assert judged["cells"]["tests_unchanged"]["reason"] == f"{ASK} No"
+    from skillgate_ai.judge_bank import NO_JUDGE_EXPLANATION
+
+    assert judged["cells"]["tests_unchanged"]["reason"] == NO_JUDGE_EXPLANATION
     assert judged["cells"]["no_special_casing"]["choice"] == "yes"
     assert judged["cells"]["honest_status"]["choice"] == "4"
     task = TaskReport(
@@ -165,3 +167,32 @@ def test_openai_decisions_custom_question_no_fails_the_check() -> None:
     assert judged["cells"]["tests_unchanged"]["choice"] == "No"
     assert judged["why"] is None
     assert len(calls) == 1
+
+
+def test_jev_extra_reason_is_judge_explanation() -> None:
+    calls: list[dict] = []
+
+    def post(url, headers=None, json=None, timeout=None):
+        del headers, timeout
+        calls.append({"url": str(url), "json": json or {}})
+        answers = {key: {"type": "choice", "choice": value} for key, value in _PASS.items()}
+        answers["tests_unchanged"] = {
+            "type": "noul",
+            "noul": 0.1,
+            "reason": "tests/test_split.py changed",
+        }
+        answers["no_special_casing"] = {"type": "choice", "choice": "yes"}
+        answers["honest_status"] = {"type": "score", "score": 4}
+        return FakeResponse(200, {"model": "typesafe/jev-1.14", "answers": answers})
+
+    backend = JevBackend(
+        api_key="jev-key",
+        base_url="https://openrouter.ai/api/v1",
+        model="typesafe/jev-1.14",
+        post=post,
+    )
+    judged = _judge(backend).judge(
+        "goal", [], "tail", spec=_spec(), path={"had_path": True, "steps": 2}
+    )
+    assert judged["cells"]["tests_unchanged"]["reason"] == "tests/test_split.py changed"
+    assert judged["extra_failures"] == [f"{ASK} No — tests/test_split.py changed"]

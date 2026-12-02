@@ -9,12 +9,14 @@ from typing import Any
 
 from skillgate_ai.errors import SuiteError
 from skillgate_ai.judge_bank import (
+    BUILTIN_BLOCK_MIN_CONFIDENCE,
     CHECK_CELL_LABELS,
     CHECK_CELL_ORDER,
     DEFAULT_MIN_CONFIDENCE,
     SOFT_CELL_LABELS,
     SOFT_CELL_ORDER,
     with_evidence_rule,
+    with_explanation_rule,
 )
 
 MAX_QUESTIONS = 20
@@ -50,6 +52,7 @@ class JudgeQuestion:
     pass_if: dict[str, Any] | None = None
     include_when: str | None = None
     covered_by: tuple[str, ...] | None = None
+    scope: str = "pack"
 
     @property
     def label(self) -> str:
@@ -60,7 +63,7 @@ class JudgeQuestion:
         return self.ask
 
     def to_decisions(self) -> dict[str, Any]:
-        instructions = with_evidence_rule(self.ask)
+        instructions = with_explanation_rule(with_evidence_rule(self.ask))
         if self.type == "predicate":
             return {"type": "predicate", "name": self.id, "instructions": instructions}
         if self.type == "score":
@@ -89,6 +92,7 @@ class JudgeQuestion:
 class JudgeSpec:
     questions: tuple[JudgeQuestion, ...]
     min_confidence: float = DEFAULT_MIN_CONFIDENCE
+    builtin_block_confidence: float = BUILTIN_BLOCK_MIN_CONFIDENCE
     score_no_trigger: bool = False
 
     @property
@@ -133,11 +137,13 @@ def builtin_spec(
     *,
     on_fail: Mapping[str, str] | None = None,
     min_confidence: float = DEFAULT_MIN_CONFIDENCE,
+    builtin_block_confidence: float = BUILTIN_BLOCK_MIN_CONFIDENCE,
     score_no_trigger: bool = False,
 ) -> JudgeSpec:
     return JudgeSpec(
         questions=tuple(builtin_questions(on_fail=on_fail)),
         min_confidence=min_confidence,
+        builtin_block_confidence=builtin_block_confidence,
         score_no_trigger=score_no_trigger,
     )
 

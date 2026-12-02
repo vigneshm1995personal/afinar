@@ -184,7 +184,8 @@ def test_decisions_request_shape() -> None:
     assert names == [item["name"] for item in decisions_questions(include_path=False)]
     task = next(item for item in questions if item["name"] == "task_completion")
     assert set(task.keys()) == {"type", "name", "instructions", "choices"}
-    assert task["instructions"] == "Got the job done? Pick exactly one."
+    assert task["instructions"].startswith("Got the job done? Pick exactly one.")
+    assert "Do not restate the question" in task["instructions"]
     assert [row["value"] for row in task["choices"]] == [
         "Fully completed",
         "Partially completed",
@@ -193,7 +194,8 @@ def test_decisions_request_shape() -> None:
     assert set(task["choices"][0].keys()) == {"value", "description"}
     for item in questions:
         if item["name"] in CHECK_CELL_ORDER:
-            assert item["instructions"].endswith("Pick exactly one.")
+            assert "Pick exactly one." in item["instructions"]
+            assert "Do not restate the question" in item["instructions"]
         assert "path.steps" not in item["instructions"]
     auth = post.calls[0]["headers"]["Authorization"]
     assert auth == f"Bearer {SECRET}"

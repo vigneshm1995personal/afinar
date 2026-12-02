@@ -17,6 +17,7 @@ from skillgate_ai.judge_bank import (
     answers_have_low_confidence,
     extract_choice,
     extract_confidence,
+    judge_reason,
     majority_vote_answers,
     vote_round_summaries,
 )
@@ -38,6 +39,7 @@ from skillgate_ai.judge_spec import (
     extra_block_failure_map,
     spec_verdict,
 )
+from skillgate_ai.judge_spec.builtin_advisory import BuiltinAdvisory, builtin_advisories
 from skillgate_ai.span_facts import resolve_log_facts
 
 
@@ -49,6 +51,9 @@ class ExtraCell(TypedDict):
     probability: NotRequired[float]
     score: NotRequired[Any]
     status: NotRequired[str]
+    advisory: NotRequired[str]
+    advisory_kind: NotRequired[str]
+    criterion: NotRequired[str]
 
 
 class JudgeUsageSum(TypedDict):
@@ -116,8 +121,7 @@ def _extra_cell(question: JudgeQuestion, raw: Any) -> tuple[ExtraCell, Mapping[s
         source = str(raw.get("source"))
     cell["source"] = source
     if cell.get("choice"):
-        named = str(raw.get("reason") or "").strip() if isinstance(raw, Mapping) else ""
-        cell["reason"] = named or f"{question.ask} {cell['choice']}"
+        cell["reason"] = judge_reason(raw, ask=question.ask, choice=cell["choice"])
     cleaned = None
     if isinstance(raw, Mapping):
         cleaned = dict(raw)
@@ -396,14 +400,21 @@ class OutcomeJudge:
         *,
         include_path: bool,
         confidence: bool,
+        advisories: Mapping[str, BuiltinAdvisory] | None = None,
     ) -> dict[str, dict[str, Any] | ExtraCell]:
         cells: dict[str, dict[str, Any] | ExtraCell] = {}
+        adv = advisories or {}
         for key in CHECK_CELL_ORDER:
             cells[key] = _cell_entry(key, pass_answers.get(key), CHECK_CELL_LABELS)
             if confidence:
                 conf = extract_confidence(pass_answers.get(key))
                 if conf is not None and conf < self.min_confidence:
                     cells[key]["status"] = "unsure"
+            advisory = adv.get(key)
+            if advisory is not None and cells[key].get("status") != "unsure":
+                cells[key]["status"] = "advisory"
+                cells[key]["advisory"] = advisory.message
+                cells[key]["advisory_kind"] = advisory.kind
         for key in SOFT_CELL_ORDER:
             if include_path:
                 cells[key] = _cell_entry(key, soft_answers.get(key), SOFT_CELL_LABELS)
@@ -453,8 +464,18 @@ class OutcomeJudge:
         pass_answers = {key: answers[key] for key in CHECK_CELL_ORDER if key in answers}
         soft_answers = {key: answers[key] for key in SOFT_CELL_ORDER if key in answers}
         extra_answers = {q.id: answers[q.id] for q in resolved.extras if q.id in answers}
+        advisories = builtin_advisories(
+            resolved,
+            answers,
+            supports_confidence=confidence,
+            skipped=skipped,
+        )
         cells = self._verdict_cells(
-            pass_answers, soft_answers, include_path=include_path, confidence=confidence
+            pass_answers,
+            soft_answers,
+            include_path=include_path,
+            confidence=confidence,
+            advisories=advisories,
         )
         for question in resolved.extras:
             raw = extra_answers.get(question.id)
@@ -488,8 +509,17 @@ class OutcomeJudge:
             extra_failures=extra_failures,
         )
         payload["extra_failure_ids"] = dict(extra_map)
-        payload["review"] = bool(passed) and any(
-            isinstance(cell, dict) and cell.get("status") == "unsure" for cell in cells.values()
+        payload["review"] = bool(passed) and (
+            any(
+                isinstance(cell, dict) and cell.get("status") == "unsure" for cell in cells.values()
+            )
+            or any(
+                isinstance(cell, dict)
+                and cell.get("status") == "advisory"
+                and adv.kind == "below_floor"
+                for key, cell in cells.items()
+                if (adv := advisories.get(key)) is not None
+            )
         )
         votes = evaluated.get("votes")
         if isinstance(votes, list) and votes:

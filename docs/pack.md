@@ -71,7 +71,9 @@ A missing or empty file passes. Skill Gate checks a present file the same way as
 
 Omit `output_optional` to keep the output file required. On a saved check, run `skillgate case edit <skill> --id ask-before-editing-tests --output-optional true`.
 
-Optional `judge:` on the pack or a case adds extra scoring questions **on top of** Skill Gate’s six. Built-in ids cannot be reused; they can only change Fail vs warn (`on_fail`). Seed packs keep their original case ids.
+Optional `judge:` on the pack or a case adds extra scoring questions **on top of** Skill Gate’s six. Built-in ids cannot be reused; they can only change Fail vs warn (`on_fail`). Seed packs keep their original case ids. `builtin_block_confidence` (0–1, default 0.70) can be set on the pack or on a case.
+
+Only checks with `status: pinned` run under `skillgate check`. If every check is `status: draft`, the command exits 2 and prints how many checks are still draft.
 
 Optional `tool_checks:` on the pack (`calls_log`, `consequential_tools`, `builtin_consequential`, `must_not_call`, `skip_consequential_check`) or a case (`must_call`, `must_not_call`, `allow_consequential`, `skip_consequential_check`). Unknown keys are an error. See [Tool-call checks](writing-a-dataset.md#tool-call-checks).
 

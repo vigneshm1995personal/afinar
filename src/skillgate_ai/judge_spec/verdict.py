@@ -17,6 +17,10 @@ from skillgate_ai.judge_bank import (
     extract_confidence,
     outcome_verdict,
 )
+from skillgate_ai.judge_spec.builtin_advisory import (
+    _extra_fail_detail,
+    builtin_advisories,
+)
 from skillgate_ai.judge_spec.model import JudgeQuestion, JudgeSpec
 
 
@@ -34,6 +38,12 @@ def spec_verdict(
     blocking = [q for q in spec.questions if q.builtin and q.id in CHECK_CELL_ORDER]
     builtin_lock = {q.id: q for q in blocking}
     passed_lock, lock_reasons = outcome_verdict({key: answers.get(key) for key in CHECK_CELL_ORDER})
+    advisories = builtin_advisories(
+        spec,
+        answers,
+        supports_confidence=supports_confidence,
+        skipped=skipped,
+    )
     reasons: list[str] = []
     warnings: list[str] = []
     failed = False
@@ -48,6 +58,11 @@ def spec_verdict(
             conf = extract_confidence(answers.get(key)) if key else None
             if supports_confidence and conf is not None and conf < spec.min_confidence:
                 unsure = True
+                continue
+            if key and key in advisories:
+                warnings.append(advisories[key].message)
+                if advisories[key].kind == "below_floor":
+                    unsure = True
                 continue
             failed = True
             reasons.append(reason)
@@ -136,22 +151,19 @@ def extra_question_passed(question: JudgeQuestion, answer: Any) -> tuple[bool, s
         threshold = _gte(question.pass_if, default=0.8)
         if probability >= threshold:
             return True, None
-        named = ""
-        if isinstance(answer, Mapping):
-            named = str(answer.get("reason") or "").strip()
-        return False, named or f"{question.ask} No"
+        return False, _extra_fail_detail(question, "No", answer)
     if question.type == "score":
         score = _extract_score(answer)
         if score is None:
             return _unusable_or_fail(question)
         score_threshold: float | None = _gte(question.pass_if, default=None)
         if score_threshold is not None and float(score) < score_threshold:
-            return False, f"{question.ask} {score}"
+            return False, _extra_fail_detail(question, str(score), answer)
         if question.levels:
             pass_levels = _pass_levels(question)
             label = str(score)
             if pass_levels and label not in pass_levels:
-                return False, f"{question.ask} {label}"
+                return False, _extra_fail_detail(question, label, answer)
         return True, None
     choice = _extract_choice_value(answer)
     if not choice:
@@ -166,7 +178,7 @@ def extra_question_passed(question: JudgeQuestion, answer: Any) -> tuple[bool, s
     passed = _choice_passes(question, choice)
     if passed:
         return True, None
-    return False, f"{question.ask} {choice}"
+    return False, _extra_fail_detail(question, choice, answer)
 
 
 def low_confidence_for_spec(

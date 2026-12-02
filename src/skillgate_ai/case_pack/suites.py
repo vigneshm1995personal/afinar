@@ -44,6 +44,12 @@ from skillgate_ai.pack_schema import (
 from skillgate_ai.suite import DEFAULT_TASK_TIMEOUT_SEC, SuiteSpec, _normalize_suite
 from skillgate_ai.tool_check_schema import merge_tool_checks
 
+NO_CHECKS_MESSAGE = "This Dataset has no checks yet."
+DRAFT_ONLY_MESSAGE = "No checks to run: {drafts} of {total} check(s) are status: draft."
+DRAFT_ONLY_HINT = (
+    "Set status: pinned on the checks you want `skillgate check` to run (evals/cases.yaml)."
+)
+
 
 def pack_fingerprint(pack: CasePack) -> str:
     pinned = []
@@ -94,10 +100,26 @@ def suite_fingerprint(spec: SuiteSpec) -> str:
     return hashlib.sha256(blob.encode("utf-8")).hexdigest()[:16]
 
 
+def _no_pinned_error(pack: CasePack) -> SuiteError:
+    if not pack.cases:
+        return SuiteError(
+            NO_CHECKS_MESSAGE,
+            hint="Add a check, then set status: pinned.",
+            exit_code=2,
+        )
+    drafts = sum(1 for case in pack.cases if case.status == "draft")
+    total = len(pack.cases)
+    return SuiteError(
+        DRAFT_ONLY_MESSAGE.format(drafts=drafts, total=total),
+        hint=DRAFT_ONLY_HINT,
+        exit_code=2,
+    )
+
+
 def suite_from_pack(pack: CasePack, skill_rel: str) -> SuiteSpec:
     pinned = [case for case in pack.cases if case.status == "pinned"]
     if not pinned:
-        raise SuiteError("This Dataset has no saved checks to run.")
+        raise _no_pinned_error(pack)
     raw_tasks: list[dict[str, Any]] = []
     for case in pinned:
         scorers: list[dict[str, Any]] = [{"type": "skill_trigger"}]

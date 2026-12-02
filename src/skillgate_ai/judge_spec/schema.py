@@ -48,6 +48,8 @@ def judge_block_to_dict(block: Mapping[str, Any] | None) -> dict[str, Any] | Non
         payload["on_fail"] = dict(on_fail)
     if block.get("min_confidence") is not None:
         payload["min_confidence"] = block.get("min_confidence")
+    if block.get("builtin_block_confidence") is not None:
+        payload["builtin_block_confidence"] = block.get("builtin_block_confidence")
     if block.get("score_no_trigger"):
         payload["score_no_trigger"] = True
     return payload or None

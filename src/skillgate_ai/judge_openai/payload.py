@@ -18,6 +18,7 @@ from skillgate_ai.judge_bank import (
     extract_confidence,
     extract_probabilities,
     extract_reason,
+    judge_reason,
     unusable_answers,
 )
 from skillgate_ai.judge_context import workspace_files_for_judge
@@ -39,8 +40,11 @@ def _cell_entry(key: str, answer: Any, labels: Mapping[str, str]) -> dict[str, A
     cell: dict[str, Any] = {
         "label": labels[key],
         "choice": choice,
-        "reason": extract_reason(answer) or criteria_text(key, choice),
+        "reason": judge_reason(answer, ask=labels[key], choice=choice),
     }
+    criterion = criteria_text(key, choice)
+    if criterion:
+        cell["criterion"] = criterion
     confidence = extract_confidence(answer)
     if confidence is not None:
         cell["confidence"] = confidence
