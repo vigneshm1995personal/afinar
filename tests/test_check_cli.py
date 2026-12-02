@@ -253,6 +253,10 @@ def test_ui_help() -> None:
     assert "8765" in combined
 
 
+def _collapse_ws(text: str) -> str:
+    return "".join(text.split())
+
+
 def _cursor_read_jsonl(path: str) -> str:
     return json.dumps(
         {
@@ -314,7 +318,8 @@ def test_check_out_of_workspace_read_exits_2_and_lists_paths(
     out = plain_text(result.stdout + result.stderr)
     assert result.exit_code == 2, out
     assert "outside its workspace" in out
-    assert outside_real in out or "other-pack/evals/cases.yaml" in out
+    out_flat = _collapse_ws(out)
+    assert _collapse_ws(outside_real) in out_flat or "other-pack/evals/cases.yaml" in out_flat
     assert "GREEN" not in out
 
 

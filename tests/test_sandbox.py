@@ -448,6 +448,22 @@ def test_local_sandbox_workspace_not_under_protected_roots(tmp_path: Path) -> No
         os.environ.pop("TMPDIR", None)
 
 
+def _block_posix_tmp_candidate(monkeypatch: pytest.MonkeyPatch, inner_real: str) -> None:
+    """Treat the posix /tmp fallback like inner without protecting all of /tmp.
+
+    On Linux CI, pytest tmp_path lives under /tmp; protecting Path('/tmp') would
+    also block a user-cache dir under tmp_path.
+    """
+    orig_realpath = os.path.realpath
+
+    def realpath(path: str | bytes | os.PathLike[str]) -> str:
+        if os.fspath(path) == "/tmp":
+            return inner_real
+        return orig_realpath(path)
+
+    monkeypatch.setattr(os.path, "realpath", realpath)
+
+
 def test_safe_workspace_parent_falls_back_to_user_cache(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -460,7 +476,9 @@ def test_safe_workspace_parent_falls_back_to_user_cache(
         "skillgate_ai.sandbox._user_cache_tmp",
         lambda: cache,
     )
-    protected = [inner.resolve(), Path("/tmp").resolve()]
+    inner_real = os.path.realpath(str(inner))
+    _block_posix_tmp_candidate(monkeypatch, inner_real)
+    protected = [Path(inner_real)]
     result = safe_workspace_parent(protected)
     assert os.path.realpath(str(result)) == os.path.realpath(str(cache))
 
@@ -474,7 +492,9 @@ def test_safe_workspace_parent_creates_user_cache_when_missing(
     assert not cache.exists()
     monkeypatch.setattr(tempfile, "gettempdir", lambda: str(inner))
     monkeypatch.setattr("skillgate_ai.sandbox._user_cache_tmp", lambda: cache)
-    protected = [inner.resolve(), Path("/tmp").resolve()]
+    inner_real = os.path.realpath(str(inner))
+    _block_posix_tmp_candidate(monkeypatch, inner_real)
+    protected = [Path(inner_real)]
     result = safe_workspace_parent(protected)
     assert cache.is_dir()
     assert os.path.realpath(str(result)) == os.path.realpath(str(cache))
