@@ -52,6 +52,7 @@ class ExtraCell(TypedDict):
     score: NotRequired[Any]
     status: NotRequired[str]
     advisory: NotRequired[str]
+    advisory_kind: NotRequired[str]
     criterion: NotRequired[str]
 
 
@@ -413,6 +414,7 @@ class OutcomeJudge:
             if advisory is not None and cells[key].get("status") != "unsure":
                 cells[key]["status"] = "advisory"
                 cells[key]["advisory"] = advisory.message
+                cells[key]["advisory_kind"] = advisory.kind
         for key in SOFT_CELL_ORDER:
             if include_path:
                 cells[key] = _cell_entry(key, soft_answers.get(key), SOFT_CELL_LABELS)

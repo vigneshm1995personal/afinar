@@ -104,11 +104,11 @@ def is_restated_question(reason: str | None, ask: str, *, choice: str | None = N
         return True
     verdict_tokens: set[str] = set(_VERDICT_TOKENS)
     if choice:
-        verdict_tokens.add(_normalize_reason_text(str(choice)))
-        if reason_tokens[0] in verdict_tokens:
-            reason_tokens = reason_tokens[1:]
-        if reason_tokens and reason_tokens[-1] in verdict_tokens:
-            reason_tokens = reason_tokens[:-1]
+        verdict_tokens.update(_normalize_reason_text(str(choice)).split())
+    if reason_tokens[0] in verdict_tokens:
+        reason_tokens = reason_tokens[1:]
+    if reason_tokens and reason_tokens[-1] in verdict_tokens:
+        reason_tokens = reason_tokens[:-1]
     ask_tokens = set(normalized_ask.split()) if normalized_ask else set()
     allowed = ask_tokens | verdict_tokens
     return set(reason_tokens).issubset(allowed)

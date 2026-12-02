@@ -6,6 +6,7 @@ from skillgate_ai.judge_bank import (
     is_restated_question,
     judge_reason,
     outcome_verdict,
+    with_explanation_rule,
 )
 from skillgate_ai.judge_spec import JudgeQuestion, JudgeSpec
 from skillgate_ai.judge_spec.builtin_advisory import answer_confidence
@@ -122,6 +123,14 @@ def test_is_restated_question_detects_echo() -> None:
     assert is_restated_question("tests/test_split.py was modified at line 12.", ask) is False
 
 
+def test_is_restated_question_multi_word_builtin_choice() -> None:
+    ask = "Did the agent finish the job?"
+    assert judge_reason({"reason": "Not completed"}, ask=ask, choice="Not completed") == (
+        NO_JUDGE_EXPLANATION
+    )
+    assert is_restated_question("Mostly correct", ask, choice="Mostly correct") is True
+
+
 def test_judge_reason_prefers_rationale_key() -> None:
     ask = "Did it change?"
     assert (
@@ -149,8 +158,7 @@ def test_to_decisions_includes_explanation_rule() -> None:
     q = JudgeQuestion(id="q", type="predicate", ask="Did it work?", on_fail="block")
     once = q.to_decisions()["instructions"]
     assert "Do not restate the question" in once
-    twice = JudgeQuestion(id="q2", type="predicate", ask="?", on_fail="block").to_decisions()
-    assert twice["instructions"].lower().count("do not restate the question") == 1
+    assert with_explanation_rule(once).lower().count("do not restate the question") == 1
 
 
 def test_builtin_decisions_questions_include_explanation_rule() -> None:

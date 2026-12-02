@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+- `skillgate check --baseline`, `skillgate delta`, and `skillgate try` for with/without-skill tables (JSON and GitHub Step Summary).
+- Default judge uses agent API keys or CLI login when no decision model is selected (`judge provider set` unchanged for CI).
+- Actionable no-agent errors list each agent CLI with install and `skillgate login` commands.
+- Bundled `credit-guard` judgment example with recorded `skillgate examples show` (no skill / broken / fixed).
+- Quickstart path for Mac + Claude Code signed in to a first baseline table.
+- Follow-up: the xlsx scorer reads cell values only (formulas are not distinguished from literal numbers).
+- `check`: a parent `skills/pdf` outside the allowed root no longer crashes the run (reference twin skipped).
+- An all-draft pack exits 2 with a count of draft checks and a `status: pinned` hint.
+- `judge show` lists per-check extra questions (`case_questions` in `--json`).
+- Built-in judge checks fail a run only at confidence ≥ 0.70 (`judge.builtin_block_confidence`); a passing case criterion with higher confidence takes precedence for job-done/correct/quality; reasons are the judge's own or say none was given.
+- Extra-question reasons explain the verdict instead of echoing the question.
+
 ## 0.7.20
 
 - Fix eleven proof-run bugs (#106): baseline `--case` filtering, no-skill arm scoring without `skill_trigger`, and `_reference_twin` that no longer walks parent repos; `SKILLGATE_ROOT` pinned when `run_check` gets an explicit `root`.
@@ -51,7 +65,6 @@
 - Bundled `credit-guard` judgment example with recorded `skillgate examples show` (no skill / broken / fixed).
 - Quickstart path for Mac + Claude Code signed in to a first baseline table.
 - Follow-up: the xlsx scorer reads cell values only (formulas are not distinguished from literal numbers).
-
 ## 0.7.15
 
 - Revert to 0.7.12 behavior; 0.7.13/0.7.14 regressed.
