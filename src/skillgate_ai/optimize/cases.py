@@ -115,10 +115,28 @@ def check_kind_split(split: SplitResult) -> None:
         )
 
 
-def _split_coverage_error() -> SkillGateError:
+def _missing_kind_sides(
+    authored: Sequence[CaseRecord], held_ids: set[str]
+) -> tuple[list[str], list[str]]:
+    missing_train: list[str] = []
+    missing_held: list[str] = []
+    for kind in ("normal", "edge", "failure"):
+        n_train = sum(1 for r in authored if r.kind == kind and r.id not in held_ids)
+        n_held = sum(1 for r in authored if r.kind == kind and r.id in held_ids)
+        if n_train < 1:
+            missing_train.append(kind)
+        if n_held < 1:
+            missing_held.append(kind)
+    return missing_train, missing_held
+
+
+def _split_coverage_error(authored: Sequence[CaseRecord], held_ids: set[str]) -> SkillGateError:
+    missing_train, missing_held = _missing_kind_sides(authored, held_ids)
+    mt = ", ".join(missing_train) if missing_train else "none"
+    mh = ", ".join(missing_held) if missing_held else "none"
     return SkillGateError(
         "Each case kind must appear in both train and held-out. "
-        "Missing from train: none. Missing from held-out: none.",
+        f"Missing from train: {mt}. Missing from held-out: {mh}.",
         hint=KIND_COVERAGE_HINT,
         exit_code=2,
     )
@@ -164,7 +182,7 @@ def split_cases(
                     floor_added.append(cid)
                     break
         if picked is None:
-            raise _split_coverage_error()
+            raise _split_coverage_error(authored, held_ids)
         held_ids.add(picked)
         held_role[by_id[picked].role] += 1
 
@@ -179,16 +197,14 @@ def split_cases(
             if rec.kind is None:
                 continue
             train_left = sum(
-                1
-                for r in authored
-                if r.kind == rec.kind and r.id not in held_ids and r.id != cid
+                1 for r in authored if r.kind == rec.kind and r.id not in held_ids and r.id != cid
             )
             if train_left < 1:
                 continue
             held_ids.add(cid)
             held_role[role] += 1
         if held_role[role] == 0:
-            raise _split_coverage_error()
+            raise _split_coverage_error(authored, held_ids)
 
     def _with_split(rec: CaseRecord, split: Split) -> CaseRecord:
         return CaseRecord(

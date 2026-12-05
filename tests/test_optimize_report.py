@@ -215,3 +215,20 @@ def test_report_md_case_table_has_kind_column_and_kind_coverage_table() -> None:
     md = render_report_md(build_report(st))
     assert "| kind |" in md
     assert "## Kind coverage" in md
+
+
+def test_report_warns_when_kind_floor_grew_held_out(monkeypatch) -> None:
+    from optimize_cases_util import six_case_floor_pack
+
+    monkeypatch.setattr(
+        "skillgate_ai.optimize.run.records_from_pack",
+        lambda *_a, **_k: six_case_floor_pack(),
+    )
+    monkeypatch.setattr("skillgate_ai.optimize.run.build_final_variants", lambda *_a, **_k: [])
+    monkeypatch.setattr("skillgate_ai.optimize.run.build_confirm_variants", lambda *_a, **_k: [])
+    cfg = build_config(
+        EXPANDED,
+        {"dry_run": True, "budget_usd": 50, "out": str(EXPANDED.parent / "orfloor")},
+    )
+    st = preflight(cfg, judge2=FakeSecondJudge())
+    assert any("held-out grew by 1 to cover every case kind" in w for w in st.warnings)

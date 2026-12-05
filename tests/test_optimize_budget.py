@@ -99,7 +99,7 @@ def test_auto_reduce_runs_3_to_1(tmp_path) -> None:
         EXPANDED,
         {
             "runs": 3,
-            "budget_usd": 7,
+            "budget_usd": 5,
             "dry_run": True,
             "out": str(tmp_path / "o2"),
             "agent_model": "claude-haiku-5-5",
@@ -108,7 +108,7 @@ def test_auto_reduce_runs_3_to_1(tmp_path) -> None:
     counts = plan_counts(_split(), goal="performance", n_sibling_guards=0, agent_mode=True)
     per, src = per_run_price(cfg.agent_model)
     plan, _ = fit_runs(cfg, counts, per_run_usd=per, per_run_source=src, agent_mode=True)
-    assert plan.effective >= 1
+    assert plan.effective == 1
 
 
 def test_runs_below_three_marks_noise_gate_weakened_with_effective_n() -> None:
@@ -131,8 +131,9 @@ def test_refuse_when_one_run_does_not_fit_exit_2(tmp_path) -> None:
     )
     counts = plan_counts(_split(), goal="performance", n_sibling_guards=0, agent_mode=True)
     per, src = per_run_price("grok-4.7")
-    with pytest.raises(SkillGateError, match=r"needs at least \$"):
+    with pytest.raises(SkillGateError, match=r"needs at least \$") as exc:
         fit_runs(cfg, counts, per_run_usd=per, per_run_source=src, agent_mode=True)
+    assert "$24.42" in str(exc.value)
 
 
 def test_explicit_runs_reduced_only_if_needed_and_reported(tmp_path) -> None:

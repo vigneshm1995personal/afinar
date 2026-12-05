@@ -154,6 +154,8 @@ def resolve_roles(
 def resolve_kinds(
     case_ids: Sequence[str],
     file_kinds: Mapping[str, Sequence[str]] | None,
+    *,
+    all_case_ids: Sequence[str] | None = None,
 ) -> dict[str, CaseKind]:
     if not file_kinds:
         missing = sorted(case_ids)
@@ -170,6 +172,7 @@ def resolve_kinds(
             )
         return {}
     ids = set(case_ids)
+    pack_ids = set(all_case_ids) if all_case_ids is not None else ids
     kinds: dict[str, CaseKind] = {}
     for key, values in file_kinds.items():
         if key not in _VALID_CASE_KINDS:
@@ -179,12 +182,14 @@ def resolve_kinds(
             )
         label = cast(CaseKind, key)
         for cid in values or ():
-            if cid not in ids:
+            if cid not in pack_ids:
                 raise SkillGateError(
                     f"Unknown case id in kinds: {cid}",
                     hint="Use ids from evals/cases.yaml.",
                     exit_code=2,
                 )
+            if cid not in ids:
+                continue
             if cid in kinds:
                 prior = kinds[cid]
                 raise SkillGateError(
@@ -392,6 +397,7 @@ def build_config(pack: Path, cli: Mapping[str, Any]) -> OptimizeConfig:
     if loaded is None:
         raise SkillGateError("This pack has no evals/cases.yaml.", exit_code=2)
     case_ids = [c.id for c in loaded.cases if c.status == "pinned"]
+    all_case_ids = [c.id for c in loaded.cases]
     raw_roles = _mapping(roles_yaml.get("roles")) if roles_yaml else {}
     file_roles = cast(Mapping[str, Sequence[str]] | None, raw_roles or None)
     roles, unlabeled = resolve_roles(
@@ -412,7 +418,7 @@ def build_config(pack: Path, cli: Mapping[str, Any]) -> OptimizeConfig:
             warnings.append(
                 f"Ignoring kinds: in {roles_yaml_path} (kinds come from the optimize config)."
             )
-    kinds = resolve_kinds(case_ids, file_kinds)
+    kinds = resolve_kinds(case_ids, file_kinds, all_case_ids=all_case_ids)
 
     return OptimizeConfig(
         pack=pack,

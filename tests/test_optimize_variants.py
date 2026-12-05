@@ -109,3 +109,34 @@ def test_final_variants_only_for_train_families() -> None:
 def test_scenario_entities_reads_names() -> None:
     rec = _one_rec()
     assert isinstance(scenario_entities(rec, skill_text=""), tuple)
+
+
+def test_variants_inherit_parent_kind_and_keep_failure_defect() -> None:
+    from skillgate_ai.optimize.variants import make_variant, round_seed
+
+    exp, pack, role_map, kinds = _expanded_sidecar()
+    recs = records_from_pack(exp, pack, role_map, kinds=kinds)
+    failures = [r for r in recs if r.id.endswith("flagged")]
+    assert len(failures) == 2
+    for rec in failures:
+        for origin, new_id in (
+            ("round", "fv-round"),
+            ("confirm", "fv-confirm"),
+            ("final", "fv-final"),
+        ):
+            var = make_variant(
+                rec,
+                seed=round_seed(0, 1, origin),
+                pool="train",
+                equivalents=[],
+                origin=origin,
+                new_id=f"{rec.id}-{new_id}",
+            )
+            assert var.kind == "failure"
+            assert var.split != "held_out"
+            ts = next(v for k, v in var.files.items() if k.endswith("timesheets.csv"))
+            text = ts.decode()
+            if rec.id.startswith("ohio"):
+                assert ",," in text or "07:00,,30" in text
+            else:
+                assert ",-30," in text or ",-30\n" in text

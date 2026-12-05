@@ -5,9 +5,10 @@ from __future__ import annotations
 from pathlib import Path
 from unittest.mock import patch
 
+import pytest
 from optimize_fakes import FakeRunner, FakeSecondJudge
 
-from skillgate_ai.errors import IngestError
+from skillgate_ai.errors import IngestError, SkillGateError
 from skillgate_ai.optimize.config import build_config
 from skillgate_ai.optimize.run import run_optimize
 
@@ -46,3 +47,42 @@ def test_run_optimize_skill_gate_error_writes_aborted_report(tmp_path: Path) -> 
     report_json = tmp_path / "out" / "report.json"
     assert report_json.is_file()
     assert "strict ingest failed" in report_json.read_text(encoding="utf-8")
+
+
+def test_preflight_kind_split_refusal_dry_run_exit_2_no_paid_calls(
+    tmp_path: Path, monkeypatch
+) -> None:
+    from optimize_cases_util import six_case_uncoverable_pack
+    from optimize_fakes import FakeRunner, FakeSecondJudge
+
+    runner = FakeRunner()
+    judge = FakeSecondJudge()
+
+    recs = six_case_uncoverable_pack()
+
+    def fake_records(*_args, **_kwargs):
+        return recs
+
+    from skillgate_ai.optimize.cases import split_cases as real_split
+
+    def fail_split(_authored, *, holdout, seed):
+        return real_split(recs, holdout=0.7, seed=seed)
+
+    monkeypatch.setattr("skillgate_ai.optimize.run.records_from_pack", fake_records)
+    monkeypatch.setattr("skillgate_ai.optimize.run.split_cases", fail_split)
+    cfg = build_config(
+        EXPANDED,
+        {
+            "dry_run": True,
+            "budget_usd": 50,
+            "out": str(tmp_path / "split-out"),
+        },
+    )
+    out = Path(cfg.out)
+    with pytest.raises(SkillGateError) as exc:
+        run_optimize(cfg, runner=runner, judge2=judge, echo=lambda _s: None)
+    assert exc.value.exit_code == 2
+    assert exc.value.hint and "failure case feeds bad input" in exc.value.hint
+    assert runner.calls == 0
+    assert judge.calls == 0
+    assert not out.exists()

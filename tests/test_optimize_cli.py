@@ -102,3 +102,28 @@ def test_never_invokes_git() -> None:
         for node in ast.walk(tree):
             if isinstance(node, ast.Constant) and node.value == "git":
                 raise AssertionError(f"git literal in {path}")
+
+
+def test_dry_run_plan_shows_kind_coverage(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr("skillgate_ai.optimize.run.CliJudge", lambda *a, **k: FakeSecondJudge())
+    runner = CliRunner()
+    out = tmp_path / "dry-kind"
+    result = runner.invoke(
+        __import__("skillgate_ai.cli.tree", fromlist=["app"]).app,
+        [
+            "optimize",
+            str(EXPANDED),
+            "--dry-run",
+            "--budget",
+            "5",
+            "--agent-model",
+            "claude-haiku-5-5",
+            "--out",
+            str(out),
+            "--json",
+        ],
+    )
+    assert result.exit_code == 0
+    assert "kinds (train/held-out): normal 2/1, edge 3/1, failure 1/1" in result.output
+    assert '"kinds"' in result.output
+    assert '"normal"' in result.output

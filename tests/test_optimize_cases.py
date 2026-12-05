@@ -5,10 +5,21 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from optimize_cases_util import (
+    half_up_trap_pack,
+    six_case_floor_pack,
+    six_case_uncoverable_pack,
+)
 from optimize_fixtures_util import _expanded_sidecar
 
 from skillgate_ai.errors import SkillGateError
-from skillgate_ai.optimize.cases import check_coverage, records_from_pack, split_cases
+from skillgate_ai.optimize.cases import (
+    KIND_COVERAGE_HINT,
+    _split_coverage_error,
+    check_coverage,
+    records_from_pack,
+    split_cases,
+)
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "optimize"
 EXPANDED = FIXTURES / "expanded" / "payroll-prep"
@@ -28,10 +39,26 @@ def test_split_is_seeded_deterministic() -> None:
 
 
 def test_split_differs_with_seed() -> None:
+    import random as random_mod
+    from unittest.mock import patch
+
     authored = _authored_expanded()
-    a = split_cases(authored, holdout=0.3, seed=0)
-    b = split_cases(authored, holdout=0.3, seed=2)
-    assert {r.id for r in a.held_out} != {r.id for r in b.held_out}
+    seeds_seen: list[str] = []
+    original = random_mod.Random
+
+    class CaptureRandom(original):
+        def __init__(self, seed=None):
+            if isinstance(seed, str) and seed.endswith(":split"):
+                seeds_seen.append(seed)
+            super().__init__(seed)
+
+    held_sets: list[frozenset[str]] = []
+    for seed in range(8):
+        with patch("skillgate_ai.optimize.cases.random.Random", CaptureRandom):
+            split = split_cases(authored, holdout=0.3, seed=seed)
+        assert seeds_seen[-1] == f"{seed}:split"
+        held_sets.append(frozenset(r.id for r in split.held_out))
+    assert len({s for s in held_sets}) > 1
 
 
 def test_split_stratified_by_role_family_level() -> None:
@@ -63,6 +90,8 @@ def test_holdout_rounds_half_up() -> None:
     from skillgate_ai.optimize.cases import _clamp_holdout
 
     assert _clamp_holdout(3, 0.5) == 2
+    split = split_cases(half_up_trap_pack(), holdout=0.5, seed=0)
+    assert split.per_role["trap"][1] == 2
 
 
 def test_min_coverage_refuses_below_min_cases_exit_2() -> None:
@@ -144,3 +173,32 @@ def test_payroll_split_ids_pinned() -> None:
             "ohio-missing-clock-out-flagged",
         ]
     )
+
+
+def test_split_kind_floor_grows_held_out() -> None:
+    split = split_cases(six_case_floor_pack(), holdout=0.3, seed=0)
+    assert len(split.floor_added) == 1
+    assert len(split.held_out) == 3
+    assert split.per_role["trap"][0] >= 1 and split.per_role["guard"][0] >= 1
+
+
+def test_split_phase_b_never_takes_last_train_case_of_a_kind() -> None:
+    split = split_cases(six_case_floor_pack(), holdout=0.3, seed=0)
+    held = {r.id for r in split.held_out}
+    assert held == {"c1", "c2", "c5"}
+    assert "c0" not in held
+    assert "c4" not in held
+    for kind in ("normal", "edge", "failure"):
+        assert split.per_kind[kind][0] >= 1
+
+
+def test_split_kind_uncoverable_refused() -> None:
+    recs = six_case_uncoverable_pack()
+    err = _split_coverage_error(recs, set())
+    assert "Missing from held-out: normal, edge, failure" in str(err)
+    assert err.hint == KIND_COVERAGE_HINT
+    with pytest.raises(SkillGateError) as exc:
+        split_cases(recs, holdout=0.7, seed=0)
+    assert exc.value.exit_code == 2
+    assert exc.value.hint == KIND_COVERAGE_HINT
+    assert "Each case kind must appear in both train and held-out." in str(exc.value)

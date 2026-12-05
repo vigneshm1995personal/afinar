@@ -99,36 +99,41 @@ def test_kinds_is_known_yaml_key() -> None:
 def test_kinds_unknown_kind_name_refused(tmp_path) -> None:
     from skillgate_ai.optimize.config import resolve_kinds
 
-    with pytest.raises(SkillGateError, match="Unknown case kind in kinds: 'weird'"):
+    with pytest.raises(SkillGateError, match="Unknown case kind in kinds: 'weird'") as exc:
         resolve_kinds(["a"], {"weird": ["a"]})
+    assert exc.value.exit_code == 2
 
 
 def test_kinds_unknown_case_id_refused() -> None:
     from skillgate_ai.optimize.config import resolve_kinds
 
-    with pytest.raises(SkillGateError, match="Unknown case id in kinds: missing"):
+    with pytest.raises(SkillGateError, match="Unknown case id in kinds: missing") as exc:
         resolve_kinds(["a"], {"normal": ["missing"]})
+    assert exc.value.exit_code == 2
 
 
 def test_kinds_case_under_two_kinds_refused() -> None:
     from skillgate_ai.optimize.config import resolve_kinds
 
-    with pytest.raises(SkillGateError, match="listed under two kinds"):
+    with pytest.raises(SkillGateError, match="listed under two kinds") as exc:
         resolve_kinds(["x"], {"normal": ["x"], "edge": ["x"]})
+    assert exc.value.exit_code == 2
 
 
 def test_kinds_case_without_kind_refused() -> None:
     from skillgate_ai.optimize.config import resolve_kinds
 
-    with pytest.raises(SkillGateError, match="Case b has no kind"):
+    with pytest.raises(SkillGateError, match="Case b has no kind") as exc:
         resolve_kinds(["a", "b"], {"normal": ["a"]})
+    assert exc.value.exit_code == 2
 
 
 def test_kinds_missing_block_refused() -> None:
     from skillgate_ai.optimize.config import resolve_kinds
 
-    with pytest.raises(SkillGateError, match="has no kind"):
+    with pytest.raises(SkillGateError, match="has no kind") as exc:
         resolve_kinds(["only"], None)
+    assert exc.value.exit_code == 2
 
 
 def test_kinds_orthogonal_to_roles() -> None:
@@ -157,3 +162,14 @@ def test_kinds_in_separate_roles_file_ignored_with_warning(tmp_path) -> None:
         },
     )
     assert any("Ignoring kinds:" in w and str(roles_only) in w for w in cfg.config_warnings)
+
+
+def test_kinds_lists_draft_id_without_error() -> None:
+    from skillgate_ai.optimize.config import resolve_kinds
+
+    kinds = resolve_kinds(
+        ["pinned-a"],
+        {"normal": ["pinned-a", "draft-only"]},
+        all_case_ids=["pinned-a", "draft-only"],
+    )
+    assert kinds == {"pinned-a": "normal"}
