@@ -106,3 +106,23 @@ def test_empty_reference_file_invalid(tmp_path: Path) -> None:
     cand = dict(editable.files)
     reason = check_candidate_shape(editable, cand, max_lines=40, max_ratio=0.5, skill_name="p")
     assert reason == ReasonCode.INVALID_SKILL
+
+
+def test_valid_candidate_shape_no_exception(tmp_path: Path) -> None:
+    """Regression: ingest staging must not raise IngestError on OS temp (live run 3)."""
+    from skillgate_ai.optimize.layout import create_layout
+    from skillgate_ai.paths import project_root
+
+    editable = load_editable_set(EXPANDED)
+    cand = dict(editable.files)
+    out = tmp_path / "out"
+    layout = create_layout(EXPANDED, project_root(), out)
+    reason = check_candidate_shape(
+        editable,
+        cand,
+        max_lines=10_000,
+        max_ratio=1.0,
+        skill_name=EXPANDED.name,
+        skillgate_root=layout.eval_root,
+    )
+    assert reason is None

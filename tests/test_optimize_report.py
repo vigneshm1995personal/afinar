@@ -174,6 +174,7 @@ def test_report_primary_eval_and_md_judge_columns() -> None:
             "error",
             2,
             "API down",
+            ("wording check No",),
             None,
         )
     ]
@@ -184,6 +185,7 @@ def test_report_primary_eval_and_md_judge_columns() -> None:
     assert "Optimizer turn spend uses estimates" in " ".join(rep.get("warnings") or [])
     row = next(c for c in rep["cases"] if c["id"] == rec.id)
     assert row["primary_eval"]["errored"] is True
+    assert row["primary_eval"]["extra_failures"] == ["wording check No"]
     assert row["before"]["errored_runs"] == 1
     md = render_report_md(rep)
     assert "| judge | errored |" in md

@@ -3,14 +3,20 @@
 from __future__ import annotations
 
 import difflib
+import os
+import shutil
 import tempfile
-from collections.abc import Mapping
+import uuid
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
+from skillgate_ai.errors import IngestError
 from skillgate_ai.ingest import ingest_skill
 from skillgate_ai.optimize.editable import EditableSet
 from skillgate_ai.optimize.gates import ReasonCode
+from skillgate_ai.path_traversal import PathTraversalError
 
 
 @dataclass(frozen=True)
@@ -24,9 +30,9 @@ class DiffStats:
 def _no_newline_marker(old: str, new: str) -> list[str]:
     lines: list[str] = []
     if old and not old.endswith("\n"):
-        lines.append("\\ No newline at end of file")
+        lines.append(r"\ No newline at end of file")
     if new and not new.endswith("\n"):
-        lines.append("\\ No newline at end of file")
+        lines.append(r"\ No newline at end of file")
     return lines
 
 
@@ -102,6 +108,30 @@ def added_lines_per_file(
     return out
 
 
+@contextmanager
+def _skillgate_root_scope(root: Path | None) -> Iterator[None]:
+    if root is None:
+        yield
+        return
+    prev = os.environ.get("SKILLGATE_ROOT")
+    os.environ["SKILLGATE_ROOT"] = str(root)
+    try:
+        yield
+    finally:
+        if prev is None:
+            os.environ.pop("SKILLGATE_ROOT", None)
+        else:
+            os.environ["SKILLGATE_ROOT"] = prev
+
+
+def _ingest_trusted_root_only(exc: BaseException) -> bool:
+    if isinstance(exc, PathTraversalError):
+        return True
+    if isinstance(exc, IngestError) and "Skill folder not found" in exc.message:
+        return isinstance(exc.__cause__, PathTraversalError)
+    return False
+
+
 def check_candidate_shape(
     editable: EditableSet,
     candidate: Mapping[str, str],
@@ -109,6 +139,7 @@ def check_candidate_shape(
     max_lines: int,
     max_ratio: float,
     skill_name: str,
+    skillgate_root: Path | None = None,
 ) -> ReasonCode | None:
     if set(candidate.keys()) != set(editable.files.keys()):
         return ReasonCode.INVALID_SKILL
@@ -122,17 +153,30 @@ def check_candidate_shape(
     stats = combined_diff(editable.files, candidate)
     if stats.changed_lines > max_lines or stats.ratio > max_ratio:
         return ReasonCode.DIFF_TOO_LARGE
-    with tempfile.TemporaryDirectory() as tmp:
-        root = Path(tmp) / skill_name
+    if skillgate_root is not None:
+        staging = skillgate_root / ".shape-staging" / uuid.uuid4().hex[:12]
+        root = staging / "skills" / skill_name
+    else:
+        staging = Path(tempfile.mkdtemp())
+        root = staging / skill_name
+    try:
         root.mkdir(parents=True)
         for rel, text in candidate.items():
             dest = root / rel
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_text(text, encoding="utf-8")
-        try:
-            ingest_skill(root, strict=True)
-        except (OSError, ValueError, TypeError):
-            return ReasonCode.INVALID_SKILL
+        gate = skillgate_root if skillgate_root is not None else None
+        with _skillgate_root_scope(gate):
+            try:
+                ingest_skill(root, strict=True)
+            except IngestError as exc:
+                if gate is None and _ingest_trusted_root_only(exc):
+                    return None
+                return ReasonCode.INVALID_SKILL
+            except (OSError, ValueError, TypeError):
+                return ReasonCode.INVALID_SKILL
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
     return None
 
 

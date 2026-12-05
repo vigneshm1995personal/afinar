@@ -188,6 +188,7 @@ def evaluate_candidate(state, cand, scorer, judge2, *, train_runs=None) -> GateO
         max_lines=state.cfg.max_diff_lines,
         max_ratio=state.cfg.max_diff_ratio,
         skill_name=state.cfg.pack.name,
+        skillgate_root=state.layout.eval_root,
     )
     if shape:
         return GateOutcome(False, shape, "shape", {})
@@ -420,6 +421,23 @@ def run_optimize(cfg, *, runner=run_check, judge2=None, agent=None, echo=print):
                 snap_before=snap_before,
             )
         raise
+    except (
+        OSError,
+        RuntimeError,
+        TypeError,
+        ValueError,
+        KeyError,
+        AttributeError,
+    ) as exc:
+        state.status = "aborted"
+        state.stopped_reason = f"error: {type(exc).__name__}: {exc}"
+        return _finalize_outputs(
+            state,
+            label="NO IMPROVEMENT",
+            exit_code=2,
+            final_files=dict(state.editable.files),
+            snap_before=snap_before,
+        )
     except KeyboardInterrupt:
         state.status = "aborted"
         state.stopped_reason = "interrupt"

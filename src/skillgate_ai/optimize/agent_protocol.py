@@ -431,6 +431,7 @@ def dispatch(action: Action, ctx: LoopContext) -> dict[str, object]:
             max_lines=cfg.max_diff_lines,
             max_ratio=cfg.max_diff_ratio,
             skill_name=pack.name,
+            skillgate_root=ctx.state.layout.eval_root,
         )
         hits, _ = check_fixture_text(
             merged,

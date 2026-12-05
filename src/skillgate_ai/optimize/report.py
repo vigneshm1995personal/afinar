@@ -88,6 +88,7 @@ def build_report(state: Any) -> dict[str, object]:
                 "gate_exit_code": None,
                 "errored": False,
                 "unscored_reason": "",
+                "extra_failures": [],
             }
         r0 = rs[0]
         return {
@@ -95,6 +96,7 @@ def build_report(state: Any) -> dict[str, object]:
             "gate_exit_code": r0.gate_exit_code,
             "errored": r0.errored,
             "unscored_reason": r0.unscored_reason,
+            "extra_failures": list(r0.extra_failures),
         }
 
     for rec in authored:

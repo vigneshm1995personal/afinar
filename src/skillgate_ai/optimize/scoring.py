@@ -42,6 +42,7 @@ class CaseRun:
     judge_status: str = ""
     gate_exit_code: int | None = None
     unscored_reason: str = ""
+    extra_failures: tuple[str, ...] = ()
     second: Any | None = None
 
 
@@ -273,6 +274,7 @@ def _case_run_from_result(
     det_passed = passed
     failures: tuple[str, ...] = ()
     reasons: tuple[str, ...] = ()
+    extra_failures: tuple[str, ...] = ()
     outputs: tuple[Mapping[str, Any], ...] = ()
     read_paths: tuple[str, ...] = ()
     transcript_tail = ""
@@ -285,6 +287,8 @@ def _case_run_from_result(
         if isinstance(judge, dict):
             raw_reasons = judge.get("reasons") or []
             reasons = tuple(str(x) for x in raw_reasons)
+            raw_extra = judge.get("extra_failures") or []
+            extra_failures = tuple(str(x) for x in raw_extra if str(x).strip())
         raw_outputs = _task_get(task, "outputs", []) or []
         outputs = tuple(o for o in raw_outputs if isinstance(o, dict))
         transcript = str(_task_get(task, "transcript", "") or "")
@@ -337,4 +341,5 @@ def _case_run_from_result(
         judge_status=judge_status,
         gate_exit_code=gate_exit,
         unscored_reason=unscored_reason,
+        extra_failures=extra_failures,
     )

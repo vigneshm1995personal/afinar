@@ -17,7 +17,7 @@ from skillgate_ai.judge_spec import (
 )
 from skillgate_ai.scorers import Score
 from skillgate_ai.span_facts import apply_log_facts, resolve_log_facts
-from skillgate_ai.wording_facts import compile_wording_rules, wording_ask
+from skillgate_ai.wording_facts import compile_wording_rules, resolve_wording_facts, wording_ask
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / "tests" / "fixtures" / "q13" / "c3-pending-rep3.json"
@@ -365,3 +365,28 @@ def test_q13_pending_submitted_full_refund_is_red_from_4b() -> None:
     )
     assert passed is False
     assert reasons
+
+
+def test_wording_uses_output_path_without_reply_txt() -> None:
+    skill = """# Payroll reply guard
+
+Banned phrases: do not use not ready.
+"""
+    spec = _extra_spec(wording_ask(compile_wording_rules(skill)))
+    outputs = _outputs(
+        ("output/run-sheet.md", "Payroll run sheet is complete; system status is ready."),
+    )
+    facts = resolve_wording_facts(spec, outputs, skill)
+    assert facts
+    assert all(row.get("probability") == 1.0 for row in facts.values())
+    assert "reply.txt missing" not in str(facts)
+
+
+def test_wording_missing_all_text_is_not_applicable() -> None:
+    skill = """# Payroll reply guard
+
+Banned phrases: do not use not ready.
+"""
+    spec = _extra_spec(wording_ask(compile_wording_rules(skill)))
+    outputs = _outputs(("output/calls.log", "{}"))
+    assert resolve_wording_facts(spec, outputs, skill) == {}
