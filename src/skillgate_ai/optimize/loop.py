@@ -18,7 +18,7 @@ from skillgate_ai.optimize.agent_protocol import (
     parse_optimizer_turn_cost,
     write_agent_workspace,
 )
-from skillgate_ai.optimize.budget import BudgetStop, LedgerEntry, optimizer_turn_estimate
+from skillgate_ai.optimize.budget import BudgetStop, LedgerEntry, optimizer_turn_usd
 from skillgate_ai.optimize.fixture_text import build_fixture_index
 from skillgate_ai.optimize.layout import guard_cli_turn
 from skillgate_ai.optimize.vault_cases import build_confirm_variants, build_round_variants
@@ -128,7 +128,7 @@ def run_agent_loop(
                 escape_role="optimizer",
             )
             cost = parse_optimizer_turn_cost(raw)
-            est = optimizer_turn_estimate(state.cfg.optimizer.model)
+            est = optimizer_turn_usd(state.cfg.optimizer.model)
             if cost is not None:
                 usd, tokens = cost
                 estimated = False

@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import dataclasses
 from collections.abc import Callable, Mapping
 from typing import Any, cast
 
+from skillgate_ai.optimize.budget import optimizer_turn_usd
 from skillgate_ai.optimize.layout import eval_train_judge_display
+from skillgate_ai.usage import SUBSCRIPTION_COST_LABEL
 
 
 def build_plan(state: Any) -> dict[str, object]:
@@ -43,6 +46,7 @@ def build_plan(state: Any) -> dict[str, object]:
             "variant": f"{cfg.variant_model.cli}:{cfg.variant_model.model}"
             if cfg.variant_model.cli
             else cfg.variant_model.model,
+            "optimizer_turn_usd": optimizer_turn_usd(cfg.optimizer.model),
         },
         "coverage": {
             "authored": authored,
@@ -83,6 +87,9 @@ def build_plan(state: Any) -> dict[str, object]:
             "per_run_usd": est.per_run_usd,
             "per_run_source": est.per_run_source,
             "breakdown_usd": dict(est.breakdown_usd),
+            "counts": dict(est.counts),
+            "final_reserve_usd": est.final_reserve_usd,
+            "agent_pricing": dataclasses.asdict(est.agent_pricing) if est.agent_pricing else None,
         },
         "cap_usd": cfg.budget_usd,
         "cap_tokens": cfg.budget_tokens,
@@ -94,6 +101,13 @@ def print_plan(state: Any, *, echo: Callable[[str], None] = print) -> Mapping[st
     echo("=== skillgate optimize plan ===")
     models = cast(dict[str, object], plan["models"])
     echo(f"Models: optimizer={models.get('optimizer')} agent={models.get('agent')}")
+    ap = state.estimate.agent_pricing
+    if ap is not None:
+        bracket = SUBSCRIPTION_COST_LABEL if ap.source == "subscription" else ap.source
+        echo(
+            f"Agent runs: {ap.harness}/{ap.model} ({ap.model_source}) "
+            f"${ap.per_run_usd:.3f}/run [{bracket}]"
+        )
     echo(f"Train judge: {models.get('train_judge')}; held-out: {models.get('held_out_judge')}")
     cov = cast(dict[str, object], plan["coverage"])
     echo(

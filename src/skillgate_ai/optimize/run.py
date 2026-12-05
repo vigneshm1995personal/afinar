@@ -15,9 +15,7 @@ from skillgate_ai.optimize.budget import (
     SpendEstimate,
     SpendLedger,
     fit_runs,
-    optimizer_turn_pricing_warning,
     per_run_from_history,
-    per_run_price,
     plan_counts,
 )
 from skillgate_ai.optimize.cases import check_coverage, records_from_pack, split_cases
@@ -44,6 +42,7 @@ from skillgate_ai.optimize.models import (
 )
 from skillgate_ai.optimize.pack_prep import load_source_cases, snapshot_source
 from skillgate_ai.optimize.plan import build_plan, print_plan
+from skillgate_ai.optimize.prices import resolve_agent_pricing
 from skillgate_ai.optimize.report import Label, build_report, output_files, write_outputs
 from skillgate_ai.optimize.scoring import CaseRun, Scorer
 from skillgate_ai.optimize.second_judge import CliJudge, JudgeAuthError, SecondJudge
@@ -137,21 +136,24 @@ def preflight(cfg: OptimizeConfig, *, judge2: SecondJudge | None = None) -> Opti
     )
     n_sib = sum(len(v) for v in siblings_preview.values())
     counts = plan_counts(split, goal=cfg.goal, n_sibling_guards=n_sib, agent_mode=agent_mode)
-    per_run, source = per_run_price(cfg.agent_model)
-    hist = per_run_from_history(cfg.pack, cfg.agent_model)
-    if hist is not None:
-        per_run, source = hist, "history"
+    pricing = resolve_agent_pricing(cfg, llm, history_usd=None)
+    hist = None
+    if not pricing.subscription and cfg.agent_run_usd is None:
+        hist = per_run_from_history(cfg.pack, cfg.agent_model, subscription=False)
+    pricing = resolve_agent_pricing(cfg, llm, history_usd=hist)
+    if pricing.model_source == "harness_default" and not pricing.subscription:
+        warnings.append(
+            f"Agent model not set; priced as {pricing.model} (metered). "
+            "Pass --agent-model or --agent-run-usd."
+        )
     runs_plan, estimate = fit_runs(
         cfg,
         counts,
-        per_run_usd=per_run,
-        per_run_source=source,
+        per_run_usd=pricing.per_run_usd,
+        per_run_source=pricing.source,
         agent_mode=agent_mode,
+        agent_pricing=pricing,
     )
-    if agent_mode:
-        turn_warn = optimizer_turn_pricing_warning(cfg.optimizer.model)
-        if turn_warn:
-            warnings.append(turn_warn)
     weakened = list(cfg.weakened_gates)
     if runs_plan.effective < 3:
         weakened.append(f"noise: runs={runs_plan.effective} (requested {runs_plan.requested})")
@@ -362,6 +364,7 @@ def run_optimize(cfg, *, runner=run_check, judge2=None, agent=None, echo=print):
             if gate.accepted:
                 state.accepted.append((cand, gate, {}))
                 final_files = dict(files)
+                state.ledger.release_reserve()
                 state.after_runs = scorer.score(files, state.all_records)
                 label = "RECOMMENDED"
                 exit_code = 0
@@ -381,6 +384,7 @@ def run_optimize(cfg, *, runner=run_check, judge2=None, agent=None, echo=print):
             run_agent_loop(state, agent=agent, scorer=scorer, judge2=judge2, echo=echo)
             if state.accepted:
                 final_files = dict(state.accepted[-1][0].files)
+                state.ledger.release_reserve()
                 state.after_runs = scorer.score(final_files, state.all_records)
                 label = "RECOMMENDED"
                 exit_code = 0

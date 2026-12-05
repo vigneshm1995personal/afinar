@@ -115,7 +115,7 @@ def test_dry_run_plan_shows_kind_coverage(tmp_path, monkeypatch) -> None:
             str(EXPANDED),
             "--dry-run",
             "--budget",
-            "5",
+            "10",
             "--agent-model",
             "claude-haiku-5-5",
             "--out",

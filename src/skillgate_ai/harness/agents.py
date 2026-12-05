@@ -55,6 +55,8 @@ from skillgate_ai.ingest import Skill
 from skillgate_ai.sandbox import Sandbox
 from skillgate_ai.scorers import TriggerEvidence
 
+codex_auth_key = _codex_auth_key
+
 
 class CursorAgentHarness:
     """v0 harness: Cursor Agent CLI in the sandbox workspace (not Claude Code)."""

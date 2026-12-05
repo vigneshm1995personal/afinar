@@ -157,3 +157,50 @@ def test_evaluate_candidate_budget_stop_before_second_judge(tmp_path, monkeypatc
     with pytest.raises(BudgetStop):
         evaluate_candidate(st, cand, scorer, judge)
     assert judge.calls == 0
+
+
+def test_final_reserve_released_before_after_runs(tmp_path, monkeypatch) -> None:
+    from skillgate_ai.optimize.budget import SpendLedger
+    from skillgate_ai.optimize.gates import GateOutcome, ReasonCode
+
+    reserves: list[float] = []
+    cfg = build_config(
+        EXPANDED,
+        {
+            "dry_run": False,
+            "budget_usd": 50,
+            "out": str(tmp_path / "reserve-out"),
+            "runs": 1,
+            "candidate": str(FIXTURES / "human-fix"),
+            "optimizer_model": "claude:claude-sonnet-5-5",
+        },
+    )
+    runner = FakeRunner()
+    monkeypatch.setattr("skillgate_ai.optimize.run.check_candidate_shape", lambda *a, **k: None)
+    monkeypatch.setattr("skillgate_ai.optimize.run.check_fixture_text", lambda *a, **k: ([], None))
+    monkeypatch.setattr(
+        "skillgate_ai.optimize.run.win_gate",
+        lambda *a, **k: GateOutcome(True, ReasonCode.OK, "win", {}),
+    )
+    monkeypatch.setattr(
+        "skillgate_ai.optimize.run.held_out_gate",
+        lambda *a, **k: GateOutcome(True, ReasonCode.OK, "held_out", {}),
+    )
+    monkeypatch.setattr(
+        "skillgate_ai.optimize.sweep.final_sweep",
+        lambda *a, **k: GateOutcome(True, ReasonCode.OK, "sweep", {}),
+    )
+
+    real_check = SpendLedger.check
+
+    def wrap_check(self, kind, *, optimizer_model=None):
+        if kind == "agent_run":
+            reserves.append(self.reserve_usd)
+        return real_check(self, kind, optimizer_model=optimizer_model)
+
+    monkeypatch.setattr(SpendLedger, "check", wrap_check)
+    outcome = run_optimize(cfg, runner=runner, judge2=FakeSecondJudge(), echo=lambda _s: None)
+    assert outcome.exit_code == 0
+    assert outcome.report is not None
+    assert outcome.report["label"] == "RECOMMENDED"
+    assert any(r == 0.0 for r in reserves), reserves

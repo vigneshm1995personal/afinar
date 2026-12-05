@@ -51,6 +51,9 @@ def optimize_cmd(
     ),
     harness: str | None = typer.Option(None, "--harness", help=base._HARNESS_HELP),
     agent_model: str | None = typer.Option(None, "--agent-model", help="Agent-under-test model"),
+    agent_run_usd: float | None = typer.Option(
+        None, "--agent-run-usd", help="Override $ per agent-under-test run (0 = unmetered)"
+    ),
     judge: str = typer.Option("jev", "--judge", help="Train-scoring judge provider id"),
     held_out_judge: str | None = typer.Option(
         None, "--held-out-judge", help="Second judge CLI:model"
@@ -104,6 +107,7 @@ def optimize_cmd(
         "optimizer_model": optimizer_model,
         "harness": harness,
         "agent_model": agent_model,
+        "agent_run_usd": agent_run_usd,
         "judge": judge,
         "held_out_judge": held_out_judge,
         "variant_model": variant_model,

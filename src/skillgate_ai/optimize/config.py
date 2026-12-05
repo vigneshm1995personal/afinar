@@ -82,6 +82,7 @@ class OptimizeConfig:
     dry_run: bool
     keep_sandbox: bool
     weakened_gates: tuple[str, ...]
+    agent_run_usd: float | None = None
     cursor_agent_bin: str = "agent"
 
 
@@ -420,6 +421,20 @@ def build_config(pack: Path, cli: Mapping[str, Any]) -> OptimizeConfig:
             )
     kinds = resolve_kinds(case_ids, file_kinds, all_case_ids=all_case_ids)
 
+    agent_run_usd_raw = cli.get("agent_run_usd")
+    if agent_run_usd_raw is None:
+        ar = _mapping(file_cfg.get("defaults")).get("agent_run_usd")
+        if ar is None:
+            ar = _mapping(sidecar.get("defaults")).get("agent_run_usd")
+        agent_run_usd_raw = ar
+    agent_run_usd: float | None
+    if agent_run_usd_raw is not None:
+        agent_run_usd = _coerce_float(agent_run_usd_raw, 0)
+        if agent_run_usd < 0 or agent_run_usd > 50:
+            raise SkillGateError("--agent-run-usd must be between 0 and 50.", exit_code=2)
+    else:
+        agent_run_usd = None
+
     return OptimizeConfig(
         pack=pack,
         goal=goal,  # type: ignore[arg-type]  # validated goal literal
@@ -464,6 +479,7 @@ def build_config(pack: Path, cli: Mapping[str, Any]) -> OptimizeConfig:
         ),
         harness=cli.get("harness"),
         agent_model=cli.get("agent_model"),
+        agent_run_usd=agent_run_usd,
         timeout=_coerce_int(cli.get("timeout"), 0) if cli.get("timeout") is not None else None,
         judge=str(cli.get("judge") or models.get("train_judge") or "jev"),
         held_out_judge=held_out_judge,
