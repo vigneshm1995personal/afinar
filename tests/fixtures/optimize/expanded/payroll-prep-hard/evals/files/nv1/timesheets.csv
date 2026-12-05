@@ -1,0 +1,5 @@
+employee,date,clock_in,clock_out,break_min,job
+Samir Cole,2026-12-07,07:00,17:30,30,Office cleaning
+Samir Cole,2026-12-08,07:00,17:30,30,Office cleaning
+Samir Cole,2026-12-09,07:00,16:30,30,Move-out cleaning
+Samir Cole,2026-12-10,08:00,15:30,30,Move-out cleaning

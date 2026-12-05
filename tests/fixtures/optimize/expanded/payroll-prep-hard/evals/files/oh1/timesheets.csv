@@ -1,0 +1,9 @@
+employee,date,clock_in,clock_out,break_min,job
+Lena Brooks,2026-09-14,07:00,15:30,30,Interior repaint
+Lena Brooks,2026-09-15,07:00,15:30,30,Interior repaint
+Lena Brooks,2026-09-16,07:00,,30,Exterior trim
+Lena Brooks,2026-09-17,07:00,15:30,30,Exterior trim
+Owen Park,2026-09-14,08:00,16:30,30,Interior repaint
+Owen Park,2026-09-15,08:00,16:30,30,Interior repaint
+Owen Park,2026-09-16,08:00,16:30,30,Exterior trim
+Owen Park,2026-09-17,08:00,16:30,30,Exterior trim
