@@ -71,6 +71,7 @@ def optimize_cmd(
     config_file: Path | None = typer.Option(None, "--config", help="optimize.yaml config path"),
     out: Path | None = typer.Option(None, "--out", help="Output directory"),
     timeout: int | None = typer.Option(None, "--timeout", help="Per-task timeout seconds"),
+    no_screen: bool = typer.Option(False, "--no-screen", help="Skip cheap train screening"),
     dry_run: bool = typer.Option(False, "--dry-run", help="Plan only; no paid calls"),
     keep_sandbox: bool = typer.Option(False, "--keep-sandbox", help="Keep run root after finish"),
     json_out: bool = typer.Option(False, "--json", help="Emit machine JSON"),
@@ -119,6 +120,7 @@ def optimize_cmd(
         "config_file": str(config_file) if config_file else None,
         "out": str(out) if out else None,
         "timeout": timeout,
+        "screen": not no_screen,
         "dry_run": dry_run,
         "keep_sandbox": keep_sandbox,
     }

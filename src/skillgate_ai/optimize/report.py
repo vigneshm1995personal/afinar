@@ -289,6 +289,12 @@ def build_report(state: Any) -> dict[str, object]:
             "invalid_actions": int(getattr(state, "invalid_action_count", 0) or 0),
         },
         "outputs": [],
+        "screening": {
+            "enabled": cfg.screen,
+            "entries": list(state.screen_log),
+            "rejected": sum(1 for e in state.screen_log if not e.get("passed")),
+            "passed": sum(1 for e in state.screen_log if e.get("passed")),
+        },
         "spend": {
             "cap_usd": cfg.budget_usd,
             "cap_tokens": cfg.budget_tokens,
@@ -368,6 +374,12 @@ def render_report_md(report: Mapping[str, Any]) -> str:
     lines.extend(_fmt_models(models if isinstance(models, dict) else None))
     lines.append("")
 
+    scr = report.get("screening") or {}
+    if isinstance(scr, dict) and scr.get("enabled"):
+        lines.append(
+            f"Screening: {scr.get('passed', 0)} passed / {scr.get('rejected', 0)} rejected early"
+        )
+        lines.append("")
     lines.append("## Runs plan and spend")
     spend = report.get("spend") or {}
     if isinstance(runs, dict):

@@ -99,7 +99,14 @@ def _eval_state(tmp_path, monkeypatch):
     from skillgate_ai.optimize.scoring import Scorer
 
     cfg = build_config(
-        EXPANDED, {"dry_run": False, "budget_usd": 50, "out": str(tmp_path / "out"), "runs": 1}
+        EXPANDED,
+        {
+            "dry_run": False,
+            "budget_usd": 50,
+            "out": str(tmp_path / "out"),
+            "runs": 1,
+            "screen": False,
+        },
     )
     st = preflight(cfg, judge2=FakeSecondJudge())
     scorer = Scorer(st.layout, cfg, st.ledger, 1, cfg.pack, runner=FakeRunner())
@@ -172,6 +179,7 @@ def test_final_reserve_released_before_after_runs(tmp_path, monkeypatch) -> None
             "out": str(tmp_path / "reserve-out"),
             "runs": 1,
             "candidate": str(FIXTURES / "human-fix"),
+            "screen": False,
             "optimizer_model": "claude:claude-sonnet-5-5",
         },
     )

@@ -86,6 +86,7 @@ class OptimizeConfig:
     keep_sandbox: bool
     weakened_gates: tuple[str, ...]
     agent_run_usd: float | None = None
+    screen: bool = True
     optimizer_source: OptimizerSource = "default"
     cursor_agent_bin: str = "agent"
 
@@ -431,6 +432,15 @@ def build_config(pack: Path, cli: Mapping[str, Any]) -> OptimizeConfig:
             )
     kinds = resolve_kinds(case_ids, file_kinds, all_case_ids=all_case_ids)
 
+    screen_raw = cli.get("screen")
+    if screen_raw is None:
+        sr = _mapping(file_cfg.get("defaults")).get("screen")
+        if sr is None:
+            sr = _mapping(sidecar.get("defaults")).get("screen")
+        screen = True if sr is None else bool(sr)
+    else:
+        screen = bool(screen_raw)
+
     agent_run_usd_raw = cli.get("agent_run_usd")
     if agent_run_usd_raw is None:
         ar = _mapping(file_cfg.get("defaults")).get("agent_run_usd")
@@ -490,6 +500,7 @@ def build_config(pack: Path, cli: Mapping[str, Any]) -> OptimizeConfig:
         harness=cli.get("harness"),
         agent_model=cli.get("agent_model"),
         agent_run_usd=agent_run_usd,
+        screen=screen,
         timeout=_coerce_int(cli.get("timeout"), 0) if cli.get("timeout") is not None else None,
         judge=str(cli.get("judge") or models.get("train_judge") or "jev"),
         held_out_judge=held_out_judge,

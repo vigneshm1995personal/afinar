@@ -63,13 +63,18 @@ class Scorer:
         cases: Sequence[CaseRecord],
         *,
         model: str | None = None,
+        indices: Sequence[int] | None = None,
     ) -> list[CaseRun]:
         from skillgate_ai.optimize.editable import candidate_sha
 
         sha = candidate_sha(files)
+        idxs = list(range(self.runs)) if indices is None else list(indices)
+        for i in idxs:
+            if i < 0 or i >= self.runs:
+                raise ValueError(f"run index {i} out of range 0..{self.runs - 1}")
         out: list[CaseRun] = []
         for rec in cases:
-            for run_index in range(self.runs):
+            for run_index in idxs:
                 key = (sha, rec.id, model, run_index)
                 if key in self.cache:
                     out.append(self.cache[key])
@@ -94,6 +99,8 @@ class Scorer:
         files: Mapping[str, str],
         sibling: Any,
         cases: Sequence[CaseRecord],
+        *,
+        indices: Sequence[int] | None = None,
     ) -> list[CaseRun]:
         from pathlib import Path
 
@@ -101,9 +108,13 @@ class Scorer:
         from skillgate_ai.optimize.pack_prep import write_sibling_suite
 
         sha = f"{Path(sibling).name}:{candidate_sha(files)}"
+        idxs = list(range(self.runs)) if indices is None else list(indices)
+        for i in idxs:
+            if i < 0 or i >= self.runs:
+                raise ValueError(f"run index {i} out of range 0..{self.runs - 1}")
         out: list[CaseRun] = []
         for rec in cases:
-            for run_index in range(self.runs):
+            for run_index in idxs:
                 key = (sha, rec.id, None, run_index)
                 if key in self.cache:
                     out.append(self.cache[key])

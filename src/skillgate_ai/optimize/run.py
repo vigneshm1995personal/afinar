@@ -93,6 +93,7 @@ class OptimizeState:
     round_no: int = 0
     invalid_action_count: int = 0
     optimizer_cost_estimated: bool = False
+    screen_log: list = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -217,6 +218,38 @@ def evaluate_candidate(state, cand, scorer, judge2, *, train_runs=None) -> GateO
             False, ReasonCode.FIXTURE_TEXT, "fixture_text", {"hits": [h.__dict__ for h in hits]}
         )
     train_recs = [r for r in state.all_records if r.split == "train"]
+    if (
+        state.cfg.screen
+        and state.cfg.goal == "performance"
+        and train_recs
+    ):
+        import json
+
+        from skillgate_ai.optimize.screen import screen_candidate
+
+        res = screen_candidate(state, cand, scorer)
+        entry = {
+            "candidate": cand.id,
+            "sha": cand.sha,
+            "round": state.round_no,
+            "passed": res.passed,
+            "reason": res.outcome.reason.value if res.outcome else "OK",
+            "delta": res.delta,
+            "base_rate": res.base_rate,
+            "cand_rate": res.cand_rate,
+            "case_ids": list(res.case_ids),
+            "guard_regressions": list(res.guard_regressions),
+            "runs": res.runs,
+        }
+        state.screen_log.append(entry)
+        log_path = state.layout.results / "log.jsonl"
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        log_path.open("a", encoding="utf-8").write(
+            json.dumps({"round": state.round_no, "screen": entry}) + "\n"
+        )
+        if not res.passed and res.outcome is not None:
+            return res.outcome
+
     confirm_recs = [r for r in state.all_records if r.origin == "confirm"]
     runs_n = state.runs.effective if train_runs is None else train_runs
     if train_recs:
