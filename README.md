@@ -86,6 +86,9 @@ A live check needs a signed-in agent. `skillgate login --status` and `skillgate 
 - Code agent is Claude Code. Deploy installs into `~/.claude/skills`.
 - Terminal agent is Codex. Deploy installs into `~/.codex/skills`.
 
+
+For checks, harnesses are `auto` (default), `cursor-agent`, `codex`, `claude`, and `--harness ollama --model qwen3.5:9b` (local Ollama; $0, labeled "local (not metered)"; explicit only).
+
 Save one of these keys, or run `skillgate login`:
 
 ```bash
@@ -215,6 +218,7 @@ skillgate judge add-question skills/pdf --ask "Did the answer follow the request
 skillgate compare versions skills/pdf --dry-run
 skillgate ui
 ```
+
 
 `--expect-fail` exits 0 only when the live run is red. `skillgate deploy` copies the skill files after this pack already has a passing check. It does not run check for you. Deploy stays blocked until an agent is available, even after a green check. The folder for each agent is listed under [Sign in an agent](#sign-in-an-agent). `skillgate ui` serves the local UI at http://127.0.0.1:8765. `skillgate mcp` serves tools over MCP ([docs](https://github.com/vigneshm1995personal/skillgate/blob/main/docs/mcp.md)). A version compare takes two `--run` ids or two `--git` refs. `skillgate example NAME` writes `skills/NAME`. `skillgate judge add-question` needs a skill pack. `skillgate case remove` keeps the original checks of the bundled examples.
 
