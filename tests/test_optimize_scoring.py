@@ -212,3 +212,49 @@ def test_write_eval_pack_unmocked_reaches_runner(tmp_path) -> None:
     rec = list(split.train)[0]
     for rel in rec.files:
         assert (pack_path / rel).is_file()
+
+
+def test_primary_passed_uses_task_not_exit_code_when_gate_inflates() -> None:
+    from skillgate_ai.engine import SuiteReport, TaskReport
+    from skillgate_ai.gate import CheckResult
+    from skillgate_ai.optimize.scoring import _case_run_from_result
+    from skillgate_ai.scorers import Score
+
+    task = TaskReport(
+        task_id="c1",
+        prompt="p",
+        expect_skill="payroll-prep",
+        passed=True,
+        scores=[Score(scorer="task_completion", passed=True, detail="", headline="")],
+        selected_skill="payroll-prep",
+        judge={"status": "skip", "provider": "skip", "passed": None},
+    )
+    report = SuiteReport(
+        suite="s",
+        title="t",
+        skill="payroll-prep",
+        harness="cursor-agent",
+        sandbox="local",
+        passed=True,
+        tasks=[task],
+        config={"judge": {"provider": "skip"}},
+    )
+    result = CheckResult(report=report, exit_code=2)
+    run = _case_run_from_result("c1", 0, result, 0.5, None)
+    assert run.passed is True
+    assert run.errored is False
+    assert run.det_passed is True
+
+
+def test_primary_passed_honors_exit_one_when_task_passed() -> None:
+    from skillgate_ai.gate import CheckResult
+    from skillgate_ai.optimize.scoring import _case_run_from_result
+
+    report = {
+        "passed": False,
+        "tasks": [{"passed": True, "scores": [{"scorer": "task_completion", "passed": True}]}],
+    }
+    result = CheckResult(report=report, exit_code=1)  # type: ignore[arg-type]
+    run = _case_run_from_result("c1", 0, result, 0.1, None)
+    assert run.passed is True
+    assert not run.errored

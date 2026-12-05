@@ -144,6 +144,7 @@ def build_report(state: Any) -> dict[str, object]:
         "out_dir": str(cfg.out.resolve()),
         "out_is_default": cfg.out_is_default,
         "stopped_reason": state.stopped_reason,
+        "aborted_detail": getattr(state, "aborted_detail", None),
         "runs": {
             "requested": state.runs.requested,
             "effective": state.runs.effective,
@@ -266,13 +267,45 @@ def build_report(state: Any) -> dict[str, object]:
     }
 
 
+def _fmt_pct(rate: float) -> str:
+    return f"{rate * 100:.0f}%"
+
+
+def _fmt_models(models: Mapping[str, Any] | None) -> list[str]:
+    if not models:
+        return ["(none)"]
+    lines: list[str] = []
+    for key, val in models.items():
+        if isinstance(val, dict):
+            parts = ", ".join(f"{k}={v}" for k, v in val.items())
+            lines.append(f"- **{key}:** {parts}")
+        else:
+            lines.append(f"- **{key}:** {val}")
+    return lines
+
+
 def render_report_md(report: Mapping[str, Any]) -> str:
+    label = report.get("label")
+    status = report.get("status")
+    why = report.get("stopped_reason") or ""
     lines = [
         "# skillgate optimize report",
-        f"**Label:** {report.get('label')}",
-        f"**Status:** {report.get('status')}",
         "",
+        f"**Label:** {label}",
+        f"**Status:** {status}",
     ]
+    if why:
+        lines.append(f"**Why:** {why}")
+    detail = report.get("aborted_detail")
+    if isinstance(detail, dict) and detail.get("escaped_paths"):
+        lines.append(
+            f"**Escape:** role={detail.get('role')} "
+            f"({detail.get('escaped_path_count', len(detail.get('escaped_paths') or []))} path(s))"
+        )
+        for p in detail.get("escaped_paths") or ():
+            lines.append(f"- `{p}`")
+    lines.append("")
+
     wg = report.get("weakened_gates") or []
     warns = report.get("warnings") or []
     runs = report.get("runs") or {}
@@ -286,47 +319,165 @@ def render_report_md(report: Mapping[str, Any]) -> str:
         for v in warns:
             lines.append(f"- {v}")
         lines.append("")
+
     lines.append("## Models")
-    lines.append(str(report.get("models")))
+    models = report.get("models")
+    lines.extend(_fmt_models(models if isinstance(models, dict) else None))
     lines.append("")
+
     lines.append("## Runs plan and spend")
-    lines.append(str({"runs": runs, "spend": report.get("spend")}))
+    spend = report.get("spend") or {}
+    if isinstance(runs, dict):
+        lines.append("| requested | effective | explicit | reduced_for_budget |")
+        lines.append("| --- | --- | --- | --- |")
+        lines.append(
+            f"| {runs.get('requested')} | {runs.get('effective')} | {runs.get('explicit')} | "
+            f"{runs.get('reduced_for_budget')} |"
+        )
+        lines.append("")
+    if isinstance(spend, dict):
+        lines.append(
+            f"Spend: **${spend.get('spent_usd', 0):.2f}** / cap ${spend.get('cap_usd')} "
+            f"({spend.get('spent_tokens', 0)} tokens)"
+        )
+        est = spend.get("estimate")
+        if isinstance(est, dict):
+            lines.append(
+                f"Estimate (minimum): ${est.get('minimum_usd')} | "
+                f"expected ${est.get('expected_usd')}"
+            )
+        by_kind = spend.get("by_kind")
+        if isinstance(by_kind, dict) and by_kind:
+            lines.append("")
+            lines.append("| kind | usd |")
+            lines.append("| --- | --- |")
+            for kind, usd in sorted(by_kind.items()):
+                lines.append(f"| {kind} | {usd:.4f} |")
     lines.append("")
+
     lines.append("## Per-case results")
-    for row in report.get("cases") or []:
-        if isinstance(row, dict):
-            lines.append(f"- {row.get('id')}: {row.get('role')} {row.get('split')}")
+    lines.append("| case | role | split | before | after | 2nd before | 2nd after |")
+    lines.append("| --- | --- | --- | --- | --- | --- | --- |")
+    for row in report.get("cases") or ():
+        if not isinstance(row, dict):
+            continue
+        before = row.get("before") or {}
+        after = row.get("after") or {}
+        sj = row.get("second_judge") or {}
+        b = before.get("passes", 0)
+        br = before.get("runs", 0)
+        a = after.get("passes", 0)
+        ar = after.get("runs", 0)
+        sj_b = sj.get("before_rate")
+        sj_a = sj.get("after_rate")
+        lines.append(
+            f"| {row.get('id')} | {row.get('role')} | {row.get('split')} | "
+            f"{b}/{br} | {a}/{ar} | "
+            f"{_fmt_pct(float(sj_b)) if sj_b is not None else '—'} | "
+            f"{_fmt_pct(float(sj_a)) if sj_a is not None else '—'} |"
+        )
     lines.append("")
+
     gap = report.get("gap") or {}
     if isinstance(gap, dict) and gap.get("likely_overfit"):
         lines.append("## NOT RECOMMENDED (likely overfit)")
         lines.append("")
     lines.append("## Train vs held-out")
-    lines.append(str({"train": report.get("train"), "held_out": report.get("held_out")}))
+    train = report.get("train") or {}
+    held = report.get("held_out") or {}
+    if isinstance(train, dict):
+        lines.append(
+            f"- Train traps: {train.get('trap_before')} → {train.get('trap_after')} "
+            f"(all train {train.get('before_rate')} → {train.get('after_rate')})"
+        )
+    if isinstance(held, dict):
+        hb = held.get("before_rate") or {}
+        ha = held.get("after_rate") or {}
+        if isinstance(hb, dict) and isinstance(ha, dict):
+            lines.append(
+                f"- Held-out both: {hb.get('both')} → {ha.get('both')} "
+                f"(primary {hb.get('primary')} → {ha.get('primary')}, "
+                f"second {hb.get('second')} → {ha.get('second')})"
+            )
+    if isinstance(gap, dict):
+        lines.append(
+            f"- Gap: train Δ={gap.get('train_delta')}, held-out Δ={gap.get('held_out_delta')}, "
+            f"gap={gap.get('gap')}"
+        )
     lines.append("")
+
     lines.append("## Per-run medians")
-    lines.append(str(report.get("per_run")))
+    per_run = report.get("per_run") or {}
+    if isinstance(per_run, dict):
+        for phase in ("before", "after"):
+            block = per_run.get(phase)
+            if not isinstance(block, dict):
+                continue
+            lines.append(
+                f"- **{phase}:** tokens={block.get('median_tokens')}, "
+                f"latency={block.get('median_latency_sec')}s, "
+                f"cost=${block.get('median_cost_usd')}, "
+                f"editable_chars={block.get('editable_chars')}"
+            )
     lines.append("")
+
     lines.append("## Accepted edits")
-    for a in report.get("accepted") or ():
-        lines.append(str(a))
+    accepted = report.get("accepted") or ()
+    if not accepted:
+        lines.append("(none)")
+    for a in accepted:
+        if isinstance(a, dict):
+            lines.append(
+                f"- **{a.get('candidate')}** ({a.get('sha')}): "
+                f"files={a.get('changed_files')} — {a.get('hypothesis')}"
+            )
+        else:
+            lines.append(f"- {a}")
     lines.append("")
+
     lines.append("## Rejected candidates")
-    for r in report.get("rejected") or ():
-        lines.append(str(r))
+    rejected = report.get("rejected") or ()
+    if not rejected:
+        lines.append("(none)")
+    for r in rejected:
+        if isinstance(r, dict):
+            lines.append(
+                f"- **{r.get('candidate')}** gate={r.get('gate')} reason={r.get('reason')} "
+                f"files={r.get('changed_files')}"
+            )
+        else:
+            lines.append(f"- {r}")
     lines.append("")
+
     lines.append("## Final sweep")
-    lines.append(str(report.get("final_sweep")))
+    fs = report.get("final_sweep")
+    if isinstance(fs, dict):
+        lines.append(f"- accepted: {fs.get('accepted')} — {fs.get('reason')}")
+    else:
+        lines.append(str(fs))
     lines.append("")
+
     lines.append("## Rounds")
-    for r in report.get("rounds") or ():
-        lines.append(str(r))
+    rounds = report.get("rounds") or ()
+    if not rounds:
+        lines.append("(none)")
+    for r in rounds:
+        lines.append(f"- {json.dumps(r) if isinstance(r, dict) else r}")
     lines.append("")
+
     lines.append("## Edited files")
     lines.append("Unedited reference files are not copied; they are unchanged.")
     lines.append("")
+
     lines.append("## Normalization")
-    lines.append(str(report.get("normalization")))
+    norm = report.get("normalization") or {}
+    if isinstance(norm, dict):
+        notes = norm.get("notes") or []
+        if notes:
+            for n in notes:
+                lines.append(f"- {n}")
+        else:
+            lines.append("(no notes)")
     lines.append("")
     lines.append("See optimized/combined.diff for the full diff.")
     lines.append("")

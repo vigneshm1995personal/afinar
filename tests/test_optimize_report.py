@@ -107,3 +107,38 @@ def test_rejected_candidates_listed_with_gate_reason_and_files() -> None:
 def test_report_md_contains_sections() -> None:
     md = render_report_md({"status": "done", "warnings": ["w"], "weakened_gates": []})
     assert "## Warnings" in md
+
+
+def test_report_md_readable_models_table() -> None:
+    md = render_report_md(
+        {
+            "status": "done",
+            "label": "NO IMPROVEMENT",
+            "models": {"optimizer": "claude:opus", "train_judge": "jev"},
+            "runs": {"effective": 1, "requested": 3},
+            "spend": {"spent_usd": 1.5, "cap_usd": 5, "spent_tokens": 0, "by_kind": {}},
+            "cases": [],
+            "warnings": [],
+            "weakened_gates": [],
+        }
+    )
+    assert "claude:opus" in md
+    assert "{'optimizer'" not in md
+    assert "## Models" in md
+
+
+def test_aborted_detail_in_report_json() -> None:
+    cfg = build_config(
+        EXPANDED, {"dry_run": True, "budget_usd": 50, "out": str(EXPANDED.parent / "orabd")}
+    )
+    st = preflight(cfg, judge2=FakeSecondJudge())
+    st.status = "aborted"
+    st.aborted_detail = {
+        "role": "second_judge",
+        "escaped_paths": ["/outside/x"],
+        "escaped_path_count": 1,
+    }
+    rep = build_report(st)
+    detail = rep.get("aborted_detail")
+    assert isinstance(detail, dict)
+    assert detail.get("role") == "second_judge"

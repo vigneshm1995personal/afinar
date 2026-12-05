@@ -93,8 +93,13 @@ class Scorer:
                 latency = self.clock() - started
                 run = _case_run_from_result(rec.id, run_index, result, latency, model)
                 self._charge_run(run)
-                if result.error and result.error.get("escaped_paths"):
-                    raise WorkspaceEscapeError("agent escape")
+                escaped = (
+                    result.error.get("escaped_paths") if result.error else None
+                )
+                if escaped:
+                    exc = WorkspaceEscapeError([str(x) for x in escaped])
+                    exc.optimize_escape_role = "agent_under_test"  # type: ignore[attr-defined]  # escape metadata
+                    raise exc
                 self.cache[key] = run
                 out.append(run)
         self._abort_if_unreliable(out)
@@ -173,6 +178,27 @@ def _task_get(task: Any, name: str, default: Any = None) -> Any:
     return getattr(task, name, default)
 
 
+def _report_attr(result: CheckResult, name: str) -> bool | None:
+    if not result.report:
+        return None
+    rep = result.report
+    val = rep.get(name) if isinstance(rep, dict) else getattr(rep, name, None)
+    if val is None:
+        return None
+    return bool(val)
+
+
+def _primary_passed(result: CheckResult, task: Any | None) -> bool:
+    if task is not None:
+        task_passed = _task_get(task, "passed")
+        if task_passed is not None:
+            return bool(task_passed)
+    report_passed = _report_attr(result, "passed")
+    if report_passed is not None:
+        return report_passed
+    return result.exit_code == 0
+
+
 def _case_run_from_result(
     case_id: str,
     run_index: int,
@@ -180,8 +206,13 @@ def _case_run_from_result(
     latency: float,
     model: str | None,
 ) -> CaseRun:
+    task = _first_task(result)
+    passed = _primary_passed(result, task)
     errored = result.exit_code == 2
-    passed = result.exit_code == 0 and not errored
+    if errored and passed and not (result.error and result.error.get("escaped_paths")):
+        errored = False
+    elif errored:
+        passed = False
     det_passed = passed
     failures: tuple[str, ...] = ()
     reasons: tuple[str, ...] = ()
@@ -190,7 +221,6 @@ def _case_run_from_result(
     transcript_tail = ""
     tin = tout = ttot = None
     cost = None
-    task = _first_task(result)
     if task is not None:
         raw_failures = _task_get(task, "failures", []) or []
         failures = tuple(str(x) for x in raw_failures)

@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any, Literal, cast
 
 from skillgate_ai.case_pack.store import load_case_pack
-from skillgate_ai.errors import SkillGateError
+from skillgate_ai.errors import WORKSPACE_ESCAPE_MESSAGE, SkillGateError
 from skillgate_ai.gate import run_check
 from skillgate_ai.optimize.budget import (
     BudgetStop,
@@ -81,6 +81,7 @@ class OptimizeState:
     final: GateOutcome | None = None
     status: Literal["done", "aborted", "dry_run"] = "done"
     stopped_reason: str | None = None
+    aborted_detail: dict[str, object] | None = None
     all_records: list = field(default_factory=list)
     after_runs: list = field(default_factory=list)
     rounds_log: list = field(default_factory=list)
@@ -386,7 +387,12 @@ def run_optimize(cfg, *, runner=run_check, judge2=None, agent=None, echo=print):
                 final_files = dict(state.editable.files)
     except WorkspaceEscapeError as exc:
         state.status = "aborted"
-        state.stopped_reason = str(exc)
+        state.stopped_reason = WORKSPACE_ESCAPE_MESSAGE
+        state.aborted_detail = {
+            "role": getattr(exc, "optimize_escape_role", None) or "unknown",
+            "escaped_paths": list(getattr(exc, "escaped_paths", ()) or ()),
+            "escaped_path_count": int(getattr(exc, "escaped_path_count", 0) or 0),
+        }
         return _finalize_outputs(
             state,
             label="NO IMPROVEMENT",

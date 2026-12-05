@@ -117,7 +117,11 @@ def run_agent_loop(
             assert_no_vault_text(prompt, state.vault_index)
             assert_no_vault_text(text, state.vault_index)
             guard_cli_turn(
-                state.cfg.optimizer.cli or "claude", raw, state.layout.agent_ws, state.layout
+                state.cfg.optimizer.cli or "claude",
+                raw,
+                state.layout.agent_ws,
+                state.layout,
+                escape_role="optimizer",
             )
             state.ledger.charge(
                 LedgerEntry(

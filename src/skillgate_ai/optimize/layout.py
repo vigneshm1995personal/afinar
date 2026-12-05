@@ -11,7 +11,7 @@ from pathlib import Path
 
 from skillgate_ai.judge_settings import save_judge_settings
 from skillgate_ai.sandbox import safe_workspace_parent
-from skillgate_ai.workspace_guard import raise_if_workspace_escaped
+from skillgate_ai.workspace_guard import WorkspaceEscapeError, raise_if_workspace_escaped
 
 
 @dataclass(frozen=True)
@@ -59,8 +59,20 @@ def create_layout(source_pack: Path, project: Path, out: Path) -> OptimizeLayout
     )
 
 
-def guard_cli_turn(cli: str, stdout: str, workspace: Path, layout: OptimizeLayout) -> None:
-    raise_if_workspace_escaped(cli, stdout, workspace, protected_roots=layout.protected)
+def guard_cli_turn(
+    cli: str,
+    stdout: str,
+    workspace: Path,
+    layout: OptimizeLayout,
+    *,
+    escape_role: str | None = None,
+) -> None:
+    try:
+        raise_if_workspace_escaped(cli, stdout, workspace, protected_roots=layout.protected)
+    except WorkspaceEscapeError as exc:
+        if escape_role:
+            exc.optimize_escape_role = escape_role  # type: ignore[attr-defined]  # escape metadata
+        raise
 
 
 @contextmanager

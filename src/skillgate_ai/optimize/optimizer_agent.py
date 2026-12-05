@@ -54,7 +54,13 @@ class CliOptimizerAgent:
             code, out, err = self.runner(argv, float(self.timeout_sec))
             del code
             raw = out + err
-            guard_cli_turn(self.spec.cli or "claude", raw, self.layout.agent_ws, self.layout)
+            guard_cli_turn(
+                self.spec.cli or "claude",
+                raw,
+                self.layout.agent_ws,
+                self.layout,
+                escape_role="optimizer",
+            )
             return out, raw
         sandbox = LocalSandbox(
             self.layout.agent_ws,
@@ -63,5 +69,11 @@ class CliOptimizerAgent:
         proc = sandbox.run(argv, timeout=self.timeout_sec)
         out, err = proc.stdout, proc.stderr
         raw = out + err
-        guard_cli_turn(self.spec.cli or "claude", raw, self.layout.agent_ws, self.layout)
+        guard_cli_turn(
+            self.spec.cli or "claude",
+            raw,
+            self.layout.agent_ws,
+            self.layout,
+            escape_role="optimizer",
+        )
         return out, raw

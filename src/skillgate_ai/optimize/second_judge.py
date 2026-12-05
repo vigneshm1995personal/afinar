@@ -28,6 +28,46 @@ CURSOR_AUTH_HINT = (
     "(`cursor-agent status` alone isn't enough). Or pick another --held-out-judge."
 )
 
+NO_TOOLS_INSTRUCTION = (
+    "Do not use any tools; do not read or search files; judge only the JSON below."
+)
+
+
+def golden_text(rec: CaseRecord) -> str:
+    golden_rel: str | None = None
+    if rec.case.golden is not None:
+        golden_rel = rec.case.golden.path.replace("\\", "/")
+    if golden_rel:
+        blob = rec.files.get(golden_rel)
+        if blob is None:
+            for path, data in rec.files.items():
+                if path.replace("\\", "/") == golden_rel:
+                    blob = data
+                    break
+        if blob is not None:
+            return blob.decode("utf-8")
+    for path, blob in rec.files.items():
+        norm = path.replace("\\", "/")
+        if "/evals/goldens/" in norm or norm.startswith("evals/goldens/"):
+            return blob.decode("utf-8")
+    return ""
+
+
+def build_second_judge_prompt(rec: CaseRecord, run: CaseRun) -> str:
+    golden = golden_text(rec)[:20000]
+    payload = {
+        "task": rec.case.prompt,
+        "pass_rubric": rec.case.pass_rubric or "",
+        "expected_output": golden,
+        "actual_outputs": list(run.outputs)[:20000],
+    }
+    return (
+        NO_TOOLS_INSTRUCTION
+        + "\n\n"
+        + json.dumps(payload)
+        + '\n\nReply with JSON only: {"passed": true|false, "reason": "<one sentence>"}'
+    )
+
 
 class JudgeAuthError(SkillGateError):
     exit_code = 2
@@ -116,23 +156,7 @@ class CliJudge:
                 raise JudgeAuthError("claude CLI not available.", exit_code=2)
 
     def verdict(self, rec: CaseRecord, run: CaseRun) -> SecondVerdict:
-        golden = ""
-        for file_blob in rec.files.values():
-            try:
-                golden = file_blob.decode("utf-8")
-                break
-            except UnicodeDecodeError:
-                pass
-        payload = {
-            "task": rec.case.prompt,
-            "pass_rule": "pass_rubric" if rec.case.pass_rubric else "contains",
-            "expected_output": golden[:20000],
-            "actual_outputs": list(run.outputs)[:20000],
-        }
-        prompt = (
-            json.dumps(payload)
-            + '\nReply with JSON only: {"passed": true|false, "reason": "<one sentence>"}'
-        )
+        prompt = build_second_judge_prompt(rec, run)
         runner = self.runner or _default_runner
         code, out, err = runner(self.argv(prompt), self.timeout_sec)
         combined = f"{out!s}{err!s}".lower()
@@ -142,7 +166,13 @@ class CliJudge:
                 hint=CURSOR_AUTH_HINT,
                 exit_code=2,
             )
-        guard_cli_turn(self.spec.cli or "claude", out, self.layout.judge_ws, self.layout)
+        guard_cli_turn(
+            self.spec.cli or "claude",
+            out,
+            self.layout.judge_ws,
+            self.layout,
+            escape_role="second_judge",
+        )
         if code != 0:
             return SecondVerdict(False, "judge errored", True, 0.0, 0, False)
         try:
