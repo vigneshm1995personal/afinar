@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Annotated, Any, Literal, cast
 
@@ -89,6 +89,14 @@ Action = Annotated[
 ]
 
 
+OPTIMIZER_SYSTEM = (
+    "You improve one skill: SKILL.md and reference/ text files. Write general rules. "
+    "Never copy names, numbers, dates, file names or phrases from the cases. "
+    "Write multipliers in words (time and a half). "
+    "Reply with reasoning then one fenced json action."
+)
+
+
 @dataclass(frozen=True)
 class TrainView:
     skill_name: str
@@ -126,12 +134,33 @@ def assert_no_vault_text(payload: str, vault_index) -> None:
 
 
 def write_agent_workspace(ws: Path, view: TrainView, *, files, extra_pack_files) -> None:
-    del view, extra_pack_files
+    import json as _json
+
     ws.mkdir(parents=True, exist_ok=True)
     for rel, text in files.items():
         dest = ws / rel
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_text(text, encoding="utf-8")
+    train_payload = [
+        {
+            "id": r.id,
+            "role": r.role,
+            "prompt": r.case.prompt,
+            "pass_rubric": r.case.pass_rubric,
+        }
+        for r in view.train
+        if r.origin == "authored"
+    ]
+    (ws / "train").mkdir(exist_ok=True)
+    (ws / "train" / "cases.json").write_text(_json.dumps(train_payload, indent=2), encoding="utf-8")
+    (ws / "STATE.md").write_text(
+        f"# state\nskill: {view.skill_name}\nround_variants: {len(view.round_variants)}\n",
+        encoding="utf-8",
+    )
+    for rel, blob in (extra_pack_files or {}).items():
+        dest = ws / rel
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(blob)
 
 
 @dataclass
@@ -145,12 +174,21 @@ class LoopContext:
     invalid_streak: int = 0
     next_id: int = 1
     on_submit: Callable[[Candidate], Any] | None = None
+    conversation: list[Any] = field(default_factory=list)
+    last_tool_response: dict[str, object] | None = None
 
 
 def _base_files(ctx: LoopContext, base: str) -> Mapping[str, str]:
     if base == "original":
         return ctx.base_files
     return ctx.candidates[base]
+
+
+def build_agent_prompt(ctx: LoopContext, *, round_no: int, system: str) -> str:
+    parts = [system, f"Round {round_no}."]
+    if ctx.last_tool_response is not None:
+        parts.append("Last tool response:\n" + json.dumps(ctx.last_tool_response))
+    return "\n".join(parts)
 
 
 def dispatch(action: Action, ctx: LoopContext) -> dict[str, object]:
@@ -227,11 +265,35 @@ def dispatch(action: Action, ctx: LoopContext) -> dict[str, object]:
         }
 
     if isinstance(action, ReadFailuresAction):
-        del action
-        return {"failures": [], "truncated": False}
+        files = ctx.candidates.get(action.candidate, ctx.base_files)
+        failures = []
+        train_ids = {r.id for r in ctx.state.all_records if r.split == "train"}
+        for run in getattr(ctx.state, "failure_runs", []) or []:
+            if run.case_id not in train_ids:
+                continue
+            if action.case_ids and run.case_id not in action.case_ids:
+                continue
+            failures.append(
+                {
+                    "case_id": run.case_id,
+                    "judge_reasons": list(run.judge_reasons),
+                    "failures": list(run.failures),
+                }
+            )
+        text = json.dumps(failures)[: action.max_chars]
+        truncated = len(json.dumps(failures)) > action.max_chars
+        return {"failures": json.loads(text) if text else [], "truncated": truncated}
 
     if isinstance(action, MakeVariantsAction):
-        return {"variants": action.count, "status": "ok"}
+        from skillgate_ai.optimize.vault_cases import build_round_variants
+
+        train_recs = [
+            r for r in ctx.state.all_records if r.split == "train" and r.origin == "authored"
+        ]
+        rn = max(1, ctx.state.round_no or 1)
+        made = build_round_variants(train_recs, cfg, round_no=rn)[: action.count]
+        ctx.state.all_records = [r for r in ctx.state.all_records if r.origin != "round"] + made
+        return {"variants": len(made), "status": "ok"}
 
     if isinstance(action, SubmitAction):
         files_opt = ctx.candidates.get(action.candidate)
@@ -258,7 +320,8 @@ def dispatch(action: Action, ctx: LoopContext) -> dict[str, object]:
         if cfg.budget_usd is not None:
             budget_left = max(0.0, cfg.budget_usd - ctx.state.ledger.spent_usd)
         ctx.invalid_streak = 0
-        return {"accepted": accepted, "reason": reason, "budget_left_usd": budget_left}
+        out = {"accepted": accepted, "reason": reason, "budget_left_usd": budget_left}
+        return {k: out[k] for k in ("accepted", "reason", "budget_left_usd")}
 
     if isinstance(action, StopAction):
         ctx.state.stopped_reason = action.reason

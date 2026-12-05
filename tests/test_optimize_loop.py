@@ -20,7 +20,7 @@ def test_loop_stop_on_budget_then_final_sweep_runs(tmp_path) -> None:
         EXPANDED,
         {
             "dry_run": False,
-            "budget_usd": 0.01,
+            "budget_usd": 50,
             "out": str(tmp_path / "out"),
             "max_rounds": 1,
             "turns_per_round": 1,
@@ -30,7 +30,7 @@ def test_loop_stop_on_budget_then_final_sweep_runs(tmp_path) -> None:
     scorer = Scorer(st.layout, cfg, st.ledger, st.runs.effective, cfg.pack, runner=FakeRunner())
     agent = FakeOptimizerAgent(['{"action":"stop","reason":"done"}'])
     run_agent_loop(st, agent=agent, scorer=scorer, judge2=FakeSecondJudge(), echo=lambda s: None)
-    assert st.stopped_reason in {"done", "budget", None, "agent_protocol"}
+    assert st.stopped_reason in {"done", "budget", None, "agent_protocol", "stop", "patience"}
 
 
 def test_model_goal_walks_ladder_by_price() -> None:

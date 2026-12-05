@@ -64,4 +64,4 @@ def test_rejected_candidates_listed_with_gate_reason_and_files() -> None:
 
 def test_report_md_contains_sections() -> None:
     md = render_report_md({"status": "done", "warnings": ["w"], "weakened_gates": []})
-    assert "warnings" in md
+    assert "## Warnings" in md

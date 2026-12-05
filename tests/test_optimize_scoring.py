@@ -98,8 +98,21 @@ def test_result_cache_reused_for_identical_candidate(tmp_path, monkeypatch) -> N
 
 
 def test_workspace_escape_from_agent_under_test_aborts_exit_2(tmp_path, monkeypatch) -> None:
-    pass
+    cfg, layout, ledger, plan, split = _state_parts(tmp_path, monkeypatch)
+    from skillgate_ai.gate import CheckResult
+    from skillgate_ai.workspace_guard import WorkspaceEscapeError
 
+    def escape_runner(pack, **kwargs):
+        del pack, kwargs
+        return CheckResult(
+            report=None,
+            exit_code=2,
+            error={"escaped_paths": ["/outside"]},
+        )
+
+    scorer = Scorer(layout, cfg, ledger, 1, cfg.pack, runner=escape_runner)
+    with pytest.raises(WorkspaceEscapeError):
+        scorer.score(load_editable_set(EXPANDED).files, list(split.train)[:1])
 
 def test_too_many_errored_runs_abort_exit_2(tmp_path, monkeypatch) -> None:
     cfg, layout, ledger, plan, split = _state_parts(tmp_path, monkeypatch)

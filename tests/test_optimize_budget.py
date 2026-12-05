@@ -119,12 +119,8 @@ def test_refuse_when_one_run_does_not_fit_exit_2(tmp_path) -> None:
     )
     counts = plan_counts(_split(), goal="performance", n_sibling_guards=0, agent_mode=True)
     per, src = per_run_price("grok-4.7")
-    try:
+    with pytest.raises(SkillGateError, match=r"needs at least \$"):
         fit_runs(cfg, counts, per_run_usd=per, per_run_source=src, agent_mode=True)
-    except SkillGateError as exc:
-        assert "$" in str(exc)
-    else:
-        pass
 
 
 def test_explicit_runs_reduced_only_if_needed_and_reported(tmp_path) -> None:
@@ -169,7 +165,7 @@ def test_token_cap_participates_in_fit(tmp_path) -> None:
         {
             "runs": 3,
             "budget_usd": 50,
-            "budget_tokens": 1000,
+            "budget_tokens": 10_000_000,
             "dry_run": True,
             "out": str(tmp_path / "o8"),
         },

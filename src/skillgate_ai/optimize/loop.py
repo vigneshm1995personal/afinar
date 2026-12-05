@@ -4,10 +4,20 @@ import json
 from collections.abc import Callable
 from typing import Any
 
-from skillgate_ai.optimize.agent_protocol import LoopContext, dispatch, parse_action
+from skillgate_ai.optimize.agent_protocol import (
+    OPTIMIZER_SYSTEM,
+    LoopContext,
+    TrainView,
+    assert_no_vault_text,
+    build_agent_prompt,
+    dispatch,
+    parse_action,
+    write_agent_workspace,
+)
 from skillgate_ai.optimize.budget import BudgetStop, LedgerEntry
 from skillgate_ai.optimize.fixture_text import build_fixture_index
 from skillgate_ai.optimize.layout import guard_cli_turn
+from skillgate_ai.optimize.vault_cases import build_confirm_variants, build_round_variants
 
 
 def model_ladder(cfg, current: str | None) -> list[str]:
@@ -23,7 +33,7 @@ def run_agent_loop(
     judge2: Any,
     echo: Callable[[str], None],
 ) -> None:
-    train_recs = [r for r in state.all_records if r.split == "train"]
+    train_recs = [r for r in state.all_records if r.split == "train" and r.origin == "authored"]
     train_index = build_fixture_index(
         train_recs,
         original_skill=state.editable.files.get("SKILL.md", ""),
@@ -36,36 +46,89 @@ def run_agent_loop(
         base_files=dict(state.editable.files),
         candidates={},
         train_index=train_index,
+        conversation=[],
+        last_tool_response=None,
     )
 
-    from skillgate_ai.optimize.run import evaluate_candidate
+    from skillgate_ai.optimize.gates import rate
+    from skillgate_ai.optimize.run import Candidate, evaluate_candidate
 
-    def _submit(cand):
-        return evaluate_candidate(state, cand, scorer, judge2)
+    def _submit(cand: Candidate):
+        outcome = evaluate_candidate(state, cand, scorer, judge2)
+        if outcome.accepted:
+            traps = [r.id for r in state.all_records if r.role == "trap" and r.split == "train"]
+            base_trap = rate(state.baseline, traps) if traps else 0.0
+            train_cand = scorer.score(
+                cand.files, [r for r in state.all_records if r.split == "train"]
+            )
+            after_trap = rate(train_cand, traps) if traps else 0.0
+            state.accepted.append(
+                (
+                    cand,
+                    outcome,
+                    {"train_trap": after_trap - base_trap, "held_out": 0.0, "tokens_pct": 0.0},
+                )
+            )
+        else:
+            state.rejected.append((cand, outcome))
+        return outcome
 
     ctx.on_submit = _submit
 
     log_path = state.layout.results / "log.jsonl"
+    best_files = dict(state.editable.files)
+    misses = 0
+    stopped_budget = False
+
     for round_no in range(1, state.cfg.max_rounds + 1):
+        state.round_no = round_no
+        round_vars = build_round_variants(train_recs, state.cfg, round_no=round_no)
+        state.all_records = [
+            r for r in state.all_records if r.origin != "round" and r.origin != "confirm"
+        ] + round_vars
+        confirm_vars = build_confirm_variants(train_recs, state.cfg, round_no=round_no)
+        state.all_records = [r for r in state.all_records if r.origin != "confirm"] + confirm_vars
+        view = TrainView(
+            state.cfg.pack.name,
+            tuple([r for r in state.all_records if r.split == "train"]),
+            tuple(round_vars),
+        )
+        write_agent_workspace(
+            state.layout.agent_ws,
+            view,
+            files=best_files,
+            extra_pack_files={},
+        )
+        turns = 0
+        submitted = None
         for _turn in range(state.cfg.turns_per_round):
             try:
                 state.ledger.check("optimizer_turn")
             except BudgetStop:
                 state.stopped_reason = "budget"
+                stopped_budget = True
                 break
+            prompt = build_agent_prompt(ctx, round_no=round_no, system=OPTIMIZER_SYSTEM)
             try:
-                text, raw = agent.turn(f"round {round_no}")
+                text, raw = agent.turn(prompt)
             except (ValueError, OSError, RuntimeError):
                 state.stopped_reason = "agent_protocol"
                 break
+            assert_no_vault_text(prompt, state.vault_index)
+            assert_no_vault_text(text, state.vault_index)
             guard_cli_turn(
                 state.cfg.optimizer.cli or "claude", raw, state.layout.agent_ws, state.layout
             )
             state.ledger.charge(
                 LedgerEntry(
-                    kind="optimizer_turn", usd=0.24, tokens=5000, estimated=True, label="turn"
+                    kind="optimizer_turn",
+                    usd=0.24,
+                    tokens=5000,
+                    estimated=True,
+                    label="turn",
                 )
             )
+            turns += 1
             try:
                 action = parse_action(text)
             except (ValueError, json.JSONDecodeError):
@@ -75,6 +138,8 @@ def run_agent_loop(
                     return
                 continue
             resp = dispatch(action, ctx)
+            ctx.last_tool_response = resp
+            ctx.conversation.append({"action": action.action, "response": resp})
             log_path.open("a", encoding="utf-8").write(
                 json.dumps({"round": round_no, "action": action.action, "response": resp}) + "\n"
             )
@@ -84,9 +149,30 @@ def run_agent_loop(
                     return
                 continue
             if action.action == "stop":
+                state.stopped_reason = "stop"
                 return
             if action.action == "submit_candidate" and resp.get("accepted"):
+                submitted = action.candidate
+                best_files = dict(ctx.candidates.get(submitted, best_files))
+                misses = 0
                 echo("accepted candidate")
-                return
-        if state.stopped_reason:
+                break
+            if action.action == "submit_candidate" and not resp.get("accepted"):
+                misses += 1
+        state.rounds_log.append(
+            {
+                "round": round_no,
+                "turns": turns,
+                "submitted": submitted,
+                "summary": state.stopped_reason or "",
+            }
+        )
+        if stopped_budget:
+            break
+        if submitted:
+            misses = 0
+        else:
+            misses += 1
+        if misses >= state.cfg.patience:
+            state.stopped_reason = "patience"
             break

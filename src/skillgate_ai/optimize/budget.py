@@ -64,6 +64,15 @@ class BudgetStop(Exception):
     pass
 
 
+_KIND_EST_USD: dict[Kind, float] = {
+    "agent_run": 0.0,
+    "judge": 0.01,
+    "second_judge": 0.027,
+    "optimizer_turn": 0.24,
+    "variant": 0.00045,
+}
+
+
 class SpendLedger:
     def __init__(
         self, *, cap_usd: float | None, cap_tokens: int | None, plan: SpendEstimate
@@ -75,6 +84,7 @@ class SpendLedger:
         self._spent_tokens = 0
         self._reserve_usd = 0.0
         self._reserve_tokens = 0
+        self._by_kind: dict[str, float] = {k: 0.0 for k in _KIND_EST_USD}
 
     def reserve(self, usd: float, tokens: int) -> None:
         self._reserve_usd = usd
@@ -84,9 +94,14 @@ class SpendLedger:
         self._reserve_usd = 0.0
         self._reserve_tokens = 0
 
+    def _est(self, kind: Kind) -> float:
+        if kind == "agent_run":
+            return self.plan.per_run_usd + _KIND_EST_USD["judge"]
+        return _KIND_EST_USD.get(kind, 0.0)
+
     def check(self, kind: Kind) -> None:
-        del kind
-        if self.cap_usd is not None and self._spent_usd + self._reserve_usd >= self.cap_usd:
+        est = self._est(kind)
+        if self.cap_usd is not None and self._spent_usd + self._reserve_usd + est > self.cap_usd:
             raise BudgetStop()
         if (
             self.cap_tokens is not None
@@ -97,6 +112,10 @@ class SpendLedger:
     def charge(self, entry: LedgerEntry) -> None:
         self._spent_usd += entry.usd
         self._spent_tokens += entry.tokens
+        self._by_kind[entry.kind] = self._by_kind.get(entry.kind, 0.0) + entry.usd
+
+    def by_kind(self) -> dict[str, float]:
+        return dict(self._by_kind)
 
     @property
     def spent_usd(self) -> float:
@@ -107,7 +126,11 @@ class SpendLedger:
         return self._spent_tokens
 
     def to_dict(self) -> dict[str, object]:
-        return {"spent_usd": self.spent_usd, "spent_tokens": self.spent_tokens}
+        return {
+            "spent_usd": self.spent_usd,
+            "spent_tokens": self.spent_tokens,
+            "by_kind": self.by_kind(),
+        }
 
 
 def plan_counts(
@@ -207,7 +230,7 @@ def fit_runs(
     agent_mode: bool,
 ) -> tuple[RunsPlan, SpendEstimate]:
     tried: list[tuple[int, float]] = []
-    effective = cfg.runs
+    effective = 0
     est: SpendEstimate | None = None
     for n in range(cfg.runs, 0, -1):
         est = estimate_plan(
@@ -228,9 +251,24 @@ def fit_runs(
         raise SkillGateError("No runs plan.", exit_code=2)
     if effective < 1:
         need = tried[-1][1] if tried else est.minimum_usd
-        cap = cfg.budget_usd
+        if cfg.budget_usd is not None and need > cfg.budget_usd:
+            cap = cfg.budget_usd
+            raise SkillGateError(
+                f"This run needs at least ${need:.2f} even at 1 run per check; "
+                f"the cap is ${cap:.2f}.",
+                hint="Raise --budget, use --candidate, or choose a cheaper --agent-model.",
+                exit_code=2,
+            )
+        if cfg.budget_tokens is not None and est.minimum_tokens > cfg.budget_tokens:
+            raise SkillGateError(
+                f"This run needs at least {est.minimum_tokens} tokens even at 1 run per check; "
+                f"the cap is {cfg.budget_tokens}.",
+                exit_code=2,
+            )
+        cap_usd = cfg.budget_usd or 0.0
         raise SkillGateError(
-            f"This run needs at least ${need:.2f} even at 1 run per check; the cap is ${cap:.2f}.",
+            f"This run needs at least ${need:.2f} even at 1 run per check; "
+            f"the cap is ${cap_usd:.2f}.",
             hint="Raise --budget, use --candidate, or choose a cheaper --agent-model.",
             exit_code=2,
         )

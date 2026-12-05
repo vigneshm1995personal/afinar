@@ -20,7 +20,7 @@ from skillgate_ai.workspace_guard import WorkspaceEscapeError
 RunCheckFn = Callable[..., CheckResult]
 
 
-@dataclass(frozen=True)
+@dataclass
 class CaseRun:
     case_id: str
     run_index: int
@@ -71,15 +71,15 @@ class Scorer:
                     continue
                 self.ledger.check("agent_run")
                 started = self.clock()
+                pack = self.layout.eval_root / "skills" / rec.skill
+                write_eval_pack(
+                    pack,
+                    source=self.source,
+                    files=files,
+                    cases=[rec],
+                    extra_files={},
+                )
                 with eval_env(self.layout):
-                    pack = self.layout.eval_root / "skills" / rec.skill
-                    write_eval_pack(
-                        pack,
-                        source=self.source,
-                        files=files,
-                        cases=[rec],
-                        extra_files={},
-                    )
                     result = self.runner(
                         pack,
                         harness=self.cfg.harness,
@@ -105,7 +105,16 @@ class Scorer:
         sibling: Any,
         cases: Sequence[CaseRecord],
     ) -> list[CaseRun]:
-        return self.score(files, cases)
+        del files
+        from skillgate_ai.optimize.editable import load_editable_set
+
+        sib_files = load_editable_set(sibling).files
+        prev_source = self.source
+        self.source = sibling
+        try:
+            return self.score(sib_files, cases)
+        finally:
+            self.source = prev_source
 
     def _charge_run(self, run: CaseRun) -> None:
         from skillgate_ai.optimize.budget import LedgerEntry

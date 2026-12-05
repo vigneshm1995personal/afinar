@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import shutil
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Literal, cast
 
@@ -10,6 +10,7 @@ from skillgate_ai.case_pack.store import load_case_pack
 from skillgate_ai.errors import SkillGateError
 from skillgate_ai.gate import run_check
 from skillgate_ai.optimize.budget import (
+    BudgetStop,
     RunsPlan,
     SpendEstimate,
     SpendLedger,
@@ -28,7 +29,12 @@ from skillgate_ai.optimize.editable import (
     load_editable_set,
 )
 from skillgate_ai.optimize.fixture_text import build_fixture_index, check_fixture_text
-from skillgate_ai.optimize.gates import GateOutcome, ReasonCode, held_out_gate, win_gate
+from skillgate_ai.optimize.gates import (
+    GateOutcome,
+    ReasonCode,
+    held_out_gate,
+    win_gate,
+)
 from skillgate_ai.optimize.layout import create_layout, write_eval_judge
 from skillgate_ai.optimize.models import (
     default_llm_config,
@@ -36,9 +42,13 @@ from skillgate_ai.optimize.models import (
     validate_role_models,
 )
 from skillgate_ai.optimize.pack_prep import load_source_cases, snapshot_source
+from skillgate_ai.optimize.plan import build_plan, print_plan
 from skillgate_ai.optimize.report import Label, build_report, output_files, write_outputs
 from skillgate_ai.optimize.scoring import CaseRun, Scorer
-from skillgate_ai.optimize.second_judge import CliJudge, SecondJudge
+from skillgate_ai.optimize.second_judge import CliJudge, JudgeAuthError, SecondJudge
+from skillgate_ai.optimize.sweep import sibling_guard_cases
+from skillgate_ai.optimize.vault_cases import build_confirm_variants, build_final_variants
+from skillgate_ai.workspace_guard import WorkspaceEscapeError
 
 
 @dataclass(frozen=True)
@@ -72,6 +82,13 @@ class OptimizeState:
     status: Literal["done", "aborted", "dry_run"] = "done"
     stopped_reason: str | None = None
     all_records: list = field(default_factory=list)
+    after_runs: list = field(default_factory=list)
+    rounds_log: list = field(default_factory=list)
+    source_unchanged: bool = True
+    fixture_soft_hits: list[str] = field(default_factory=list)
+    reference_files_read: list[str] = field(default_factory=list)
+    vault_index: tuple[str, ...] = ()
+    round_no: int = 0
 
 
 @dataclass(frozen=True)
@@ -100,9 +117,14 @@ def preflight(cfg: OptimizeConfig, *, judge2: SecondJudge | None = None) -> Opti
     if judge2 is None:
         judge2 = CliJudge(cfg.held_out_judge, layout, bin_path=cfg.cursor_agent_bin)
     judge2.probe()
-    counts = plan_counts(
-        split, goal=cfg.goal, n_sibling_guards=0, agent_mode=cfg.candidate_path is None
+    agent_mode = cfg.candidate_path is None
+    siblings_preview = sibling_guard_cases(
+        cfg.pack,
+        lambda _p: cfg.roles,
+        skip={cfg.out.resolve()},
     )
+    n_sib = sum(len(v) for v in siblings_preview.values())
+    counts = plan_counts(split, goal=cfg.goal, n_sibling_guards=n_sib, agent_mode=agent_mode)
     per_run, source = per_run_price(cfg.agent_model)
     hist = per_run_from_history(cfg.pack, cfg.agent_model)
     if hist is not None:
@@ -112,8 +134,19 @@ def preflight(cfg: OptimizeConfig, *, judge2: SecondJudge | None = None) -> Opti
         counts,
         per_run_usd=per_run,
         per_run_source=source,
-        agent_mode=cfg.candidate_path is None,
+        agent_mode=agent_mode,
     )
+    weakened = list(cfg.weakened_gates)
+    if runs_plan.effective < 3:
+        weakened.append(f"noise: runs={runs_plan.effective} (requested {runs_plan.requested})")
+    cfg = replace(cfg, weakened_gates=tuple(weakened))
+    train_list = list(split.train)
+    final_vars = build_final_variants(train_list, cfg)
+    confirm_vars = build_confirm_variants(train_list, cfg, round_no=1)
+    all_records = list(split.train) + list(split.held_out) + list(final_vars) + list(confirm_vars)
+    from skillgate_ai.optimize.agent_protocol import build_vault_index
+
+    vault_index = build_vault_index(split.held_out, tuple(final_vars) + tuple(confirm_vars))
     ledger = SpendLedger(cap_usd=cfg.budget_usd, cap_tokens=cfg.budget_tokens, plan=estimate)
     ledger.reserve(estimate.final_reserve_usd, estimate.final_reserve_tokens)
     write_eval_judge(layout, cfg.judge)
@@ -127,7 +160,8 @@ def preflight(cfg: OptimizeConfig, *, judge2: SecondJudge | None = None) -> Opti
         estimate=estimate,
         ledger=ledger,
         warnings=warnings,
-        all_records=list(split.train) + list(split.held_out),
+        all_records=all_records,
+        vault_index=vault_index,
         status="dry_run" if cfg.dry_run else "done",
     )
     if snapshot_source(cfg.pack) != snap_before:
@@ -194,74 +228,196 @@ def evaluate_candidate(state, cand, scorer, judge2, *, train_runs=None) -> GateO
     return GateOutcome(True, ReasonCode.OK, "evaluate", {})
 
 
-def run_optimize(cfg, *, runner=run_check, judge2=None, agent=None, echo=print):
-    state = preflight(cfg, judge2=judge2)
-    echo(f"Effective runs: {state.runs.effective}")
-    if cfg.dry_run:
-        shutil.rmtree(state.layout.run_root, ignore_errors=True)
-        return OptimizeOutcome(None, 0, None, {"runs": list(state.runs.tried)}, None)
-    judge2 = judge2 or CliJudge(cfg.held_out_judge, state.layout, bin_path=cfg.cursor_agent_bin)
-    scorer = Scorer(state.layout, cfg, state.ledger, state.runs.effective, cfg.pack, runner=runner)
-    state.baseline = scorer.score(state.editable.files, state.all_records)
-    final_files = dict(state.editable.files)
-    label = "NO IMPROVEMENT"
-    exit_code = 1
-    if cfg.candidate_path:
-        files = load_candidate(cfg.candidate_path, state.editable, pack=cfg.pack)
-        cand = Candidate(
-            "cand",
-            files,
-            candidate_sha(files),
-            "original",
-            changed_paths(state.editable.files, files),
-            "h",
-            "g",
-        )
-        gate = evaluate_candidate(state, cand, scorer, judge2)
-        if gate.accepted:
-            state.accepted.append((cand, gate, {}))
-            final_files = dict(files)
-            label = "RECOMMENDED"
-            exit_code = 0
-        else:
-            state.rejected.append((cand, gate))
-    else:
-        from skillgate_ai.optimize.loop import run_agent_loop
+def _second_judge_held_out(state, judge2) -> None:
+    from skillgate_ai.optimize.budget import LedgerEntry
 
-        run_agent_loop(state, agent=agent, scorer=scorer, judge2=judge2, echo=echo)
-        if state.accepted:
-            final_files = dict(state.accepted[-1][0].files)
-            label = "RECOMMENDED"
-            exit_code = 0
-    if exit_code == 0 and state.accepted:
-        state.ledger.release_reserve()
-        from skillgate_ai.optimize.sweep import final_sweep, sibling_guard_cases
-
-        siblings = sibling_guard_cases(
-            cfg.pack,
-            lambda _path: cfg.roles,
-            skip={cfg.out.resolve(), state.layout.run_root.resolve()},
+    held_ids = {r.id for r in state.all_records if r.split == "held_out"}
+    for run in state.baseline:
+        if run.case_id not in held_ids:
+            continue
+        rec = next(r for r in state.all_records if r.id == run.case_id)
+        state.ledger.check("second_judge")
+        run.second = judge2.verdict(rec, run)
+        state.ledger.charge(
+            LedgerEntry(
+                kind="second_judge",
+                usd=float(getattr(run.second, "usd", 0.0) or 0.027),
+                tokens=int(getattr(run.second, "tokens", 0) or 0),
+                estimated=bool(getattr(run.second, "estimated", True)),
+                label=run.case_id,
+            )
         )
-        state.final = final_sweep(
-            scorer,
-            judge2,
-            original=state.editable.files,
-            candidate=final_files,
-            records=state.all_records,
-            siblings=siblings,
-            cfg=cfg,
-        )
-        if state.final and not state.final.accepted:
-            label = "NOT RECOMMENDED (likely overfit)"
-            exit_code = 1
 
+
+def _finalize_outputs(
+    state,
+    *,
+    label: str,
+    exit_code: int,
+    final_files,
+    snap_before,
+) -> OptimizeOutcome:
+    cfg = state.cfg
+    snap_after = snapshot_source(cfg.pack)
+    state.source_unchanged = snap_before == snap_after
+    if not state.source_unchanged:
+        raise SkillGateError("Source pack changed during optimize.", exit_code=2)
     diff = combined_diff(state.editable.files, final_files).text
+    if label == "NO IMPROVEMENT" or state.status == "aborted":
+        final_files = dict(state.editable.files)
+        diff = ""
     report = build_report(state)
     report["label"] = label
     report["exit_code"] = exit_code
-    write_outputs(
-        cfg.out, files=output_files(state.editable, final_files), diff=diff, report=report
+    outs = output_files(state.editable, final_files)
+    report["outputs"] = sorted(
+        list(outs.keys()) + ["optimized/combined.diff", "report.md", "report.json"]
     )
+    write_outputs(cfg.out, files=outs, diff=diff, report=report)
     if not cfg.keep_sandbox:
         shutil.rmtree(state.layout.run_root, ignore_errors=True)
     return OptimizeOutcome(cast(Label, label), exit_code, report, None, cfg.out)
+
+
+def _run_final_sweep(state, scorer, judge2, final_files) -> tuple[str, int]:
+    label = "RECOMMENDED"
+    exit_code = 0
+    from skillgate_ai.optimize.sweep import final_sweep
+
+    siblings = sibling_guard_cases(
+        state.cfg.pack,
+        lambda _path: state.cfg.roles,
+        skip={state.cfg.out.resolve(), state.layout.run_root.resolve()},
+    )
+    state.final = final_sweep(
+        scorer,
+        judge2,
+        original=state.editable.files,
+        candidate=final_files,
+        records=state.all_records,
+        siblings=siblings,
+        cfg=state.cfg,
+    )
+    if state.final and not state.final.accepted:
+        return "NO IMPROVEMENT", 1
+    gap = build_report(state).get("gap", {})
+    if isinstance(gap, dict) and gap.get("likely_overfit"):
+        return "NOT RECOMMENDED (likely overfit)", 1
+    return label, exit_code
+
+
+def run_optimize(cfg, *, runner=run_check, judge2=None, agent=None, echo=print):
+    snap_before = snapshot_source(cfg.pack)
+    try:
+        state = preflight(cfg, judge2=judge2)
+    except SkillGateError:
+        raise
+    print_plan(state, echo=echo)
+    if cfg.dry_run:
+        shutil.rmtree(state.layout.run_root, ignore_errors=True)
+        return OptimizeOutcome(None, 0, None, build_plan(state), None)
+    judge2 = judge2 or CliJudge(cfg.held_out_judge, state.layout, bin_path=cfg.cursor_agent_bin)
+    scorer = Scorer(state.layout, cfg, state.ledger, state.runs.effective, cfg.pack, runner=runner)
+    final_files = dict(state.editable.files)
+    label: Label = "NO IMPROVEMENT"
+    exit_code = 1
+    try:
+        try:
+            authored_recs = [r for r in state.all_records if r.origin == "authored"]
+            state.baseline = scorer.score(state.editable.files, authored_recs)
+        except BudgetStop:
+            state.status = "aborted"
+            return _finalize_outputs(
+                state,
+                label=label,
+                exit_code=2,
+                final_files=final_files,
+                snap_before=snap_before,
+            )
+        _second_judge_held_out(state, judge2)
+        if cfg.candidate_path:
+            files = load_candidate(cfg.candidate_path, state.editable, pack=cfg.pack)
+            cand = Candidate(
+                "cand",
+                files,
+                candidate_sha(files),
+                "original",
+                changed_paths(state.editable.files, files),
+                "h",
+                "g",
+            )
+            gate = evaluate_candidate(state, cand, scorer, judge2)
+            if gate.accepted:
+                state.accepted.append((cand, gate, {}))
+                final_files = dict(files)
+                state.after_runs = scorer.score(files, state.all_records)
+                label = "RECOMMENDED"
+                exit_code = 0
+            else:
+                state.rejected.append((cand, gate))
+        else:
+            if agent is None:
+                from skillgate_ai.optimize.optimizer_agent import CliOptimizerAgent
+
+                agent = CliOptimizerAgent(
+                    cfg.optimizer,
+                    state.layout,
+                    bin_path=cfg.cursor_agent_bin,
+                )
+            from skillgate_ai.optimize.loop import run_agent_loop
+
+            run_agent_loop(state, agent=agent, scorer=scorer, judge2=judge2, echo=echo)
+            if state.accepted:
+                final_files = dict(state.accepted[-1][0].files)
+                state.after_runs = scorer.score(final_files, state.all_records)
+                label = "RECOMMENDED"
+                exit_code = 0
+        if exit_code == 0 and state.accepted:
+            try:
+                sweep_label, exit_code = _run_final_sweep(state, scorer, judge2, final_files)
+                label = cast(Label, sweep_label)
+            finally:
+                state.ledger.release_reserve()
+            if label == "NO IMPROVEMENT":
+                final_files = dict(state.editable.files)
+    except WorkspaceEscapeError as exc:
+        state.status = "aborted"
+        state.stopped_reason = str(exc)
+        return _finalize_outputs(
+            state,
+            label="NO IMPROVEMENT",
+            exit_code=2,
+            final_files=dict(state.editable.files),
+            snap_before=snap_before,
+        )
+    except JudgeAuthError:
+        raise
+    except SkillGateError as exc:
+        if exc.exit_code == 2:
+            state.status = "aborted"
+            return _finalize_outputs(
+                state,
+                label="NO IMPROVEMENT",
+                exit_code=2,
+                final_files=dict(state.editable.files),
+                snap_before=snap_before,
+            )
+        raise
+    except KeyboardInterrupt:
+        state.status = "aborted"
+        state.stopped_reason = "interrupt"
+        return _finalize_outputs(
+            state,
+            label="NO IMPROVEMENT",
+            exit_code=2,
+            final_files=dict(state.editable.files),
+            snap_before=snap_before,
+        )
+    state.status = "done"
+    return _finalize_outputs(
+        state,
+        label=label,
+        exit_code=exit_code,
+        final_files=final_files,
+        snap_before=snap_before,
+    )

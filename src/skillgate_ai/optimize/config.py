@@ -209,12 +209,15 @@ def build_config(pack: Path, cli: Mapping[str, Any]) -> OptimizeConfig:
     if goal not in {"performance", "cost", "model"}:
         raise SkillGateError(f"Invalid --goal: {goal}", exit_code=2)
 
-    runs_explicit = cli.get("runs") is not None
-    if not runs_explicit:
-        runs_explicit = bool(
-            _mapping(file_cfg.get("defaults")).get("runs") is not None
-            or _mapping(sidecar.get("defaults")).get("runs") is not None
-        )
+    if "runs_explicit" in cli:
+        runs_explicit = bool(cli["runs_explicit"])
+    else:
+        runs_explicit = cli.get("runs") is not None
+        if not runs_explicit:
+            runs_explicit = bool(
+                _mapping(file_cfg.get("defaults")).get("runs") is not None
+                or _mapping(sidecar.get("defaults")).get("runs") is not None
+            )
     runs = _coerce_int(
         cli.get("runs"),
         _coerce_int(

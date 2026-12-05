@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import typer
+from click.core import ParameterSource
 
 import skillgate_ai.cli.base as base
 from skillgate_ai.cli.gate_output import _exit_with_error
@@ -15,6 +16,7 @@ from skillgate_ai.paths import is_skill_pack, project_root, resolve_user_path
 
 
 def optimize_cmd(
+    ctx: typer.Context,
     pack: Path = typer.Argument(..., help="Skill folder with SKILL.md and evals/cases.yaml"),
     goal: str = typer.Option("performance", "--goal", help="performance | cost | model"),
     runs: int = typer.Option(3, "--runs", help="Runs per case (1–10; may auto-reduce)"),
@@ -75,9 +77,11 @@ def optimize_cmd(
             SkillGateError(f"Not a skill pack: {pack}", exit_code=2),
             machine=machine,
         )
+    runs_explicit = ctx.get_parameter_source("runs") == ParameterSource.COMMANDLINE
     cli_map: dict = {
         "goal": goal,
         "runs": runs,
+        "runs_explicit": runs_explicit,
         "budget_usd": budget,
         "budget_tokens": budget_tokens,
         "holdout": holdout,
