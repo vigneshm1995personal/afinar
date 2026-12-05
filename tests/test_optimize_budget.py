@@ -44,7 +44,7 @@ def test_estimate_formula_payroll_expanded_table() -> None:
             **SONNET_OPT,
         },
     )
-    for n, want in ((3, 58.996), (2, 40.024), (1, 21.052)):
+    for n, want in ((3, 46.972), (2, 34.012), (1, 21.052)):
         est = estimate_plan(
             cfg_grok, counts, runs=n, per_run_usd=0.472, per_run_source="price_table"
         )
@@ -60,7 +60,7 @@ def test_estimate_formula_payroll_expanded_table() -> None:
         },
     )
     per, src = per_run_price("claude-haiku-5-5")
-    for n, want in ((3, 6.814), (2, 5.236), (1, 3.658)):
+    for n, want in ((3, 5.494), (2, 4.576), (1, 3.658)):
         est = estimate_plan(cfg_haiku, counts, runs=n, per_run_usd=per, per_run_source=src)
         assert est.minimum_usd == pytest.approx(want, abs=0.01)
 
@@ -105,7 +105,7 @@ def test_auto_reduce_runs_3_to_2(tmp_path) -> None:
     assert plan.effective <= 3
 
 
-def test_auto_reduce_runs_3_to_1(tmp_path) -> None:
+def test_auto_reduce_runs_3_to_2_at_5usd(tmp_path) -> None:
     cfg = build_config(
         EXPANDED,
         {
@@ -120,7 +120,7 @@ def test_auto_reduce_runs_3_to_1(tmp_path) -> None:
     counts = plan_counts(_split(), goal="performance", n_sibling_guards=0, agent_mode=True)
     per, src = per_run_price(cfg.agent_model)
     plan, _ = fit_runs(cfg, counts, per_run_usd=per, per_run_source=src, agent_mode=True)
-    assert plan.effective == 1
+    assert plan.effective == 2
 
 
 def test_runs_below_three_marks_noise_gate_weakened_with_effective_n() -> None:
@@ -310,10 +310,9 @@ def test_haiku_agent_mode_refused_at_2_75_candidate_fits_n1(tmp_path) -> None:
         },
     )
     plan, _ = fit_runs(cfg_cand, counts, per_run_usd=per, per_run_source=src, agent_mode=False)
-    assert plan.effective == 1
-    assert (3, pytest.approx(4.23, abs=0.05)) in plan.tried
-    assert (2, pytest.approx(2.82, abs=0.05)) in plan.tried
-    assert (1, pytest.approx(1.41, abs=0.05)) in plan.tried
+    assert plan.effective == 2
+    assert (3, pytest.approx(2.91, abs=0.05)) in plan.tried
+    assert (2, pytest.approx(2.16, abs=0.05)) in plan.tried
 
 
 def test_estimate_hard_pack_counts_part_c() -> None:
@@ -330,15 +329,15 @@ def test_estimate_hard_pack_counts_part_c() -> None:
     )
     est3 = estimate_plan(cfg, counts, runs=3, per_run_usd=0.0, per_run_source="subscription")
     assert est3.counts == {
-        "agent_runs": 273,
-        "judge1": 273,
-        "judge2": 132,
+        "agent_runs": 205,
+        "judge1": 205,
+        "judge2": 64,
         "turns": 8,
         "variants": 16,
     }
-    assert est3.minimum_usd == pytest.approx(6.19, abs=0.01)
+    assert est3.minimum_usd == pytest.approx(4.218, abs=0.01)
     est2 = estimate_plan(cfg, counts, runs=2, per_run_usd=0.0, per_run_source="subscription")
-    assert est2.minimum_usd == pytest.approx(4.82, abs=0.01)
+    assert est2.minimum_usd == pytest.approx(3.834, abs=0.02)
 
 
 def test_estimate_no_v_double_count_no_2nt() -> None:
@@ -363,4 +362,34 @@ def test_final_reserve_matches_final_phase() -> None:
     counts = PlanCounts(T=13, H=5, F=13, Ft=8, Af=13, S=4, agent_mode=True)
     cfg = build_config(EXPANDED, {"dry_run": True, "budget_usd": 50, **SONNET_OPT})
     est = estimate_plan(cfg, counts, runs=3, per_run_usd=0.0, per_run_source="subscription")
-    assert est.final_reserve_usd == pytest.approx(2.958, abs=0.01)
+    assert est.final_reserve_usd == pytest.approx(0.986, abs=0.01)
+
+
+def test_estimate_hard_pack_default_fits_n3(tmp_path) -> None:
+    counts = PlanCounts(T=13, H=5, F=13, Ft=8, Af=13, S=4, agent_mode=True)
+    cfg = build_config(
+        EXPANDED,
+        {
+            "dry_run": True,
+            "budget_usd": 5,
+            "out": str(tmp_path / "hp3"),
+            **SONNET_OPT,
+        },
+    )
+    plan, est = fit_runs(
+        cfg,
+        counts,
+        per_run_usd=0.0,
+        per_run_source="subscription",
+        agent_mode=True,
+    )
+    assert plan.effective == 3
+    assert est.minimum_usd == pytest.approx(4.218, abs=0.001)
+    assert est.counts == {
+        "agent_runs": 205,
+        "judge1": 205,
+        "judge2": 64,
+        "turns": 8,
+        "variants": 16,
+    }
+    assert est.final_reserve_usd == pytest.approx(0.986, abs=0.001)

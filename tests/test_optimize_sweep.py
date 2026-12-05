@@ -324,3 +324,190 @@ def test_sibling_suite_run_check_ingests_primary_and_coinstalled(tmp_path, monke
     assert result.exit_code == 0, result.error
     assert captured["skill_override"] is None
     assert captured["skill_names"] == ["notes-sib", "payroll-prep"]
+
+
+def _adaptive_setup(tmp_path, monkeypatch, *, runs: int = 3):
+    monkeypatch.setattr("skillgate_ai.optimize.scoring.write_eval_pack", lambda *a, **k: a[0])
+    cfg = build_config(
+        EXPANDED,
+        {
+            "dry_run": True,
+            "budget_usd": 50,
+            "out": str(tmp_path / "out"),
+            "runs": runs,
+            "optimizer_model": "claude:claude-sonnet-5-5",
+        },
+    )
+    layout = create_layout(cfg.pack, default_project_for_pack(cfg.pack), cfg.out)
+    exp, pack, role_map, kinds = _expanded_sidecar()
+    split = split_cases(records_from_pack(exp, pack, role_map, kinds=kinds), holdout=0.3, seed=0)
+    from skillgate_ai.optimize.vault_cases import build_final_variants
+
+    finals = build_final_variants(list(split.train)[:3], cfg)
+    counts = plan_counts(split, goal=cfg.goal, n_sibling_guards=0, agent_mode=False)
+    per, src = per_run_price(cfg.agent_model)
+    plan, est = fit_runs(cfg, counts, per_run_usd=per, per_run_source=src, agent_mode=False)
+    ledger = SpendLedger(cap_usd=50, cap_tokens=None, plan=est)
+    scorer = Scorer(layout, cfg, ledger, plan.effective, cfg.pack, runner=FakeRunner())
+    files = load_editable_set(EXPANDED).files
+    authored = list(split.train) + list(split.held_out)
+    records = authored + list(finals)
+    return cfg, scorer, files, records, finals
+
+
+def test_adaptive_finals_scored_once_when_sides_agree(tmp_path, monkeypatch) -> None:
+    cfg, scorer, files, records, finals = _adaptive_setup(tmp_path, monkeypatch, runs=3)
+    cand = {**files, "SKILL.md": files["SKILL.md"] + "\n"}
+    judge = FakeSecondJudge()
+    out = final_sweep(
+        scorer,
+        judge,
+        original=files,
+        candidate=cand,
+        records=records,
+        siblings={},
+        cfg=cfg,
+        adaptive=True,
+    )
+    assert out.accepted
+    assert judge.calls == 2 * len(finals)
+    from skillgate_ai.optimize.editable import candidate_sha
+
+    for fin in finals:
+        n_o = sum(1 for k in scorer.cache if k[0] == candidate_sha(files) and k[1] == fin.id)
+        n_c = sum(1 for k in scorer.cache if k[0] == candidate_sha(cand) and k[1] == fin.id)
+        assert n_o == 1
+        assert n_c == 1
+
+
+def test_adaptive_off_matches_legacy_counts(tmp_path, monkeypatch) -> None:
+    cfg, scorer, files, records, finals = _adaptive_setup(tmp_path, monkeypatch, runs=3)
+    judge = FakeSecondJudge()
+    final_sweep(
+        scorer,
+        judge,
+        original=files,
+        candidate=files,
+        records=records,
+        siblings={},
+        cfg=cfg,
+        adaptive=False,
+    )
+    sha = __import__("skillgate_ai.optimize.editable", fromlist=["candidate_sha"]).candidate_sha(
+        files
+    )
+    for fin in finals:
+        assert sum(1 for k in scorer.cache if k[0] == sha and k[1] == fin.id) == 3
+
+
+def test_adaptive_pair_extends_only_differing_cases(tmp_path, monkeypatch) -> None:
+    from skillgate_ai.optimize.editable import candidate_sha
+    from skillgate_ai.optimize.scoring import CaseRun
+    from skillgate_ai.optimize.sweep import _adaptive_pair
+
+    cfg, scorer, files, _records, finals = _adaptive_setup(tmp_path, monkeypatch, runs=3)
+    differ_id = finals[0].id
+    cand = {**files, "SKILL.md": files["SKILL.md"] + "\n"}
+
+    def _mk(files_map, rec, run_index, passed):
+        return CaseRun(
+            case_id=rec.id,
+            run_index=run_index,
+            passed=passed,
+            det_passed=passed,
+            errored=False,
+            failures=(),
+            judge_reasons=(),
+            outputs=(),
+            transcript_tail="",
+            tokens_in=1,
+            tokens_out=1,
+            tokens_total=2,
+            agent_cost_usd=0.0,
+            judge_cost_usd=None,
+            latency_sec=0.0,
+            model=None,
+        )
+
+    def fake_score(files_map, cases, indices=None):
+        idxs = list(indices if indices is not None else range(scorer.runs))
+        sha = candidate_sha(files_map)
+        out: list[CaseRun] = []
+        for rec in cases:
+            for i in idxs:
+                passed = not (files_map is cand and rec.id == differ_id and i == 0)
+                run = _mk(files_map, rec, i, passed)
+                scorer.cache[(sha, rec.id, None, i)] = run
+                out.append(run)
+        return out
+
+    _adaptive_pair(
+        scorer,
+        FakeSecondJudge(),
+        files,
+        cand,
+        finals,
+        score=fake_score,
+        ledger=scorer.ledger,
+        adaptive=True,
+    )
+    sha_o, sha_c = candidate_sha(files), candidate_sha(cand)
+    for fin in finals:
+        n_o = sum(1 for k in scorer.cache if k[0] == sha_o and k[1] == fin.id)
+        n_c = sum(1 for k in scorer.cache if k[0] == sha_c and k[1] == fin.id)
+        want = 3 if fin.id == differ_id else 1
+        assert n_o == want and n_c == want
+
+
+def test_adaptive_pair_budget_stop_sets_truncated(tmp_path, monkeypatch) -> None:
+    from skillgate_ai.optimize.budget import BudgetStop
+    from skillgate_ai.optimize.sweep import _adaptive_pair
+
+    cfg, scorer, files, _r, finals = _adaptive_setup(tmp_path, monkeypatch, runs=3)
+    cand = {**files, "SKILL.md": files["SKILL.md"] + "\n"}
+    differ_id = finals[0].id
+    from skillgate_ai.optimize.editable import candidate_sha
+    from skillgate_ai.optimize.scoring import CaseRun
+
+    def boom_score(files_map, cases, indices=None):
+        if indices is not None and list(indices) != [0]:
+            raise BudgetStop()
+        idxs = list(indices if indices is not None else range(scorer.runs))
+        sha = candidate_sha(files_map)
+        out: list[CaseRun] = []
+        for rec in cases:
+            for i in idxs:
+                passed = not (files_map is cand and rec.id == differ_id and i == 0)
+                run = CaseRun(
+                    case_id=rec.id,
+                    run_index=i,
+                    passed=passed,
+                    det_passed=passed,
+                    errored=False,
+                    failures=(),
+                    judge_reasons=(),
+                    outputs=(),
+                    transcript_tail="",
+                    tokens_in=1,
+                    tokens_out=1,
+                    tokens_total=2,
+                    agent_cost_usd=0.0,
+                    judge_cost_usd=None,
+                    latency_sec=0.0,
+                    model=None,
+                )
+                scorer.cache[(sha, rec.id, None, i)] = run
+                out.append(run)
+        return out
+
+    _, _, truncated = _adaptive_pair(
+        scorer,
+        FakeSecondJudge(),
+        files,
+        cand,
+        finals,
+        score=boom_score,
+        ledger=scorer.ledger,
+        adaptive=True,
+    )
+    assert truncated is True

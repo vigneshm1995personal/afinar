@@ -194,7 +194,7 @@ def estimate_plan(
     N = runs
     T, H, F, Ft, Af, S = counts.T, counts.H, counts.F, counts.Ft, counts.Af, counts.S
     V = F if agent_mode else 0
-    n_f = N
+    n_f = 1 if cfg.adaptive_repeats and N > 1 else N
     K = cfg.turns_per_round if agent_mode else 0
     baseline = N * (T + H)
     per_round = N * (T + V) + N * Ft + N * H

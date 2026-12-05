@@ -7,7 +7,11 @@ from collections.abc import Callable, Mapping
 from typing import Any, cast
 
 from skillgate_ai.optimize.budget import optimizer_turn_usd
+from skillgate_ai.optimize.editable import candidate_sha
 from skillgate_ai.optimize.layout import eval_train_judge_display
+from skillgate_ai.optimize.models import default_llm_config
+from skillgate_ai.optimize.prices import resolve_agent_pricing
+from skillgate_ai.optimize.run_cache import build_cache_context, cache_path, probe_baseline_hits
 from skillgate_ai.usage import SUBSCRIPTION_COST_LABEL
 
 
@@ -25,6 +29,33 @@ def build_plan(state: Any) -> dict[str, object]:
     final_n = sum(1 for r in state.all_records if r.origin == "final")
     est = state.estimate
     agent_h = cfg.harness or "default"
+    cache_path_s = str(cache_path(cfg.pack).resolve())
+    authored_recs = [r for r in state.all_records if r.origin == "authored"]
+    baseline_hits = 0
+    baseline_total = len(authored_recs) * state.runs.effective
+    if cfg.cache:
+        ap = est.agent_pricing or resolve_agent_pricing(cfg, default_llm_config(), history_usd=None)
+        ctx = build_cache_context(
+            cfg,
+            state.layout,
+            editable_sha=candidate_sha(state.editable.files),
+            harness=ap.harness,
+            agent_model=ap.model,
+        )
+        baseline_hits, baseline_total = probe_baseline_hits(
+            cache_path(cfg.pack),
+            ctx,
+            ttl_days=cfg.cache_ttl_days,
+            records=authored_recs,
+            runs=state.runs.effective,
+            model=cfg.agent_model,
+        )
+    cache_block: dict[str, object] = {
+        "enabled": cfg.cache,
+        "path": cache_path_s,
+        "baseline_hits": baseline_hits,
+        "baseline_total": baseline_total,
+    }
     return {
         "schema": 2,
         "dry_run": cfg.dry_run,
@@ -94,6 +125,7 @@ def build_plan(state: Any) -> dict[str, object]:
         },
         "cap_usd": cfg.budget_usd,
         "cap_tokens": cfg.budget_tokens,
+        "cache": cache_block,
     }
 
 

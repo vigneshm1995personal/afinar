@@ -44,6 +44,7 @@ class CaseRun:
     unscored_reason: str = ""
     extra_failures: tuple[str, ...] = ()
     second: Any | None = None
+    from_cache: bool = False
 
 
 @dataclass
@@ -56,6 +57,8 @@ class Scorer:
     runner: RunCheckFn = run_check
     clock: Callable[[], float] = time.monotonic
     cache: dict[tuple[str, str, str | None, int], CaseRun] = field(default_factory=dict)
+    store: Any | None = None
+    store_sha: str = ""
 
     def score(
         self,
@@ -79,6 +82,12 @@ class Scorer:
                 if key in self.cache:
                     out.append(self.cache[key])
                     continue
+                if self.store is not None and sha == self.store_sha:
+                    hit = self.store.get(rec, run_index, model)
+                    if hit is not None:
+                        self.cache[key] = hit
+                        out.append(hit)
+                        continue
                 self.ledger.check("agent_run")
                 pack = self.layout.eval_root / "skills" / rec.skill
                 write_eval_pack(
@@ -90,8 +99,29 @@ class Scorer:
                 )
                 run = self._execute(pack, rec.id, run_index, model)
                 self.cache[key] = run
+                if self.store is not None and sha == self.store_sha:
+                    self.store.put(rec, run_index, model, run)
                 out.append(run)
         self._abort_if_unreliable(out)
+        return out
+
+    def cached_runs(
+        self,
+        files: Mapping[str, str],
+        cases: Sequence[CaseRecord],
+        *,
+        model: str | None = None,
+    ) -> list[CaseRun]:
+        from skillgate_ai.optimize.editable import candidate_sha
+
+        sha = candidate_sha(files)
+        out: list[CaseRun] = []
+        for rec in cases:
+            for run_index in range(self.runs):
+                key = (sha, rec.id, model, run_index)
+                cached = self.cache.get(key)
+                if cached is not None:
+                    out.append(cached)
         return out
 
     def score_sibling(

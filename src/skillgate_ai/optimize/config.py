@@ -87,6 +87,9 @@ class OptimizeConfig:
     weakened_gates: tuple[str, ...]
     agent_run_usd: float | None = None
     screen: bool = True
+    cache: bool = True
+    cache_ttl_days: float = 7.0
+    adaptive_repeats: bool = True
     optimizer_source: OptimizerSource = "default"
     cursor_agent_bin: str = "agent"
 
@@ -455,6 +458,33 @@ def build_config(pack: Path, cli: Mapping[str, Any]) -> OptimizeConfig:
     else:
         agent_run_usd = None
 
+    cache_raw = cli.get("cache")
+    if cache_raw is None:
+        cr = _mapping(file_cfg.get("defaults")).get("cache")
+        if cr is None:
+            cr = _mapping(sidecar.get("defaults")).get("cache")
+        cache = True if cr is None else bool(cr)
+    else:
+        cache = bool(cache_raw)
+
+    ttl_raw = cli.get("cache_ttl_days")
+    if ttl_raw is None:
+        ttl_raw = _mapping(file_cfg.get("defaults")).get(
+            "cache_ttl_days", _mapping(sidecar.get("defaults")).get("cache_ttl_days", 7.0)
+        )
+    cache_ttl_days = _coerce_float(ttl_raw, 7.0)
+    if not 0 < cache_ttl_days <= 365:
+        raise SkillGateError("--cache-ttl-days must be between 0 and 365.", exit_code=2)
+
+    adapt_raw = cli.get("adaptive_repeats")
+    if adapt_raw is None:
+        ar = _mapping(file_cfg.get("defaults")).get("adaptive_repeats")
+        if ar is None:
+            ar = _mapping(sidecar.get("defaults")).get("adaptive_repeats")
+        adaptive_repeats = True if ar is None else bool(ar)
+    else:
+        adaptive_repeats = bool(adapt_raw)
+
     return OptimizeConfig(
         pack=pack,
         goal=goal,  # type: ignore[arg-type]  # validated goal literal
@@ -501,6 +531,9 @@ def build_config(pack: Path, cli: Mapping[str, Any]) -> OptimizeConfig:
         agent_model=cli.get("agent_model"),
         agent_run_usd=agent_run_usd,
         screen=screen,
+        cache=cache,
+        cache_ttl_days=cache_ttl_days,
+        adaptive_repeats=adaptive_repeats,
         timeout=_coerce_int(cli.get("timeout"), 0) if cli.get("timeout") is not None else None,
         judge=str(cli.get("judge") or models.get("train_judge") or "jev"),
         held_out_judge=held_out_judge,

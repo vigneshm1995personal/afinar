@@ -94,6 +94,7 @@ class OptimizeState:
     invalid_action_count: int = 0
     optimizer_cost_estimated: bool = False
     screen_log: list = field(default_factory=list)
+    run_store: Any | None = None
 
 
 @dataclass(frozen=True)
@@ -218,11 +219,7 @@ def evaluate_candidate(state, cand, scorer, judge2, *, train_runs=None) -> GateO
             False, ReasonCode.FIXTURE_TEXT, "fixture_text", {"hits": [h.__dict__ for h in hits]}
         )
     train_recs = [r for r in state.all_records if r.split == "train"]
-    if (
-        state.cfg.screen
-        and state.cfg.goal == "performance"
-        and train_recs
-    ):
+    if state.cfg.screen and state.cfg.goal == "performance" and train_recs:
         import json
 
         from skillgate_ai.optimize.screen import screen_candidate
@@ -289,6 +286,8 @@ def _second_judge_held_out(state, judge2) -> None:
     for run in state.baseline:
         if run.case_id not in held_ids:
             continue
+        if run.second is not None:
+            continue
         rec = next(r for r in state.all_records if r.id == run.case_id)
         judge_and_charge(judge2, rec, run, state.ledger)
 
@@ -310,6 +309,12 @@ def _finalize_outputs(
     if label == "NO IMPROVEMENT" or state.status == "aborted":
         final_files = dict(state.editable.files)
         diff = ""
+    store = getattr(state, "run_store", None)
+    if store is not None:
+        try:
+            store.flush()
+        except OSError as exc:
+            state.warnings.append(f"Run cache not saved: {exc}")
     report = build_report(state)
     report["label"] = label
     report["exit_code"] = exit_code
@@ -341,7 +346,11 @@ def _run_final_sweep(state, scorer, judge2, final_files) -> tuple[str, int]:
         records=state.all_records,
         siblings=siblings,
         cfg=state.cfg,
+        adaptive=state.cfg.adaptive_repeats,
     )
+    detail = state.final.detail if state.final else {}
+    if isinstance(detail, dict) and detail.get("adaptive_truncated"):
+        state.warnings.append("Final sweep adaptive repeats truncated by budget.")
     if state.final and not state.final.accepted:
         return "NO IMPROVEMENT", 1
     gap = build_report(state).get("gap", {})
@@ -361,7 +370,24 @@ def run_optimize(cfg, *, runner=run_check, judge2=None, agent=None, echo=print):
         shutil.rmtree(state.layout.run_root, ignore_errors=True)
         return OptimizeOutcome(None, 0, None, build_plan(state), None)
     judge2 = judge2 or CliJudge(cfg.held_out_judge, state.layout, bin_path=cfg.cursor_agent_bin)
+    baseline_sha = candidate_sha(state.editable.files)
+    store = None
+    if cfg.cache:
+        from skillgate_ai.optimize.run_cache import RunStore, build_cache_context, cache_path
+
+        pricing = resolve_agent_pricing(cfg, default_llm_config(), history_usd=None)
+        ctx = build_cache_context(
+            cfg,
+            state.layout,
+            editable_sha=baseline_sha,
+            harness=pricing.harness,
+            agent_model=pricing.model,
+        )
+        store = RunStore(cache_path(cfg.pack), ctx, ttl_days=cfg.cache_ttl_days)
+        state.run_store = store
     scorer = Scorer(state.layout, cfg, state.ledger, state.runs.effective, cfg.pack, runner=runner)
+    scorer.store = store
+    scorer.store_sha = baseline_sha
     final_files = dict(state.editable.files)
     label: Label = "NO IMPROVEMENT"
     exit_code = 1
@@ -398,7 +424,8 @@ def run_optimize(cfg, *, runner=run_check, judge2=None, agent=None, echo=print):
                 state.accepted.append((cand, gate, {}))
                 final_files = dict(files)
                 state.ledger.release_reserve()
-                state.after_runs = scorer.score(files, state.all_records)
+                non_final = [r for r in state.all_records if r.origin != "final"]
+                state.after_runs = scorer.score(files, non_final)
                 label = "RECOMMENDED"
                 exit_code = 0
             else:
@@ -418,12 +445,15 @@ def run_optimize(cfg, *, runner=run_check, judge2=None, agent=None, echo=print):
             if state.accepted:
                 final_files = dict(state.accepted[-1][0].files)
                 state.ledger.release_reserve()
-                state.after_runs = scorer.score(final_files, state.all_records)
+                non_final = [r for r in state.all_records if r.origin != "final"]
+                state.after_runs = scorer.score(final_files, non_final)
                 label = "RECOMMENDED"
                 exit_code = 0
         if exit_code == 0 and state.accepted:
             try:
                 sweep_label, exit_code = _run_final_sweep(state, scorer, judge2, final_files)
+                finals = [r for r in state.all_records if r.origin == "final"]
+                state.after_runs.extend(scorer.cached_runs(final_files, finals))
                 label = cast(Label, sweep_label)
             finally:
                 state.ledger.release_reserve()

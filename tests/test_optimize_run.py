@@ -170,7 +170,6 @@ def test_final_reserve_released_before_after_runs(tmp_path, monkeypatch) -> None
     from skillgate_ai.optimize.budget import SpendLedger
     from skillgate_ai.optimize.gates import GateOutcome, ReasonCode
 
-    reserves: list[float] = []
     cfg = build_config(
         EXPANDED,
         {
@@ -199,16 +198,17 @@ def test_final_reserve_released_before_after_runs(tmp_path, monkeypatch) -> None
         lambda *a, **k: GateOutcome(True, ReasonCode.OK, "sweep", {}),
     )
 
-    real_check = SpendLedger.check
+    release_calls: list[float] = []
+    real_release = SpendLedger.release_reserve
 
-    def wrap_check(self, kind, *, optimizer_model=None):
-        if kind == "agent_run":
-            reserves.append(self.reserve_usd)
-        return real_check(self, kind, optimizer_model=optimizer_model)
+    def wrap_release(self):
+        release_calls.append(self.reserve_usd)
+        return real_release(self)
 
-    monkeypatch.setattr(SpendLedger, "check", wrap_check)
+    monkeypatch.setattr(SpendLedger, "release_reserve", wrap_release)
     outcome = run_optimize(cfg, runner=runner, judge2=FakeSecondJudge(), echo=lambda _s: None)
     assert outcome.exit_code == 0
     assert outcome.report is not None
     assert outcome.report["label"] == "RECOMMENDED"
-    assert any(r == 0.0 for r in reserves), reserves
+    assert release_calls, "expected release_reserve before after_runs"
+    assert release_calls[0] > 0

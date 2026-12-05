@@ -163,9 +163,7 @@ def screen_candidate(state: Any, cand: Any, scorer: Scorer) -> ScreenResult:
             runs=len(runs),
         )
     authored_trap_ids = [
-        r.id
-        for r in _authored_train(state.all_records)
-        if r.role == "trap" and r.id in trap_ids
+        r.id for r in _authored_train(state.all_records) if r.role == "trap" and r.id in trap_ids
     ]
     base_rate = rate(state.baseline, authored_trap_ids)
     cand_rate = rate(runs, trap_ids)

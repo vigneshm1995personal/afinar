@@ -16,6 +16,7 @@ from skillgate_ai.optimize.budget import optimizer_turn_usd
 from skillgate_ai.optimize.editable import EditableSet, changed_paths
 from skillgate_ai.optimize.gates import likely_overfit, rate
 from skillgate_ai.optimize.layout import eval_train_judge_display
+from skillgate_ai.optimize.run_cache import cache_report_from_state
 from skillgate_ai.optimize.scoring import CaseRun
 
 Label = Literal["RECOMMENDED", "NOT RECOMMENDED (likely overfit)", "NO IMPROVEMENT"]
@@ -155,6 +156,7 @@ def build_report(state: Any) -> dict[str, object]:
         }
     est = state.estimate
     spent = state.ledger.spent_usd
+    cache_report = cache_report_from_state(state)
     return {
         "schema": 2,
         "tool": "skillgate optimize",
@@ -289,6 +291,7 @@ def build_report(state: Any) -> dict[str, object]:
             "invalid_actions": int(getattr(state, "invalid_action_count", 0) or 0),
         },
         "outputs": [],
+        "cache": cache_report,
         "screening": {
             "enabled": cfg.screen,
             "entries": list(state.screen_log),

@@ -72,6 +72,13 @@ def optimize_cmd(
     out: Path | None = typer.Option(None, "--out", help="Output directory"),
     timeout: int | None = typer.Option(None, "--timeout", help="Per-task timeout seconds"),
     no_screen: bool = typer.Option(False, "--no-screen", help="Skip cheap train screening"),
+    no_cache: bool = typer.Option(False, "--no-cache", help="Disable baseline run cache"),
+    cache_ttl_days: float = typer.Option(
+        7.0, "--cache-ttl-days", help="TTL for cached baseline runs (days)"
+    ),
+    no_adaptive_repeats: bool = typer.Option(
+        False, "--no-adaptive-repeats", help="Score all final/sibling repeats at full N"
+    ),
     dry_run: bool = typer.Option(False, "--dry-run", help="Plan only; no paid calls"),
     keep_sandbox: bool = typer.Option(False, "--keep-sandbox", help="Keep run root after finish"),
     json_out: bool = typer.Option(False, "--json", help="Emit machine JSON"),
@@ -121,6 +128,9 @@ def optimize_cmd(
         "out": str(out) if out else None,
         "timeout": timeout,
         "screen": not no_screen,
+        "cache": not no_cache,
+        "cache_ttl_days": cache_ttl_days,
+        "adaptive_repeats": not no_adaptive_repeats,
         "dry_run": dry_run,
         "keep_sandbox": keep_sandbox,
     }
