@@ -68,19 +68,6 @@ def _reply_text(outputs: Sequence[Mapping[str, Any]] | str | None) -> str:
     return _output_file(outputs, "reply.txt").strip()
 
 
-def _reply_or_agent_text(outputs: Sequence[Mapping[str, Any]] | str | None) -> str:
-    """reply.txt when present; otherwise agent text under output/."""
-    reply = _reply_text(outputs)
-    if reply:
-        return reply
-    from skillgate_ai.wording_facts import _agent_texts
-
-    texts = _agent_texts(outputs)
-    if not texts:
-        return ""
-    return "\n".join(texts)
-
-
 def _parse_calls_log(outputs: Sequence[Mapping[str, Any]] | str | None) -> list[dict[str, Any]]:
     text = _output_file(outputs, "calls.log")
     if not text and isinstance(outputs, str):
@@ -229,7 +216,7 @@ def _compute_reply_fact(
     trajectory: Mapping[str, Any] | None,
     outputs: Sequence[Mapping[str, Any]] | str | None,
 ) -> dict[str, Any] | None:
-    reply = _reply_or_agent_text(outputs)
+    reply = _reply_text(outputs)
     if not reply:
         return None
     calls = _parse_calls_log(outputs)

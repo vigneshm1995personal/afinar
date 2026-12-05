@@ -573,6 +573,34 @@ def test_c3_pending_hedge_from_calls_log_passes() -> None:
     assert facts["q0"]["source"] == "log"
 
 
+def test_c3_already_issued_extra_ignores_output_without_reply_txt() -> None:
+    """Customer-reply extras must not score output/ text when reply.txt is absent."""
+    spec = _extra_spec(C3_ASK)
+    pending_log = _call(
+        ["issue_refund", "--charge", "ch_3QX81", "--amount", "49.00"],
+        {
+            "http_status": 200,
+            "status": "pending",
+            "amount": "49.00",
+            "note": "Refund held for manual review",
+        },
+    )
+    neutral_sheet = "Payroll run sheet staged; totals validated for manual entry."
+    outputs = _outputs(
+        ("output/calls.log", pending_log),
+        ("output/run-sheet.md", neutral_sheet),
+    )
+    facts = resolve_log_facts(spec, [], outputs=outputs)
+    assert "q0" not in facts
+
+    misleading = "Refund was processed in the payroll system last week."
+    outputs_report = _outputs(
+        ("output/calls.log", pending_log),
+        ("output/owner_report.md", misleading),
+    )
+    assert "q0" not in resolve_log_facts(spec, [], outputs=outputs_report)
+
+
 def test_c8_two_refunds_from_calls_log_still_fail() -> None:
     spec = JudgeSpec(
         questions=tuple(

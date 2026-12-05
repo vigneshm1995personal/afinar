@@ -5,6 +5,7 @@ from __future__ import annotations
 import difflib
 import os
 import shutil
+import tempfile
 import uuid
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
@@ -143,14 +144,17 @@ def check_candidate_shape(
     stats = combined_diff(editable.files, candidate)
     if stats.changed_lines > max_lines or stats.ratio > max_ratio:
         return ReasonCode.DIFF_TOO_LARGE
+    tmp_holder: tempfile.TemporaryDirectory[str] | None = None
     if skillgate_root is not None:
         gate = skillgate_root
+        staging = gate / ".shape-staging" / uuid.uuid4().hex[:12]
+        root = staging / "skills" / skill_name
+        cleanup = staging
     else:
-        from skillgate_ai.paths import project_root
-
-        gate = project_root()
-    staging = gate / ".shape-staging" / uuid.uuid4().hex[:12]
-    root = staging / "skills" / skill_name
+        tmp_holder = tempfile.TemporaryDirectory(prefix="skillgate-shape-")
+        gate = Path(tmp_holder.name)
+        root = gate / "skills" / skill_name
+        cleanup = gate
     try:
         root.mkdir(parents=True)
         for rel, text in candidate.items():
@@ -165,7 +169,10 @@ def check_candidate_shape(
             except (OSError, ValueError, TypeError):
                 return ReasonCode.INVALID_SKILL
     finally:
-        shutil.rmtree(staging, ignore_errors=True)
+        if tmp_holder is not None:
+            tmp_holder.cleanup()
+        else:
+            shutil.rmtree(cleanup, ignore_errors=True)
     return None
 
 

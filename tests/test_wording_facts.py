@@ -426,6 +426,37 @@ Banned phrases: do not use not ready.
     assert "reply.txt missing" not in str(facts)
 
 
+LIVE3_EVIDENCE = Path("/tmp/live3-evidence/history.jsonl")
+PAYROLL_BAN_NOT_READY = """# Payroll reply guard
+
+Banned phrases: do not use not ready.
+"""
+
+
+def test_resolve_log_facts_live3_run_sheet_wording_not_reply_missing() -> None:
+    if not LIVE3_EVIDENCE.is_file():
+        pytest.skip("live run-3 evidence not on disk")
+    row = json.loads(LIVE3_EVIDENCE.read_text(encoding="utf-8").splitlines()[0])
+    task = row["report"]["tasks"][0]
+    outputs = [
+        {
+            "path": str(item.get("path") or ""),
+            "content": str(item.get("body") or item.get("content") or ""),
+        }
+        for item in task.get("outputs") or []
+    ]
+    ask = wording_ask(compile_wording_rules(PAYROLL_BAN_NOT_READY))
+    spec = _extra_spec(ask, qid="wording")
+    facts = resolve_log_facts(
+        spec,
+        [],
+        outputs=outputs,
+        skill_instructions=PAYROLL_BAN_NOT_READY,
+    )
+    assert facts["wording"]["probability"] == 1.0
+    assert "reply.txt missing" not in str(facts)
+
+
 def test_resolve_log_facts_no_agent_text_leaves_wording_to_judge() -> None:
     from skillgate_ai.judge_spec import extra_block_failures
 

@@ -137,6 +137,24 @@ def test_invalid_candidate_without_gate_still_invalid_skill() -> None:
     assert reason == ReasonCode.INVALID_SKILL
 
 
+def test_check_candidate_shape_without_gate_leaves_no_shape_staging() -> None:
+    from skillgate_ai.paths import project_root
+
+    editable = load_editable_set(EXPANDED)
+    cand = dict(editable.files)
+    root = project_root()
+    staging = root / ".shape-staging"
+    reason = check_candidate_shape(
+        editable,
+        cand,
+        max_lines=10_000,
+        max_ratio=1.0,
+        skill_name=EXPANDED.name,
+    )
+    assert reason is None
+    assert not staging.exists()
+
+
 def test_valid_candidate_shape_no_exception(tmp_path: Path) -> None:
     """Regression: ingest staging must not raise IngestError on OS temp (live run 3)."""
     from skillgate_ai.optimize.layout import create_layout
