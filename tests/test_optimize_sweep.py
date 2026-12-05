@@ -258,3 +258,69 @@ def test_sibling_suite_yaml_loads_with_both_skills(tmp_path) -> None:
     assert {s.name for s in skills} == {"notes-sib", "payroll-prep"}
     assert skills[0].name == "notes-sib"
     assert spec.tasks[0].id == "sib-guard-1"
+
+
+def test_sibling_suite_run_check_ingests_primary_and_coinstalled(tmp_path, monkeypatch) -> None:
+    """Production path: run_check(target=suite.yaml) must not use the YAML as skill_override."""
+    from conftest import enable_cursor_agent
+
+    from skillgate_ai.engine import SuiteReport
+    from skillgate_ai.engine.run_setup import _eval_bootstrap
+    from skillgate_ai.gate import run_check
+
+    eval_root = tmp_path / "eval"
+    enable_cursor_agent(monkeypatch, eval_root)
+    src, sib = _sibling_world(tmp_path)
+    orig = load_editable_set(src).files
+    sibs = sibling_guard_cases(
+        src, lambda p: {"sib-guard-1": "guard"} if p.name == "notes-sib" else {}, skip=set()
+    )
+    suite_path = write_sibling_suite(
+        eval_root,
+        sibling=sib,
+        source=src,
+        files=orig,
+        rec=sibs[sib][0],
+    )
+    captured: dict[str, object] = {}
+
+    def bootstrap_only_run_eval(
+        suite_path_arg=None,
+        *,
+        harness,
+        sandbox_kind,
+        project_root,
+        skill_override=None,
+        spec=None,
+        **kwargs,
+    ):
+        bootstrap = _eval_bootstrap(
+            suite_path_arg,
+            spec,
+            project_root,
+            skill_override,
+            bool(kwargs.get("strict_ingest", True)),
+            kwargs.get("judge"),
+            kwargs.get("pack_fingerprint"),
+            kwargs.get("pack_case_ids"),
+        )
+        skills = bootstrap[3]
+        captured["skill_override"] = skill_override
+        captured["skill_names"] = [s.name for s in skills]
+        primary = skills[0].name if skills else ""
+        return SuiteReport(
+            suite=spec.skill if spec else "",
+            title="t",
+            skill=primary,
+            harness=harness.name,
+            sandbox=sandbox_kind,
+            passed=True,
+            tasks=[],
+            skill_path=str(skills[0].path) if skills else None,
+        )
+
+    monkeypatch.setattr("skillgate_ai.gate.run_eval", bootstrap_only_run_eval)
+    result = run_check(suite_path, root=eval_root, source="cli", no_judge=True)
+    assert result.exit_code == 0, result.error
+    assert captured["skill_override"] is None
+    assert captured["skill_names"] == ["notes-sib", "payroll-prep"]

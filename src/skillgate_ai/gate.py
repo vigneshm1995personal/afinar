@@ -269,7 +269,11 @@ def _execute_check(
             sandbox_kind=sandbox_kind,
             docker_image=cfg.docker_image,
             project_root=project,
-            skill_override=skill_path or (suite_path if spec is not None else None),
+            skill_override=(
+                skill_path
+                if skill_path is not None
+                else (suite_path if spec is not None and suite_path.is_dir() else None)
+            ),
             run_id=rid,
             timeout_override=run_cfg.timeout_sec,
             config=run_config,
