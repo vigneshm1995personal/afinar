@@ -137,3 +137,78 @@ def test_skillgate_root_env_restored(tmp_path, monkeypatch) -> None:
         assert "SKILLGATE_ROOT" not in os.environ or os.environ.get("SKILLGATE_ROOT") != str(
             layout.eval_root
         )
+
+
+def test_case_run_from_result_extracts_failures_and_judge() -> None:
+    from skillgate_ai.gate import CheckResult
+    from skillgate_ai.optimize.scoring import _case_run_from_result
+
+    report = {
+        "tasks": [
+            {
+                "failures": ["det fail"],
+                "judge": {"reasons": ["rubric miss"]},
+                "outputs": [{"path": "out.txt", "text": "x"}],
+                "transcript": "tail-bits",
+                "files": [{"path": "reference/foo.md"}],
+                "scores": [{"scorer": "task_completion", "passed": False}],
+                "usage": {"tokens_in": 1, "tokens_out": 2, "tokens_total": 3, "cost_usd": 0.01},
+            }
+        ]
+    }
+    result = CheckResult(report=report, exit_code=1)  # type: ignore[arg-type]
+    run = _case_run_from_result("c1", 0, result, 0.5, None)
+    assert run.failures == ("det fail",)
+    assert run.judge_reasons == ("rubric miss",)
+    assert run.outputs and run.outputs[0]["path"] == "out.txt"
+    assert run.transcript_tail == "tail-bits"
+    assert run.read_paths == ("reference/foo.md",)
+    assert not run.det_passed
+
+
+def test_write_eval_pack_unmocked_reaches_runner(tmp_path) -> None:
+    from skillgate_ai.case_pack.store import load_case_pack
+    from skillgate_ai.optimize.budget import SpendLedger, fit_runs, per_run_price, plan_counts
+    from skillgate_ai.optimize.cases import records_from_pack
+    from skillgate_ai.optimize.config import (
+        build_config,
+        default_project_for_pack,
+        load_optimize_yaml,
+        resolve_roles,
+    )
+    from skillgate_ai.optimize.editable import load_editable_set
+    from skillgate_ai.optimize.layout import create_layout
+
+    cfg = build_config(
+        EXPANDED,
+        {"dry_run": True, "budget_usd": 50, "out": str(tmp_path / "out"), "runs": 1},
+    )
+    layout = create_layout(cfg.pack, default_project_for_pack(cfg.pack), cfg.out)
+    pack = load_case_pack(EXPANDED)
+    roles = load_optimize_yaml(EXPANDED / "evals" / "optimize.yaml")["roles"]
+    role_map, _ = resolve_roles(
+        [c.id for c in pack.cases], traps=roles["trap"], guards=roles["guard"], file_roles=roles
+    )
+    recs = records_from_pack(EXPANDED, pack, role_map)
+    from skillgate_ai.optimize.cases import split_cases
+
+    split = split_cases(recs, holdout=0.3, seed=0)
+    counts = plan_counts(split, goal=cfg.goal, n_sibling_guards=0, agent_mode=False)
+    per, src = per_run_price(cfg.agent_model)
+    plan, est = fit_runs(cfg, counts, per_run_usd=per, per_run_source=src, agent_mode=False)
+    ledger = SpendLedger(cap_usd=cfg.budget_usd, cap_tokens=None, plan=est)
+    seen = []
+
+    def cap_runner(pack, **kw):
+        seen.append(pack)
+        from optimize_fakes import _default_result
+
+        return _default_result()
+
+    scorer = Scorer(layout, cfg, ledger, 1, cfg.pack, runner=cap_runner)
+    scorer.score(load_editable_set(EXPANDED).files, list(split.train)[:1])
+    assert seen
+    pack_path = seen[0]
+    rec = list(split.train)[0]
+    for rel in rec.files:
+        assert (pack_path / rel).is_file()

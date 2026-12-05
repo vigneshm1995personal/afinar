@@ -90,11 +90,49 @@ Action = Annotated[
 
 
 OPTIMIZER_SYSTEM = (
-    "You improve one skill: SKILL.md and reference/ text files. Write general rules. "
+    "You improve one skill: SKILL.md and the text files under reference/. "
+    "Write general rules that would help any user, not just these examples. "
     "Never copy names, numbers, dates, file names or phrases from the cases. "
-    "Write multipliers in words (time and a half). "
-    "Reply with reasoning then one fenced json action."
+    "Write multipliers in words (time and a half, double time). "
+    "You may edit SKILL.md and existing reference/ text files only; "
+    "do not create, delete, or rename files, or touch evals/, versions/, or scripts/. "
+    "When two files disagree, fix both. "
+    "Leave existing example lines that name people unchanged. "
+    "Each step: read failures, form a hypothesis, propose a general edit, "
+    "test it, keep/revise/drop. "
+    "Reply with your reasoning, then exactly one fenced ```json action."
 )
+
+_ACTION_PROTOCOL_LINES = (
+    "Actions (reply with reasoning then one ```json block):",
+    "",
+    'run_check: {"action":"run_check","candidate":"original"|"cN",'
+    '"case_ids":null|["id",...],"model":null|"<agent-model>","thought":{...}}',
+    '  -> {"passed", "total", "runs": N_eff, "cases": [...]}',
+    "",
+    'read_failures: {"action":"read_failures","candidate":"original"|"cN",'
+    '"case_ids":null|["id",...],"max_chars":4000,"thought":{...}}',
+    '  -> {"failures":[{"case_id","judge_reasons","failures","outputs",'
+    '"reference_read"}], "truncated": bool}',
+    "",
+    'propose_edit: {"action":"propose_edit","base":"original"|"cN",'
+    '"files":{"SKILL.md":"<full>","reference/...":"<full>"},'
+    '"hypothesis","general_rule","thought":{...}}',
+    '  -> {"candidate":"cN","sha","changed_files","changed_lines",'
+    '"diff_ratio","shape":"OK"|code,"fixture_hits":[...]}',
+    '     or {"error":"PATH_NOT_EDITABLE"|"NO_CHANGE", ...}',
+    "",
+    'make_variants: {"action":"make_variants","count":1-3,"thought":{...}} '
+    '-> {"variants": n, "status":"ok"}',
+    "",
+    'submit_candidate: {"action":"submit_candidate","candidate":"cN","thought":{...}}',
+    '  -> {"accepted", "reason", "budget_left_usd"}',
+    "",
+    'stop: {"action":"stop","reason":"...","thought":{...}} -> {"stopped": reason}',
+    "",
+    "Three invalid actions in a row ends the run.",
+)
+_ACTION_PROTOCOL = "\n".join(_ACTION_PROTOCOL_LINES)
 
 
 @dataclass(frozen=True)
@@ -185,10 +223,30 @@ def _base_files(ctx: LoopContext, base: str) -> Mapping[str, str]:
 
 
 def build_agent_prompt(ctx: LoopContext, *, round_no: int, system: str) -> str:
-    parts = [system, f"Round {round_no}."]
+    cfg = ctx.state.cfg
+    parts = [
+        system,
+        _ACTION_PROTOCOL,
+        "Workspace: your cwd contains SKILL.md, reference/ text files, and train/cases.json "
+        "(pinned train prompts and rubrics only; no held-out or vault material).",
+        f"Goal: {cfg.goal}. Skill folder name: {cfg.pack.name}.",
+    ]
+    if cfg.budget_usd is not None:
+        left = max(0.0, cfg.budget_usd - ctx.state.ledger.spent_usd)
+        parts.append(f"Budget remaining (USD): {left:.2f} of {cfg.budget_usd:.2f}.")
+    elif cfg.budget_tokens is not None:
+        left_t = max(0, cfg.budget_tokens - ctx.state.ledger.spent_tokens)
+        parts.append(f"Budget remaining (tokens): {left_t} of {cfg.budget_tokens}.")
+    parts.append(
+        "Editable paths: SKILL.md and reference/*.txt or .md under reference/. "
+        "Max changed lines and ratio are enforced on propose_edit."
+    )
+    parts.append(f"Round {round_no}.")
     if ctx.last_tool_response is not None:
         parts.append("Last tool response:\n" + json.dumps(ctx.last_tool_response))
-    return "\n".join(parts)
+    payload = "\n".join(parts)
+    assert_no_vault_text(payload, ctx.state.vault_index)
+    return payload
 
 
 def dispatch(action: Action, ctx: LoopContext) -> dict[str, object]:
@@ -256,6 +314,9 @@ def dispatch(action: Action, ctx: LoopContext) -> dict[str, object]:
         if cfg.goal != "model" and action.model:
             return {"error": "MODEL_PARAM_NOT_ALLOWED"}
         runs = ctx.scorer.score(files, cases, model=action.model)
+        from skillgate_ai.optimize.scoring import append_train_failure_runs
+
+        append_train_failure_runs(ctx.state, runs)
         passed = sum(1 for r in runs if r.passed)
         return {
             "passed": passed,
@@ -278,6 +339,8 @@ def dispatch(action: Action, ctx: LoopContext) -> dict[str, object]:
                     "case_id": run.case_id,
                     "judge_reasons": list(run.judge_reasons),
                     "failures": list(run.failures),
+                    "outputs": [dict(o) for o in run.outputs],
+                    "reference_read": list(run.read_paths),
                 }
             )
         text = json.dumps(failures)[: action.max_chars]

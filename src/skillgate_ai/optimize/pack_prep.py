@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import hashlib
+import os
 import re
 import shutil
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -13,13 +15,12 @@ from typing import TYPE_CHECKING
 import yaml
 
 from skillgate_ai.case_pack.models import PackCase
-from skillgate_ai.case_pack.store import load_case_pack, save_case_pack
+from skillgate_ai.case_pack.store import _dump_pack, load_case_pack
 from skillgate_ai.errors import SkillGateError
 
 if TYPE_CHECKING:
     from skillgate_ai.optimize.cases import CaseRecord
-from skillgate_ai.pack_io import write_pack_bytes
-from skillgate_ai.paths import pack_file_at, skill_pack_root
+from skillgate_ai.paths import pack_file_at
 
 
 def _cases(data: dict[str, object]) -> list[object]:
@@ -118,6 +119,40 @@ def _case_files(pack: Path, case: PackCase) -> dict[str, bytes]:
     return files
 
 
+def _eval_root_for_pack(dest: Path) -> Path | None:
+    dest = dest.resolve()
+    if dest.parent.name == "skills":
+        return dest.parent.parent
+    return None
+
+
+@contextmanager
+def _skillgate_root_scope(root: Path | None) -> Iterator[None]:
+    if root is None:
+        yield
+        return
+    prev = os.environ.get("SKILLGATE_ROOT")
+    os.environ["SKILLGATE_ROOT"] = str(root)
+    try:
+        yield
+    finally:
+        if prev is None:
+            os.environ.pop("SKILLGATE_ROOT", None)
+        else:
+            os.environ["SKILLGATE_ROOT"] = prev
+
+
+def _stage_case_bytes(
+    cases: Sequence[CaseRecord],
+    extra_files: Mapping[str, bytes],
+) -> dict[str, bytes]:
+    staged: dict[str, bytes] = {}
+    for rec in cases:
+        staged.update(rec.files)
+    staged.update(extra_files)
+    return staged
+
+
 def write_eval_pack(
     dest: Path,
     *,
@@ -158,17 +193,21 @@ def write_eval_pack(
     subset = {c.id: c.case for c in cases}
     new_cases = [subset[c.id] for c in cases if c.id in subset]
     out_pack = case_pack.model_copy(update={"cases": new_cases})
-    save_case_pack(dest, out_pack)
+    cases_yaml = dest / "evals" / "cases.yaml"
+    cases_yaml.parent.mkdir(parents=True, exist_ok=True)
+    cases_yaml.write_text(_dump_pack(out_pack), encoding="utf-8")
 
-    for rel, blob in extra_files.items():
+    for rel, blob in _stage_case_bytes(cases, extra_files).items():
         target = dest / rel
         target.parent.mkdir(parents=True, exist_ok=True)
-        write_pack_bytes(skill_pack_root(dest), rel, blob)
+        target.write_bytes(blob)
 
-    if load_case_pack(dest) is None:
-        raise SkillGateError(
-            "Couldn't load this pack even after normalizing a sandbox copy.",
-            hint="Fix evals/cases.yaml in the source pack.",
-            exit_code=2,
-        )
+    eval_root = _eval_root_for_pack(dest)
+    with _skillgate_root_scope(eval_root):
+        if load_case_pack(dest) is None:
+            raise SkillGateError(
+                "Couldn't load this pack even after normalizing a sandbox copy.",
+                hint="Fix evals/cases.yaml in the source pack.",
+                exit_code=2,
+            )
     return dest

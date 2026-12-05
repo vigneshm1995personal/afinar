@@ -38,6 +38,7 @@ class CaseRun:
     judge_cost_usd: float | None
     latency_sec: float
     model: str | None
+    read_paths: tuple[str, ...] = ()
     second: Any | None = None
 
 
@@ -77,7 +78,7 @@ class Scorer:
                     source=self.source,
                     files=files,
                     cases=[rec],
-                    extra_files={},
+                    extra_files=dict(rec.files),
                 )
                 with eval_env(self.layout):
                     result = self.runner(
@@ -137,6 +138,41 @@ class Scorer:
             raise SkillGateError("Too many errored runs in batch.", exit_code=2)
 
 
+_TRANSCRIPT_TAIL_CHARS = 4000
+
+
+def append_train_failure_runs(state: Any, runs: Sequence[CaseRun]) -> None:
+    train_ids = {r.id for r in state.all_records if r.split == "train"}
+    seen = {(r.case_id, r.run_index) for r in state.failure_runs}
+    refs: list[str] = list(getattr(state, "reference_files_read", []) or [])
+    for run in runs:
+        if run.case_id not in train_ids or run.passed or run.errored:
+            continue
+        key = (run.case_id, run.run_index)
+        if key in seen:
+            continue
+        state.failure_runs.append(run)
+        seen.add(key)
+        for path in run.read_paths:
+            if path not in refs:
+                refs.append(path)
+    state.reference_files_read = refs
+
+
+def _first_task(result: CheckResult) -> Any | None:
+    if not result.report:
+        return None
+    rep = result.report
+    raw_tasks = rep.get("tasks", []) if isinstance(rep, dict) else (rep.tasks or [])
+    return raw_tasks[0] if raw_tasks else None
+
+
+def _task_get(task: Any, name: str, default: Any = None) -> Any:
+    if isinstance(task, dict):
+        return task.get(name, default)
+    return getattr(task, name, default)
+
+
 def _case_run_from_result(
     case_id: str,
     run_index: int,
@@ -150,26 +186,48 @@ def _case_run_from_result(
     failures: tuple[str, ...] = ()
     reasons: tuple[str, ...] = ()
     outputs: tuple[Mapping[str, Any], ...] = ()
+    read_paths: tuple[str, ...] = ()
+    transcript_tail = ""
     tin = tout = ttot = None
     cost = None
-    if result.report:
-        rep = result.report
-        raw_tasks = rep.get("tasks", []) if isinstance(rep, dict) else (rep.tasks or [])
-        tasks = raw_tasks or []
-        if tasks:
-            t = tasks[0]
-            u = getattr(t, "usage", None) if not isinstance(t, dict) else t.get("usage")
-            if u:
-                tin = u.get("tokens_in") if isinstance(u, dict) else getattr(u, "tokens_in", None)
-                tout = (
-                    u.get("tokens_out") if isinstance(u, dict) else getattr(u, "tokens_out", None)
-                )
-                ttot = (
-                    u.get("tokens_total")
-                    if isinstance(u, dict)
-                    else getattr(u, "tokens_total", None)
-                )
-                cost = u.get("cost_usd") if isinstance(u, dict) else getattr(u, "cost_usd", None)
+    task = _first_task(result)
+    if task is not None:
+        raw_failures = _task_get(task, "failures", []) or []
+        failures = tuple(str(x) for x in raw_failures)
+        judge = _task_get(task, "judge") or {}
+        if isinstance(judge, dict):
+            raw_reasons = judge.get("reasons") or []
+            reasons = tuple(str(x) for x in raw_reasons)
+        raw_outputs = _task_get(task, "outputs", []) or []
+        outputs = tuple(o for o in raw_outputs if isinstance(o, dict))
+        transcript = str(_task_get(task, "transcript", "") or "")
+        if len(transcript) > _TRANSCRIPT_TAIL_CHARS:
+            transcript_tail = transcript[-_TRANSCRIPT_TAIL_CHARS:]
+        else:
+            transcript_tail = transcript
+        files_read: list[str] = []
+        for item in _task_get(task, "files", []) or []:
+            if not isinstance(item, dict):
+                continue
+            path = str(item.get("path") or item.get("src") or "")
+            if path.startswith("reference/"):
+                files_read.append(path)
+        read_paths = tuple(files_read)
+        scores = _task_get(task, "scores", []) or []
+        det_scores = [s for s in scores if str(_task_get(s, "scorer", "") or "") != "judge"]
+        if det_scores:
+            det_passed = all(bool(_task_get(s, "passed", False)) for s in det_scores)
+        else:
+            task_passed = _task_get(task, "passed")
+            det_passed = bool(task_passed) if task_passed is not None else passed
+        u = _task_get(task, "usage")
+        if u:
+            tin = u.get("tokens_in") if isinstance(u, dict) else getattr(u, "tokens_in", None)
+            tout = u.get("tokens_out") if isinstance(u, dict) else getattr(u, "tokens_out", None)
+            ttot = (
+                u.get("tokens_total") if isinstance(u, dict) else getattr(u, "tokens_total", None)
+            )
+            cost = u.get("cost_usd") if isinstance(u, dict) else getattr(u, "cost_usd", None)
     return CaseRun(
         case_id=case_id,
         run_index=run_index,
@@ -179,7 +237,7 @@ def _case_run_from_result(
         failures=failures,
         judge_reasons=reasons,
         outputs=outputs,
-        transcript_tail="",
+        transcript_tail=transcript_tail,
         tokens_in=tin,
         tokens_out=tout,
         tokens_total=ttot,
@@ -188,4 +246,5 @@ def _case_run_from_result(
         latency_sec=latency,
         model=model,
         second=None,
+        read_paths=read_paths,
     )

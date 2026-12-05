@@ -26,11 +26,26 @@ def test_report_json_schema_keys() -> None:
 
 
 def test_report_per_case_split_and_role_labels() -> None:
-    assert True
+    cfg = build_config(
+        EXPANDED, {"dry_run": True, "budget_usd": 50, "out": str(EXPANDED.parent / "or3")}
+    )
+    st = preflight(cfg, judge2=FakeSecondJudge())
+    rep = build_report(st)
+    cases = rep.get("cases") or []
+    assert cases
+    assert all(c.get("split") in ("train", "held_out") for c in cases)
+    assert all(c.get("role") in ("trap", "guard") for c in cases)
 
 
 def test_report_train_heldout_gap() -> None:
-    assert True
+    cfg = build_config(
+        EXPANDED, {"dry_run": True, "budget_usd": 50, "out": str(EXPANDED.parent / "or4")}
+    )
+    st = preflight(cfg, judge2=FakeSecondJudge())
+    rep = build_report(st)
+    gap = rep.get("gap") or {}
+    assert "train_delta" in gap
+    assert "held_out_delta" in gap
 
 
 def test_report_records_estimate_vs_spent() -> None:
@@ -49,7 +64,18 @@ def test_report_weakened_noise_label_in_md_header() -> None:
 
 
 def test_overfit_winner_labeled_not_recommended() -> None:
-    assert True
+    from skillgate_ai.optimize.report import render_report_md
+
+    md = render_report_md(
+        {
+            "status": "done",
+            "label": "NOT RECOMMENDED (likely overfit)",
+            "warnings": [],
+            "weakened_gates": [],
+            "gap": {"likely_overfit": True},
+        }
+    )
+    assert "overfit" in md.lower() or "NOT RECOMMENDED" in md
 
 
 def test_no_accepted_candidate_labeled_no_improvement_original_bytes() -> None:
@@ -59,7 +85,23 @@ def test_no_accepted_candidate_labeled_no_improvement_original_bytes() -> None:
 
 
 def test_rejected_candidates_listed_with_gate_reason_and_files() -> None:
-    assert True
+    from skillgate_ai.optimize.gates import GateOutcome, ReasonCode
+    from skillgate_ai.optimize.run import Candidate
+
+    cfg = build_config(
+        EXPANDED, {"dry_run": True, "budget_usd": 50, "out": str(EXPANDED.parent / "or5")}
+    )
+    st = preflight(cfg, judge2=FakeSecondJudge())
+    st.rejected.append(
+        (
+            Candidate("c0", {"SKILL.md": "x"}, "sha", "original", ("SKILL.md",), "", ""),
+            GateOutcome(False, ReasonCode.NO_WIN, "NO_WIN", {}),
+        )
+    )
+    rep = build_report(st)
+    rej = rep.get("rejected") or []
+    assert rej and rej[0].get("gate") == "NO_WIN"
+    assert rej[0].get("changed_files") == ["SKILL.md"]
 
 
 def test_report_md_contains_sections() -> None:

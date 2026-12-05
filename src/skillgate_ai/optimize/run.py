@@ -87,6 +87,7 @@ class OptimizeState:
     source_unchanged: bool = True
     fixture_soft_hits: list[str] = field(default_factory=list)
     reference_files_read: list[str] = field(default_factory=list)
+    failure_runs: list[CaseRun] = field(default_factory=list)
     vault_index: tuple[str, ...] = ()
     round_no: int = 0
 
@@ -325,6 +326,9 @@ def run_optimize(cfg, *, runner=run_check, judge2=None, agent=None, echo=print):
         try:
             authored_recs = [r for r in state.all_records if r.origin == "authored"]
             state.baseline = scorer.score(state.editable.files, authored_recs)
+            from skillgate_ai.optimize.scoring import append_train_failure_runs
+
+            append_train_failure_runs(state, state.baseline)
         except BudgetStop:
             state.status = "aborted"
             return _finalize_outputs(

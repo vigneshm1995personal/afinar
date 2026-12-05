@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from skillgate_ai.case_pack.store import load_case_pack
 from skillgate_ai.optimize.pack_prep import load_source_cases, snapshot_source
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "optimize"
@@ -58,3 +59,46 @@ def test_unloadable_pack_fails_exit_2_with_message(tmp_path) -> None:
     (bad / "SKILL.md").write_text("---\nname: bad\n---\n", encoding="utf-8")
     with pytest.raises(SkillGateError):
         load_source_cases(bad)
+
+
+def test_write_eval_pack_stages_train_case_in_temp_eval_root(tmp_path) -> None:
+    import os
+
+    from skillgate_ai.optimize.cases import records_from_pack
+    from skillgate_ai.optimize.config import load_optimize_yaml, resolve_roles
+    from skillgate_ai.optimize.layout import eval_env
+    from skillgate_ai.optimize.pack_prep import write_eval_pack
+
+    pack = load_case_pack(EXPANDED)
+    assert pack is not None
+    roles_yaml = load_optimize_yaml(EXPANDED / "evals" / "optimize.yaml")["roles"]
+    role_map, _ = resolve_roles(
+        [c.id for c in pack.cases],
+        traps=roles_yaml["trap"],
+        guards=roles_yaml["guard"],
+        file_roles=roles_yaml,
+    )
+    recs = records_from_pack(EXPANDED, pack, role_map)
+    rec = recs[0]
+
+    sandbox = tmp_path / "skillgate-opt-deadbeef"
+    eval_root = sandbox / "eval"
+    dest = eval_root / "skills" / pack.skill
+    write_eval_pack(
+        dest,
+        source=EXPANDED,
+        files={"SKILL.md": (EXPANDED / "SKILL.md").read_text(encoding="utf-8")},
+        cases=[rec],
+        extra_files={},
+    )
+    assert not (dest / "evals" / "optimize.yaml").exists()
+    for rel in rec.files:
+        assert (dest / rel).is_file()
+
+    prev = os.environ.get("SKILLGATE_ROOT")
+    assert prev is None or str(eval_root) not in (prev or "")
+    layout = type("L", (), {"eval_root": eval_root})()
+    with eval_env(layout):  # type: ignore[arg-type]
+        loaded = load_case_pack(dest)
+    assert loaded is not None
+    assert [c.id for c in loaded.cases] == [rec.id]
