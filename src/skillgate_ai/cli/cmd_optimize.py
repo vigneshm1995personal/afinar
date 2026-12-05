@@ -127,13 +127,17 @@ def optimize_cmd(
         "config_file": str(config_file) if config_file else None,
         "out": str(out) if out else None,
         "timeout": timeout,
-        "screen": not no_screen,
-        "cache": not no_cache,
-        "cache_ttl_days": cache_ttl_days,
-        "adaptive_repeats": not no_adaptive_repeats,
         "dry_run": dry_run,
         "keep_sandbox": keep_sandbox,
     }
+    if _option_from_command_line(ctx, "no_screen"):
+        cli_map["screen"] = False
+    if _option_from_command_line(ctx, "no_cache"):
+        cli_map["cache"] = False
+    if _option_from_command_line(ctx, "cache_ttl_days"):
+        cli_map["cache_ttl_days"] = cache_ttl_days
+    if _option_from_command_line(ctx, "no_adaptive_repeats"):
+        cli_map["adaptive_repeats"] = False
     if max_diff_ratio is not None:
         cli_map["max_diff_ratio"] = max_diff_ratio
     try:

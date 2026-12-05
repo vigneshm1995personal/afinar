@@ -511,3 +511,94 @@ def test_adaptive_pair_budget_stop_sets_truncated(tmp_path, monkeypatch) -> None
         adaptive=True,
     )
     assert truncated is True
+
+
+def test_second_judge_called_on_finals_and_siblings_both_sides(tmp_path, monkeypatch) -> None:
+    from skillgate_ai.optimize.budget import SpendLedger, fit_runs, per_run_price, plan_counts
+    from skillgate_ai.optimize.cases import records_from_pack, split_cases
+    from skillgate_ai.optimize.config import default_project_for_pack
+    from skillgate_ai.optimize.editable import load_editable_set
+    from skillgate_ai.optimize.layout import create_layout
+    from skillgate_ai.optimize.vault_cases import build_final_variants
+
+    monkeypatch.setattr("skillgate_ai.optimize.scoring.write_eval_pack", lambda *a, **k: a[0])
+    src, sib = _sibling_world(tmp_path)
+    runner = SiblingRunner()
+    cfg, scorer = _sib_scorer(tmp_path, runner, src)
+    cfg = build_config(
+        src,
+        {
+            "dry_run": True,
+            "budget_usd": 50,
+            "out": str(tmp_path / "out2"),
+            "runs": 3,
+            "optimizer_model": "claude:claude-sonnet-5-5",
+        },
+    )
+    layout = create_layout(cfg.pack, default_project_for_pack(cfg.pack), cfg.out)
+    exp, pack, role_map, kinds = _expanded_sidecar()
+    split = split_cases(records_from_pack(exp, pack, role_map, kinds=kinds), holdout=0.3, seed=0)
+    finals = build_final_variants(list(split.train)[:3], cfg)
+    counts = plan_counts(split, goal=cfg.goal, n_sibling_guards=1, agent_mode=False)
+    per, src_price = per_run_price(cfg.agent_model)
+    plan, est = fit_runs(cfg, counts, per_run_usd=per, per_run_source=src_price, agent_mode=False)
+    ledger = SpendLedger(cap_usd=50, cap_tokens=None, plan=est)
+    scorer = Scorer(layout, cfg, ledger, plan.effective, cfg.pack, runner=runner)
+    files = load_editable_set(src).files
+    cand = {**files, "SKILL.md": files["SKILL.md"] + "\nClarified.\n"}
+    authored = list(split.train) + list(split.held_out)
+    records = authored + list(finals)
+    sibs = sibling_guard_cases(
+        src, lambda p: {"sib-guard-1": "guard"} if p.name == "notes-sib" else {}, skip=set()
+    )
+    Af = len(finals)
+    S = sum(len(v) for v in sibs.values())
+    judge = FakeSecondJudge()
+    before = scorer.ledger.by_kind().get("second_judge", 0.0)
+    out = final_sweep(
+        scorer,
+        judge,
+        original=files,
+        candidate=cand,
+        records=records,
+        siblings=sibs,
+        cfg=cfg,
+        adaptive=True,
+    )
+    assert out.accepted
+    assert judge.calls >= 2 * Af + 2 * S
+    charged = scorer.ledger.by_kind()["second_judge"] - before
+    assert charged == pytest.approx(0.02 * judge.calls)
+
+
+def test_adaptive_sibling_guard_lock_full_n_on_disagreement(tmp_path) -> None:
+    from skillgate_ai.optimize.editable import load_editable_set
+
+    src, sib = _sibling_world(tmp_path)
+    runner = SiblingRunner()
+    cfg, scorer = _sib_scorer(tmp_path, runner, src)
+    cfg = build_config(
+        src,
+        {"dry_run": True, "budget_usd": 50, "out": str(tmp_path / "outs"), "runs": 3},
+    )
+    scorer.cfg = cfg
+    scorer.runs = 3
+    sibs = sibling_guard_cases(
+        src, lambda p: {"sib-guard-1": "guard"} if p.name == "notes-sib" else {}, skip=set()
+    )
+    orig = load_editable_set(src).files
+    fail_cand = {**orig, "SKILL.md": orig["SKILL.md"] + "\nREGRESS-MARKER\n"}
+    out = final_sweep(
+        scorer,
+        FakeSecondJudge(),
+        original=orig,
+        candidate=fail_cand,
+        records=[],
+        siblings=sibs,
+        cfg=cfg,
+        adaptive=True,
+    )
+    assert not out.accepted
+    assert out.gate == "sibling"
+    assert out.detail["path"] == str(sib)
+    assert len(runner.calls) >= 2
