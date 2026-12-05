@@ -6,8 +6,10 @@ from pathlib import Path
 
 import pytest
 from optimize_cases_util import (
+    five_case_kind_train_miss_pack,
     half_up_trap_pack,
     six_case_floor_pack,
+    six_case_phase_b_skip_pack,
     six_case_uncoverable_pack,
 )
 from optimize_fixtures_util import _expanded_sidecar
@@ -183,16 +185,17 @@ def test_split_kind_floor_grows_held_out() -> None:
 
 
 def test_split_phase_b_never_takes_last_train_case_of_a_kind() -> None:
-    split = split_cases(six_case_floor_pack(), holdout=0.3, seed=0)
-    held = {r.id for r in split.held_out}
-    assert held == {"c1", "c2", "c5"}
-    assert "c0" not in held
-    assert "c4" not in held
+    split = split_cases(six_case_phase_b_skip_pack(), holdout=0.5, seed=0)
+    train = {r.id for r in split.train}
+    assert "c0" in train and "c2" in train
+    assert split.per_role["trap"][1] == 1
     for kind in ("normal", "edge", "failure"):
-        assert split.per_kind[kind][0] >= 1
+        assert split.per_kind[kind][0] >= 1 and split.per_kind[kind][1] >= 1
 
 
 def test_split_kind_uncoverable_refused() -> None:
+    from skillgate_ai.optimize.cases import ROLE_COVERAGE_HINT
+
     recs = six_case_uncoverable_pack()
     err = _split_coverage_error(recs, set())
     assert "Missing from held-out: normal, edge, failure" in str(err)
@@ -200,5 +203,16 @@ def test_split_kind_uncoverable_refused() -> None:
     with pytest.raises(SkillGateError) as exc:
         split_cases(recs, holdout=0.7, seed=0)
     assert exc.value.exit_code == 2
-    assert exc.value.hint == KIND_COVERAGE_HINT
-    assert "Each case kind must appear in both train and held-out." in str(exc.value)
+    assert exc.value.hint == ROLE_COVERAGE_HINT
+    assert str(exc.value) == (
+        "Each role must appear in both train and held-out. "
+        "Missing from train: none. Missing from held-out: trap."
+    )
+    with pytest.raises(SkillGateError) as kind_exc:
+        split_cases(five_case_kind_train_miss_pack(), holdout=0.3, seed=0)
+    assert kind_exc.value.exit_code == 2
+    assert kind_exc.value.hint == KIND_COVERAGE_HINT
+    assert str(kind_exc.value) == (
+        "Each case kind must appear in both train and held-out. "
+        "Missing from train: normal. Missing from held-out: none."
+    )

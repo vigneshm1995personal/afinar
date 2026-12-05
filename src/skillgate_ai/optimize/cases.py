@@ -23,6 +23,11 @@ KIND_COVERAGE_HINT = (
     "A failure case feeds bad input that the skill must flag and refuse to compute."
 )
 
+ROLE_COVERAGE_HINT = (
+    "Use --trap and --guard or evals/optimize.yaml so each role has "
+    "at least two cases and can appear in both train and held-out."
+)
+
 _KIND_ORDER: tuple[CaseKind, ...] = ("failure", "edge", "normal")
 
 
@@ -142,6 +147,35 @@ def _split_coverage_error(authored: Sequence[CaseRecord], held_ids: set[str]) ->
     )
 
 
+def _missing_role_sides(
+    authored: Sequence[CaseRecord], held_ids: set[str]
+) -> tuple[list[str], list[str]]:
+    missing_train: list[str] = []
+    missing_held: list[str] = []
+    for role in ("trap", "guard"):
+        n_train = sum(1 for r in authored if r.role == role and r.id not in held_ids)
+        n_held = sum(1 for r in authored if r.role == role and r.id in held_ids)
+        if n_train < 1:
+            missing_train.append(role)
+        if n_held < 1:
+            missing_held.append(role)
+    return missing_train, missing_held
+
+
+def _split_role_coverage_error(
+    authored: Sequence[CaseRecord], held_ids: set[str]
+) -> SkillGateError:
+    missing_train, missing_held = _missing_role_sides(authored, held_ids)
+    mt = ", ".join(missing_train) if missing_train else "none"
+    mh = ", ".join(missing_held) if missing_held else "none"
+    return SkillGateError(
+        "Each role must appear in both train and held-out. "
+        f"Missing from train: {mt}. Missing from held-out: {mh}.",
+        hint=ROLE_COVERAGE_HINT,
+        exit_code=2,
+    )
+
+
 def split_cases(
     authored: Sequence[CaseRecord],
     *,
@@ -204,7 +238,7 @@ def split_cases(
             held_ids.add(cid)
             held_role[role] += 1
         if held_role[role] == 0:
-            raise _split_coverage_error(authored, held_ids)
+            raise _split_role_coverage_error(authored, held_ids)
 
     def _with_split(rec: CaseRecord, split: Split) -> CaseRecord:
         return CaseRecord(

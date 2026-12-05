@@ -82,7 +82,7 @@ def test_preflight_kind_split_refusal_dry_run_exit_2_no_paid_calls(
     with pytest.raises(SkillGateError) as exc:
         run_optimize(cfg, runner=runner, judge2=judge, echo=lambda _s: None)
     assert exc.value.exit_code == 2
-    assert exc.value.hint and "failure case feeds bad input" in exc.value.hint
+    assert exc.value.hint and "evals/optimize.yaml" in exc.value.hint
     assert runner.calls == 0
     assert judge.calls == 0
     assert not out.exists()

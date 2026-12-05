@@ -41,6 +41,31 @@ def six_case_floor_pack() -> list[CaseRecord]:
     return [synthetic_record(f"c{i}", role, kind) for i, (role, kind) in enumerate(specs)]
 
 
+def six_case_phase_b_skip_pack() -> list[CaseRecord]:
+    """Phase B must skip a trap that is the last train case of its kind (holdout 0.5, seed 0)."""
+    specs: list[tuple[Role, CaseKind]] = [
+        ("trap", "failure"),
+        ("guard", "failure"),
+        ("trap", "edge"),
+        ("guard", "edge"),
+        ("trap", "normal"),
+        ("guard", "normal"),
+    ]
+    return [synthetic_record(f"c{i}", role, kind) for i, (role, kind) in enumerate(specs)]
+
+
+def five_case_kind_train_miss_pack() -> list[CaseRecord]:
+    """Only one normal kind case; split_cases refuses after assignment."""
+    specs: list[tuple[Role, CaseKind]] = [
+        ("trap", "failure"),
+        ("guard", "failure"),
+        ("trap", "edge"),
+        ("guard", "edge"),
+        ("trap", "normal"),
+    ]
+    return [synthetic_record(f"c{i}", role, kind) for i, (role, kind) in enumerate(specs)]
+
+
 def six_case_uncoverable_pack() -> list[CaseRecord]:
     specs: list[tuple[Role, CaseKind]] = [
         ("guard", "normal"),
