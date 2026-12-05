@@ -45,6 +45,9 @@ class CaseRun:
     extra_failures: tuple[str, ...] = ()
     second: Any | None = None
     from_cache: bool = False
+    key_scores: tuple[Mapping[str, Any], ...] = ()
+    confidence_score: float = 0.0
+    confidence_source: str = "binary"
 
 
 @dataclass
@@ -56,7 +59,7 @@ class Scorer:
     source: Any
     runner: RunCheckFn = run_check
     clock: Callable[[], float] = time.monotonic
-    cache: dict[tuple[str, str, str | None, int], CaseRun] = field(default_factory=dict)
+    cache: dict[tuple[str, str, str, int], CaseRun] = field(default_factory=dict)
     store: Any | None = None
     store_sha: str = ""
 
@@ -67,10 +70,15 @@ class Scorer:
         *,
         model: str | None = None,
         indices: Sequence[int] | None = None,
+        harness: str | None = None,
+        run_usd: float | None = None,
+        fresh: bool = False,
     ) -> list[CaseRun]:
         from skillgate_ai.optimize.editable import candidate_sha
 
         sha = candidate_sha(files)
+        raw_model = model or self.cfg.agent_model or ""
+        mkey = raw_model if harness is None else f"{harness}:{raw_model}"
         idxs = list(range(self.runs)) if indices is None else list(indices)
         for i in idxs:
             if i < 0 or i >= self.runs:
@@ -78,17 +86,25 @@ class Scorer:
         out: list[CaseRun] = []
         for rec in cases:
             for run_index in idxs:
-                key = (sha, rec.id, model, run_index)
-                if key in self.cache:
-                    out.append(self.cache[key])
-                    continue
-                if self.store is not None and sha == self.store_sha:
-                    hit = self.store.get(rec, run_index, model)
-                    if hit is not None:
-                        self.cache[key] = hit
-                        out.append(hit)
+                key = (sha, rec.id, mkey, run_index)
+                if not fresh:
+                    if key in self.cache:
+                        out.append(self.cache[key])
                         continue
-                self.ledger.check("agent_run")
+                    if harness is None and self.store is not None and sha == self.store_sha:
+                        hit = self.store.get(rec, run_index, model)
+                        if hit is not None:
+                            if (
+                                self.cfg.goal == "ladder"
+                                and hit.key_scores == ()
+                                and not hit.errored
+                            ):
+                                hit = None
+                            if hit is not None:
+                                self.cache[key] = hit
+                                out.append(hit)
+                                continue
+                self.ledger.check("agent_run", agent_run_usd=run_usd)
                 pack = self.layout.eval_root / "skills" / rec.skill
                 write_eval_pack(
                     pack,
@@ -97,10 +113,11 @@ class Scorer:
                     cases=[rec],
                     extra_files=dict(rec.files),
                 )
-                run = self._execute(pack, rec.id, run_index, model)
-                self.cache[key] = run
-                if self.store is not None and sha == self.store_sha:
-                    self.store.put(rec, run_index, model, run)
+                run = self._execute(pack, rec.id, run_index, model, harness=harness)
+                if not fresh:
+                    self.cache[key] = run
+                    if harness is None and self.store is not None and sha == self.store_sha:
+                        self.store.put(rec, run_index, model, run)
                 out.append(run)
         self._abort_if_unreliable(out)
         return out
@@ -118,7 +135,7 @@ class Scorer:
         out: list[CaseRun] = []
         for rec in cases:
             for run_index in range(self.runs):
-                key = (sha, rec.id, model, run_index)
+                key = (sha, rec.id, model or "", run_index)
                 cached = self.cache.get(key)
                 if cached is not None:
                     out.append(cached)
@@ -145,7 +162,7 @@ class Scorer:
         out: list[CaseRun] = []
         for rec in cases:
             for run_index in idxs:
-                key = (sha, rec.id, None, run_index)
+                key = (sha, rec.id, "", run_index)
                 if key in self.cache:
                     out.append(self.cache[key])
                     continue
@@ -163,12 +180,20 @@ class Scorer:
         self._abort_if_unreliable(out)
         return out
 
-    def _execute(self, target: Any, rec_id: str, run_index: int, model: str | None) -> CaseRun:
+    def _execute(
+        self,
+        target: Any,
+        rec_id: str,
+        run_index: int,
+        model: str | None,
+        *,
+        harness: str | None = None,
+    ) -> CaseRun:
         started = self.clock()
         with eval_env(self.layout):
             result = self.runner(
                 target,
-                harness=self.cfg.harness,
+                harness=harness or self.cfg.harness,
                 model=model or self.cfg.agent_model,
                 root=self.layout.eval_root,
                 source="cli",
@@ -380,6 +405,11 @@ def _case_run_from_result(
                 u.get("tokens_total") if isinstance(u, dict) else getattr(u, "tokens_total", None)
             )
             cost = u.get("cost_usd") if isinstance(u, dict) else getattr(u, "cost_usd", None)
+    judge_blob = _judge_blob(task)
+    from skillgate_ai.optimize.confidence import key_scores_from_judge, run_score
+
+    key_scores = key_scores_from_judge(judge_blob)
+    confidence_score, confidence_source = run_score(passed, errored, key_scores)
     return CaseRun(
         case_id=case_id,
         run_index=run_index,
@@ -403,4 +433,7 @@ def _case_run_from_result(
         gate_exit_code=gate_exit,
         unscored_reason=unscored_reason,
         extra_failures=extra_failures,
+        key_scores=key_scores,
+        confidence_score=confidence_score,
+        confidence_source=confidence_source,
     )

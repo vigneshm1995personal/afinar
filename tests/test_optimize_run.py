@@ -155,10 +155,10 @@ def test_evaluate_candidate_budget_stop_before_second_judge(tmp_path, monkeypatc
     st, cand, scorer, judge, _n_held = _eval_state(tmp_path, monkeypatch)
     orig_check = st.ledger.check
 
-    def wrap(kind):
+    def wrap(kind, **kwargs):
         if kind == "second_judge":
             raise BudgetStop("cap")
-        return orig_check(kind)
+        return orig_check(kind, **kwargs)
 
     monkeypatch.setattr(st.ledger, "check", wrap)
     with pytest.raises(BudgetStop):

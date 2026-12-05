@@ -78,6 +78,42 @@ def _run(case_id: str = "c1", run_index: int = 0) -> CaseRun:
     )
 
 
+def test_key_scores_round_trip(tmp_path: Path) -> None:
+    path = tmp_path / "c.jsonl"
+    store = RunStore(path, _ctx(), ttl_days=7)
+    rec = _sample_rec()
+    ks = ({"key": "correctness", "choice": "correct", "p": 0.9, "passed": True},)
+    run = CaseRun(
+        case_id="c1",
+        run_index=0,
+        passed=True,
+        det_passed=True,
+        errored=False,
+        failures=(),
+        judge_reasons=(),
+        outputs=(),
+        transcript_tail="",
+        tokens_in=1,
+        tokens_out=1,
+        tokens_total=2,
+        agent_cost_usd=0.02,
+        judge_cost_usd=None,
+        latency_sec=0.1,
+        model=None,
+        key_scores=ks,
+        confidence_score=0.9,
+        confidence_source="jev",
+    )
+    store.put(rec, 0, None, run)
+    store.flush()
+    got = RunStore(path, _ctx(), ttl_days=7).get(rec, 0, None)
+    assert got is not None
+    assert got.confidence_score == 0.9
+    assert got.confidence_source == "jev"
+    assert len(got.key_scores) == 1
+    assert got.key_scores[0]["key"] == "correctness"
+
+
 def test_store_roundtrip_with_second_verdict(tmp_path: Path) -> None:
     path = tmp_path / "c.jsonl"
     store = RunStore(path, _ctx(), ttl_days=7)

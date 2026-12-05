@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -10,6 +11,52 @@ import yaml
 
 from skillgate_ai.gate import CheckResult
 from skillgate_ai.optimize.second_judge import SecondVerdict
+
+
+def jev_result(
+    passed: bool,
+    conf: float | Mapping[str, float],
+    *,
+    reason: str = "r",
+    cost: float = 0.02,
+    tokens: int = 1500,
+) -> dict[str, Any]:
+    pass_choices = {
+        "task_completion": "fully completed",
+        "correctness": "correct",
+        "instruction_adherence": "fully followed",
+        "evidence_action_validity": "fully supported",
+        "result_quality": "clear and complete",
+    }
+    fail_choice = "not met"
+    answers: dict[str, Any] = {}
+    for key, choice in pass_choices.items():
+        if key == "correctness" and not passed:
+            choice = fail_choice
+        c_conf = float(conf.get(key, 0.5)) if isinstance(conf, Mapping) else float(conf)
+        answers[key] = {"choice": choice, "confidence": c_conf, "reason": reason}
+    return {
+        "report": {
+            "tasks": [
+                {
+                    "passed": passed,
+                    "judge": {
+                        "status": "completed",
+                        "passed": passed,
+                        "answers": answers,
+                        "reasons": [reason],
+                    },
+                    "usage": {
+                        "tokens_in": tokens // 2,
+                        "tokens_out": tokens // 2,
+                        "tokens_total": tokens,
+                        "cost_usd": cost,
+                    },
+                }
+            ]
+        },
+        "exit_code": 0 if passed else 1,
+    }
 
 
 def _default_result(*, exit_code: int = 0, cost: float = 0.02) -> CheckResult:

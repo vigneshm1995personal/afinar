@@ -104,7 +104,7 @@ def _run_from_json(
         if f.name not in data:
             continue
         val = data[f.name]
-        if f.name == "outputs" and isinstance(val, list):
+        if f.name in {"outputs", "key_scores"} and isinstance(val, list):
             kwargs[f.name] = tuple(v for v in val if isinstance(v, dict))
         elif f.name in tuple_str_fields and isinstance(val, list):
             kwargs[f.name] = tuple(str(x) for x in val)
