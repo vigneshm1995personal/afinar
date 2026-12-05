@@ -5,7 +5,6 @@ from __future__ import annotations
 import difflib
 import os
 import shutil
-import tempfile
 import uuid
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
@@ -16,7 +15,6 @@ from skillgate_ai.errors import IngestError
 from skillgate_ai.ingest import ingest_skill
 from skillgate_ai.optimize.editable import EditableSet
 from skillgate_ai.optimize.gates import ReasonCode
-from skillgate_ai.path_traversal import PathTraversalError
 
 
 @dataclass(frozen=True)
@@ -124,14 +122,6 @@ def _skillgate_root_scope(root: Path | None) -> Iterator[None]:
             os.environ["SKILLGATE_ROOT"] = prev
 
 
-def _ingest_trusted_root_only(exc: BaseException) -> bool:
-    if isinstance(exc, PathTraversalError):
-        return True
-    if isinstance(exc, IngestError) and "Skill folder not found" in exc.message:
-        return isinstance(exc.__cause__, PathTraversalError)
-    return False
-
-
 def check_candidate_shape(
     editable: EditableSet,
     candidate: Mapping[str, str],
@@ -154,24 +144,23 @@ def check_candidate_shape(
     if stats.changed_lines > max_lines or stats.ratio > max_ratio:
         return ReasonCode.DIFF_TOO_LARGE
     if skillgate_root is not None:
-        staging = skillgate_root / ".shape-staging" / uuid.uuid4().hex[:12]
-        root = staging / "skills" / skill_name
+        gate = skillgate_root
     else:
-        staging = Path(tempfile.mkdtemp())
-        root = staging / skill_name
+        from skillgate_ai.paths import project_root
+
+        gate = project_root()
+    staging = gate / ".shape-staging" / uuid.uuid4().hex[:12]
+    root = staging / "skills" / skill_name
     try:
         root.mkdir(parents=True)
         for rel, text in candidate.items():
             dest = root / rel
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_text(text, encoding="utf-8")
-        gate = skillgate_root if skillgate_root is not None else None
         with _skillgate_root_scope(gate):
             try:
                 ingest_skill(root, strict=True)
-            except IngestError as exc:
-                if gate is None and _ingest_trusted_root_only(exc):
-                    return None
+            except IngestError:
                 return ReasonCode.INVALID_SKILL
             except (OSError, ValueError, TypeError):
                 return ReasonCode.INVALID_SKILL

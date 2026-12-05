@@ -411,16 +411,16 @@ def run_optimize(cfg, *, runner=run_check, judge2=None, agent=None, echo=print):
     except JudgeAuthError:
         raise
     except SkillGateError as exc:
-        if exc.exit_code == 2:
-            state.status = "aborted"
-            return _finalize_outputs(
-                state,
-                label="NO IMPROVEMENT",
-                exit_code=2,
-                final_files=dict(state.editable.files),
-                snap_before=snap_before,
-            )
-        raise
+        state.status = "aborted"
+        if not state.stopped_reason:
+            state.stopped_reason = f"error: {type(exc).__name__}: {exc}"
+        return _finalize_outputs(
+            state,
+            label="NO IMPROVEMENT",
+            exit_code=2,
+            final_files=dict(state.editable.files),
+            snap_before=snap_before,
+        )
     except (
         OSError,
         RuntimeError,

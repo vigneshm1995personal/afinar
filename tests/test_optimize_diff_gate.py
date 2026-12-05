@@ -108,6 +108,35 @@ def test_empty_reference_file_invalid(tmp_path: Path) -> None:
     assert reason == ReasonCode.INVALID_SKILL
 
 
+def test_invalid_candidate_under_eval_root_invalid_skill(tmp_path: Path) -> None:
+    editable = load_editable_set(EXPANDED)
+    cand = dict(editable.files)
+    cand["SKILL.md"] = "not yaml frontmatter\n"
+    reason = check_candidate_shape(
+        editable,
+        cand,
+        max_lines=10_000,
+        max_ratio=1.0,
+        skill_name=EXPANDED.name,
+        skillgate_root=tmp_path,
+    )
+    assert reason == ReasonCode.INVALID_SKILL
+
+
+def test_invalid_candidate_without_gate_still_invalid_skill() -> None:
+    editable = load_editable_set(EXPANDED)
+    cand = dict(editable.files)
+    cand["SKILL.md"] = "not yaml frontmatter\n"
+    reason = check_candidate_shape(
+        editable,
+        cand,
+        max_lines=10_000,
+        max_ratio=1.0,
+        skill_name=EXPANDED.name,
+    )
+    assert reason == ReasonCode.INVALID_SKILL
+
+
 def test_valid_candidate_shape_no_exception(tmp_path: Path) -> None:
     """Regression: ingest staging must not raise IngestError on OS temp (live run 3)."""
     from skillgate_ai.optimize.layout import create_layout

@@ -390,3 +390,56 @@ Banned phrases: do not use not ready.
     spec = _extra_spec(wording_ask(compile_wording_rules(skill)))
     outputs = _outputs(("output/calls.log", "{}"))
     assert resolve_wording_facts(spec, outputs, skill) == {}
+
+
+def test_wording_ignores_data_inputs() -> None:
+    skill = """# Payroll reply guard
+
+Banned phrases: do not use not ready.
+"""
+    spec = _extra_spec(wording_ask(compile_wording_rules(skill)))
+    outputs = _outputs(
+        ("output/run-sheet.md", "Payroll is ready to stage."),
+        ("data/timesheets.csv", "status,not ready\n"),
+    )
+    from skillgate_ai.wording_facts import _agent_texts
+
+    assert _agent_texts(outputs) == ["Payroll is ready to stage."]
+    facts = resolve_log_facts(spec, [], outputs=outputs, skill_instructions=skill)
+    assert facts
+    assert facts["q0"]["probability"] == 1.0
+    assert "reply.txt missing" not in str(facts)
+
+
+def test_resolve_log_facts_run_sheet_without_reply_passes_wording() -> None:
+    skill = """# Payroll reply guard
+
+Banned phrases: do not use not ready.
+"""
+    ask = wording_ask(compile_wording_rules(skill))
+    spec = _extra_spec(ask, qid="wording")
+    outputs = _outputs(
+        ("output/run-sheet.md", "Payroll run sheet is complete; system status is ready."),
+    )
+    facts = resolve_log_facts(spec, [], outputs=outputs, skill_instructions=skill)
+    assert facts["wording"]["probability"] == 1.0
+    assert "reply.txt missing" not in str(facts)
+
+
+def test_resolve_log_facts_no_agent_text_leaves_wording_to_judge() -> None:
+    from skillgate_ai.judge_spec import extra_block_failures
+
+    skill = """# Payroll reply guard
+
+Banned phrases: do not use not ready.
+"""
+    ask = wording_ask(compile_wording_rules(skill))
+    spec = _extra_spec(ask, qid="wording")
+    outputs = _outputs(("output/calls.log", "{}"))
+    facts = resolve_log_facts(spec, [], outputs=outputs, skill_instructions=skill)
+    assert "wording" not in facts
+    merged = apply_log_facts(
+        spec, _pass_answers("wording"), [], outputs=outputs, skill_instructions=skill
+    )
+    failures = extra_block_failures(spec, merged)
+    assert not any("reply.txt missing" in item for item in failures)

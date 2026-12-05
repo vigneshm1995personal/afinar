@@ -226,7 +226,6 @@ def _wording_ask(rules: Sequence[WordingRule]) -> str:
 
 
 _SKIP_WORDING_OUTPUT = frozenset({"calls.log", "reply.txt"})
-_TEXT_OUTPUT_SUFFIX = (".md", ".txt", ".json", ".csv")
 
 
 def _wording_output_texts(outputs: Sequence[Mapping[str, Any]] | str | None) -> list[str]:
@@ -248,9 +247,7 @@ def _wording_output_texts(outputs: Sequence[Mapping[str, Any]] | str | None) -> 
         if not path or base in _SKIP_WORDING_OUTPUT:
             continue
         norm = path.lower()
-        if not (
-            norm.startswith("output/") or "/output/" in norm or base.endswith(_TEXT_OUTPUT_SUFFIX)
-        ):
+        if not (norm.startswith("output/") or "/output/" in norm):
             continue
         body = str(item.get("content") or item.get("body") or item.get("extracted_text") or "")
         if body.strip():

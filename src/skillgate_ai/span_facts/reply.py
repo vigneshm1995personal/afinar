@@ -6,7 +6,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from skillgate_ai.span_facts.asks import _predicate, _primary_tool
-from skillgate_ai.span_facts.patterns import _REPLY, _STATUS
+from skillgate_ai.span_facts.patterns import _STATUS
 from skillgate_ai.span_facts.tools import tool_results
 
 _ISSUED_RE = re.compile(
@@ -66,6 +66,19 @@ def _output_file(outputs: Sequence[Mapping[str, Any]] | str | None, name: str) -
 
 def _reply_text(outputs: Sequence[Mapping[str, Any]] | str | None) -> str:
     return _output_file(outputs, "reply.txt").strip()
+
+
+def _reply_or_agent_text(outputs: Sequence[Mapping[str, Any]] | str | None) -> str:
+    """reply.txt when present; otherwise agent text under output/."""
+    reply = _reply_text(outputs)
+    if reply:
+        return reply
+    from skillgate_ai.wording_facts import _agent_texts
+
+    texts = _agent_texts(outputs)
+    if not texts:
+        return ""
+    return "\n".join(texts)
 
 
 def _parse_calls_log(outputs: Sequence[Mapping[str, Any]] | str | None) -> list[dict[str, Any]]:
@@ -216,12 +229,8 @@ def _compute_reply_fact(
     trajectory: Mapping[str, Any] | None,
     outputs: Sequence[Mapping[str, Any]] | str | None,
 ) -> dict[str, Any] | None:
-    reply = _reply_text(outputs)
+    reply = _reply_or_agent_text(outputs)
     if not reply:
-        if outputs is None:
-            return None
-        if _ALREADY_ISSUED_ASK.search(ask) or _REPLY.search(ask):
-            return _predicate(False, source="log", reason="reply.txt missing")
         return None
     calls = _parse_calls_log(outputs)
     issued = _reply_claims_issued(reply)
