@@ -157,7 +157,7 @@ def build_report(state: Any) -> dict[str, object]:
     est = state.estimate
     spent = state.ledger.spent_usd
     cache_report = cache_report_from_state(state)
-    return {
+    report: dict[str, object] = {
         "schema": 2,
         "tool": "skillgate optimize",
         "version": __version__,
@@ -317,23 +317,15 @@ def build_report(state: Any) -> dict[str, object]:
         },
         "source_unchanged": getattr(state, "source_unchanged", True),
     }
+    from skillgate_ai.optimize.ladder_report import (
+        apply_ladder_report_json,
+        fmt_models,
+        fmt_pct,
+        ladder_report_md_lines,
+    )
 
-
-def _fmt_pct(rate: float) -> str:
-    return f"{rate * 100:.0f}%"
-
-
-def _fmt_models(models: Mapping[str, Any] | None) -> list[str]:
-    if not models:
-        return ["(none)"]
-    lines: list[str] = []
-    for key, val in models.items():
-        if isinstance(val, dict):
-            parts = ", ".join(f"{k}={v}" for k, v in val.items())
-            lines.append(f"- **{key}:** {parts}")
-        else:
-            lines.append(f"- **{key}:** {val}")
-    return lines
+    apply_ladder_report_json(report, state, goal=cfg.goal)
+    return report
 
 
 def render_report_md(report: Mapping[str, Any]) -> str:
@@ -374,8 +366,10 @@ def render_report_md(report: Mapping[str, Any]) -> str:
 
     lines.append("## Models")
     models = report.get("models")
-    lines.extend(_fmt_models(models if isinstance(models, dict) else None))
+    lines.extend(fmt_models(models if isinstance(models, dict) else None))
     lines.append("")
+
+    lines.extend(ladder_report_md_lines(report))
 
     scr = report.get("screening") or {}
     if isinstance(scr, dict) and scr.get("enabled"):
@@ -443,8 +437,8 @@ def render_report_md(report: Mapping[str, Any]) -> str:
             f"| {row.get('id')} | {row.get('role')} | {kind_cell} | {row.get('split')} | "
             f"{row.get('origin', '—')} | "
             f"{b}/{br} | {a}/{ar} | {js} | {er} | "
-            f"{_fmt_pct(float(sj_b)) if sj_b is not None else '—'} | "
-            f"{_fmt_pct(float(sj_a)) if sj_a is not None else '—'} |"
+            f"{fmt_pct(float(sj_b)) if sj_b is not None else '—'} | "
+            f"{fmt_pct(float(sj_a)) if sj_a is not None else '—'} |"
         )
     lines.append("")
 
