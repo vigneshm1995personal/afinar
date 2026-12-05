@@ -18,6 +18,7 @@ from skillgate_ai.optimize.editable import (
     changed_paths,
 )
 from skillgate_ai.optimize.fixture_text import check_fixture_text
+from skillgate_ai.optimize.read_failures import fit_read_failures
 from skillgate_ai.optimize.run import Candidate
 
 
@@ -403,6 +404,14 @@ def build_agent_prompt(ctx: LoopContext, *, round_no: int, system: str) -> str:
 
 
 def dispatch(action: Action, ctx: LoopContext) -> dict[str, object]:
+    try:
+        return _dispatch_action(action, ctx)
+    except (json.JSONDecodeError, ValueError) as exc:
+        ctx.invalid_streak += 1
+        return {"error": str(exc)}
+
+
+def _dispatch_action(action: Action, ctx: LoopContext) -> dict[str, object]:
     cfg = ctx.state.cfg
     pack = cfg.pack
     editable = ctx.state.editable
@@ -480,8 +489,7 @@ def dispatch(action: Action, ctx: LoopContext) -> dict[str, object]:
         }
 
     if isinstance(action, ReadFailuresAction):
-        files = ctx.candidates.get(action.candidate, ctx.base_files)
-        failures = []
+        failures: list[dict[str, object]] = []
         train_ids = {r.id for r in ctx.state.all_records if r.split == "train"}
         for run in getattr(ctx.state, "failure_runs", []) or []:
             if run.case_id not in train_ids:
@@ -497,9 +505,8 @@ def dispatch(action: Action, ctx: LoopContext) -> dict[str, object]:
                     "reference_read": list(run.read_paths),
                 }
             )
-        text = json.dumps(failures)[: action.max_chars]
-        truncated = len(json.dumps(failures)) > action.max_chars
-        return {"failures": json.loads(text) if text else [], "truncated": truncated}
+        fitted, truncated = fit_read_failures(failures, action.max_chars)
+        return {"failures": fitted, "truncated": truncated}
 
     if isinstance(action, MakeVariantsAction):
         from skillgate_ai.optimize.vault_cases import build_round_variants

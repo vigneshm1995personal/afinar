@@ -148,6 +148,99 @@ def test_read_failures_train_only_truncated(tmp_path, monkeypatch) -> None:
     assert "failures" in dispatch(act, ctx)
 
 
+def _failure_run(case_id: str, *, body: str) -> object:
+    from skillgate_ai.optimize.scoring import CaseRun
+
+    return CaseRun(
+        case_id=case_id,
+        run_index=0,
+        passed=False,
+        det_passed=False,
+        errored=False,
+        failures=("det",),
+        judge_reasons=("judge",),
+        outputs=({"path": "sheet.txt", "body": body},),
+        transcript_tail="",
+        tokens_in=None,
+        tokens_out=None,
+        tokens_total=None,
+        agent_cost_usd=None,
+        judge_cost_usd=None,
+        latency_sec=0.0,
+        model=None,
+        read_paths=("ref.md",),
+    )
+
+
+def test_read_failures_over_max_chars_valid_truncated(tmp_path, monkeypatch) -> None:
+    from skillgate_ai.optimize.agent_protocol import ReadFailuresAction
+    from skillgate_ai.optimize.read_failures import READ_FAILURES_PAYLOAD_OVERHEAD
+
+    ctx = _ctx(tmp_path, monkeypatch)
+    train = next(r for r in ctx.state.all_records if r.split == "train")
+    held = next(r for r in ctx.state.all_records if r.split != "train")
+    ctx.state.failure_runs = [
+        _failure_run(train.id, body="o" * 6000),
+        _failure_run(held.id, body="vault" * 500),
+    ]
+    max_chars = 4000
+    act = ReadFailuresAction.model_validate(
+        {"action": "read_failures", "candidate": "original", "max_chars": max_chars}
+    )
+    resp = dispatch(act, ctx)
+    assert resp["truncated"] is True
+    payload = json.dumps(resp["failures"], separators=(",", ":"))
+    assert len(payload) <= max_chars + READ_FAILURES_PAYLOAD_OVERHEAD
+    json.dumps(resp["failures"])
+    case_ids = {f["case_id"] for f in resp["failures"]}
+    assert held.id not in case_ids
+    assert train.id in case_ids
+
+
+def test_read_failures_under_max_chars_unchanged(tmp_path, monkeypatch) -> None:
+    from skillgate_ai.optimize.agent_protocol import ReadFailuresAction
+
+    ctx = _ctx(tmp_path, monkeypatch)
+    train = next(r for r in ctx.state.all_records if r.split == "train")
+    body = "small output"
+    ctx.state.failure_runs = [_failure_run(train.id, body=body)]
+    act = ReadFailuresAction.model_validate(
+        {"action": "read_failures", "candidate": "original", "max_chars": 8000}
+    )
+    resp = dispatch(act, ctx)
+    assert resp["truncated"] is False
+    assert resp["failures"] == [
+        {
+            "case_id": train.id,
+            "judge_reasons": ["judge"],
+            "failures": ["det"],
+            "outputs": [{"path": "sheet.txt", "body": body}],
+            "reference_read": ["ref.md"],
+        }
+    ]
+
+
+def test_dispatch_tool_json_error_returns_error_not_raises(tmp_path, monkeypatch) -> None:
+    from skillgate_ai.optimize.agent_protocol import ReadFailuresAction
+
+    ctx = _ctx(tmp_path, monkeypatch)
+    train = next(r for r in ctx.state.all_records if r.split == "train")
+    ctx.state.failure_runs = [_failure_run(train.id, body="x")]
+    act = ReadFailuresAction.model_validate({"action": "read_failures", "candidate": "original"})
+
+    real_dumps = json.dumps
+
+    def boom(obj, *args, **kwargs):
+        if isinstance(obj, list) and obj and isinstance(obj[0], dict) and "case_id" in obj[0]:
+            raise json.JSONDecodeError("simulated", "doc", 0)
+        return real_dumps(obj, *args, **kwargs)
+
+    monkeypatch.setattr("skillgate_ai.optimize.agent_protocol.json.dumps", boom)
+    resp = dispatch(act, ctx)
+    assert "error" in resp
+    assert ctx.invalid_streak == 1
+
+
 def test_propose_edit_reports_train_fixture_hits_only_with_path(tmp_path, monkeypatch) -> None:
     pass
 

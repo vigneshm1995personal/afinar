@@ -79,10 +79,13 @@ def test_preflight_kind_split_refusal_dry_run_exit_2_no_paid_calls(
         },
     )
     out = Path(cfg.out)
+    from skillgate_ai.optimize.cases import ROLE_COVERAGE_HINT
+
     with pytest.raises(SkillGateError) as exc:
         run_optimize(cfg, runner=runner, judge2=judge, echo=lambda _s: None)
     assert exc.value.exit_code == 2
-    assert exc.value.hint and "evals/optimize.yaml" in exc.value.hint
+    assert exc.value.hint == ROLE_COVERAGE_HINT
+    assert "Missing from held-out: trap." in str(exc.value)
     assert runner.calls == 0
     assert judge.calls == 0
     assert not out.exists()
