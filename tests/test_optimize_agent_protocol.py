@@ -174,7 +174,6 @@ def _failure_run(case_id: str, *, body: str) -> object:
 
 def test_read_failures_over_max_chars_valid_truncated(tmp_path, monkeypatch) -> None:
     from skillgate_ai.optimize.agent_protocol import ReadFailuresAction
-    from skillgate_ai.optimize.read_failures import READ_FAILURES_PAYLOAD_OVERHEAD
 
     ctx = _ctx(tmp_path, monkeypatch)
     train = next(r for r in ctx.state.all_records if r.split == "train")
@@ -190,7 +189,7 @@ def test_read_failures_over_max_chars_valid_truncated(tmp_path, monkeypatch) -> 
     resp = dispatch(act, ctx)
     assert resp["truncated"] is True
     payload = json.dumps(resp["failures"], separators=(",", ":"))
-    assert len(payload) <= max_chars + READ_FAILURES_PAYLOAD_OVERHEAD
+    assert len(payload) <= max_chars
     json.dumps(resp["failures"])
     case_ids = {f["case_id"] for f in resp["failures"]}
     assert held.id not in case_ids
