@@ -33,7 +33,7 @@ _SOFT_WORD = re.compile(r"\b[A-Z][a-z]{2,}\b")
 
 @dataclass(frozen=True)
 class FixtureHit:
-    kind: Literal["name", "number", "date", "file", "case_id", "ngram"]
+    kind: Literal["name", "number", "date", "file", "case_id", "ngram", "rubric", "golden"]
     literal: str
     split: Split
     path: str
@@ -308,3 +308,75 @@ def check_fixture_text(
     for h in hits:
         dedup[(h.kind, h.literal, h.split, h.path)] = h
     return list(dedup.values()), sorted(set(soft_warn))
+
+
+RUBRIC_NGRAM = 5
+_STOP = frozenset(
+    {
+        "the",
+        "a",
+        "an",
+        "and",
+        "or",
+        "of",
+        "to",
+        "in",
+        "is",
+        "be",
+        "for",
+        "with",
+        "on",
+        "that",
+        "it",
+        "as",
+        "by",
+        "not",
+    }
+)
+
+
+def build_leakage_index(
+    records: Sequence[CaseRecord],
+    *,
+    original_files: Mapping[str, str],
+) -> FixtureIndex:
+    skill = original_files.get("SKILL.md", "")
+    return build_fixture_index(records, original_skill=skill, name_pool=())
+
+
+def scan_leakage(
+    candidate: Mapping[str, str],
+    original: EditableSet,
+    records: Sequence[CaseRecord],
+) -> list[FixtureHit]:
+    index = build_leakage_index(records, original_files=original.files)
+    hits, _ = check_fixture_text(
+        candidate,
+        index,
+        original=original,
+        base=original.files,
+        splits=None,
+    )
+    orig_text = "\n".join(original.files.values()).lower()
+    out = list(hits)
+    for rec in records:
+        rubric = (rec.case.pass_rubric or "").lower()
+        words = _WORD_RE.findall(rubric)
+        for i in range(max(0, len(words) - RUBRIC_NGRAM + 1)):
+            ng = tuple(words[i : i + RUBRIC_NGRAM])
+            if sum(1 for t in ng if t in _STOP) >= 3:
+                continue
+            phrase = " ".join(ng)
+            if phrase in orig_text:
+                continue
+            added = added_lines_per_file(original.files, candidate)
+            for path, lines in added.items():
+                blob = " ".join(lines).lower()
+                if phrase in blob:
+                    out.append(
+                        FixtureHit(kind="rubric", literal=phrase, split=rec.split, path=path)
+                    )
+    dedup: dict[tuple[str, str, str, str], FixtureHit] = {}
+    for h in out:
+        dedup[(h.kind, h.literal, h.split, h.path)] = h
+    return list(dedup.values())
