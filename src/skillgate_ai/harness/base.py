@@ -22,6 +22,8 @@ AUTH_CLI_LOGIN = "cli_login"
 
 AUTH_NONE = "none"
 
+AUTH_LOCAL = "local"
+
 LOGIN_AGENTS = ("cursor", "codex", "claude")
 
 LOGIN_TIMEOUT_SEC = 600
@@ -46,6 +48,7 @@ _AGENT_INSTALL = {
     "cursor": "curl https://cursor.com/install -fsS | bash",
     "codex": "npm install -g @openai/codex",
     "claude": "npm install -g @anthropic-ai/claude-code",
+    "ollama": "brew install ollama",
 }
 
 
@@ -179,7 +182,7 @@ def description_fits_request(prompt: str, skill: Skill) -> bool:
     return "pdf" in task_tokens and "pdf" in desc_tokens
 
 
-LIVE_HARNESS_NAMES = frozenset({"cursor-agent", "codex", "claude", "claude-code"})
+LIVE_HARNESS_NAMES = frozenset({"cursor-agent", "codex", "claude", "claude-code", "ollama"})
 
 
 def is_live_harness(name: str | None) -> bool:

@@ -154,7 +154,7 @@ def applied_knobs(harness: str, *, model: str | None) -> dict[str, bool]:
             "temperature": False,
             "reasoning": True,
         }
-    if name in {"cursor-agent", "claude", "claude-code"}:
+    if name in {"cursor-agent", "claude", "claude-code", "ollama"}:
         return {
             "harness": True,
             "model": bool(model),
@@ -208,6 +208,7 @@ def apply_eval_config(cfg: LLMConfig, run: EvalRunConfig) -> LLMConfig:
         updates["anthropic_model"] = run.model
         updates["codex_model"] = run.model
         updates["cursor_model"] = run.model
+        updates["local_model"] = run.model
     if run.reasoning_effort:
         updates["codex_reasoning_effort"] = normalize_codex_reasoning_effort(run.reasoning_effort)
     return replace(cfg, **updates)
@@ -231,6 +232,10 @@ def stamp_resolved(run: EvalRunConfig, harness_name: str, cfg: LLMConfig) -> Eva
     elif name in {"claude", "claude-code"}:
         if model is None:
             model = (cfg.anthropic_model or "").strip() or None
+        effort = None
+    elif name == "ollama":
+        if model is None:
+            model = (cfg.local_model or "").strip() or None
         effort = None
     else:
         effort = None
@@ -286,10 +291,10 @@ def harness_display_name(pref: str | None, resolved: str | None = None) -> str:
     key = (pref or resolved or "").strip().lower()
     if key == "auto":
         resolved_key = (resolved or "").strip().lower()
-        if resolved_key in {"codex", "claude", "cursor-agent", "claude-code"}:
+        if resolved_key in {"codex", "claude", "cursor-agent", "claude-code", "ollama"}:
             return f"Auto · {agent_label(resolved_key)}"
         return "Auto"
-    if key in {"cursor-agent", "cursor", "codex", "claude", "claude-code"}:
+    if key in {"cursor-agent", "cursor", "codex", "claude", "claude-code", "ollama"}:
         return agent_label(key)
     return (pref or resolved or "Auto").strip() or "Auto"
 
@@ -401,7 +406,7 @@ def customer_run_details(
     if name:
         parts.append(name)
     show_model = bool((cfg.applied or {}).get("model")) or (
-        (cfg.harness or "").strip().lower() in {"codex", "claude", "claude-code"}
+        (cfg.harness or "").strip().lower() in {"codex", "claude", "claude-code", "ollama"}
         and bool(cfg.model)
     )
     if show_model:

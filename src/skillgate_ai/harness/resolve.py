@@ -11,7 +11,13 @@ from skillgate_ai.config import (
 )
 from skillgate_ai.errors import HarnessError, MissingLLMKeyError
 from skillgate_ai.harness.agents import ClaudeCodeHarness, CodexCliHarness, CursorAgentHarness
-from skillgate_ai.harness.base import Harness
+from skillgate_ai.harness.base import _AGENT_INSTALL, Harness
+from skillgate_ai.harness.local import (
+    LOCAL_ALIASES,
+    OllamaHarness,
+    local_ready,
+    require_local_model,
+)
 
 
 def harness_is_startable(harness: Harness, cfg: LLMConfig) -> bool:
@@ -22,7 +28,16 @@ def harness_is_startable(harness: Harness, cfg: LLMConfig) -> bool:
         return auth._cursor_ready(cfg) and bins._resolve_agent_bin(cfg.cursor_agent_bin) is not None
     if isinstance(harness, ClaudeCodeHarness):
         return auth._claude_ready(cfg) and bins._resolve_claude_bin(cfg.claude_bin) is not None
+    if isinstance(harness, OllamaHarness):
+        return local_ready(cfg)
     return True
+
+
+def _ollama_cli_missing_error() -> HarnessError:
+    return HarnessError(
+        "Code agent CLI was not found (`claude`).",
+        hint=(f"Install this agent's CLI with `{_AGENT_INSTALL['claude']}`, or set CLAUDE_BIN."),
+    )
 
 
 def _named_harness(kind: str, cfg: LLMConfig) -> Harness:
@@ -32,15 +47,17 @@ def _named_harness(kind: str, cfg: LLMConfig) -> Harness:
         return CodexCliHarness(cfg)
     if kind in {"claude", "claude-code"}:
         return ClaudeCodeHarness(cfg)
+    if kind in LOCAL_ALIASES:
+        return OllamaHarness(cfg)
     if kind in {"llm", "byollm", "demo"}:
         raise HarnessError(
             f"The {kind!r} harness was removed.",
-            hint="Use auto, cursor-agent, codex, or claude.",
+            hint="Use auto, cursor-agent, codex, claude, or ollama.",
             exit_code=2,
         )
     raise HarnessError(
         f"Unknown harness {kind!r}",
-        hint="Use auto, cursor-agent, codex, or claude.",
+        hint="Use auto, cursor-agent, codex, claude, or ollama.",
     )
 
 
@@ -57,10 +74,14 @@ _LIVE_HARNESS_KINDS = frozenset(
         "codex",
         "claude",
         "claude-code",
+        "ollama",
+        "local",
     }
 )
 
 _AGENT_PRIORITY = ("cursor-agent", "codex", "claude")
+
+_HARNESS_HINT = "Use auto, cursor-agent, codex, claude, or ollama."
 
 
 def _agent_candidates(cfg: LLMConfig) -> list[tuple[str, Harness]]:
@@ -90,7 +111,7 @@ def live_harness_or_error(kind: str, cfg: LLMConfig) -> Harness:
     if kind in {"llm", "byollm", "demo"}:
         raise HarnessError(
             f"The {kind!r} harness was removed.",
-            hint="Use auto, cursor-agent, codex, or claude.",
+            hint=_HARNESS_HINT,
             exit_code=2,
         )
     if kind not in _LIVE_HARNESS_KINDS:
@@ -103,6 +124,11 @@ def live_harness_or_error(kind: str, cfg: LLMConfig) -> Harness:
         if not harness_is_startable(harness, cfg):
             raise no_agent_available_error(cfg)
         return harness
+    if kind in LOCAL_ALIASES:
+        require_local_model(cfg)
+        if bins._resolve_claude_bin(cfg.claude_bin) is None:
+            raise _ollama_cli_missing_error()
+        return OllamaHarness(cfg)
     harness = _named_harness(kind, cfg)
     if not harness_is_startable(harness, cfg):
         if kind in {"cursor-agent", "cursor", "agent"}:

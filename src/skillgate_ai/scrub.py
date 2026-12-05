@@ -11,7 +11,7 @@ from skillgate_ai.judge_copy import customer_scorer_name
 
 _BROWSER_DROP = frozenset({"config_label_raw", "check_kind", "provider", "backend", "via_gateway"})
 
-LIVE_AGENT_HARNESSES = frozenset({"cursor-agent", "codex", "claude", "claude-code"})
+LIVE_AGENT_HARNESSES = frozenset({"cursor-agent", "codex", "claude", "claude-code", "ollama"})
 
 
 def _scrub_judge(judge: dict[str, Any]) -> dict[str, Any]:
