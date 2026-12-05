@@ -1,0 +1,5 @@
+employee,date,clock_in,clock_out,break_min,job
+Rosa Delgado,2026-12-14,07:00,17:30,30,Office cleaning
+Rosa Delgado,2026-12-15,08:00,16:30,30,Office cleaning
+Rosa Delgado,2026-12-16,08:00,16:30,30,Move-out cleaning
+Rosa Delgado,2026-12-17,08:00,14:30,30,Move-out cleaning

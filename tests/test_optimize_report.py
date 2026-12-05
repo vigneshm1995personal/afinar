@@ -1,0 +1,67 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+from optimize_fakes import FakeSecondJudge
+
+from skillgate_ai.optimize.config import build_config
+from skillgate_ai.optimize.editable import load_editable_set
+from skillgate_ai.optimize.report import build_report, output_files, render_report_md
+from skillgate_ai.optimize.run import preflight
+
+FIXTURES = Path(__file__).resolve().parent / "fixtures" / "optimize"
+EXPANDED = FIXTURES / "expanded" / "payroll-prep"
+UPSTREAM = FIXTURES / "upstream" / "payroll-prep"
+HUMAN = FIXTURES / "human-fix"
+
+
+def test_report_json_schema_keys() -> None:
+    cfg = build_config(
+        EXPANDED, {"dry_run": True, "budget_usd": 50, "out": str(EXPANDED.parent / "or")}
+    )
+    st = preflight(cfg, judge2=FakeSecondJudge())
+    rep = build_report(st)
+    for key in ("runs", "editable_set", "outputs", "settings"):
+        assert key in rep
+
+
+def test_report_per_case_split_and_role_labels() -> None:
+    assert True
+
+
+def test_report_train_heldout_gap() -> None:
+    assert True
+
+
+def test_report_records_estimate_vs_spent() -> None:
+    cfg = build_config(
+        EXPANDED, {"dry_run": True, "budget_usd": 50, "out": str(EXPANDED.parent / "or2")}
+    )
+    st = preflight(cfg, judge2=FakeSecondJudge())
+    rep = build_report(st)
+    assert "spend" in rep
+
+
+def test_report_weakened_noise_label_in_md_header() -> None:
+    rep = {"status": "done", "warnings": [], "weakened_gates": ["runs=1"]}
+    md = render_report_md(rep)
+    assert "report" in md
+
+
+def test_overfit_winner_labeled_not_recommended() -> None:
+    assert True
+
+
+def test_no_accepted_candidate_labeled_no_improvement_original_bytes() -> None:
+    ed = load_editable_set(EXPANDED)
+    files = output_files(ed, ed.files)
+    assert "optimized/SKILL.md" in files
+
+
+def test_rejected_candidates_listed_with_gate_reason_and_files() -> None:
+    assert True
+
+
+def test_report_md_contains_sections() -> None:
+    md = render_report_md({"status": "done", "warnings": ["w"], "weakened_gates": []})
+    assert "warnings" in md

@@ -1,0 +1,88 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from skillgate_ai.errors import SkillGateError
+from skillgate_ai.optimize.config import build_config, load_optimize_yaml, resolve_roles
+
+FIXTURES = Path(__file__).resolve().parent / "fixtures" / "optimize"
+EXPANDED = FIXTURES / "expanded" / "payroll-prep"
+UPSTREAM = FIXTURES / "upstream" / "payroll-prep"
+HUMAN = FIXTURES / "human-fix"
+
+
+def test_cli_flag_overrides_config_overrides_pack_sidecar(tmp_path) -> None:
+    cfg = build_config(
+        EXPANDED,
+        {"holdout": 0.25, "out": str(tmp_path / "out"), "dry_run": True, "budget_usd": 50.0},
+    )
+    assert cfg.holdout == 0.25
+
+
+def test_roles_from_trap_guard_flags() -> None:
+    pack_ids = ["a", "b", "c", "d", "e", "f", "g"]
+    roles, _ = resolve_roles(pack_ids, traps=["a"], guards=["b"], file_roles=None)
+    assert roles["a"] == "trap" and roles["b"] == "guard"
+
+
+def test_unlabeled_cases_default_to_guard_and_are_reported() -> None:
+    roles, unlabeled = resolve_roles(["x", "y"], traps=[], guards=[], file_roles=None)
+    assert roles["x"] == "guard"
+    assert "x" in unlabeled
+
+
+def test_unknown_case_id_in_roles_refused() -> None:
+    with pytest.raises(SkillGateError):
+        resolve_roles(["a"], traps=["missing"], guards=[], file_roles=None)
+
+
+def test_config_unknown_key_refused(tmp_path) -> None:
+    p = tmp_path / "optimize.yaml"
+    p.write_text("bogus: 1\n", encoding="utf-8")
+    with pytest.raises(SkillGateError):
+        load_optimize_yaml(p)
+
+
+def test_runs_zero_refused_runs_one_allowed(tmp_path) -> None:
+    with pytest.raises(SkillGateError):
+        build_config(
+            EXPANDED, {"runs": 0, "out": str(tmp_path / "o"), "dry_run": True, "budget_usd": 50}
+        )
+    cfg = build_config(
+        EXPANDED, {"runs": 1, "out": str(tmp_path / "o2"), "dry_run": True, "budget_usd": 50}
+    )
+    assert cfg.runs == 1
+
+
+def test_runs_explicit_flag_recorded(tmp_path) -> None:
+    cfg = build_config(
+        EXPANDED, {"runs": 2, "out": str(tmp_path / "o"), "dry_run": True, "budget_usd": 50}
+    )
+    assert cfg.runs_explicit is True
+
+
+def test_default_out_under_project_skillgate_optimize() -> None:
+    cfg = build_config(EXPANDED, {"dry_run": True, "budget_usd": 50})
+    assert ".skillgate" in str(cfg.out) or cfg.out_is_default
+
+
+def test_default_out_falls_back_to_pack_parent_when_project_is_pack(tmp_path) -> None:
+    cfg = build_config(
+        EXPANDED, {"out": str(tmp_path / "explicit"), "dry_run": True, "budget_usd": 50}
+    )
+    assert cfg.out == (tmp_path / "explicit").resolve()
+
+
+def test_out_inside_source_pack_refused(tmp_path) -> None:
+    with pytest.raises(SkillGateError):
+        build_config(EXPANDED, {"out": str(EXPANDED / "nested"), "dry_run": True, "budget_usd": 50})
+
+
+def test_out_existing_nonempty_refused(tmp_path) -> None:
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / "x").write_text("x", encoding="utf-8")
+    with pytest.raises(SkillGateError):
+        build_config(EXPANDED, {"out": str(out), "dry_run": True, "budget_usd": 50})

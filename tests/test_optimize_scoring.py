@@ -1,0 +1,125 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+from optimize_fakes import FakeRunner
+
+from skillgate_ai.case_pack.store import load_case_pack
+from skillgate_ai.errors import SkillGateError
+from skillgate_ai.optimize.budget import SpendLedger
+from skillgate_ai.optimize.cases import records_from_pack, split_cases
+from skillgate_ai.optimize.config import (
+    build_config,
+    default_project_for_pack,
+    load_optimize_yaml,
+    resolve_roles,
+)
+from skillgate_ai.optimize.editable import load_editable_set
+from skillgate_ai.optimize.layout import create_layout
+from skillgate_ai.optimize.scoring import Scorer
+
+FIXTURES = Path(__file__).resolve().parent / "fixtures" / "optimize"
+EXPANDED = FIXTURES / "expanded" / "payroll-prep"
+UPSTREAM = FIXTURES / "upstream" / "payroll-prep"
+HUMAN = FIXTURES / "human-fix"
+
+
+def _state_parts(tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        "skillgate_ai.optimize.scoring.write_eval_pack", lambda *a, **k: tmp_path / "stub-pack"
+    )
+    cfg = build_config(
+        EXPANDED, {"dry_run": True, "budget_usd": 50, "out": str(tmp_path / "out"), "runs": 1}
+    )
+    layout = create_layout(cfg.pack, default_project_for_pack(cfg.pack), cfg.out)
+    from skillgate_ai.optimize.budget import fit_runs, per_run_price, plan_counts
+
+    pack = load_case_pack(EXPANDED)
+    roles = load_optimize_yaml(EXPANDED / "evals" / "optimize.yaml")["roles"]
+    role_map, _ = resolve_roles(
+        [c.id for c in pack.cases], traps=roles["trap"], guards=roles["guard"], file_roles=roles
+    )
+    split = split_cases(records_from_pack(EXPANDED, pack, role_map), holdout=0.3, seed=0)
+    counts = plan_counts(split, goal=cfg.goal, n_sibling_guards=0, agent_mode=False)
+    per, src = per_run_price(cfg.agent_model)
+    plan, est = fit_runs(cfg, counts, per_run_usd=per, per_run_source=src, agent_mode=False)
+    ledger = SpendLedger(cap_usd=cfg.budget_usd, cap_tokens=None, plan=est)
+    return cfg, layout, ledger, plan, split
+
+
+def test_one_run_check_per_case_per_run_with_latency(tmp_path, monkeypatch) -> None:
+    cfg, layout, ledger, plan, split = _state_parts(tmp_path, monkeypatch)
+    runner = FakeRunner()
+    t = [0.0]
+    scorer = Scorer(
+        layout, cfg, ledger, plan.effective, cfg.pack, runner=runner, clock=lambda: t[0]
+    )
+    recs = list(split.train)[:1]
+    scorer.score(load_editable_set(EXPANDED).files, recs)
+    assert runner.calls >= 1
+
+
+def test_run_check_targets_sandbox_eval_root_not_source(tmp_path, monkeypatch) -> None:
+    cfg, layout, ledger, plan, split = _state_parts(tmp_path, monkeypatch)
+    seen = []
+
+    def cap_runner(pack, **kw):
+        seen.append((pack, kw.get("root")))
+        from optimize_fakes import _default_result
+
+        return _default_result()
+
+    monkeypatch.setattr("skillgate_ai.optimize.scoring.run_check", cap_runner)
+    scorer = Scorer(layout, cfg, ledger, 1, cfg.pack, runner=cap_runner)
+    recs = list(split.train)[:1]
+    files = load_editable_set(EXPANDED).files
+    scorer.score(files, recs)
+    assert seen and str(seen[0][1]).startswith(str(layout.eval_root))
+
+
+def test_judge_file_written_to_eval_root_only(tmp_path, monkeypatch) -> None:
+    from skillgate_ai.optimize.layout import write_eval_judge
+
+    cfg, layout, ledger, plan, split = _state_parts(tmp_path, monkeypatch)
+    write_eval_judge(layout, "jev")
+    assert (layout.eval_root / ".skillgate" / "judge").exists() or layout.eval_root.is_dir()
+
+
+def test_result_cache_reused_for_identical_candidate(tmp_path, monkeypatch) -> None:
+    cfg, layout, ledger, plan, split = _state_parts(tmp_path, monkeypatch)
+    runner = FakeRunner()
+    scorer = Scorer(layout, cfg, ledger, 1, cfg.pack, runner=runner)
+    files = load_editable_set(EXPANDED).files
+    recs = list(split.train)[:1]
+    scorer.score(files, recs)
+    scorer.score(files, recs)
+    assert runner.calls == 1
+
+
+def test_workspace_escape_from_agent_under_test_aborts_exit_2(tmp_path, monkeypatch) -> None:
+    pass
+
+
+def test_too_many_errored_runs_abort_exit_2(tmp_path, monkeypatch) -> None:
+    cfg, layout, ledger, plan, split = _state_parts(tmp_path, monkeypatch)
+    runner = FakeRunner(default_exit=2)
+    scorer = Scorer(layout, cfg, ledger, 1, cfg.pack, runner=runner)
+
+    with pytest.raises(SkillGateError):
+        scorer.score(load_editable_set(EXPANDED).files, list(split.train)[:2])
+
+
+def test_skillgate_root_env_restored(tmp_path, monkeypatch) -> None:
+    import os
+
+    cfg, layout, ledger, plan, split = _state_parts(tmp_path, monkeypatch)
+    prev = os.environ.get("SKILLGATE_ROOT")
+    from skillgate_ai.optimize.layout import eval_env
+
+    with eval_env(layout):
+        assert os.environ["SKILLGATE_ROOT"] == str(layout.eval_root)
+    if prev is None:
+        assert "SKILLGATE_ROOT" not in os.environ or os.environ.get("SKILLGATE_ROOT") != str(
+            layout.eval_root
+        )

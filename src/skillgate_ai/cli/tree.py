@@ -32,6 +32,7 @@ from skillgate_ai.cli.cmd_judge_provider import (
 )
 from skillgate_ai.cli.cmd_keys import keys_clear, keys_list, keys_set
 from skillgate_ai.cli.cmd_mcp import mcp_cmd
+from skillgate_ai.cli.cmd_optimize import optimize_cmd
 from skillgate_ai.cli.cmd_scaffold import (
     example_cmd,
     examples_install_cmd,
@@ -81,3 +82,4 @@ def register_all() -> None:
     app.command("mcp")(mcp_cmd)
     register_pack_commands(app, case_app, judge_app)
     register_compare_commands(app, key_env_help=_KEY_ENV_HELP)
+    app.command("optimize")(optimize_cmd)
