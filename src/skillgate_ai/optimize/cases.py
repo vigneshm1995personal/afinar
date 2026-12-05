@@ -11,11 +11,19 @@ from typing import Literal
 from skillgate_ai.case_pack.models import CasePack, PackCase
 from skillgate_ai.case_pack.store import load_case_pack
 from skillgate_ai.errors import SkillGateError
-from skillgate_ai.optimize.config import Role
+from skillgate_ai.optimize.config import CaseKind, Role
 from skillgate_ai.optimize.pack_prep import _case_files, load_source_cases
 
 Origin = Literal["authored", "round", "confirm", "final", "sibling"]
 Split = Literal["train", "held_out", "vault", "sibling"]
+
+KIND_COVERAGE_HINT = (
+    "Give every authored case a kind under kinds: in evals/optimize.yaml "
+    "(normal, edge or failure), with at least two cases of each kind. "
+    "A failure case feeds bad input that the skill must flag and refuse to compute."
+)
+
+_KIND_ORDER: tuple[CaseKind, ...] = ("failure", "edge", "normal")
 
 
 @dataclass(frozen=True)
@@ -28,6 +36,7 @@ class CaseRecord:
     split: Split
     case: PackCase
     files: Mapping[str, bytes]
+    kind: CaseKind | None = None
 
 
 @dataclass(frozen=True)
@@ -36,6 +45,8 @@ class SplitResult:
     held_out: tuple[CaseRecord, ...]
     authored: int
     per_role: Mapping[Role, tuple[int, int]]
+    per_kind: Mapping[CaseKind, tuple[int, int]]
+    floor_added: tuple[str, ...]
 
 
 def _clamp_holdout(n_authored: int, holdout: float) -> int:
@@ -70,6 +81,47 @@ def check_coverage(authored: Sequence[CaseRecord], *, min_cases: int) -> None:
             hint="Add hand-written cases, or lower --min-cases (recorded as a weakened gate).",
             exit_code=2,
         )
+    kind_counts = {k: 0 for k in _KIND_ORDER}
+    for rec in authored:
+        if rec.kind in kind_counts:
+            kind_counts[rec.kind] += 1
+    if any(kind_counts[k] < 2 for k in _KIND_ORDER):
+        raise SkillGateError(
+            "Each case kind needs at least two authored cases so it can appear in both "
+            f"train and held-out. Have: normal {kind_counts['normal']}, "
+            f"edge {kind_counts['edge']}, failure {kind_counts['failure']}.",
+            hint=KIND_COVERAGE_HINT,
+            exit_code=2,
+        )
+
+
+def check_kind_split(split: SplitResult) -> None:
+    missing_train: list[str] = []
+    missing_held: list[str] = []
+    for kind in ("normal", "edge", "failure"):
+        counts = split.per_kind.get(kind, (0, 0))
+        if counts[0] < 1:
+            missing_train.append(kind)
+        if counts[1] < 1:
+            missing_held.append(kind)
+    if missing_train or missing_held:
+        mt = ", ".join(missing_train) if missing_train else "none"
+        mh = ", ".join(missing_held) if missing_held else "none"
+        raise SkillGateError(
+            "Each case kind must appear in both train and held-out. "
+            f"Missing from train: {mt}. Missing from held-out: {mh}.",
+            hint=KIND_COVERAGE_HINT,
+            exit_code=2,
+        )
+
+
+def _split_coverage_error() -> SkillGateError:
+    return SkillGateError(
+        "Each case kind must appear in both train and held-out. "
+        "Missing from train: none. Missing from held-out: none.",
+        hint=KIND_COVERAGE_HINT,
+        exit_code=2,
+    )
 
 
 def split_cases(
@@ -79,58 +131,104 @@ def split_cases(
     seed: int,
 ) -> SplitResult:
     rng = random.Random(f"{seed}:split")  # noqa: S311 - deterministic split shuffle, not crypto
-    traps = [r for r in authored if r.role == "trap"]
-    guards = [r for r in authored if r.role == "guard"]
+    by_id = {r.id: r for r in authored}
+    n_role = {"trap": 0, "guard": 0}
+    for r in authored:
+        n_role[r.role] += 1
+    h_target = {
+        "trap": _clamp_holdout(n_role["trap"], holdout),
+        "guard": _clamp_holdout(n_role["guard"], holdout),
+    }
     held_ids: set[str] = set()
+    held_role = {"trap": 0, "guard": 0}
+    floor_added: list[str] = []
 
-    for role_list in (traps, guards):
-        ids = sorted(r.id for r in role_list)
-        h = _clamp_holdout(len(ids), holdout)
-        shuffled = list(ids)
+    for kind in _KIND_ORDER:
+        pool = sorted(r.id for r in authored if r.kind == kind)
+        shuffled = list(pool)
         rng.shuffle(shuffled)
-        held_ids.update(shuffled[:h])
+        picked: str | None = None
+        for cid in shuffled:
+            rec = by_id[cid]
+            role = rec.role
+            if held_role[role] < h_target[role] and cid not in held_ids:
+                picked = cid
+                break
+        if picked is None:
+            for cid in shuffled:
+                rec = by_id[cid]
+                role = rec.role
+                if held_role[role] < n_role[role] - 1:
+                    picked = cid
+                    h_target[role] += 1
+                    floor_added.append(cid)
+                    break
+        if picked is None:
+            raise _split_coverage_error()
+        held_ids.add(picked)
+        held_role[by_id[picked].role] += 1
 
-    train_recs = [
-        CaseRecord(
+    for role in ("trap", "guard"):
+        pool = sorted(r.id for r in authored if r.role == role and r.id not in held_ids)
+        shuffled = list(pool)
+        rng.shuffle(shuffled)
+        for cid in shuffled:
+            if held_role[role] >= h_target[role]:
+                break
+            rec = by_id[cid]
+            if rec.kind is None:
+                continue
+            train_left = sum(
+                1
+                for r in authored
+                if r.kind == rec.kind and r.id not in held_ids and r.id != cid
+            )
+            if train_left < 1:
+                continue
+            held_ids.add(cid)
+            held_role[role] += 1
+        if held_role[role] == 0:
+            raise _split_coverage_error()
+
+    def _with_split(rec: CaseRecord, split: Split) -> CaseRecord:
+        return CaseRecord(
             id=rec.id,
             skill=rec.skill,
             role=rec.role,
             origin=rec.origin,
             family=rec.family,
-            split="train",
+            split=split,
             case=rec.case,
             files=rec.files,
+            kind=rec.kind,
         )
-        for rec in authored
-        if rec.id not in held_ids
-    ]
-    held_recs = [
-        CaseRecord(
-            id=rec.id,
-            skill=rec.skill,
-            role=rec.role,
-            origin=rec.origin,
-            family=rec.family,
-            split="held_out",
-            case=rec.case,
-            files=rec.files,
-        )
-        for rec in authored
-        if rec.id in held_ids
-    ]
-    per_trap_train = sum(1 for r in train_recs if r.role == "trap")
-    per_trap_held = sum(1 for r in held_recs if r.role == "trap")
-    per_guard_train = sum(1 for r in train_recs if r.role == "guard")
-    per_guard_held = sum(1 for r in held_recs if r.role == "guard")
-    return SplitResult(
-        train=tuple(train_recs),
-        held_out=tuple(held_recs),
+
+    train_recs = tuple(_with_split(r, "train") for r in authored if r.id not in held_ids)
+    held_recs = tuple(_with_split(r, "held_out") for r in authored if r.id in held_ids)
+    per_kind: dict[CaseKind, tuple[int, int]] = {}
+    for kind in ("normal", "edge", "failure"):
+        tr = sum(1 for r in train_recs if r.kind == kind)
+        ho = sum(1 for r in held_recs if r.kind == kind)
+        per_kind[kind] = (tr, ho)
+    result = SplitResult(
+        train=train_recs,
+        held_out=held_recs,
         authored=len(authored),
         per_role={
-            "trap": (per_trap_train, per_trap_held),
-            "guard": (per_guard_train, per_guard_held),
+            "trap": (
+                sum(1 for r in train_recs if r.role == "trap"),
+                sum(1 for r in held_recs if r.role == "trap"),
+            ),
+            "guard": (
+                sum(1 for r in train_recs if r.role == "guard"),
+                sum(1 for r in held_recs if r.role == "guard"),
+            ),
         },
+        per_kind=per_kind,
+        floor_added=tuple(floor_added),
     )
+    check_kind_split(result)
+    return result
 
 
 def records_from_pack(
@@ -138,6 +236,7 @@ def records_from_pack(
     case_pack: CasePack,
     roles: Mapping[str, Role],
     *,
+    kinds: Mapping[str, CaseKind] | None = None,
     origin: Origin = "authored",
     split: Split = "train",
 ) -> list[CaseRecord]:
@@ -147,6 +246,11 @@ def records_from_pack(
             continue
         role = roles.get(case.id, "guard")
         family = case.id if origin == "authored" else case.id.split("-v")[0].split("-h-")[0]
+        kind_val: CaseKind | None = None
+        if origin == "sibling":
+            kind_val = None
+        elif kinds:
+            kind_val = kinds.get(case.id) if origin == "authored" else kinds.get(family)
         records.append(
             CaseRecord(
                 id=case.id,
@@ -157,6 +261,7 @@ def records_from_pack(
                 split=split,
                 case=case,
                 files=_case_files(pack, case),
+                kind=kind_val,
             )
         )
     return records
@@ -165,11 +270,13 @@ def records_from_pack(
 def load_authored_records(
     pack: Path,
     roles: Mapping[str, Role],
+    *,
+    kinds: Mapping[str, CaseKind] | None = None,
 ) -> tuple[list[CaseRecord], object]:
-    raw, norm = load_source_cases(pack)
+    _raw, norm = load_source_cases(pack)
     pack_obj = load_case_pack(pack)
     if pack_obj is None:
         raise SkillGateError("Missing case pack.", exit_code=2)
-    records = records_from_pack(pack, pack_obj, roles, origin="authored")
+    records = records_from_pack(pack, pack_obj, roles, kinds=kinds, origin="authored")
     authored = [r for r in records if r.origin == "authored"]
     return authored, norm

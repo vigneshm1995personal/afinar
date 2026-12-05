@@ -86,3 +86,74 @@ def test_out_existing_nonempty_refused(tmp_path) -> None:
     (out / "x").write_text("x", encoding="utf-8")
     with pytest.raises(SkillGateError):
         build_config(EXPANDED, {"out": str(out), "dry_run": True, "budget_usd": 50})
+
+
+def test_kinds_is_known_yaml_key() -> None:
+    from skillgate_ai.optimize.config import KNOWN_YAML_KEYS, load_optimize_yaml
+
+    assert "kinds" in KNOWN_YAML_KEYS
+    y = load_optimize_yaml(EXPANDED / "evals" / "optimize.yaml")
+    assert "kinds" in y
+
+
+def test_kinds_unknown_kind_name_refused(tmp_path) -> None:
+    from skillgate_ai.optimize.config import resolve_kinds
+
+    with pytest.raises(SkillGateError, match="Unknown case kind in kinds: 'weird'"):
+        resolve_kinds(["a"], {"weird": ["a"]})
+
+
+def test_kinds_unknown_case_id_refused() -> None:
+    from skillgate_ai.optimize.config import resolve_kinds
+
+    with pytest.raises(SkillGateError, match="Unknown case id in kinds: missing"):
+        resolve_kinds(["a"], {"normal": ["missing"]})
+
+
+def test_kinds_case_under_two_kinds_refused() -> None:
+    from skillgate_ai.optimize.config import resolve_kinds
+
+    with pytest.raises(SkillGateError, match="listed under two kinds"):
+        resolve_kinds(["x"], {"normal": ["x"], "edge": ["x"]})
+
+
+def test_kinds_case_without_kind_refused() -> None:
+    from skillgate_ai.optimize.config import resolve_kinds
+
+    with pytest.raises(SkillGateError, match="Case b has no kind"):
+        resolve_kinds(["a", "b"], {"normal": ["a"]})
+
+
+def test_kinds_missing_block_refused() -> None:
+    from skillgate_ai.optimize.config import resolve_kinds
+
+    with pytest.raises(SkillGateError, match="has no kind"):
+        resolve_kinds(["only"], None)
+
+
+def test_kinds_orthogonal_to_roles() -> None:
+    from skillgate_ai.optimize.config import resolve_kinds, resolve_roles
+
+    ids = ["t", "g"]
+    roles, _ = resolve_roles(ids, traps=["t"], guards=["g"], file_roles=None)
+    kinds = resolve_kinds(ids, {"failure": ["t", "g"]})
+    assert roles["t"] == "trap" and kinds["t"] == "failure"
+    assert roles["g"] == "guard" and kinds["g"] == "failure"
+
+
+def test_kinds_in_separate_roles_file_ignored_with_warning(tmp_path) -> None:
+    roles_only = tmp_path / "roles.yaml"
+    roles_only.write_text(
+        (EXPANDED / "evals" / "optimize.yaml").read_text(encoding="utf-8"),
+        encoding="utf-8",
+    )
+    cfg = build_config(
+        EXPANDED,
+        {
+            "roles_file": str(roles_only),
+            "dry_run": True,
+            "budget_usd": 50,
+            "out": str(tmp_path / "out"),
+        },
+    )
+    assert any("Ignoring kinds:" in w and str(roles_only) in w for w in cfg.config_warnings)

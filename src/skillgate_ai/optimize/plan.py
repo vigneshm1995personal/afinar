@@ -50,6 +50,10 @@ def build_plan(state: Any) -> dict[str, object]:
             "guards": guards,
             "train": len(split.train),
             "held_out": held_ids,
+            "kinds": {
+                kind: {"train": split.per_kind[kind][0], "held_out": split.per_kind[kind][1]}
+                for kind in ("normal", "edge", "failure")
+            },
             "generated": {"round": round_n, "confirm": confirm_n, "final": final_n},
         },
         "split": {"train": train_ids, "held_out": held_ids},
@@ -97,8 +101,15 @@ def print_plan(state: Any, *, echo: Callable[[str], None] = print) -> Mapping[st
         f"({cov.get('traps')} trap / {cov.get('guards')} guard); "
         f"T={cov.get('train')} H={len(cast(list[str], cov.get('held_out') or []))}"
     )
-    split = cast(dict[str, object], plan["split"])
-    echo(f"Held-out ids: {split.get('held_out')}")
+    pk = state.split.per_kind
+    echo(
+        "kinds (train/held-out): "
+        f"normal {pk['normal'][0]}/{pk['normal'][1]}, "
+        f"edge {pk['edge'][0]}/{pk['edge'][1]}, "
+        f"failure {pk['failure'][0]}/{pk['failure'][1]}"
+    )
+    held_detail = [f"{r.id} ({r.role}, {r.kind})" for r in state.split.held_out]
+    echo(f"Held-out ids: {held_detail}")
     ed = cast(dict[str, object], plan["editable_set"])
     nfiles = len(cast(list[str], ed.get("files") or []))
     echo(f"Editable: {nfiles} files, {ed.get('total_lines')} lines")

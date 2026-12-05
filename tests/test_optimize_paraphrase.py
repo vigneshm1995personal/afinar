@@ -2,14 +2,13 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from skillgate_ai.case_pack.store import load_case_pack
+from optimize_fixtures_util import _expanded_sidecar
+
 from skillgate_ai.optimize.budget import SpendEstimate, SpendLedger
 from skillgate_ai.optimize.cases import records_from_pack
 from skillgate_ai.optimize.config import (
     default_project_for_pack,
-    load_optimize_yaml,
     parse_role_spec,
-    resolve_roles,
 )
 from skillgate_ai.optimize.layout import create_layout
 from skillgate_ai.optimize.paraphrase import paraphrase_ok, paraphrase_prompt
@@ -30,12 +29,8 @@ def test_paraphrase_ok_keeps_tokens() -> None:
 
 
 def test_paraphrase_prompt_records_ledger() -> None:
-    pack = load_case_pack(EXPANDED)
-    roles = load_optimize_yaml(EXPANDED / "evals" / "optimize.yaml")["roles"]
-    role_map, _ = resolve_roles(
-        [c.id for c in pack.cases], traps=roles["trap"], guards=roles["guard"], file_roles=roles
-    )
-    rec = records_from_pack(EXPANDED, pack, role_map)[0]
+    exp, pack, role_map, kinds = _expanded_sidecar()
+    rec = records_from_pack(exp, pack, role_map, kinds=kinds)[0]
     est = SpendEstimate(1, 0, 0, 0, 0, 0, 0, "fallback", {}, {}, 0, 0)
     led = SpendLedger(cap_usd=None, cap_tokens=None, plan=est)
     layout = create_layout(EXPANDED, default_project_for_pack(EXPANDED), EXPANDED.parent / "op")

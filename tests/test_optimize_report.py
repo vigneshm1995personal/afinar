@@ -190,3 +190,28 @@ def test_report_primary_eval_and_md_judge_columns() -> None:
     md = render_report_md(rep)
     assert "| judge | errored |" in md
     assert "API down" in md
+
+
+def test_report_json_kind_coverage_and_case_kind() -> None:
+    cfg = build_config(
+        EXPANDED, {"dry_run": True, "budget_usd": 50, "out": str(EXPANDED.parent / "orkind")}
+    )
+    st = preflight(cfg, judge2=FakeSecondJudge())
+    rep = build_report(st)
+    assert rep["schema"] == 2
+    kinds = rep["coverage"]["kinds"]
+    assert kinds["normal"]["train"] == 2 and kinds["normal"]["held_out"] == 1
+    for row in rep["cases"]:
+        assert row.get("kind") in ("normal", "edge", "failure", None)
+        if row.get("origin") != "sibling":
+            assert row.get("kind") is not None
+
+
+def test_report_md_case_table_has_kind_column_and_kind_coverage_table() -> None:
+    cfg = build_config(
+        EXPANDED, {"dry_run": True, "budget_usd": 50, "out": str(EXPANDED.parent / "ormdkind")}
+    )
+    st = preflight(cfg, judge2=FakeSecondJudge())
+    md = render_report_md(build_report(st))
+    assert "| kind |" in md
+    assert "## Kind coverage" in md

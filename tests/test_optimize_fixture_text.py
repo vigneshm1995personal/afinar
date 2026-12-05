@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from skillgate_ai.case_pack.store import load_case_pack
+from optimize_fixtures_util import _expanded_sidecar
+
 from skillgate_ai.optimize.cases import records_from_pack, split_cases
-from skillgate_ai.optimize.config import load_optimize_yaml, resolve_roles
 from skillgate_ai.optimize.editable import apply_edits, load_candidate, load_editable_set
 from skillgate_ai.optimize.fixture_text import (
     build_fixture_index,
@@ -20,16 +20,8 @@ HUMAN = FIXTURES / "human-fix"
 
 
 def _corpus_and_index():
-    pack = load_case_pack(EXPANDED)
-    assert pack is not None
-    roles = load_optimize_yaml(EXPANDED / "evals" / "optimize.yaml")["roles"]
-    role_map, _ = resolve_roles(
-        [c.id for c in pack.cases],
-        traps=roles["trap"],
-        guards=roles["guard"],
-        file_roles=roles,
-    )
-    authored = records_from_pack(EXPANDED, pack, role_map)
+    exp, pack, role_map, kinds = _expanded_sidecar()
+    authored = records_from_pack(exp, pack, role_map, kinds=kinds)
     split = split_cases(authored, holdout=0.3, seed=0)
     recs = list(split.train) + list(split.held_out)
     editable = load_editable_set(EXPANDED)

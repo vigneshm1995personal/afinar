@@ -185,6 +185,7 @@ def make_variant(
         split=split,
         case=case,
         files=_transform_files(rec.files, vmap),
+        kind=rec.kind,
     )
 
 

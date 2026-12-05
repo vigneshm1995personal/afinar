@@ -2,9 +2,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from skillgate_ai.case_pack.store import load_case_pack
+from optimize_fixtures_util import _expanded_sidecar
+
 from skillgate_ai.optimize.cases import records_from_pack
-from skillgate_ai.optimize.config import load_optimize_yaml, resolve_roles
 from skillgate_ai.optimize.variants import (
     build_variant_map,
     make_variant,
@@ -20,12 +20,8 @@ HUMAN = FIXTURES / "human-fix"
 
 
 def _one_rec():
-    pack = load_case_pack(EXPANDED)
-    roles = load_optimize_yaml(EXPANDED / "evals" / "optimize.yaml")["roles"]
-    role_map, _ = resolve_roles(
-        [c.id for c in pack.cases], traps=roles["trap"], guards=roles["guard"], file_roles=roles
-    )
-    return records_from_pack(EXPANDED, pack, role_map)[0]
+    exp, pack, role_map, kinds = _expanded_sidecar()
+    return records_from_pack(exp, pack, role_map, kinds=kinds)[0]
 
 
 def test_variant_renames_people_consistently_across_prompt_files_golden_rubric() -> None:

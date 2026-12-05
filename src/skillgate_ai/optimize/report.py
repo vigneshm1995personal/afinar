@@ -106,6 +106,7 @@ def build_report(state: Any) -> dict[str, object]:
             {
                 "id": rec.id,
                 "role": rec.role,
+                "kind": rec.kind,
                 "split": rec.split,
                 "origin": rec.origin,
                 "skill": rec.skill,
@@ -222,6 +223,14 @@ def build_report(state: Any) -> dict[str, object]:
             "traps": sum(1 for r in authored if r.role == "trap"),
             "guards": sum(1 for r in authored if r.role == "guard"),
             "held_out": held_ids,
+            "kinds": {
+                kind: {
+                    "train": state.split.per_kind[kind][0],
+                    "held_out": state.split.per_kind[kind][1],
+                }
+                for kind in ("normal", "edge", "failure")
+            },
+            "kind_floor_added": list(state.split.floor_added),
             "generated": {
                 "round": sum(1 for r in state.all_records if r.origin == "round"),
                 "confirm": sum(1 for r in state.all_records if r.origin == "confirm"),
@@ -388,9 +397,10 @@ def render_report_md(report: Mapping[str, Any]) -> str:
 
     lines.append("## Per-case results")
     lines.append(
-        "| case | role | split | before | after | judge | errored | | 2nd before | 2nd after |"
+        "| case | role | kind | split | origin | before | after | "
+        "judge | errored | 2nd before | 2nd after |"
     )
-    lines.append("| --- | --- | --- | --- | --- | --- | --- | --- | --- |")
+    lines.append("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")
     for row in report.get("cases") or ():
         if not isinstance(row, dict):
             continue
@@ -408,8 +418,12 @@ def render_report_md(report: Mapping[str, Any]) -> str:
         er = "yes" if pe.get("errored") else "no"
         if pe.get("unscored_reason"):
             js = f"{js} ({pe.get('unscored_reason')})"
+        kind_cell = row.get("kind") if row.get("kind") is not None else "—"
+        if row.get("origin") == "sibling":
+            kind_cell = "—"
         lines.append(
-            f"| {row.get('id')} | {row.get('role')} | {row.get('split')} | "
+            f"| {row.get('id')} | {row.get('role')} | {kind_cell} | {row.get('split')} | "
+            f"{row.get('origin', '—')} | "
             f"{b}/{br} | {a}/{ar} | {js} | {er} | "
             f"{_fmt_pct(float(sj_b)) if sj_b is not None else '—'} | "
             f"{_fmt_pct(float(sj_a)) if sj_a is not None else '—'} |"
@@ -420,6 +434,17 @@ def render_report_md(report: Mapping[str, Any]) -> str:
     if isinstance(gap, dict) and gap.get("likely_overfit"):
         lines.append("## NOT RECOMMENDED (likely overfit)")
         lines.append("")
+    cov = report.get("coverage") or {}
+    kinds_block = cov.get("kinds") if isinstance(cov, dict) else None
+    if isinstance(kinds_block, dict) and kinds_block:
+        lines.append("## Kind coverage")
+        lines.append("| kind | train | held-out |")
+        lines.append("| --- | --- | --- |")
+        for kind in ("normal", "edge", "failure"):
+            block = kinds_block.get(kind) or {}
+            lines.append(f"| {kind} | {block.get('train', 0)} | {block.get('held_out', 0)} |")
+        lines.append("")
+
     lines.append("## Train vs held-out")
     train = report.get("train") or {}
     held = report.get("held_out") or {}

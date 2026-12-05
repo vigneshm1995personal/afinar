@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from optimize_fixtures_util import _expanded_sidecar
 
 from skillgate_ai.optimize.agent_protocol import (
     TrainView,
@@ -81,16 +82,10 @@ def test_heldout_judge_questions_never_in_agent_workspace(tmp_path) -> None:
 
 
 def test_agent_workspace_contains_no_heldout_strings_in_reference_copies_expanded() -> None:
-    from skillgate_ai.case_pack.store import load_case_pack
     from skillgate_ai.optimize.cases import records_from_pack, split_cases
-    from skillgate_ai.optimize.config import load_optimize_yaml, resolve_roles
 
-    pack = load_case_pack(EXPANDED)
-    roles = load_optimize_yaml(EXPANDED / "evals" / "optimize.yaml")["roles"]
-    role_map, _ = resolve_roles(
-        [c.id for c in pack.cases], traps=roles["trap"], guards=roles["guard"], file_roles=roles
-    )
-    recs = records_from_pack(EXPANDED, pack, role_map)
+    exp, pack, role_map, kinds = _expanded_sidecar()
+    recs = records_from_pack(exp, pack, role_map, kinds=kinds)
     split = split_cases(recs, holdout=0.3, seed=0)
     held_prompts = {r.case.prompt for r in split.held_out}
     ws = EXPANDED.parent / "_ws_leak_check"

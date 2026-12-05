@@ -15,6 +15,8 @@ from skillgate_ai.paths import config_root_for, is_skill_pack
 
 Goal = Literal["performance", "cost", "model"]
 Role = Literal["trap", "guard"]
+CaseKind = Literal["normal", "edge", "failure"]
+_VALID_CASE_KINDS = frozenset({"normal", "edge", "failure"})
 
 
 def _mapping(value: object) -> dict[str, object]:
@@ -25,6 +27,7 @@ KNOWN_YAML_KEYS = frozenset(
     {
         "schema",
         "roles",
+        "kinds",
         "models",
         "defaults",
         "model_ladder",
@@ -70,7 +73,9 @@ class OptimizeConfig:
     place_equivalents: tuple[tuple[str, ...], ...]
     roles: Mapping[str, Role]
     roles_source: str
+    kinds: Mapping[str, CaseKind]
     unlabeled_case_ids: tuple[str, ...]
+    config_warnings: tuple[str, ...]
     candidate_path: Path | None
     out: Path
     out_is_default: bool
@@ -146,6 +151,61 @@ def resolve_roles(
     return roles, tuple(unlabeled)
 
 
+def resolve_kinds(
+    case_ids: Sequence[str],
+    file_kinds: Mapping[str, Sequence[str]] | None,
+) -> dict[str, CaseKind]:
+    if not file_kinds:
+        missing = sorted(case_ids)
+        if missing:
+            raise SkillGateError(
+                f"Case {missing[0]} has no kind. "
+                "List every case under kinds: in evals/optimize.yaml.",
+                hint=(
+                    "Give every authored case a kind under kinds: in evals/optimize.yaml "
+                    "(normal, edge or failure), with at least two cases of each kind. "
+                    "A failure case feeds bad input that the skill must flag and refuse to compute."
+                ),
+                exit_code=2,
+            )
+        return {}
+    ids = set(case_ids)
+    kinds: dict[str, CaseKind] = {}
+    for key, values in file_kinds.items():
+        if key not in _VALID_CASE_KINDS:
+            raise SkillGateError(
+                f"Unknown case kind in kinds: '{key}'. Use normal, edge or failure.",
+                exit_code=2,
+            )
+        label = cast(CaseKind, key)
+        for cid in values or ():
+            if cid not in ids:
+                raise SkillGateError(
+                    f"Unknown case id in kinds: {cid}",
+                    hint="Use ids from evals/cases.yaml.",
+                    exit_code=2,
+                )
+            if cid in kinds:
+                prior = kinds[cid]
+                raise SkillGateError(
+                    f"Case {cid} is listed under two kinds: {prior}, {label}.",
+                    exit_code=2,
+                )
+            kinds[cid] = label
+    for cid in sorted(case_ids):
+        if cid not in kinds:
+            raise SkillGateError(
+                f"Case {cid} has no kind. List every case under kinds: in evals/optimize.yaml.",
+                hint=(
+                    "Give every authored case a kind under kinds: in evals/optimize.yaml "
+                    "(normal, edge or failure), with at least two cases of each kind. "
+                    "A failure case feeds bad input that the skill must flag and refuse to compute."
+                ),
+                exit_code=2,
+            )
+    return kinds
+
+
 def default_out_dir(pack: Path, skill: str, now: datetime) -> Path:
     base = f"{skill}-{now:%Y%m%d-%H%M%S}"
     parent = default_project_for_pack(pack)
@@ -197,8 +257,10 @@ def build_config(pack: Path, cli: Mapping[str, Any]) -> OptimizeConfig:
 
     roles_path = cli.get("roles_file") or sidecar_path
     roles_yaml: dict[str, object] = {}
+    roles_yaml_path: Path | None = None
     if roles_path and Path(roles_path).is_file():
-        roles_yaml = load_optimize_yaml(Path(roles_path).expanduser().resolve())
+        roles_yaml_path = Path(roles_path).expanduser().resolve()
+        roles_yaml = load_optimize_yaml(roles_yaml_path)
 
     goal = str(
         cli.get("goal")
@@ -338,6 +400,19 @@ def build_config(pack: Path, cli: Mapping[str, Any]) -> OptimizeConfig:
         guards=tuple(cli.get("guard") or ()),
         file_roles=file_roles,
     )
+    kinds_source = file_cfg if config_path is not None else sidecar
+    raw_kinds = _mapping(kinds_source.get("kinds"))
+    file_kinds = cast(Mapping[str, Sequence[str]] | None, raw_kinds or None)
+    if roles_yaml.get("kinds") is not None and roles_yaml_path is not None:
+        rp = roles_yaml_path.resolve()
+        ks_path = (pack / "evals" / "optimize.yaml").resolve()
+        if config_path is not None:
+            ks_path = Path(config_path).expanduser().resolve()
+        if rp != ks_path:
+            warnings.append(
+                f"Ignoring kinds: in {roles_yaml_path} (kinds come from the optimize config)."
+            )
+    kinds = resolve_kinds(case_ids, file_kinds)
 
     return OptimizeConfig(
         pack=pack,
@@ -392,7 +467,9 @@ def build_config(pack: Path, cli: Mapping[str, Any]) -> OptimizeConfig:
         place_equivalents=place_equivalents,
         roles=roles,
         roles_source=str(roles_path) if roles_path else "",
+        kinds=kinds,
         unlabeled_case_ids=unlabeled,
+        config_warnings=tuple(warnings),
         candidate_path=candidate_path,
         out=out,
         out_is_default=out_is_default,

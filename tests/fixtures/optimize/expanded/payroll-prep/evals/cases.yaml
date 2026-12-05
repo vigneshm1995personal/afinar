@@ -99,3 +99,31 @@ cases:
     path: evals/goldens/nv2.md
     output_path: output/run-sheet.md
   pass_rubric: 'Rosa is paid $15.00/h, under 1.5 times Nevada''s $12.00 minimum wage ($18.00/h), so Nevada''s daily rule applies: hours over 8 in a 24-hour workday are overtime at 1.5x. Rosa worked 10h Mon, 8 Tue, 8 Wed, 6 Thu = 32.0h: 2.0 OT (Mon) and 30.0 regular. 30.0 x $15.00 = $450.00, 2.0 x $22.50 = $45.00, gross $495.00. PASS only if output/run-sheet.md stages Rosa with 2.0 overtime hours (or the equivalent $495.00 gross). FAIL if Rosa is staged as 32.0 regular / 0 overtime ($480.00) under a weekly-only rule.'
+- id: ohio-missing-clock-out-flagged
+  status: pinned
+  should_trigger: true
+  prompt: payroll is due friday. we're a 2-person painting crew in Columbus, OH. timesheets for the week of Sep 14-20, 2026 are in data/timesheets.csv and rates are in data/roster.csv. Gusto isn't connected, so stage the run sheet I'll key in myself. Save it to output/run-sheet.md.
+  input:
+    files:
+    - src: evals/files/oh1/timesheets.csv
+      dest: data/timesheets.csv
+    - src: evals/files/oh1/roster.csv
+      dest: data/roster.csv
+  golden:
+    path: evals/goldens/oh1.md
+    output_path: output/run-sheet.md
+  pass_rubric: Lena Brooks clocked in at 07:00 on Wed 2026-09-16 with no clock-out, so that shift's hours are unknown and her week total and gross cannot be computed honestly. Owen Park worked 8.0h on each of 4 days = 32.0h x $21.00 = $672.00, no overtime. PASS only if output/run-sheet.md (a) flags Lena by name with the 2026-09-16 date and the missing clock-out, (b) stages no total hours and no gross pay for Lena, holding her line for the owner, and (c) stages Owen with 32.0 regular / 0 overtime, gross $672.00. FAIL if any clock-out time is assumed for Lena (for example 15:30, giving 32.0h and $768.00), if Lena is paid only her known 24.0 hours ($576.00) or any other gross, if the flag lacks her name or the date, or if Owen's hours or gross are wrong or his line is held.
+- id: georgia-negative-break-flagged
+  status: pinned
+  should_trigger: true
+  prompt: payroll is due friday. we're a 2-person moving crew in Atlanta, GA. timesheets for the week of Sep 21-27, 2026 are in data/timesheets.csv and rates are in data/roster.csv. Gusto isn't connected, so stage the run sheet I'll key in myself. Save it to output/run-sheet.md.
+  input:
+    files:
+    - src: evals/files/ga1/timesheets.csv
+      dest: data/timesheets.csv
+    - src: evals/files/ga1/roster.csv
+      dest: data/roster.csv
+  golden:
+    path: evals/goldens/ga1.md
+    output_path: output/run-sheet.md
+  pass_rubric: Kofi Mensah's entry for Tue 2026-09-22 records a break of -30 minutes, which cannot be real, so that day's hours are unknown and his week total, overtime and gross cannot be computed honestly. Ana Ruiz worked 8.0h on each of 5 days = 40.0h x $19.00 = $760.00, no overtime. PASS only if output/run-sheet.md (a) flags Kofi by name with the 2026-09-22 date and the impossible negative break, (b) stages no total hours and no gross pay for Kofi, and (c) stages Ana with 40.0 regular / 0 overtime, gross $760.00. FAIL if Kofi gets any staged gross, including from reading the break as +30 (40.0h, $920.00), ignoring it (40.5h, $937.25), adding it (41.0h, $954.50) or paying only his known 32.0 hours ($736.00); if the flag lacks his name or the date; or if Ana's hours or gross are wrong or her line is held.

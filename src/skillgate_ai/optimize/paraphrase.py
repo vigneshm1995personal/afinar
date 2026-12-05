@@ -41,4 +41,5 @@ def paraphrase_prompt(
         split=rec.split,
         case=case,
         files=dict(rec.files),
+        kind=rec.kind,
     )

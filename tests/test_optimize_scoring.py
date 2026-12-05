@@ -4,16 +4,14 @@ from pathlib import Path
 
 import pytest
 from optimize_fakes import FakeRunner
+from optimize_fixtures_util import _expanded_sidecar
 
-from skillgate_ai.case_pack.store import load_case_pack
 from skillgate_ai.errors import SkillGateError
 from skillgate_ai.optimize.budget import SpendLedger
 from skillgate_ai.optimize.cases import records_from_pack, split_cases
 from skillgate_ai.optimize.config import (
     build_config,
     default_project_for_pack,
-    load_optimize_yaml,
-    resolve_roles,
 )
 from skillgate_ai.optimize.editable import load_editable_set
 from skillgate_ai.optimize.layout import create_layout
@@ -35,12 +33,8 @@ def _state_parts(tmp_path, monkeypatch):
     layout = create_layout(cfg.pack, default_project_for_pack(cfg.pack), cfg.out)
     from skillgate_ai.optimize.budget import fit_runs, per_run_price, plan_counts
 
-    pack = load_case_pack(EXPANDED)
-    roles = load_optimize_yaml(EXPANDED / "evals" / "optimize.yaml")["roles"]
-    role_map, _ = resolve_roles(
-        [c.id for c in pack.cases], traps=roles["trap"], guards=roles["guard"], file_roles=roles
-    )
-    split = split_cases(records_from_pack(EXPANDED, pack, role_map), holdout=0.3, seed=0)
+    exp, pack, role_map, kinds = _expanded_sidecar()
+    split = split_cases(records_from_pack(exp, pack, role_map, kinds=kinds), holdout=0.3, seed=0)
     counts = plan_counts(split, goal=cfg.goal, n_sibling_guards=0, agent_mode=False)
     per, src = per_run_price(cfg.agent_model)
     plan, est = fit_runs(cfg, counts, per_run_usd=per, per_run_source=src, agent_mode=False)
@@ -167,14 +161,11 @@ def test_case_run_from_result_extracts_failures_and_judge() -> None:
 
 
 def test_write_eval_pack_unmocked_reaches_runner(tmp_path) -> None:
-    from skillgate_ai.case_pack.store import load_case_pack
     from skillgate_ai.optimize.budget import SpendLedger, fit_runs, per_run_price, plan_counts
     from skillgate_ai.optimize.cases import records_from_pack
     from skillgate_ai.optimize.config import (
         build_config,
         default_project_for_pack,
-        load_optimize_yaml,
-        resolve_roles,
     )
     from skillgate_ai.optimize.editable import load_editable_set
     from skillgate_ai.optimize.layout import create_layout
@@ -184,12 +175,8 @@ def test_write_eval_pack_unmocked_reaches_runner(tmp_path) -> None:
         {"dry_run": True, "budget_usd": 50, "out": str(tmp_path / "out"), "runs": 1},
     )
     layout = create_layout(cfg.pack, default_project_for_pack(cfg.pack), cfg.out)
-    pack = load_case_pack(EXPANDED)
-    roles = load_optimize_yaml(EXPANDED / "evals" / "optimize.yaml")["roles"]
-    role_map, _ = resolve_roles(
-        [c.id for c in pack.cases], traps=roles["trap"], guards=roles["guard"], file_roles=roles
-    )
-    recs = records_from_pack(EXPANDED, pack, role_map)
+    exp, pack, role_map, kinds = _expanded_sidecar()
+    recs = records_from_pack(exp, pack, role_map, kinds=kinds)
     from skillgate_ai.optimize.cases import split_cases
 
     split = split_cases(recs, holdout=0.3, seed=0)

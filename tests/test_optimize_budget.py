@@ -3,8 +3,8 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from optimize_fixtures_util import _expanded_sidecar
 
-from skillgate_ai.case_pack.store import load_case_pack
 from skillgate_ai.errors import SkillGateError
 from skillgate_ai.optimize.budget import (
     BudgetStop,
@@ -16,7 +16,7 @@ from skillgate_ai.optimize.budget import (
     plan_counts,
 )
 from skillgate_ai.optimize.cases import records_from_pack, split_cases
-from skillgate_ai.optimize.config import build_config, load_optimize_yaml, resolve_roles
+from skillgate_ai.optimize.config import build_config
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "optimize"
 EXPANDED = FIXTURES / "expanded" / "payroll-prep"
@@ -25,12 +25,8 @@ HUMAN = FIXTURES / "human-fix"
 
 
 def _split():
-    pack = load_case_pack(EXPANDED)
-    roles = load_optimize_yaml(EXPANDED / "evals" / "optimize.yaml")["roles"]
-    role_map, _ = resolve_roles(
-        [c.id for c in pack.cases], traps=roles["trap"], guards=roles["guard"], file_roles=roles
-    )
-    authored = records_from_pack(EXPANDED, pack, role_map)
+    exp, pack, role_map, kinds = _expanded_sidecar()
+    authored = records_from_pack(exp, pack, role_map, kinds=kinds)
     return split_cases(authored, holdout=0.3, seed=0)
 
 
@@ -39,7 +35,7 @@ def test_estimate_formula_payroll_expanded_table() -> None:
     cfg_grok = build_config(
         EXPANDED, {"dry_run": True, "budget_usd": 50, "out": str(EXPANDED.parent / "o1")}
     )
-    for n, want in ((3, 57.29), (2, 38.89), (1, 20.40)):
+    for n, want in ((3, 69.42), (2, 46.92), (1, 24.42)):
         est = estimate_plan(
             cfg_grok, counts, runs=n, per_run_usd=0.472, per_run_source="price_table"
         )
@@ -54,7 +50,7 @@ def test_estimate_formula_payroll_expanded_table() -> None:
         },
     )
     per, src = per_run_price("claude-haiku-5-5")
-    for n, want in ((3, 7.86), (2, 5.88), (1, 3.90)):
+    for n, want in ((3, 9.21), (2, 6.78), (1, 4.35)):
         est = estimate_plan(cfg_haiku, counts, runs=n, per_run_usd=per, per_run_source=src)
         assert est.minimum_usd == pytest.approx(want, abs=0.02)
 
@@ -235,3 +231,35 @@ def test_optimizer_turn_preflight_vs_runtime_estimate() -> None:
     w = optimizer_turn_pricing_warning("claude-opus-5-5")
     assert w is not None and "0.24" in w and "0.55" in w
     assert optimizer_turn_pricing_warning("claude-haiku-5-5") is None
+
+
+def test_haiku_agent_mode_refused_at_2_75_candidate_fits_n1(tmp_path) -> None:
+    cfg_agent = build_config(
+        EXPANDED,
+        {
+            "dry_run": True,
+            "budget_usd": 2.75,
+            "out": str(tmp_path / "o-agent"),
+            "agent_model": "claude-haiku-5-5",
+        },
+    )
+    counts = plan_counts(_split(), goal="performance", n_sibling_guards=0, agent_mode=True)
+    per, src = per_run_price("claude-haiku-5-5")
+    with pytest.raises(SkillGateError, match=r"\$4\.35"):
+        fit_runs(cfg_agent, counts, per_run_usd=per, per_run_source=src, agent_mode=True)
+
+    cfg_cand = build_config(
+        EXPANDED,
+        {
+            "dry_run": True,
+            "budget_usd": 2.75,
+            "out": str(tmp_path / "o-cand"),
+            "agent_model": "claude-haiku-5-5",
+            "candidate": str(HUMAN),
+        },
+    )
+    plan, _ = fit_runs(cfg_cand, counts, per_run_usd=per, per_run_source=src, agent_mode=False)
+    assert plan.effective == 1
+    assert (3, pytest.approx(5.99, abs=0.05)) in plan.tried
+    assert (2, pytest.approx(4.00, abs=0.05)) in plan.tried
+    assert (1, pytest.approx(2.00, abs=0.05)) in plan.tried

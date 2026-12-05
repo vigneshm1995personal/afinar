@@ -112,12 +112,19 @@ def preflight(cfg: OptimizeConfig, *, judge2: SecondJudge | None = None) -> Opti
     pack = load_case_pack(cfg.pack)
     if pack is None:
         raise SkillGateError("Missing cases.", exit_code=2)
-    authored = records_from_pack(cfg.pack, pack, cfg.roles, origin="authored")
+    authored = records_from_pack(cfg.pack, pack, cfg.roles, kinds=cfg.kinds, origin="authored")
     check_coverage(authored, min_cases=cfg.min_cases)
     split = split_cases(authored, holdout=cfg.holdout, seed=cfg.seed)
     llm = default_llm_config()
     train_model = resolve_train_judge_model(llm, cfg.judge)
-    warnings = list(validate_role_models(cfg, train_judge_model=train_model))
+    warnings = list(cfg.config_warnings) + list(
+        validate_role_models(cfg, train_judge_model=train_model)
+    )
+    if split.floor_added:
+        ids = ", ".join(split.floor_added)
+        warnings.append(
+            f"held-out grew by {len(split.floor_added)} to cover every case kind: {ids}"
+        )
     layout = create_layout(cfg.pack, default_project_for_pack(cfg.pack), cfg.out)
     if judge2 is None:
         judge2 = CliJudge(cfg.held_out_judge, layout, bin_path=cfg.cursor_agent_bin)
