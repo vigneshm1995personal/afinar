@@ -33,6 +33,10 @@ NEW_IDS = (
     "michigan-wrapped-clock-out-flagged-overnight-kept",
 )
 
+# hardpack §6 suggested budget_usd 50; preflight minimum is one run over 13 train + 5
+# held-out authored cases plus 4 sibling guards (~$56.85), so 50 exits 2; 57 passes.
+HARD_PACK_PREFLIGHT_BUDGET_USD = 57.0
+
 ORIGINAL_IDS = (
     "california-daily-overtime",
     "texas-weekly-overtime",
@@ -169,11 +173,16 @@ def test_hard_pack_roles_and_kinds_cover_every_id() -> None:
     guards = sidecar["roles"]["guard"]
     all_roles = set(traps) | set(guards)
     assert set(pinned_ids) == all_roles
-    kind_ids: set[str] = set()
-    for ids in sidecar["kinds"].values():
-        kind_ids |= set(ids)
-    assert set(pinned_ids) == kind_ids
     assert len(traps) + len(guards) == len(pinned_ids)
+    assert len(all_roles) == len(traps) + len(guards)
+    kinds_map = sidecar["kinds"]
+    kind_member_count = sum(len(ids) for ids in kinds_map.values())
+    assert kind_member_count == len(pinned_ids)
+    kind_ids: set[str] = set()
+    for ids in kinds_map.values():
+        kind_ids |= set(ids)
+    assert len(kind_ids) == kind_member_count
+    assert set(pinned_ids) == kind_ids
     assert len([r for r in traps if r in pinned_ids]) >= 3
     assert len(guards) >= 4
     guard_new = [i for i in NEW_IDS if i in guards]
@@ -228,7 +237,7 @@ def test_hard_pack_dry_run_exit_0_and_kind_coverage(tmp_path: Path) -> None:
     out_a = tmp_path / "dry"
     cfg = build_config(
         HARD,
-        {"dry_run": True, "budget_usd": 57, "out": str(out_a)},
+        {"dry_run": True, "budget_usd": HARD_PACK_PREFLIGHT_BUDGET_USD, "out": str(out_a)},
     )
     runner = FakeRunner()
     outcome = run_optimize(cfg, runner=runner, judge2=FakeSecondJudge(), echo=lambda _s: None)
@@ -238,7 +247,7 @@ def test_hard_pack_dry_run_exit_0_and_kind_coverage(tmp_path: Path) -> None:
     out_b = tmp_path / "preflight"
     cfg2 = build_config(
         HARD,
-        {"dry_run": True, "budget_usd": 57, "out": str(out_b)},
+        {"dry_run": True, "budget_usd": HARD_PACK_PREFLIGHT_BUDGET_USD, "out": str(out_b)},
     )
     st = preflight(cfg2, judge2=FakeSecondJudge())
     authored = [r for r in st.all_records if r.origin == "authored"]
