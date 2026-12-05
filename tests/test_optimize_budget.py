@@ -9,9 +9,11 @@ from skillgate_ai.errors import SkillGateError
 from skillgate_ai.optimize.budget import (
     BudgetStop,
     LedgerEntry,
+    PlanCounts,
     SpendLedger,
     estimate_plan,
     fit_runs,
+    optimizer_turn_usd,
     per_run_price,
     plan_counts,
 )
@@ -20,8 +22,9 @@ from skillgate_ai.optimize.config import build_config
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "optimize"
 EXPANDED = FIXTURES / "expanded" / "payroll-prep"
-UPSTREAM = FIXTURES / "upstream" / "payroll-prep"
 HUMAN = FIXTURES / "human-fix"
+
+SONNET_OPT = {"optimizer_model": "claude:claude-sonnet-5-5"}
 
 
 def _split():
@@ -33,9 +36,15 @@ def _split():
 def test_estimate_formula_payroll_expanded_table() -> None:
     counts = plan_counts(_split(), goal="performance", n_sibling_guards=0, agent_mode=True)
     cfg_grok = build_config(
-        EXPANDED, {"dry_run": True, "budget_usd": 50, "out": str(EXPANDED.parent / "o1")}
+        EXPANDED,
+        {
+            "dry_run": True,
+            "budget_usd": 50,
+            "out": str(EXPANDED.parent / "o1"),
+            **SONNET_OPT,
+        },
     )
-    for n, want in ((3, 69.42), (2, 46.92), (1, 24.42)):
+    for n, want in ((3, 46.972), (2, 34.012), (1, 21.052)):
         est = estimate_plan(
             cfg_grok, counts, runs=n, per_run_usd=0.472, per_run_source="price_table"
         )
@@ -47,12 +56,13 @@ def test_estimate_formula_payroll_expanded_table() -> None:
             "budget_usd": 50,
             "out": str(EXPANDED.parent / "o1h"),
             "agent_model": "claude-haiku-5-5",
+            **SONNET_OPT,
         },
     )
     per, src = per_run_price("claude-haiku-5-5")
-    for n, want in ((3, 9.21), (2, 6.78), (1, 4.35)):
+    for n, want in ((3, 5.494), (2, 4.576), (1, 3.658)):
         est = estimate_plan(cfg_haiku, counts, runs=n, per_run_usd=per, per_run_source=src)
-        assert est.minimum_usd == pytest.approx(want, abs=0.02)
+        assert est.minimum_usd == pytest.approx(want, abs=0.01)
 
 
 def test_estimate_uses_history_median_when_available(monkeypatch) -> None:
@@ -86,6 +96,7 @@ def test_auto_reduce_runs_3_to_2(tmp_path) -> None:
             "dry_run": True,
             "out": str(tmp_path / "o"),
             "agent_model": "claude-haiku-5-5",
+            **SONNET_OPT,
         },
     )
     counts = plan_counts(_split(), goal="performance", n_sibling_guards=0, agent_mode=True)
@@ -94,7 +105,7 @@ def test_auto_reduce_runs_3_to_2(tmp_path) -> None:
     assert plan.effective <= 3
 
 
-def test_auto_reduce_runs_3_to_1(tmp_path) -> None:
+def test_auto_reduce_runs_3_to_2_at_5usd(tmp_path) -> None:
     cfg = build_config(
         EXPANDED,
         {
@@ -103,17 +114,25 @@ def test_auto_reduce_runs_3_to_1(tmp_path) -> None:
             "dry_run": True,
             "out": str(tmp_path / "o2"),
             "agent_model": "claude-haiku-5-5",
+            **SONNET_OPT,
         },
     )
     counts = plan_counts(_split(), goal="performance", n_sibling_guards=0, agent_mode=True)
     per, src = per_run_price(cfg.agent_model)
     plan, _ = fit_runs(cfg, counts, per_run_usd=per, per_run_source=src, agent_mode=True)
-    assert plan.effective == 1
+    assert plan.effective == 2
 
 
 def test_runs_below_three_marks_noise_gate_weakened_with_effective_n() -> None:
     cfg = build_config(
-        EXPANDED, {"runs": 1, "dry_run": True, "budget_usd": 50, "out": str(EXPANDED.parent / "o3")}
+        EXPANDED,
+        {
+            "runs": 1,
+            "dry_run": True,
+            "budget_usd": 50,
+            "out": str(EXPANDED.parent / "o3"),
+            **SONNET_OPT,
+        },
     )
     assert cfg.runs == 1
 
@@ -127,13 +146,14 @@ def test_refuse_when_one_run_does_not_fit_exit_2(tmp_path) -> None:
             "dry_run": True,
             "out": str(tmp_path / "o4"),
             "agent_model": "grok-4.7",
+            **SONNET_OPT,
         },
     )
     counts = plan_counts(_split(), goal="performance", n_sibling_guards=0, agent_mode=True)
     per, src = per_run_price("grok-4.7")
     with pytest.raises(SkillGateError, match=r"needs at least \$") as exc:
         fit_runs(cfg, counts, per_run_usd=per, per_run_source=src, agent_mode=True)
-    assert "$24.42" in str(exc.value)
+    assert "$21.05" in str(exc.value)
 
 
 def test_explicit_runs_reduced_only_if_needed_and_reported(tmp_path) -> None:
@@ -145,6 +165,7 @@ def test_explicit_runs_reduced_only_if_needed_and_reported(tmp_path) -> None:
             "dry_run": True,
             "out": str(tmp_path / "o5"),
             "agent_model": "claude-haiku-5-5",
+            **SONNET_OPT,
         },
     )
     counts = plan_counts(_split(), goal="performance", n_sibling_guards=0, agent_mode=True)
@@ -155,7 +176,14 @@ def test_explicit_runs_reduced_only_if_needed_and_reported(tmp_path) -> None:
 
 def test_explicit_runs_that_fit_are_kept(tmp_path) -> None:
     cfg = build_config(
-        EXPANDED, {"runs": 2, "budget_usd": 50, "dry_run": True, "out": str(tmp_path / "o6")}
+        EXPANDED,
+        {
+            "runs": 2,
+            "budget_usd": 50,
+            "dry_run": True,
+            "out": str(tmp_path / "o6"),
+            **SONNET_OPT,
+        },
     )
     counts = plan_counts(_split(), goal="performance", n_sibling_guards=0, agent_mode=False)
     per, src = per_run_price(cfg.agent_model)
@@ -165,7 +193,14 @@ def test_explicit_runs_that_fit_are_kept(tmp_path) -> None:
 
 def test_auto_reduce_keeps_hard_gate_counts_at_n1(tmp_path) -> None:
     cfg = build_config(
-        EXPANDED, {"runs": 1, "budget_usd": 50, "dry_run": True, "out": str(tmp_path / "o7")}
+        EXPANDED,
+        {
+            "runs": 1,
+            "budget_usd": 50,
+            "dry_run": True,
+            "out": str(tmp_path / "o7"),
+            **SONNET_OPT,
+        },
     )
     counts = plan_counts(_split(), goal="performance", n_sibling_guards=0, agent_mode=True)
     est = estimate_plan(cfg, counts, runs=1, per_run_usd=0.05, per_run_source="fallback")
@@ -181,6 +216,7 @@ def test_token_cap_participates_in_fit(tmp_path) -> None:
             "budget_tokens": 10_000_000,
             "dry_run": True,
             "out": str(tmp_path / "o8"),
+            **SONNET_OPT,
         },
     )
     counts = plan_counts(_split(), goal="performance", n_sibling_guards=0, agent_mode=True)
@@ -202,7 +238,8 @@ def test_ledger_stops_before_call_that_would_exceed_cap() -> None:
 
 def test_ledger_reserves_final_sweep() -> None:
     cfg = build_config(
-        EXPANDED, {"dry_run": True, "budget_usd": 50, "out": str(EXPANDED.parent / "o9")}
+        EXPANDED,
+        {"dry_run": True, "budget_usd": 50, "out": str(EXPANDED.parent / "o9"), **SONNET_OPT},
     )
     from optimize_fakes import FakeSecondJudge
 
@@ -219,19 +256,30 @@ def test_subscription_cost_charged_at_list_price() -> None:
     assert usd > 0 and not est
 
 
-def test_optimizer_turn_preflight_vs_runtime_estimate() -> None:
-    from skillgate_ai.optimize.budget import (
-        optimizer_turn_estimate,
-        optimizer_turn_preflight_usd,
-        optimizer_turn_pricing_warning,
-    )
+def test_optimizer_turn_usd_table() -> None:
+    from skillgate_ai.optimize.budget import SpendEstimate
 
-    assert optimizer_turn_preflight_usd() == 0.24
-    assert optimizer_turn_estimate("claude-opus-5-5") == 0.55
-    assert optimizer_turn_estimate("claude-haiku-5-5") == 0.24
-    w = optimizer_turn_pricing_warning("claude-opus-5-5")
-    assert w is not None and "0.24" in w and "0.55" in w
-    assert optimizer_turn_pricing_warning("claude-haiku-5-5") is None
+    assert optimizer_turn_usd("claude-opus-5-5") == 0.52
+    assert optimizer_turn_usd("claude-sonnet-5-5") == 0.26
+    assert optimizer_turn_usd("claude-haiku-5-5") == 0.013
+    assert optimizer_turn_usd("claude:claude-sonnet-5-5") == 0.26
+    assert optimizer_turn_usd("unknown-model") == 0.52
+    est = SpendEstimate(
+        1,
+        1.0,
+        1.0,
+        2.0,
+        100,
+        100,
+        0.1,
+        "fallback",
+        {},
+        {},
+        0.5,
+        50,
+    )
+    led = SpendLedger(cap_usd=10.0, cap_tokens=None, plan=est)
+    assert led._est("optimizer_turn", optimizer_model="claude-haiku-5-5") == 0.013
 
 
 def test_haiku_agent_mode_refused_at_2_75_candidate_fits_n1(tmp_path) -> None:
@@ -242,11 +290,12 @@ def test_haiku_agent_mode_refused_at_2_75_candidate_fits_n1(tmp_path) -> None:
             "budget_usd": 2.75,
             "out": str(tmp_path / "o-agent"),
             "agent_model": "claude-haiku-5-5",
+            **SONNET_OPT,
         },
     )
     counts = plan_counts(_split(), goal="performance", n_sibling_guards=0, agent_mode=True)
     per, src = per_run_price("claude-haiku-5-5")
-    with pytest.raises(SkillGateError, match=r"\$4\.35"):
+    with pytest.raises(SkillGateError, match=r"\$3\.66"):
         fit_runs(cfg_agent, counts, per_run_usd=per, per_run_source=src, agent_mode=True)
 
     cfg_cand = build_config(
@@ -257,10 +306,90 @@ def test_haiku_agent_mode_refused_at_2_75_candidate_fits_n1(tmp_path) -> None:
             "out": str(tmp_path / "o-cand"),
             "agent_model": "claude-haiku-5-5",
             "candidate": str(HUMAN),
+            **SONNET_OPT,
         },
     )
     plan, _ = fit_runs(cfg_cand, counts, per_run_usd=per, per_run_source=src, agent_mode=False)
-    assert plan.effective == 1
-    assert (3, pytest.approx(5.99, abs=0.05)) in plan.tried
-    assert (2, pytest.approx(4.00, abs=0.05)) in plan.tried
-    assert (1, pytest.approx(2.00, abs=0.05)) in plan.tried
+    assert plan.effective == 2
+    assert (3, pytest.approx(2.91, abs=0.05)) in plan.tried
+    assert (2, pytest.approx(2.16, abs=0.05)) in plan.tried
+
+
+def test_estimate_hard_pack_counts_part_c() -> None:
+    counts = PlanCounts(T=13, H=5, F=13, Ft=8, Af=13, S=4, agent_mode=True)
+    cfg = build_config(
+        EXPANDED,
+        {
+            "dry_run": True,
+            "budget_usd": 50,
+            "out": str(EXPANDED.parent / "hp"),
+            "agent_model": "claude-sonnet-5-5",
+            **SONNET_OPT,
+        },
+    )
+    est3 = estimate_plan(cfg, counts, runs=3, per_run_usd=0.0, per_run_source="subscription")
+    assert est3.counts == {
+        "agent_runs": 205,
+        "judge1": 205,
+        "judge2": 64,
+        "turns": 8,
+        "variants": 16,
+    }
+    assert est3.minimum_usd == pytest.approx(4.218, abs=0.01)
+    est2 = estimate_plan(cfg, counts, runs=2, per_run_usd=0.0, per_run_source="subscription")
+    assert est2.minimum_usd == pytest.approx(3.834, abs=0.02)
+
+
+def test_estimate_no_v_double_count_no_2nt() -> None:
+    counts = PlanCounts(T=4, H=2, F=4, Ft=2, Af=4, S=0, agent_mode=True)
+    cfg = build_config(EXPANDED, {"dry_run": True, "budget_usd": 50, **SONNET_OPT})
+    est = estimate_plan(cfg, counts, runs=1, per_run_usd=0.0, per_run_source="subscription")
+    assert est.counts["agent_runs"] == 6 + (4 + 4 + 2 + 2) + 8
+    assert est.counts["judge2"] == 2 + 2 + 8
+
+
+def test_siblings_counted_once_per_side_with_second_judge() -> None:
+    cfg = build_config(EXPANDED, {"dry_run": True, "budget_usd": 50, **SONNET_OPT})
+    c0 = PlanCounts(T=4, H=2, F=4, Ft=2, Af=4, S=0, agent_mode=False)
+    c4 = PlanCounts(T=4, H=2, F=4, Ft=2, Af=4, S=4, agent_mode=False)
+    e0 = estimate_plan(cfg, c0, runs=1, per_run_usd=0.1, per_run_source="override")
+    e4 = estimate_plan(cfg, c4, runs=1, per_run_usd=0.1, per_run_source="override")
+    assert e4.counts["agent_runs"] - e0.counts["agent_runs"] == 8
+    assert e4.counts["judge2"] - e0.counts["judge2"] == 8
+
+
+def test_final_reserve_matches_final_phase() -> None:
+    counts = PlanCounts(T=13, H=5, F=13, Ft=8, Af=13, S=4, agent_mode=True)
+    cfg = build_config(EXPANDED, {"dry_run": True, "budget_usd": 50, **SONNET_OPT})
+    est = estimate_plan(cfg, counts, runs=3, per_run_usd=0.0, per_run_source="subscription")
+    assert est.final_reserve_usd == pytest.approx(0.986, abs=0.01)
+
+
+def test_estimate_hard_pack_default_fits_n3(tmp_path) -> None:
+    counts = PlanCounts(T=13, H=5, F=13, Ft=8, Af=13, S=4, agent_mode=True)
+    cfg = build_config(
+        EXPANDED,
+        {
+            "dry_run": True,
+            "budget_usd": 5,
+            "out": str(tmp_path / "hp3"),
+            **SONNET_OPT,
+        },
+    )
+    plan, est = fit_runs(
+        cfg,
+        counts,
+        per_run_usd=0.0,
+        per_run_source="subscription",
+        agent_mode=True,
+    )
+    assert plan.effective == 3
+    assert est.minimum_usd == pytest.approx(4.218, abs=0.001)
+    assert est.counts == {
+        "agent_runs": 205,
+        "judge1": 205,
+        "judge2": 64,
+        "turns": 8,
+        "variants": 16,
+    }
+    assert est.final_reserve_usd == pytest.approx(0.986, abs=0.001)

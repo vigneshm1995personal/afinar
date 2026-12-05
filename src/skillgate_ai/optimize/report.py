@@ -12,9 +12,11 @@ from typing import Any, Literal
 
 from skillgate_ai import __version__
 from skillgate_ai.errors import SkillGateError
+from skillgate_ai.optimize.budget import optimizer_turn_usd
 from skillgate_ai.optimize.editable import EditableSet, changed_paths
 from skillgate_ai.optimize.gates import likely_overfit, rate
 from skillgate_ai.optimize.layout import eval_train_judge_display
+from skillgate_ai.optimize.run_cache import cache_report_from_state
 from skillgate_ai.optimize.scoring import CaseRun
 
 Label = Literal["RECOMMENDED", "NOT RECOMMENDED (likely overfit)", "NO IMPROVEMENT"]
@@ -154,6 +156,7 @@ def build_report(state: Any) -> dict[str, object]:
         }
     est = state.estimate
     spent = state.ledger.spent_usd
+    cache_report = cache_report_from_state(state)
     return {
         "schema": 2,
         "tool": "skillgate optimize",
@@ -216,6 +219,8 @@ def build_report(state: Any) -> dict[str, object]:
             "variant": f"{cfg.variant_model.cli}:{cfg.variant_model.model}"
             if cfg.variant_model.cli
             else cfg.variant_model.model,
+            "optimizer_source": cfg.optimizer_source,
+            "optimizer_turn_usd": optimizer_turn_usd(cfg.optimizer.model),
             "recommended_model": None,
         },
         "coverage": {
@@ -286,6 +291,13 @@ def build_report(state: Any) -> dict[str, object]:
             "invalid_actions": int(getattr(state, "invalid_action_count", 0) or 0),
         },
         "outputs": [],
+        "cache": cache_report,
+        "screening": {
+            "enabled": cfg.screen,
+            "entries": list(state.screen_log),
+            "rejected": sum(1 for e in state.screen_log if not e.get("passed")),
+            "passed": sum(1 for e in state.screen_log if e.get("passed")),
+        },
         "spend": {
             "cap_usd": cfg.budget_usd,
             "cap_tokens": cfg.budget_tokens,
@@ -365,6 +377,12 @@ def render_report_md(report: Mapping[str, Any]) -> str:
     lines.extend(_fmt_models(models if isinstance(models, dict) else None))
     lines.append("")
 
+    scr = report.get("screening") or {}
+    if isinstance(scr, dict) and scr.get("enabled"):
+        lines.append(
+            f"Screening: {scr.get('passed', 0)} passed / {scr.get('rejected', 0)} rejected early"
+        )
+        lines.append("")
     lines.append("## Runs plan and spend")
     spend = report.get("spend") or {}
     if isinstance(runs, dict):

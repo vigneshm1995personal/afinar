@@ -2,10 +2,17 @@
 
 from __future__ import annotations
 
+import dataclasses
 from collections.abc import Callable, Mapping
 from typing import Any, cast
 
+from skillgate_ai.optimize.budget import optimizer_turn_usd
+from skillgate_ai.optimize.editable import candidate_sha
 from skillgate_ai.optimize.layout import eval_train_judge_display
+from skillgate_ai.optimize.models import default_llm_config
+from skillgate_ai.optimize.prices import resolve_agent_pricing
+from skillgate_ai.optimize.run_cache import build_cache_context, cache_path, probe_baseline_hits
+from skillgate_ai.usage import SUBSCRIPTION_COST_LABEL
 
 
 def build_plan(state: Any) -> dict[str, object]:
@@ -22,6 +29,33 @@ def build_plan(state: Any) -> dict[str, object]:
     final_n = sum(1 for r in state.all_records if r.origin == "final")
     est = state.estimate
     agent_h = cfg.harness or "default"
+    cache_path_s = str(cache_path(cfg.pack).resolve())
+    authored_recs = [r for r in state.all_records if r.origin == "authored"]
+    baseline_hits = 0
+    baseline_total = len(authored_recs) * state.runs.effective
+    if cfg.cache:
+        ap = est.agent_pricing or resolve_agent_pricing(cfg, default_llm_config(), history_usd=None)
+        ctx = build_cache_context(
+            cfg,
+            state.layout,
+            editable_sha=candidate_sha(state.editable.files),
+            harness=ap.harness,
+            agent_model=ap.model,
+        )
+        baseline_hits, baseline_total = probe_baseline_hits(
+            cache_path(cfg.pack),
+            ctx,
+            ttl_days=cfg.cache_ttl_days,
+            records=authored_recs,
+            runs=state.runs.effective,
+            model=cfg.agent_model,
+        )
+    cache_block: dict[str, object] = {
+        "enabled": cfg.cache,
+        "path": cache_path_s,
+        "baseline_hits": baseline_hits,
+        "baseline_total": baseline_total,
+    }
     return {
         "schema": 2,
         "dry_run": cfg.dry_run,
@@ -43,6 +77,8 @@ def build_plan(state: Any) -> dict[str, object]:
             "variant": f"{cfg.variant_model.cli}:{cfg.variant_model.model}"
             if cfg.variant_model.cli
             else cfg.variant_model.model,
+            "optimizer_source": cfg.optimizer_source,
+            "optimizer_turn_usd": optimizer_turn_usd(cfg.optimizer.model),
         },
         "coverage": {
             "authored": authored,
@@ -83,9 +119,13 @@ def build_plan(state: Any) -> dict[str, object]:
             "per_run_usd": est.per_run_usd,
             "per_run_source": est.per_run_source,
             "breakdown_usd": dict(est.breakdown_usd),
+            "counts": dict(est.counts),
+            "final_reserve_usd": est.final_reserve_usd,
+            "agent_pricing": dataclasses.asdict(est.agent_pricing) if est.agent_pricing else None,
         },
         "cap_usd": cfg.budget_usd,
         "cap_tokens": cfg.budget_tokens,
+        "cache": cache_block,
     }
 
 
@@ -93,7 +133,18 @@ def print_plan(state: Any, *, echo: Callable[[str], None] = print) -> Mapping[st
     plan = build_plan(state)
     echo("=== skillgate optimize plan ===")
     models = cast(dict[str, object], plan["models"])
-    echo(f"Models: optimizer={models.get('optimizer')} agent={models.get('agent')}")
+    opt_turn = models.get("optimizer_turn_usd")
+    echo(
+        f"Models: optimizer={models.get('optimizer')} "
+        f"({state.cfg.optimizer_source}, ~${opt_turn:.2f}/turn) agent={models.get('agent')}"
+    )
+    ap = state.estimate.agent_pricing
+    if ap is not None:
+        bracket = SUBSCRIPTION_COST_LABEL if ap.source == "subscription" else ap.source
+        echo(
+            f"Agent runs: {ap.harness}/{ap.model} ({ap.model_source}) "
+            f"${ap.per_run_usd:.3f}/run [{bracket}]"
+        )
     echo(f"Train judge: {models.get('train_judge')}; held-out: {models.get('held_out_judge')}")
     cov = cast(dict[str, object], plan["coverage"])
     echo(

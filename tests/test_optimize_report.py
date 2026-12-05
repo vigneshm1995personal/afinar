@@ -232,3 +232,20 @@ def test_report_warns_when_kind_floor_grew_held_out(monkeypatch) -> None:
     )
     st = preflight(cfg, judge2=FakeSecondJudge())
     assert any("held-out grew by 1 to cover every case kind" in w for w in st.warnings)
+
+
+def test_report_and_plan_show_optimizer_and_source(tmp_path) -> None:
+    from skillgate_ai.optimize.plan import build_plan
+
+    cfg = build_config(
+        EXPANDED, {"dry_run": True, "budget_usd": 50, "out": str(tmp_path / "opt-rpt")}
+    )
+    st = preflight(cfg, judge2=FakeSecondJudge())
+    plan = build_plan(st)
+    assert plan["models"]["optimizer"] == "claude:claude-sonnet-5-5"
+    assert plan["models"]["optimizer_source"] == "default"
+    assert plan["models"]["optimizer_turn_usd"] == 0.26
+    rep = build_report(st)
+    assert rep["models"]["optimizer"] == "claude:claude-sonnet-5-5"
+    assert rep["models"]["optimizer_source"] == "default"
+    assert rep["models"]["optimizer_turn_usd"] == 0.26

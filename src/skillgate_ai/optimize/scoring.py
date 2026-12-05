@@ -44,6 +44,7 @@ class CaseRun:
     unscored_reason: str = ""
     extra_failures: tuple[str, ...] = ()
     second: Any | None = None
+    from_cache: bool = False
 
 
 @dataclass
@@ -56,8 +57,55 @@ class Scorer:
     runner: RunCheckFn = run_check
     clock: Callable[[], float] = time.monotonic
     cache: dict[tuple[str, str, str | None, int], CaseRun] = field(default_factory=dict)
+    store: Any | None = None
+    store_sha: str = ""
 
     def score(
+        self,
+        files: Mapping[str, str],
+        cases: Sequence[CaseRecord],
+        *,
+        model: str | None = None,
+        indices: Sequence[int] | None = None,
+    ) -> list[CaseRun]:
+        from skillgate_ai.optimize.editable import candidate_sha
+
+        sha = candidate_sha(files)
+        idxs = list(range(self.runs)) if indices is None else list(indices)
+        for i in idxs:
+            if i < 0 or i >= self.runs:
+                raise ValueError(f"run index {i} out of range 0..{self.runs - 1}")
+        out: list[CaseRun] = []
+        for rec in cases:
+            for run_index in idxs:
+                key = (sha, rec.id, model, run_index)
+                if key in self.cache:
+                    out.append(self.cache[key])
+                    continue
+                if self.store is not None and sha == self.store_sha:
+                    hit = self.store.get(rec, run_index, model)
+                    if hit is not None:
+                        self.cache[key] = hit
+                        out.append(hit)
+                        continue
+                self.ledger.check("agent_run")
+                pack = self.layout.eval_root / "skills" / rec.skill
+                write_eval_pack(
+                    pack,
+                    source=self.source,
+                    files=files,
+                    cases=[rec],
+                    extra_files=dict(rec.files),
+                )
+                run = self._execute(pack, rec.id, run_index, model)
+                self.cache[key] = run
+                if self.store is not None and sha == self.store_sha:
+                    self.store.put(rec, run_index, model, run)
+                out.append(run)
+        self._abort_if_unreliable(out)
+        return out
+
+    def cached_runs(
         self,
         files: Mapping[str, str],
         cases: Sequence[CaseRecord],
@@ -71,22 +119,9 @@ class Scorer:
         for rec in cases:
             for run_index in range(self.runs):
                 key = (sha, rec.id, model, run_index)
-                if key in self.cache:
-                    out.append(self.cache[key])
-                    continue
-                self.ledger.check("agent_run")
-                pack = self.layout.eval_root / "skills" / rec.skill
-                write_eval_pack(
-                    pack,
-                    source=self.source,
-                    files=files,
-                    cases=[rec],
-                    extra_files=dict(rec.files),
-                )
-                run = self._execute(pack, rec.id, run_index, model)
-                self.cache[key] = run
-                out.append(run)
-        self._abort_if_unreliable(out)
+                cached = self.cache.get(key)
+                if cached is not None:
+                    out.append(cached)
         return out
 
     def score_sibling(
@@ -94,6 +129,8 @@ class Scorer:
         files: Mapping[str, str],
         sibling: Any,
         cases: Sequence[CaseRecord],
+        *,
+        indices: Sequence[int] | None = None,
     ) -> list[CaseRun]:
         from pathlib import Path
 
@@ -101,9 +138,13 @@ class Scorer:
         from skillgate_ai.optimize.pack_prep import write_sibling_suite
 
         sha = f"{Path(sibling).name}:{candidate_sha(files)}"
+        idxs = list(range(self.runs)) if indices is None else list(indices)
+        for i in idxs:
+            if i < 0 or i >= self.runs:
+                raise ValueError(f"run index {i} out of range 0..{self.runs - 1}")
         out: list[CaseRun] = []
         for rec in cases:
-            for run_index in range(self.runs):
+            for run_index in idxs:
                 key = (sha, rec.id, None, run_index)
                 if key in self.cache:
                     out.append(self.cache[key])

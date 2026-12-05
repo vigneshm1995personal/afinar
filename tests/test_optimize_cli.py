@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 from unittest.mock import patch
 
+import yaml
 from optimize_fakes import FakeSecondJudge
 from typer.testing import CliRunner
 
@@ -14,6 +15,15 @@ FIXTURES = Path(__file__).resolve().parent / "fixtures" / "optimize"
 EXPANDED = FIXTURES / "expanded" / "payroll-prep"
 UPSTREAM = FIXTURES / "upstream" / "payroll-prep"
 HUMAN = FIXTURES / "human-fix"
+
+
+def _merged_optimize_yaml(tmp_path: Path, defaults: dict) -> Path:
+    base = yaml.safe_load((EXPANDED / "evals" / "optimize.yaml").read_text(encoding="utf-8"))
+    merged = dict(base)
+    merged["defaults"] = {**dict(merged.get("defaults") or {}), **defaults}
+    ypath = tmp_path / "optimize.yaml"
+    ypath.write_text(yaml.safe_dump(merged), encoding="utf-8")
+    return ypath
 
 
 def test_dry_run_prints_runs_plan_and_estimate_no_paid_calls(tmp_path, monkeypatch) -> None:
@@ -115,7 +125,7 @@ def test_dry_run_plan_shows_kind_coverage(tmp_path, monkeypatch) -> None:
             str(EXPANDED),
             "--dry-run",
             "--budget",
-            "5",
+            "10",
             "--agent-model",
             "claude-haiku-5-5",
             "--out",
@@ -127,3 +137,88 @@ def test_dry_run_plan_shows_kind_coverage(tmp_path, monkeypatch) -> None:
     assert "kinds (train/held-out): normal 2/1, edge 3/1, failure 1/1" in result.output
     assert '"kinds"' in result.output
     assert '"normal"' in result.output
+
+
+def test_optimize_cli_yaml_defaults_honored_without_flags(tmp_path, monkeypatch) -> None:
+    from typer.testing import CliRunner
+
+    ypath = _merged_optimize_yaml(
+        tmp_path,
+        {
+            "screen": False,
+            "cache": False,
+            "adaptive_repeats": False,
+            "cache_ttl_days": 14,
+        },
+    )
+    captured: list = []
+
+    def capture(cfg, **kwargs):
+        captured.append(cfg)
+        from skillgate_ai.optimize.run import OptimizeOutcome
+
+        return OptimizeOutcome("PLAN", 0, {"dry": True}, None, tmp_path)
+
+    monkeypatch.setattr("skillgate_ai.cli.cmd_optimize.run_optimize", capture)
+    monkeypatch.setattr("skillgate_ai.optimize.run.CliJudge", lambda *a, **k: FakeSecondJudge())
+    runner = CliRunner()
+    out = tmp_path / "out"
+    app = __import__("skillgate_ai.cli.tree", fromlist=["app"]).app
+    result = runner.invoke(
+        app,
+        [
+            "optimize",
+            str(EXPANDED),
+            "--config",
+            str(ypath),
+            "--dry-run",
+            "--budget",
+            "50",
+            "--out",
+            str(out),
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    assert captured
+    cfg = captured[0]
+    assert cfg.screen is False
+    assert cfg.cache is False
+    assert cfg.adaptive_repeats is False
+    assert cfg.cache_ttl_days == 14
+
+
+def test_optimize_cli_flag_overrides_yaml_default(tmp_path, monkeypatch) -> None:
+    from typer.testing import CliRunner
+
+    ypath = _merged_optimize_yaml(tmp_path, {"cache_ttl_days": 14})
+    captured: list = []
+
+    def capture(cfg, **kwargs):
+        captured.append(cfg)
+        from skillgate_ai.optimize.run import OptimizeOutcome
+
+        return OptimizeOutcome("PLAN", 0, {"dry": True}, None, tmp_path)
+
+    monkeypatch.setattr("skillgate_ai.cli.cmd_optimize.run_optimize", capture)
+    monkeypatch.setattr("skillgate_ai.optimize.run.CliJudge", lambda *a, **k: FakeSecondJudge())
+    runner = CliRunner()
+    out = tmp_path / "out"
+    app = __import__("skillgate_ai.cli.tree", fromlist=["app"]).app
+    result = runner.invoke(
+        app,
+        [
+            "optimize",
+            str(EXPANDED),
+            "--config",
+            str(ypath),
+            "--dry-run",
+            "--budget",
+            "50",
+            "--out",
+            str(out),
+            "--cache-ttl-days",
+            "21",
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    assert captured[0].cache_ttl_days == 21

@@ -51,6 +51,9 @@ def optimize_cmd(
     ),
     harness: str | None = typer.Option(None, "--harness", help=base._HARNESS_HELP),
     agent_model: str | None = typer.Option(None, "--agent-model", help="Agent-under-test model"),
+    agent_run_usd: float | None = typer.Option(
+        None, "--agent-run-usd", help="Override $ per agent-under-test run (0 = unmetered)"
+    ),
     judge: str = typer.Option("jev", "--judge", help="Train-scoring judge provider id"),
     held_out_judge: str | None = typer.Option(
         None, "--held-out-judge", help="Second judge CLI:model"
@@ -68,6 +71,14 @@ def optimize_cmd(
     config_file: Path | None = typer.Option(None, "--config", help="optimize.yaml config path"),
     out: Path | None = typer.Option(None, "--out", help="Output directory"),
     timeout: int | None = typer.Option(None, "--timeout", help="Per-task timeout seconds"),
+    no_screen: bool = typer.Option(False, "--no-screen", help="Skip cheap train screening"),
+    no_cache: bool = typer.Option(False, "--no-cache", help="Disable baseline run cache"),
+    cache_ttl_days: float = typer.Option(
+        7.0, "--cache-ttl-days", help="TTL for cached baseline runs (days)"
+    ),
+    no_adaptive_repeats: bool = typer.Option(
+        False, "--no-adaptive-repeats", help="Score all final/sibling repeats at full N"
+    ),
     dry_run: bool = typer.Option(False, "--dry-run", help="Plan only; no paid calls"),
     keep_sandbox: bool = typer.Option(False, "--keep-sandbox", help="Keep run root after finish"),
     json_out: bool = typer.Option(False, "--json", help="Emit machine JSON"),
@@ -104,6 +115,7 @@ def optimize_cmd(
         "optimizer_model": optimizer_model,
         "harness": harness,
         "agent_model": agent_model,
+        "agent_run_usd": agent_run_usd,
         "judge": judge,
         "held_out_judge": held_out_judge,
         "variant_model": variant_model,
@@ -118,6 +130,14 @@ def optimize_cmd(
         "dry_run": dry_run,
         "keep_sandbox": keep_sandbox,
     }
+    if _option_from_command_line(ctx, "no_screen"):
+        cli_map["screen"] = False
+    if _option_from_command_line(ctx, "no_cache"):
+        cli_map["cache"] = False
+    if _option_from_command_line(ctx, "cache_ttl_days"):
+        cli_map["cache_ttl_days"] = cache_ttl_days
+    if _option_from_command_line(ctx, "no_adaptive_repeats"):
+        cli_map["adaptive_repeats"] = False
     if max_diff_ratio is not None:
         cli_map["max_diff_ratio"] = max_diff_ratio
     try:

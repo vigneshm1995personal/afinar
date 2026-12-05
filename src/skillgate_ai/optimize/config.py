@@ -13,6 +13,9 @@ import yaml
 from skillgate_ai.errors import SkillGateError
 from skillgate_ai.paths import config_root_for, is_skill_pack
 
+DEFAULT_OPTIMIZER = "claude:claude-sonnet-5-5"
+OptimizerSource = Literal["default", "config", "flag"]
+
 Goal = Literal["performance", "cost", "model"]
 Role = Literal["trap", "guard"]
 CaseKind = Literal["normal", "edge", "failure"]
@@ -82,6 +85,12 @@ class OptimizeConfig:
     dry_run: bool
     keep_sandbox: bool
     weakened_gates: tuple[str, ...]
+    agent_run_usd: float | None = None
+    screen: bool = True
+    cache: bool = True
+    cache_ttl_days: float = 7.0
+    adaptive_repeats: bool = True
+    optimizer_source: OptimizerSource = "default"
     cursor_agent_bin: str = "agent"
 
 
@@ -340,16 +349,22 @@ def build_config(pack: Path, cli: Mapping[str, Any]) -> OptimizeConfig:
         ),
     )
 
-    models = _mapping(sidecar.get("models"))
-    models.update(_mapping(file_cfg.get("models")))
+    sidecar_models = _mapping(sidecar.get("models"))
+    file_models = _mapping(file_cfg.get("models"))
+    models = dict(sidecar_models)
+    models.update(file_models)
+    optimizer_source: OptimizerSource = "default"
+    if "optimizer" in file_models or "optimizer" in sidecar_models:
+        optimizer_source = "config"
     if cli.get("optimizer_model"):
         models["optimizer"] = cli["optimizer_model"]
+        optimizer_source = "flag"
     if cli.get("held_out_judge"):
         models["held_out_judge"] = cli["held_out_judge"]
     if cli.get("variant_model"):
         models["variant_model"] = cli["variant_model"]
 
-    optimizer = parse_role_spec(str(models.get("optimizer", "claude:claude-opus-5-5")))
+    optimizer = parse_role_spec(str(models.get("optimizer", DEFAULT_OPTIMIZER)))
     held_out_judge = parse_role_spec(
         str(models.get("held_out_judge", "cursor-agent:grok-4.7-high"))
     )
@@ -420,6 +435,56 @@ def build_config(pack: Path, cli: Mapping[str, Any]) -> OptimizeConfig:
             )
     kinds = resolve_kinds(case_ids, file_kinds, all_case_ids=all_case_ids)
 
+    screen_raw = cli.get("screen")
+    if screen_raw is None:
+        sr = _mapping(file_cfg.get("defaults")).get("screen")
+        if sr is None:
+            sr = _mapping(sidecar.get("defaults")).get("screen")
+        screen = True if sr is None else bool(sr)
+    else:
+        screen = bool(screen_raw)
+
+    agent_run_usd_raw = cli.get("agent_run_usd")
+    if agent_run_usd_raw is None:
+        ar = _mapping(file_cfg.get("defaults")).get("agent_run_usd")
+        if ar is None:
+            ar = _mapping(sidecar.get("defaults")).get("agent_run_usd")
+        agent_run_usd_raw = ar
+    agent_run_usd: float | None
+    if agent_run_usd_raw is not None:
+        agent_run_usd = _coerce_float(agent_run_usd_raw, 0)
+        if agent_run_usd < 0 or agent_run_usd > 50:
+            raise SkillGateError("--agent-run-usd must be between 0 and 50.", exit_code=2)
+    else:
+        agent_run_usd = None
+
+    cache_raw = cli.get("cache")
+    if cache_raw is None:
+        cr = _mapping(file_cfg.get("defaults")).get("cache")
+        if cr is None:
+            cr = _mapping(sidecar.get("defaults")).get("cache")
+        cache = True if cr is None else bool(cr)
+    else:
+        cache = bool(cache_raw)
+
+    ttl_raw = cli.get("cache_ttl_days")
+    if ttl_raw is None:
+        ttl_raw = _mapping(file_cfg.get("defaults")).get(
+            "cache_ttl_days", _mapping(sidecar.get("defaults")).get("cache_ttl_days", 7.0)
+        )
+    cache_ttl_days = _coerce_float(ttl_raw, 7.0)
+    if not 0 < cache_ttl_days <= 365:
+        raise SkillGateError("--cache-ttl-days must be between 0 and 365.", exit_code=2)
+
+    adapt_raw = cli.get("adaptive_repeats")
+    if adapt_raw is None:
+        ar = _mapping(file_cfg.get("defaults")).get("adaptive_repeats")
+        if ar is None:
+            ar = _mapping(sidecar.get("defaults")).get("adaptive_repeats")
+        adaptive_repeats = True if ar is None else bool(ar)
+    else:
+        adaptive_repeats = bool(adapt_raw)
+
     return OptimizeConfig(
         pack=pack,
         goal=goal,  # type: ignore[arg-type]  # validated goal literal
@@ -464,10 +529,16 @@ def build_config(pack: Path, cli: Mapping[str, Any]) -> OptimizeConfig:
         ),
         harness=cli.get("harness"),
         agent_model=cli.get("agent_model"),
+        agent_run_usd=agent_run_usd,
+        screen=screen,
+        cache=cache,
+        cache_ttl_days=cache_ttl_days,
+        adaptive_repeats=adaptive_repeats,
         timeout=_coerce_int(cli.get("timeout"), 0) if cli.get("timeout") is not None else None,
         judge=str(cli.get("judge") or models.get("train_judge") or "jev"),
         held_out_judge=held_out_judge,
         optimizer=optimizer,
+        optimizer_source=optimizer_source,
         variant_model=variant_model,
         model_ladder=ladder,
         place_equivalents=place_equivalents,

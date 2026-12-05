@@ -5,9 +5,17 @@ from pathlib import Path
 from typing import cast
 
 from skillgate_ai.ingest import discover_skills
+from skillgate_ai.optimize.budget import BudgetStop
 from skillgate_ai.optimize.cases import CaseRecord
 from skillgate_ai.optimize.config import OptimizeConfig, Role
-from skillgate_ai.optimize.gates import GateOutcome, ReasonCode, Verdict, guard_lock, rate
+from skillgate_ai.optimize.gates import (
+    GateOutcome,
+    ReasonCode,
+    Verdict,
+    _run_passed,
+    guard_lock,
+    rate,
+)
 from skillgate_ai.optimize.scoring import CaseRun, Scorer
 from skillgate_ai.optimize.second_judge import SecondJudge
 
@@ -47,17 +55,6 @@ def sibling_guard_cases(
     return out
 
 
-def _runs_for(
-    scorer: Scorer,
-    files: Mapping[str, str],
-    cases: Sequence[CaseRecord],
-    *,
-    label: str,
-) -> list[CaseRun]:
-    del label
-    return scorer.score(files, cases)
-
-
 def _second_judge_runs(
     judge2: SecondJudge,
     runs: Sequence[CaseRun],
@@ -74,16 +71,60 @@ def _second_judge_runs(
         judge_and_charge(judge2, rec, run, ledger)
 
 
-def _second_judge_finals(
+def _adaptive_pair(
+    scorer: Scorer,
     judge2: SecondJudge,
-    runs: Sequence[CaseRun],
-    recs: Sequence[CaseRecord],
+    base_files: Mapping[str, str],
+    cand_files: Mapping[str, str],
+    cases: Sequence[CaseRecord],
     *,
+    score: Callable[..., list[CaseRun]],
     ledger,
-) -> None:
-    final_ids = {r.id for r in recs if r.origin == "final"}
-    judged = [r for r in runs if r.case_id in final_ids]
-    _second_judge_runs(judge2, judged, recs, ledger=ledger)
+    adaptive: bool,
+) -> tuple[list[CaseRun], list[CaseRun], bool]:
+    n = scorer.runs
+    if not adaptive or n == 1:
+        base = score(base_files, cases)
+        cand = score(cand_files, cases)
+        _second_judge_runs(judge2, base, cases, ledger=ledger)
+        _second_judge_runs(judge2, cand, cases, ledger=ledger)
+        return base, cand, False
+
+    base = score(base_files, cases, indices=[0])
+    cand = score(cand_files, cases, indices=[0])
+    _second_judge_runs(judge2, base, cases, ledger=ledger)
+    _second_judge_runs(judge2, cand, cases, ledger=ledger)
+
+    base0 = {(r.case_id, r.run_index): r for r in base}
+    cand0 = {(r.case_id, r.run_index): r for r in cand}
+    differ: list[str] = []
+    for rec in cases:
+        cid = rec.id
+        br = base0.get((cid, 0))
+        cr = cand0.get((cid, 0))
+        if br is None or cr is None:
+            differ.append(cid)
+            continue
+        if _run_passed(br, verdict="primary") != _run_passed(cr, verdict="primary") or _run_passed(
+            br, verdict="second"
+        ) != _run_passed(cr, verdict="second"):
+            differ.append(cid)
+
+    if not differ:
+        return base, cand, False
+
+    diff_recs = [r for r in cases if r.id in differ]
+    truncated = False
+    try:
+        base_ext = score(base_files, diff_recs, indices=range(1, n))
+        cand_ext = score(cand_files, diff_recs, indices=range(1, n))
+        _second_judge_runs(judge2, base_ext, diff_recs, ledger=ledger)
+        _second_judge_runs(judge2, cand_ext, diff_recs, ledger=ledger)
+        base = [*base, *base_ext]
+        cand = [*cand, *cand_ext]
+    except BudgetStop:
+        truncated = True
+    return base, cand, truncated
 
 
 def final_sweep(
@@ -95,18 +136,35 @@ def final_sweep(
     records: Sequence[CaseRecord],
     siblings: Mapping[Path, Sequence[CaseRecord]],
     cfg: OptimizeConfig,
+    adaptive: bool = True,
 ) -> GateOutcome:
     goal = cfg.goal
     traps = [r.id for r in records if r.role == "trap" and r.origin == "authored"]
     guards = [r.id for r in records if r.role == "guard" and r.origin == "authored"]
     authored = [r for r in records if r.split in {"train", "held_out"} and r.origin == "authored"]
     finals = [r for r in records if r.origin == "final"]
-    authored_and_final = list(authored) + list(finals)
 
-    base_runs = _runs_for(scorer, original, authored_and_final, label="base")
-    cand_runs = _runs_for(scorer, candidate, authored_and_final, label="cand")
-    _second_judge_finals(judge2, base_runs, authored_and_final, ledger=scorer.ledger)
-    _second_judge_finals(judge2, cand_runs, authored_and_final, ledger=scorer.ledger)
+    base_auth = scorer.score(original, authored)
+    cand_auth = scorer.score(candidate, authored)
+
+    base_fin: list[CaseRun] = []
+    cand_fin: list[CaseRun] = []
+    adaptive_truncated = False
+    if finals:
+        base_fin, cand_fin, truncated = _adaptive_pair(
+            scorer,
+            judge2,
+            original,
+            candidate,
+            finals,
+            score=scorer.score,
+            ledger=scorer.ledger,
+            adaptive=adaptive,
+        )
+        adaptive_truncated = adaptive_truncated or truncated
+
+    base_runs = base_auth + base_fin
+    cand_runs = cand_auth + cand_fin
 
     for verdict_str in ("primary", "second"):
         verdict = cast(Verdict, verdict_str)
@@ -138,9 +196,27 @@ def final_sweep(
         sib_guards = [r.id for r in sib_cases if r.role == "guard"]
         if not sib_guards:
             continue
-        sib_base = scorer.score_sibling(original, sib_path, list(sib_cases))
-        sib_cand = scorer.score_sibling(candidate, sib_path, list(sib_cases))
-        _second_judge_runs(judge2, [*sib_base, *sib_cand], list(sib_cases), ledger=scorer.ledger)
+
+        def _score_sib(
+            base_files: Mapping[str, str],
+            cases: Sequence[CaseRecord],
+            *,
+            indices: Sequence[int] | None = None,
+            sibling: Path = sib_path,
+        ) -> list[CaseRun]:
+            return scorer.score_sibling(base_files, sibling, list(cases), indices=indices)
+
+        sib_base, sib_cand, truncated = _adaptive_pair(
+            scorer,
+            judge2,
+            original,
+            candidate,
+            list(sib_cases),
+            score=_score_sib,
+            ledger=scorer.ledger,
+            adaptive=adaptive,
+        )
+        adaptive_truncated = adaptive_truncated or truncated
         for verdict_str in ("primary", "second"):
             sib_verdict = cast(Verdict, verdict_str)
             if not guard_lock(sib_base, sib_cand, sib_guards, verdict=sib_verdict):
@@ -151,7 +227,7 @@ def final_sweep(
                     {"path": str(sib_path)},
                 )
 
-    total_cases = len(authored_and_final) + sib_count
+    total_cases = len(authored) + len(finals) + sib_count
     return GateOutcome(
         True,
         ReasonCode.OK,
@@ -160,5 +236,6 @@ def final_sweep(
             "cases": total_cases,
             "sibling_guards": sib_count,
             "siblings": [str(p) for p in siblings],
+            "adaptive_truncated": adaptive_truncated,
         },
     )

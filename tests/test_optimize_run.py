@@ -99,7 +99,14 @@ def _eval_state(tmp_path, monkeypatch):
     from skillgate_ai.optimize.scoring import Scorer
 
     cfg = build_config(
-        EXPANDED, {"dry_run": False, "budget_usd": 50, "out": str(tmp_path / "out"), "runs": 1}
+        EXPANDED,
+        {
+            "dry_run": False,
+            "budget_usd": 50,
+            "out": str(tmp_path / "out"),
+            "runs": 1,
+            "screen": False,
+        },
     )
     st = preflight(cfg, judge2=FakeSecondJudge())
     scorer = Scorer(st.layout, cfg, st.ledger, 1, cfg.pack, runner=FakeRunner())
@@ -157,3 +164,51 @@ def test_evaluate_candidate_budget_stop_before_second_judge(tmp_path, monkeypatc
     with pytest.raises(BudgetStop):
         evaluate_candidate(st, cand, scorer, judge)
     assert judge.calls == 0
+
+
+def test_final_reserve_released_before_after_runs(tmp_path, monkeypatch) -> None:
+    from skillgate_ai.optimize.budget import SpendLedger
+    from skillgate_ai.optimize.gates import GateOutcome, ReasonCode
+
+    cfg = build_config(
+        EXPANDED,
+        {
+            "dry_run": False,
+            "budget_usd": 50,
+            "out": str(tmp_path / "reserve-out"),
+            "runs": 1,
+            "candidate": str(FIXTURES / "human-fix"),
+            "screen": False,
+            "optimizer_model": "claude:claude-sonnet-5-5",
+        },
+    )
+    runner = FakeRunner()
+    monkeypatch.setattr("skillgate_ai.optimize.run.check_candidate_shape", lambda *a, **k: None)
+    monkeypatch.setattr("skillgate_ai.optimize.run.check_fixture_text", lambda *a, **k: ([], None))
+    monkeypatch.setattr(
+        "skillgate_ai.optimize.run.win_gate",
+        lambda *a, **k: GateOutcome(True, ReasonCode.OK, "win", {}),
+    )
+    monkeypatch.setattr(
+        "skillgate_ai.optimize.run.held_out_gate",
+        lambda *a, **k: GateOutcome(True, ReasonCode.OK, "held_out", {}),
+    )
+    monkeypatch.setattr(
+        "skillgate_ai.optimize.sweep.final_sweep",
+        lambda *a, **k: GateOutcome(True, ReasonCode.OK, "sweep", {}),
+    )
+
+    release_calls: list[float] = []
+    real_release = SpendLedger.release_reserve
+
+    def wrap_release(self):
+        release_calls.append(self.reserve_usd)
+        return real_release(self)
+
+    monkeypatch.setattr(SpendLedger, "release_reserve", wrap_release)
+    outcome = run_optimize(cfg, runner=runner, judge2=FakeSecondJudge(), echo=lambda _s: None)
+    assert outcome.exit_code == 0
+    assert outcome.report is not None
+    assert outcome.report["label"] == "RECOMMENDED"
+    assert release_calls, "expected release_reserve before after_runs"
+    assert release_calls[0] > 0
