@@ -46,6 +46,7 @@ def build_plan(state: Any) -> dict[str, object]:
             "variant": f"{cfg.variant_model.cli}:{cfg.variant_model.model}"
             if cfg.variant_model.cli
             else cfg.variant_model.model,
+            "optimizer_source": cfg.optimizer_source,
             "optimizer_turn_usd": optimizer_turn_usd(cfg.optimizer.model),
         },
         "coverage": {
@@ -100,7 +101,11 @@ def print_plan(state: Any, *, echo: Callable[[str], None] = print) -> Mapping[st
     plan = build_plan(state)
     echo("=== skillgate optimize plan ===")
     models = cast(dict[str, object], plan["models"])
-    echo(f"Models: optimizer={models.get('optimizer')} agent={models.get('agent')}")
+    opt_turn = models.get("optimizer_turn_usd")
+    echo(
+        f"Models: optimizer={models.get('optimizer')} "
+        f"({state.cfg.optimizer_source}, ~${opt_turn:.2f}/turn) agent={models.get('agent')}"
+    )
     ap = state.estimate.agent_pricing
     if ap is not None:
         bracket = SUBSCRIPTION_COST_LABEL if ap.source == "subscription" else ap.source

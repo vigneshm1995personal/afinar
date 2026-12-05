@@ -196,3 +196,27 @@ def test_agent_run_usd_flag_and_validation(tmp_path) -> None:
                 "agent_run_usd": -1,
             },
         )
+
+
+def test_default_optimizer_is_sonnet(tmp_path) -> None:
+    from skillgate_ai.optimize.config import RoleSpec
+
+    cfg = build_config(
+        EXPANDED, {"dry_run": True, "budget_usd": 50, "out": str(tmp_path / "opt-def")}
+    )
+    assert cfg.optimizer == RoleSpec("claude", "claude-sonnet-5-5")
+    assert cfg.optimizer_source == "default"
+
+
+def test_optimizer_model_flag_selects_opus(tmp_path) -> None:
+    cfg = build_config(
+        EXPANDED,
+        {
+            "dry_run": True,
+            "budget_usd": 50,
+            "out": str(tmp_path / "opt-opus"),
+            "optimizer_model": "claude:claude-opus-5-5",
+        },
+    )
+    assert cfg.optimizer.model == "claude-opus-5-5"
+    assert cfg.optimizer_source == "flag"

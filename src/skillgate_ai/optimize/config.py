@@ -13,6 +13,9 @@ import yaml
 from skillgate_ai.errors import SkillGateError
 from skillgate_ai.paths import config_root_for, is_skill_pack
 
+DEFAULT_OPTIMIZER = "claude:claude-sonnet-5-5"
+OptimizerSource = Literal["default", "config", "flag"]
+
 Goal = Literal["performance", "cost", "model"]
 Role = Literal["trap", "guard"]
 CaseKind = Literal["normal", "edge", "failure"]
@@ -83,6 +86,7 @@ class OptimizeConfig:
     keep_sandbox: bool
     weakened_gates: tuple[str, ...]
     agent_run_usd: float | None = None
+    optimizer_source: OptimizerSource = "default"
     cursor_agent_bin: str = "agent"
 
 
@@ -341,16 +345,22 @@ def build_config(pack: Path, cli: Mapping[str, Any]) -> OptimizeConfig:
         ),
     )
 
-    models = _mapping(sidecar.get("models"))
-    models.update(_mapping(file_cfg.get("models")))
+    sidecar_models = _mapping(sidecar.get("models"))
+    file_models = _mapping(file_cfg.get("models"))
+    models = dict(sidecar_models)
+    models.update(file_models)
+    optimizer_source: OptimizerSource = "default"
+    if "optimizer" in file_models or "optimizer" in sidecar_models:
+        optimizer_source = "config"
     if cli.get("optimizer_model"):
         models["optimizer"] = cli["optimizer_model"]
+        optimizer_source = "flag"
     if cli.get("held_out_judge"):
         models["held_out_judge"] = cli["held_out_judge"]
     if cli.get("variant_model"):
         models["variant_model"] = cli["variant_model"]
 
-    optimizer = parse_role_spec(str(models.get("optimizer", "claude:claude-opus-5-5")))
+    optimizer = parse_role_spec(str(models.get("optimizer", DEFAULT_OPTIMIZER)))
     held_out_judge = parse_role_spec(
         str(models.get("held_out_judge", "cursor-agent:grok-4.7-high"))
     )
@@ -484,6 +494,7 @@ def build_config(pack: Path, cli: Mapping[str, Any]) -> OptimizeConfig:
         judge=str(cli.get("judge") or models.get("train_judge") or "jev"),
         held_out_judge=held_out_judge,
         optimizer=optimizer,
+        optimizer_source=optimizer_source,
         variant_model=variant_model,
         model_ladder=ladder,
         place_equivalents=place_equivalents,

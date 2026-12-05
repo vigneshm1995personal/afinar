@@ -12,6 +12,7 @@ from typing import Any, Literal
 
 from skillgate_ai import __version__
 from skillgate_ai.errors import SkillGateError
+from skillgate_ai.optimize.budget import optimizer_turn_usd
 from skillgate_ai.optimize.editable import EditableSet, changed_paths
 from skillgate_ai.optimize.gates import likely_overfit, rate
 from skillgate_ai.optimize.layout import eval_train_judge_display
@@ -216,6 +217,8 @@ def build_report(state: Any) -> dict[str, object]:
             "variant": f"{cfg.variant_model.cli}:{cfg.variant_model.model}"
             if cfg.variant_model.cli
             else cfg.variant_model.model,
+            "optimizer_source": cfg.optimizer_source,
+            "optimizer_turn_usd": optimizer_turn_usd(cfg.optimizer.model),
             "recommended_model": None,
         },
         "coverage": {
