@@ -238,7 +238,9 @@ def evaluate_candidate(state, cand, scorer, judge2, *, train_runs=None) -> GateO
             held_cand = scorer.score(cand.files, held_recs, model=cand.model)
             for run in held_cand:
                 rec = next(r for r in held_recs if r.id == run.case_id)
-                run.second = judge2.verdict(rec, run)
+                from skillgate_ai.optimize.second_judge import judge_and_charge
+
+                judge_and_charge(judge2, rec, run, state.ledger)
             held = held_out_gate(state.baseline, held_cand, state.all_records)
             if not held.accepted:
                 return held
@@ -246,24 +248,14 @@ def evaluate_candidate(state, cand, scorer, judge2, *, train_runs=None) -> GateO
 
 
 def _second_judge_held_out(state, judge2) -> None:
-    from skillgate_ai.optimize.budget import LedgerEntry
+    from skillgate_ai.optimize.second_judge import judge_and_charge
 
     held_ids = {r.id for r in state.all_records if r.split == "held_out"}
     for run in state.baseline:
         if run.case_id not in held_ids:
             continue
         rec = next(r for r in state.all_records if r.id == run.case_id)
-        state.ledger.check("second_judge")
-        run.second = judge2.verdict(rec, run)
-        state.ledger.charge(
-            LedgerEntry(
-                kind="second_judge",
-                usd=float(getattr(run.second, "usd", 0.0) or 0.027),
-                tokens=int(getattr(run.second, "tokens", 0) or 0),
-                estimated=bool(getattr(run.second, "estimated", True)),
-                label=run.case_id,
-            )
-        )
+        judge_and_charge(judge2, rec, run, state.ledger)
 
 
 def _finalize_outputs(

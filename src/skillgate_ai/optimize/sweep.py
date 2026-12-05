@@ -58,6 +58,22 @@ def _runs_for(
     return scorer.score(files, cases)
 
 
+def _second_judge_runs(
+    judge2: SecondJudge,
+    runs: Sequence[CaseRun],
+    recs: Sequence[CaseRecord],
+    *,
+    ledger,
+) -> None:
+    from skillgate_ai.optimize.second_judge import judge_and_charge
+
+    for run in runs:
+        if run.second is not None:
+            continue
+        rec = next(r for r in recs if r.id == run.case_id)
+        judge_and_charge(judge2, rec, run, ledger)
+
+
 def _second_judge_finals(
     judge2: SecondJudge,
     runs: Sequence[CaseRun],
@@ -65,26 +81,9 @@ def _second_judge_finals(
     *,
     ledger,
 ) -> None:
-    from skillgate_ai.optimize.budget import LedgerEntry
-
     final_ids = {r.id for r in recs if r.origin == "final"}
-    for run in runs:
-        if run.case_id not in final_ids:
-            continue
-        if run.second is not None:
-            continue
-        rec = next(r for r in recs if r.id == run.case_id)
-        ledger.check("second_judge")
-        run.second = judge2.verdict(rec, run)
-        ledger.charge(
-            LedgerEntry(
-                kind="second_judge",
-                usd=float(getattr(run.second, "usd", 0.0) or 0.027),
-                tokens=int(getattr(run.second, "tokens", 0) or 0),
-                estimated=bool(getattr(run.second, "estimated", True)),
-                label=run.case_id,
-            )
-        )
+    judged = [r for r in runs if r.case_id in final_ids]
+    _second_judge_runs(judge2, judged, recs, ledger=ledger)
 
 
 def final_sweep(
@@ -141,6 +140,7 @@ def final_sweep(
             continue
         sib_base = scorer.score_sibling(original, sib_path, list(sib_cases))
         sib_cand = scorer.score_sibling(candidate, sib_path, list(sib_cases))
+        _second_judge_runs(judge2, [*sib_base, *sib_cand], list(sib_cases), ledger=scorer.ledger)
         for verdict_str in ("primary", "second"):
             sib_verdict = cast(Verdict, verdict_str)
             if not guard_lock(sib_base, sib_cand, sib_guards, verdict=sib_verdict):

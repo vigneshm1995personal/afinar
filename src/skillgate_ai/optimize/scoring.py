@@ -75,7 +75,6 @@ class Scorer:
                     out.append(self.cache[key])
                     continue
                 self.ledger.check("agent_run")
-                started = self.clock()
                 pack = self.layout.eval_root / "skills" / rec.skill
                 write_eval_pack(
                     pack,
@@ -84,24 +83,7 @@ class Scorer:
                     cases=[rec],
                     extra_files=dict(rec.files),
                 )
-                with eval_env(self.layout):
-                    result = self.runner(
-                        pack,
-                        harness=self.cfg.harness,
-                        model=model or self.cfg.agent_model,
-                        root=self.layout.eval_root,
-                        source="cli",
-                        run_id=uuid.uuid4().hex[:12],
-                        timeout=self.cfg.timeout,
-                    )
-                latency = self.clock() - started
-                run = _case_run_from_result(rec.id, run_index, result, latency, model)
-                self._charge_run(run)
-                escaped = result.error.get("escaped_paths") if result.error else None
-                if escaped:
-                    exc = WorkspaceEscapeError([str(x) for x in escaped])
-                    exc.optimize_escape_role = "agent_under_test"  # type: ignore[attr-defined]  # escape metadata
-                    raise exc
+                run = self._execute(pack, rec.id, run_index, model)
                 self.cache[key] = run
                 out.append(run)
         self._abort_if_unreliable(out)
@@ -113,16 +95,54 @@ class Scorer:
         sibling: Any,
         cases: Sequence[CaseRecord],
     ) -> list[CaseRun]:
-        del files
-        from skillgate_ai.optimize.editable import load_editable_set
+        from pathlib import Path
 
-        sib_files = load_editable_set(sibling).files
-        prev_source = self.source
-        self.source = sibling
-        try:
-            return self.score(sib_files, cases)
-        finally:
-            self.source = prev_source
+        from skillgate_ai.optimize.editable import candidate_sha
+        from skillgate_ai.optimize.pack_prep import write_sibling_suite
+
+        sha = f"{Path(sibling).name}:{candidate_sha(files)}"
+        out: list[CaseRun] = []
+        for rec in cases:
+            for run_index in range(self.runs):
+                key = (sha, rec.id, None, run_index)
+                if key in self.cache:
+                    out.append(self.cache[key])
+                    continue
+                self.ledger.check("agent_run")
+                target = write_sibling_suite(
+                    self.layout.eval_root,
+                    sibling=Path(sibling),
+                    source=Path(self.source),
+                    files=files,
+                    rec=rec,
+                )
+                run = self._execute(target, rec.id, run_index, None)
+                self.cache[key] = run
+                out.append(run)
+        self._abort_if_unreliable(out)
+        return out
+
+    def _execute(self, target: Any, rec_id: str, run_index: int, model: str | None) -> CaseRun:
+        started = self.clock()
+        with eval_env(self.layout):
+            result = self.runner(
+                target,
+                harness=self.cfg.harness,
+                model=model or self.cfg.agent_model,
+                root=self.layout.eval_root,
+                source="cli",
+                run_id=uuid.uuid4().hex[:12],
+                timeout=self.cfg.timeout,
+            )
+        latency = self.clock() - started
+        run = _case_run_from_result(rec_id, run_index, result, latency, model)
+        self._charge_run(run)
+        escaped = result.error.get("escaped_paths") if result.error else None
+        if escaped:
+            exc = WorkspaceEscapeError([str(x) for x in escaped])
+            exc.optimize_escape_role = "agent_under_test"  # type: ignore[attr-defined]  # escape metadata
+            raise exc
+        return run
 
     def _charge_run(self, run: CaseRun) -> None:
         from skillgate_ai.optimize.budget import LedgerEntry

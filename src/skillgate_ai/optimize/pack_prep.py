@@ -153,14 +153,7 @@ def _stage_case_bytes(
     return staged
 
 
-def write_eval_pack(
-    dest: Path,
-    *,
-    source: Path,
-    files: Mapping[str, str],
-    cases: Sequence[CaseRecord],
-    extra_files: Mapping[str, bytes],
-) -> Path:
+def write_skill_copy(dest: Path, *, source: Path, files: Mapping[str, str]) -> Path:
     dest = dest.resolve()
     source = source.resolve()
     if dest.exists():
@@ -186,6 +179,20 @@ def write_eval_pack(
         target = dest / rel
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(text, encoding="utf-8")
+    return dest
+
+
+def write_eval_pack(
+    dest: Path,
+    *,
+    source: Path,
+    files: Mapping[str, str],
+    cases: Sequence[CaseRecord],
+    extra_files: Mapping[str, bytes],
+) -> Path:
+    dest = dest.resolve()
+    source = source.resolve()
+    write_skill_copy(dest, source=source, files=files)
 
     case_pack = load_case_pack(source)
     if case_pack is None:
@@ -211,3 +218,41 @@ def write_eval_pack(
                 exit_code=2,
             )
     return dest
+
+
+def write_sibling_suite(
+    eval_root: Path,
+    *,
+    sibling: Path,
+    source: Path,
+    files: Mapping[str, str],
+    rec: CaseRecord,
+) -> Path:
+    from skillgate_ai.case_pack.suites import suite_from_pack
+    from skillgate_ai.optimize.editable import load_editable_set
+
+    eval_root = eval_root.resolve()
+    sibling = sibling.resolve()
+    source = source.resolve()
+    sib_dest = write_eval_pack(
+        eval_root / "skills" / sibling.name,
+        source=sibling,
+        files=load_editable_set(sibling).files,
+        cases=[rec],
+        extra_files=dict(rec.files),
+    )
+    write_skill_copy(eval_root / "skills" / source.name, source=source, files=files)
+    with _skillgate_root_scope(eval_root):
+        pack = load_case_pack(sib_dest)
+        if pack is None:
+            raise SkillGateError("Sibling pack missing cases.", exit_code=2)
+        spec = suite_from_pack(pack, f"skills/{sibling.name}").model_copy(
+            update={"skills": [f"skills/{sibling.name}", f"skills/{source.name}"]}
+        )
+    suite_path = eval_root / "suites" / f"{sibling.name}.yaml"
+    suite_path.parent.mkdir(parents=True, exist_ok=True)
+    suite_path.write_text(
+        yaml.safe_dump(spec.model_dump(mode="json", exclude_none=True), sort_keys=False),
+        encoding="utf-8",
+    )
+    return suite_path

@@ -89,3 +89,71 @@ def test_preflight_kind_split_refusal_dry_run_exit_2_no_paid_calls(
     assert runner.calls == 0
     assert judge.calls == 0
     assert not out.exists()
+
+
+def _eval_state(tmp_path, monkeypatch):
+    from skillgate_ai.optimize.config import build_config
+    from skillgate_ai.optimize.editable import candidate_sha, changed_paths
+    from skillgate_ai.optimize.gates import GateOutcome, ReasonCode
+    from skillgate_ai.optimize.run import Candidate, preflight
+    from skillgate_ai.optimize.scoring import Scorer
+
+    cfg = build_config(
+        EXPANDED, {"dry_run": False, "budget_usd": 50, "out": str(tmp_path / "out"), "runs": 1}
+    )
+    st = preflight(cfg, judge2=FakeSecondJudge())
+    scorer = Scorer(st.layout, cfg, st.ledger, 1, cfg.pack, runner=FakeRunner())
+    st.baseline = scorer.score(
+        st.editable.files, [r for r in st.all_records if r.origin == "authored"]
+    )
+    monkeypatch.setattr("skillgate_ai.optimize.run.check_candidate_shape", lambda *a, **k: None)
+    monkeypatch.setattr("skillgate_ai.optimize.run.check_fixture_text", lambda *a, **k: ([], None))
+    monkeypatch.setattr(
+        "skillgate_ai.optimize.run.win_gate",
+        lambda *a, **k: GateOutcome(True, ReasonCode.OK, "win", {}),
+    )
+    monkeypatch.setattr(
+        "skillgate_ai.optimize.run.held_out_gate",
+        lambda *a, **k: GateOutcome(True, ReasonCode.OK, "held_out", {}),
+    )
+    files = {**st.editable.files, "SKILL.md": st.editable.files["SKILL.md"] + "\nTweak.\n"}
+    cand = Candidate(
+        "cand",
+        files,
+        candidate_sha(files),
+        "original",
+        changed_paths(st.editable.files, files),
+        "h",
+        "g",
+    )
+    n_held = sum(1 for r in st.all_records if r.split == "held_out")
+    return st, cand, scorer, FakeSecondJudge(), n_held
+
+
+def test_evaluate_candidate_charges_held_out_second_judge(tmp_path, monkeypatch) -> None:
+    from skillgate_ai.optimize.run import evaluate_candidate
+
+    st, cand, scorer, judge, n_held = _eval_state(tmp_path, monkeypatch)
+    before = st.ledger.by_kind()["second_judge"]
+    evaluate_candidate(st, cand, scorer, judge)
+    assert judge.calls == n_held
+    assert n_held > 0
+    assert st.ledger.by_kind()["second_judge"] - before == pytest.approx(0.02 * n_held)
+
+
+def test_evaluate_candidate_budget_stop_before_second_judge(tmp_path, monkeypatch) -> None:
+    from skillgate_ai.optimize.budget import BudgetStop
+    from skillgate_ai.optimize.run import evaluate_candidate
+
+    st, cand, scorer, judge, _n_held = _eval_state(tmp_path, monkeypatch)
+    orig_check = st.ledger.check
+
+    def wrap(kind):
+        if kind == "second_judge":
+            raise BudgetStop("cap")
+        return orig_check(kind)
+
+    monkeypatch.setattr(st.ledger, "check", wrap)
+    with pytest.raises(BudgetStop):
+        evaluate_candidate(st, cand, scorer, judge)
+    assert judge.calls == 0

@@ -14,6 +14,7 @@ from skillgate_ai.optimize.config import RoleSpec
 from skillgate_ai.optimize.layout import OptimizeLayout, guard_cli_turn
 
 if TYPE_CHECKING:
+    from skillgate_ai.optimize.budget import SpendLedger
     from skillgate_ai.optimize.scoring import CaseRun
 
 
@@ -163,6 +164,24 @@ class SecondJudge(Protocol):
 
     def probe(self) -> None: ...
     def verdict(self, rec: CaseRecord, run: CaseRun) -> SecondVerdict: ...
+
+
+def judge_and_charge(
+    judge2: SecondJudge, rec: CaseRecord, run: CaseRun, ledger: SpendLedger
+) -> None:
+    from skillgate_ai.optimize.budget import LedgerEntry
+
+    ledger.check("second_judge")
+    run.second = judge2.verdict(rec, run)
+    ledger.charge(
+        LedgerEntry(
+            kind="second_judge",
+            usd=float(getattr(run.second, "usd", 0.0) or 0.027),
+            tokens=int(getattr(run.second, "tokens", 0) or 0),
+            estimated=bool(getattr(run.second, "estimated", True)),
+            label=run.case_id,
+        )
+    )
 
 
 class CliJudge:
