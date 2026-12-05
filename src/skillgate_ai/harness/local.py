@@ -46,6 +46,11 @@ _MODEL_NOT_FOUND = re.compile(
 )
 
 
+class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: ANN001
+        return None
+
+
 def validate_local_endpoint(raw: str) -> str:
     parsed = urllib.parse.urlsplit(raw.strip())
     if parsed.scheme not in {"http", "https"}:
@@ -53,7 +58,7 @@ def validate_local_endpoint(raw: str) -> str:
     host = parsed.hostname
     if host not in _LOOPBACK_HOSTS:
         raise _endpoint_error()
-    if parsed.username or parsed.password:
+    if parsed.username is not None or parsed.password is not None or "@" in parsed.netloc:
         raise _endpoint_error()
     if parsed.path not in {"", "/"}:
         raise _endpoint_error()
@@ -75,7 +80,10 @@ def _endpoint_error() -> HarnessError:
 
 def list_local_models(endpoint: str) -> list[str]:
     url = f"{endpoint.rstrip('/')}/api/tags"
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    opener = urllib.request.build_opener(
+        urllib.request.ProxyHandler({}),
+        _NoRedirectHandler(),
+    )
     request = urllib.request.Request(url, method="GET")  # noqa: S310 - loopback URL validated
     try:
         with opener.open(request, timeout=LOCAL_PROBE_TIMEOUT_SEC) as response:

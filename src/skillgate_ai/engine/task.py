@@ -79,6 +79,12 @@ def _skill_arm_from_config(run_config: Mapping[str, Any] | None) -> str:
     return arm if arm in {"with", "none"} else "with"
 
 
+def stage_claude_native_for_harness(harness: Harness) -> bool:
+    from skillgate_ai.harness import claude_native_skills_enabled
+
+    return harness.name in {"claude", "ollama"} and claude_native_skills_enabled()
+
+
 def _stage_workspace(
     task: TaskSpec,
     skills: list[Skill],
@@ -112,13 +118,11 @@ def _stage_workspace(
         staged: list[Skill] = []
     else:
         staged = skills if task.expect_skill is not None else []
-    from skillgate_ai.harness import claude_native_skills_enabled
-
     prepare_workspace(
         sandbox.workspace,
         staged,
         copies,
-        stage_claude_native=harness.name in {"claude", "ollama"} and claude_native_skills_enabled(),
+        stage_claude_native=stage_claude_native_for_harness(harness),
     )
     if task.trigger_mode:
         mode = sandbox.workspace / ".skillgate" / "mode"

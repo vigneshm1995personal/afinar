@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import socket
 import subprocess
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -9,6 +11,7 @@ import pytest
 from test_judge import _cfg
 
 from skillgate_ai.engine import task_timeout_sec
+from skillgate_ai.engine.task import stage_claude_native_for_harness
 from skillgate_ai.errors import HarnessError
 from skillgate_ai.harness import (
     AUTH_LOCAL,
@@ -44,6 +47,8 @@ def test_validate_endpoint_accepts_loopback(raw: str) -> None:
         "http://example.com",
         "http://127.0.0.1.evil.com:11434",
         "http://user:pw@127.0.0.1:11434",
+        "http://@127.0.0.1:11434",
+        "http://:@127.0.0.1:11434",
         "ftp://127.0.0.1",
         "http://127.0.0.1:11434/v1",
         "http://0.0.0.0:11434",
@@ -70,6 +75,37 @@ def test_probe_ignores_proxy_env(
     url, _set, _hits = fake_ollama
     monkeypatch.setenv("HTTP_PROXY", "http://127.0.0.1:9")
     assert list_local_models(url) == ["qwen3.5:9b"]
+
+
+def test_probe_does_not_follow_redirect() -> None:
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *_args: object) -> None:
+            return
+
+        def do_GET(self) -> None:
+            if self.path == "/api/tags":
+                self.send_response(302)
+                self.send_header("Location", "http://127.0.0.1:9/evil")
+                self.end_headers()
+                return
+            self.send_response(404)
+            self.end_headers()
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    host, port = server.server_address
+    base_url = f"http://{host}:{port}"
+    try:
+        with pytest.raises(HarnessError) as caught:
+            list_local_models(base_url)
+        blob = f"{caught.value.message} {caught.value.hint or ''}"
+        assert "evil" not in blob
+        assert "127.0.0.1:9" not in blob
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2)
 
 
 def test_require_model_unreachable_hint() -> None:
@@ -242,8 +278,7 @@ def test_stage_native_skills_for_ollama(tmp_path: Path) -> None:
     skill = Skill(path=pack, name="payroll-prep", description="x", body="# x\n")
     ws = tmp_path / "ws"
     harness = SimpleNamespace(name="ollama")
-    stage_claude_native = harness.name in {"claude", "ollama"} and claude_native_skills_enabled()
-    prepare_workspace(ws, [skill], [], stage_claude_native=stage_claude_native)
+    prepare_workspace(ws, [skill], [], stage_claude_native=stage_claude_native_for_harness(harness))
     assert (ws / ".claude" / "skills" / "payroll-prep" / "SKILL.md").is_file()
 
 
