@@ -220,3 +220,38 @@ def test_optimizer_model_flag_selects_opus(tmp_path) -> None:
     )
     assert cfg.optimizer.model == "claude-opus-5-5"
     assert cfg.optimizer_source == "flag"
+
+
+def test_goal_ladder_requires_ladder_and_agent_model(tmp_path) -> None:
+    base = {
+        "dry_run": True,
+        "budget_usd": 50,
+        "out": str(tmp_path / "lad"),
+        "goal": "ladder",
+        "harness": "claude",
+        "agent_model": "claude-opus-5-5",
+    }
+    with pytest.raises(SkillGateError, match="requires --model-ladder") as exc:
+        build_config(EXPANDED, base)
+    assert exc.value.exit_code == 2
+    with pytest.raises(SkillGateError, match="needs --agent-model") as exc2:
+        build_config(
+            EXPANDED,
+            {**base, "model_ladder": "claude:haiku", "agent_model": None},
+        )
+    assert exc2.value.exit_code == 2
+
+
+def test_goal_model_ladder_parsing_unchanged(tmp_path) -> None:
+    ladder = "haiku,opus,qwen"
+    cfg = build_config(
+        EXPANDED,
+        {
+            "dry_run": True,
+            "budget_usd": 50,
+            "out": str(tmp_path / "mgoal"),
+            "goal": "model",
+            "model_ladder": ladder,
+        },
+    )
+    assert cfg.model_ladder == ("haiku", "opus", "qwen")

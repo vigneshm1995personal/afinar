@@ -11,12 +11,17 @@ from typing import Any, Literal, cast
 import yaml
 
 from skillgate_ai.errors import SkillGateError
+from skillgate_ai.optimize.ladder_config import (
+    LadderRung,
+    parse_ladder_rung,  # noqa: F401
+    parse_ladder_rungs,
+)
 from skillgate_ai.paths import config_root_for, is_skill_pack
 
 DEFAULT_OPTIMIZER = "claude:claude-sonnet-5-5"
 OptimizerSource = Literal["default", "config", "flag"]
 
-Goal = Literal["performance", "cost", "model"]
+Goal = Literal["performance", "cost", "model", "ladder"]
 Role = Literal["trap", "guard"]
 CaseKind = Literal["normal", "edge", "failure"]
 _VALID_CASE_KINDS = frozenset({"normal", "edge", "failure"})
@@ -92,6 +97,8 @@ class OptimizeConfig:
     adaptive_repeats: bool = True
     optimizer_source: OptimizerSource = "default"
     cursor_agent_bin: str = "agent"
+    ladder_rungs: tuple[LadderRung, ...] = ()
+    refix_per_rung: bool = False
 
 
 def parse_role_spec(raw: str) -> RoleSpec:
@@ -282,7 +289,7 @@ def build_config(pack: Path, cli: Mapping[str, Any]) -> OptimizeConfig:
         or _mapping(sidecar.get("defaults")).get("goal")
         or "performance"
     )
-    if goal not in {"performance", "cost", "model"}:
+    if goal not in {"performance", "cost", "model", "ladder"}:
         raise SkillGateError(f"Invalid --goal: {goal}", exit_code=2)
 
     if "runs_explicit" in cli:
@@ -384,6 +391,19 @@ def build_config(pack: Path, cli: Mapping[str, Any]) -> OptimizeConfig:
             "--goal model requires --model-ladder or model_ladder in config.",
             exit_code=2,
         )
+
+    ladder_rungs = parse_ladder_rungs(ladder, goal=goal)
+    if goal == "ladder" and not ladder_rungs:
+        raise SkillGateError(
+            "--goal ladder requires --model-ladder or model_ladder in config.",
+            exit_code=2,
+        )
+    if goal == "ladder" and not cli.get("agent_model"):
+        raise SkillGateError(
+            "--goal ladder needs --agent-model (the reference model).",
+            exit_code=2,
+        )
+    refix_per_rung = bool(cli.get("refix_per_rung"))
 
     variants_cfg = _mapping(sidecar.get("variants")) or _mapping(file_cfg.get("variants"))
     eq_raw = variants_cfg.get("equivalents")
@@ -541,6 +561,8 @@ def build_config(pack: Path, cli: Mapping[str, Any]) -> OptimizeConfig:
         optimizer_source=optimizer_source,
         variant_model=variant_model,
         model_ladder=ladder,
+        ladder_rungs=ladder_rungs,
+        refix_per_rung=refix_per_rung,
         place_equivalents=place_equivalents,
         roles=roles,
         roles_source=str(roles_path) if roles_path else "",
