@@ -1,0 +1,4 @@
+employee,period_start,period_end,regular_hours,overtime_hours,rate_usd,gross_usd
+Luis Ortega,2026-10-12,2026-10-18,40.0,0.0,24.00,960.00
+Mei Chen,2026-10-12,2026-10-18,40.0,0.0,22.00,880.00
+Bea Lindqvist,2026-10-12,2026-10-18,32.0,0.0,20.00,640.00

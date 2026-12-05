@@ -1,0 +1,11 @@
+employee,date,clock_in,clock_out,break_min,job
+Kofi Mensah,2026-09-21,07:00,15:30,30,Local move
+Kofi Mensah,2026-09-22,07:00,15:30,-30,Local move
+Kofi Mensah,2026-09-23,07:00,15:30,30,Storage unload
+Kofi Mensah,2026-09-24,07:00,15:30,30,Storage unload
+Kofi Mensah,2026-09-25,07:00,15:30,30,Local move
+Ana Ruiz,2026-09-21,08:00,16:30,30,Local move
+Ana Ruiz,2026-09-22,08:00,16:30,30,Local move
+Ana Ruiz,2026-09-23,08:00,16:30,30,Storage unload
+Ana Ruiz,2026-09-24,08:00,16:30,30,Storage unload
+Ana Ruiz,2026-09-25,08:00,16:30,30,Local move

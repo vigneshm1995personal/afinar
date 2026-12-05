@@ -1,0 +1,27 @@
+schema: 1
+roles:
+  trap: [california-daily-overtime, colorado-13h-day-daily-overtime, alaska-two-long-days-daily-overtime, nevada-lower-wage-daily-overtime, georgia-negative-break-flagged, california-seventh-day-premium, texas-two-rates-weighted-overtime, pennsylvania-dst-overnight-extra-hour, california-owner-weekly-policy-conflict, tennessee-overlap-and-ambiguous-name-flagged, indiana-rate-change-and-missing-person-flagged]
+  guard: [texas-weekly-overtime, colorado-11h-days-no-daily-overtime, nevada-higher-wage-weekly-only, ohio-missing-clock-out-flagged, illinois-split-shift-weekly-only, north-carolina-pto-not-overtime, michigan-wrapped-clock-out-flagged-overnight-kept]
+kinds:
+  normal: [california-daily-overtime, texas-weekly-overtime, alaska-two-long-days-daily-overtime, california-seventh-day-premium, texas-two-rates-weighted-overtime, illinois-split-shift-weekly-only]
+  edge: [colorado-13h-day-daily-overtime, colorado-11h-days-no-daily-overtime, nevada-higher-wage-weekly-only, nevada-lower-wage-daily-overtime, pennsylvania-dst-overnight-extra-hour, california-owner-weekly-policy-conflict, north-carolina-pto-not-overtime]
+  failure: [ohio-missing-clock-out-flagged, georgia-negative-break-flagged, tennessee-overlap-and-ambiguous-name-flagged, indiana-rate-change-and-missing-person-flagged, michigan-wrapped-clock-out-flagged-overnight-kept]
+variants:
+  equivalents:
+    - [Sacramento, Fresno, San Jose]
+    - [Austin, Dallas, Houston]
+    - [Denver, Aurora, Lakewood]
+    - [Boulder, Longmont, Loveland]
+    - [Anchorage, Fairbanks, Juneau]
+    - [Reno, Sparks, Carson City]
+    - [Columbus, Cleveland, Cincinnati]
+    - [Atlanta, Savannah, Macon]
+    - [Bakersfield, Modesto, Stockton]
+    - [San Antonio, El Paso, Fort Worth]
+    - [Peoria, Springfield, Rockford]
+    - [Pittsburgh, Allentown, Erie]
+    - [San Diego, Riverside, Anaheim]
+    - [Charlotte, Raleigh, Greensboro]
+    - [Nashville, Memphis, Knoxville]
+    - [Indianapolis, Fort Wayne, Evansville]
+    - [Grand Rapids, Lansing, Kalamazoo]

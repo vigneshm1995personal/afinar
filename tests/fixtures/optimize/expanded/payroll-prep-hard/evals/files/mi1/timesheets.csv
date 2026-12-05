@@ -1,0 +1,9 @@
+employee,date,clock_in,clock_out,break_min,job
+Nadia Petrova,2026-10-12,22:00,06:30,30,Overnight bake
+Nadia Petrova,2026-10-13,22:00,06:30,30,Overnight bake
+Nadia Petrova,2026-10-14,22:00,06:30,30,Overnight bake
+Nadia Petrova,2026-10-15,22:00,06:30,30,Overnight bake
+Eli Brandt,2026-10-12,06:00,14:30,30,Counter
+Eli Brandt,2026-10-13,06:00,14:30,30,Counter
+Eli Brandt,2026-10-14,06:00,04:30,30,Counter
+Eli Brandt,2026-10-15,06:00,14:30,30,Counter
