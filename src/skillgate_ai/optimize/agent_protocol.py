@@ -395,6 +395,18 @@ def build_agent_prompt(ctx: LoopContext, *, round_no: int, system: str) -> str:
         "Editable paths: SKILL.md and reference/*.txt or .md under reference/. "
         "Max changed lines and ratio are enforced on propose_edit."
     )
+    if cfg.goal == "ladder" and getattr(ctx.state, "confidence_targets", None):
+        from skillgate_ai.optimize.confidence import TOP_TARGETS
+
+        bits = []
+        for t in ctx.state.confidence_targets[:TOP_TARGETS]:
+            st = t.conf.stats
+            bits.append(
+                f"{t.case_id} [{t.kind}] min={st.min:.2f} mean={st.mean:.2f} "
+                f"max={st.max:.2f} range={st.range:.2f}"
+            )
+        if bits:
+            parts.append("Targets (train; lowest floor, widest range first): " + "; ".join(bits))
     parts.append(f"Round {round_no}.")
     if ctx.last_tool_response is not None:
         parts.append("Last tool response:\n" + json.dumps(ctx.last_tool_response))
@@ -476,7 +488,12 @@ def _dispatch_action(action: Action, ctx: LoopContext) -> dict[str, object]:
             cases = [r for r in cases if r.id in ids]
         if cfg.goal != "model" and action.model:
             return {"error": "MODEL_PARAM_NOT_ALLOWED"}
-        runs = ctx.scorer.score(files, cases, model=action.model)
+        harness = None
+        model = action.model
+        if ctx.state.phase_rung is not None:
+            harness = ctx.state.phase_rung.harness
+            model = ctx.state.phase_rung.model
+        runs = ctx.scorer.score(files, cases, model=model, harness=harness)
         from skillgate_ai.optimize.scoring import append_train_failure_runs
 
         append_train_failure_runs(ctx.state, runs)
@@ -491,6 +508,12 @@ def _dispatch_action(action: Action, ctx: LoopContext) -> dict[str, object]:
     if isinstance(action, ReadFailuresAction):
         failures: list[dict[str, object]] = []
         train_ids = {r.id for r in ctx.state.all_records if r.split == "train"}
+        if cfg.goal == "ladder" and getattr(ctx.state, "confidence_targets", None):
+            from skillgate_ai.optimize.ladder import ladder_failure_entries
+
+            failures = ladder_failure_entries(ctx.state, case_ids=action.case_ids)
+            fitted, truncated = fit_read_failures(failures, action.max_chars)
+            return {"failures": fitted, "truncated": truncated}
         for run in getattr(ctx.state, "failure_runs", []) or []:
             if run.case_id not in train_ids:
                 continue
@@ -525,6 +548,11 @@ def _dispatch_action(action: Action, ctx: LoopContext) -> dict[str, object]:
             ctx.invalid_streak += 1
             return {"error": "UNKNOWN_CANDIDATE"}
         files = files_opt
+        model = None
+        harness = None
+        if ctx.state.phase_rung is not None:
+            model = ctx.state.phase_rung.model
+            harness = ctx.state.phase_rung.harness
         cand = Candidate(
             action.candidate,
             files,
@@ -533,6 +561,8 @@ def _dispatch_action(action: Action, ctx: LoopContext) -> dict[str, object]:
             tuple(changed_paths(ctx.base_files, files)),
             "",
             "",
+            model=model,
+            harness=harness,
         )
         if ctx.on_submit:
             outcome = ctx.on_submit(cand)

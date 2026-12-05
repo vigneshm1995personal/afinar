@@ -63,7 +63,10 @@ def run_agent_loop(
             traps = [r.id for r in state.all_records if r.role == "trap" and r.split == "train"]
             base_trap = rate(state.baseline, traps) if traps else 0.0
             train_cand = scorer.score(
-                cand.files, [r for r in state.all_records if r.split == "train"]
+                cand.files,
+                [r for r in state.all_records if r.split == "train"],
+                model=cand.model,
+                harness=cand.harness,
             )
             after_trap = rate(train_cand, traps) if traps else 0.0
             state.accepted.append(
@@ -73,6 +76,20 @@ def run_agent_loop(
                     {"train_trap": after_trap - base_trap, "held_out": 0.0, "tokens_pct": 0.0},
                 )
             )
+            if state.cfg.goal == "ladder":
+                from skillgate_ai.optimize import ladder as ladder_mod
+
+                train_auth = [
+                    r
+                    for r in train_cand
+                    if r.case_id
+                    in {
+                        x.id
+                        for x in state.all_records
+                        if x.split == "train" and x.origin == "authored"
+                    }
+                ]
+                ladder_mod.on_fix_accepted(state, train_auth)
         else:
             state.rejected.append((cand, outcome))
         return outcome
