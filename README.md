@@ -285,6 +285,9 @@ Exit 0 passes, exit 1 fails, and exit 2 means the check cannot run. The job summ
 
 ## Documentation
 
+For fix-then-cheapen across models, see [Fix then cheapen (ladder)](docs/optimize.md#fix-then-cheapen-ladder) (`--goal ladder`).
+
+
 [Documentation](https://www.skill-gate-ai.app/docs) · [Plugin install (skills + MCP)](https://github.com/vigneshm1995personal/skillgate/blob/main/docs/plugin.md)
 
 ## Contributing
