@@ -11,7 +11,13 @@ from skillgate_ai.config import (
     LLMConfig,
     agent_label,
 )
-from skillgate_ai.harness.base import _AGENT_INSTALL, AUTH_API_KEY, AUTH_CLI_LOGIN, AUTH_NONE
+from skillgate_ai.harness.base import (
+    _AGENT_INSTALL,
+    AUTH_API_KEY,
+    AUTH_CLI_LOGIN,
+    AUTH_LOCAL,
+    AUTH_NONE,
+)
 
 
 def _codex_auth_key(cfg: LLMConfig) -> str | None:
@@ -188,6 +194,8 @@ def claude_auth_kind(cfg: LLMConfig) -> str:
 def _display_status(*, installed: bool, auth: str) -> str:
     if auth == AUTH_API_KEY:
         return "API key"
+    if auth == AUTH_LOCAL:
+        return "local (not metered)"
     if auth == AUTH_CLI_LOGIN:
         return "logged in"
     if installed:
@@ -206,7 +214,9 @@ def normalize_login_agent(raw: str | None) -> str | None:
     return None
 
 
-def harness_auth_status(cfg: LLMConfig) -> list[dict[str, str | bool]]:
+def harness_auth_status(
+    cfg: LLMConfig, *, include_local: bool = False
+) -> list[dict[str, str | bool]]:
     """Per-agent install + auth. Never includes secrets."""
     rows: list[tuple[str, str, str, str | None, str]] = [
         (
@@ -246,6 +256,25 @@ def harness_auth_status(cfg: LLMConfig) -> list[dict[str, str | bool]]:
                 "command": f"skillgate login {agent}",
             }
         )
+    if include_local:
+        from skillgate_ai.harness.local import local_ready
+
+        model_label = cfg.local_model or "<model>"
+        claude_bin = bins._resolve_claude_bin(cfg.claude_bin)
+        installed = claude_bin is not None
+        auth_kind = AUTH_LOCAL if local_ready(cfg) else AUTH_NONE
+        out.append(
+            {
+                "name": agent_label("ollama"),
+                "kind": "ollama",
+                "agent": "ollama",
+                "installed": installed,
+                "auth": auth_kind,
+                "status": _display_status(installed=installed, auth=auth_kind),
+                "install": _AGENT_INSTALL["ollama"],
+                "command": f"ollama serve && ollama pull {model_label}",
+            }
+        )
     return out
 
 
@@ -257,6 +286,9 @@ def format_harness_status(rows: list[dict[str, str | bool]]) -> str:
         if not row["installed"]:
             lines.append(f"  install    {row['install']}")
         elif row["auth"] == AUTH_NONE:
-            lines.append(f"  login      {row['command']}")
+            if row.get("agent") == "ollama":
+                lines.append(f"  start      {row['command']}")
+            else:
+                lines.append(f"  login      {row['command']}")
         lines.append("")
     return "\n".join(lines).rstrip() + "\n"

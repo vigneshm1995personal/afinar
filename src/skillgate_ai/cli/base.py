@@ -59,7 +59,7 @@ def _main(
     del version
 
 
-_HARNESS_HELP = "auto | cursor | cursor-agent | codex | claude"
+_HARNESS_HELP = "auto | cursor | cursor-agent | codex | claude | ollama (local, explicit only)"
 
 _SANDBOX_HELP = "local (default)"
 

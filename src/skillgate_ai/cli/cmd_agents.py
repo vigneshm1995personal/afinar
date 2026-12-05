@@ -17,11 +17,11 @@ def version() -> None:
     base.console.print(__version__)
 
 
-def _print_agent_status(*, json_out: bool) -> None:
+def _print_agent_status(*, json_out: bool, include_local: bool = False) -> None:
     from skillgate_ai.config import get_llm_config
     from skillgate_ai.harness import format_harness_status, harness_auth_status
 
-    rows = harness_auth_status(get_llm_config(base._boot()))
+    rows = harness_auth_status(get_llm_config(base._boot()), include_local=include_local)
     if json_out:
         base._emit_json({"harnesses": rows})
         return
@@ -155,7 +155,7 @@ def doctor(
     json_out: bool = typer.Option(False, "--json", help="Machine JSON"),
 ) -> None:
     """Show whether agents are installed and signed in."""
-    _print_agent_status(json_out=json_out)
+    _print_agent_status(json_out=json_out, include_local=True)
 
 
 def ingest(
