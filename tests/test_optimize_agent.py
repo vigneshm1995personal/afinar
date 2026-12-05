@@ -20,7 +20,9 @@ def test_claude_argv_read_only_tools_cwd_agent_ws() -> None:
     )
     layout = create_layout(cfg.pack, default_project_for_pack(cfg.pack), cfg.out)
     ag = CliOptimizerAgent(parse_role_spec("claude:haiku"), layout, bin_path="claude")
-    assert ag.argv("p")[0] == "claude"
+    argv = ag.argv("p")
+    assert argv[0] == "claude"
+    assert "--output-format" in argv and "json" in argv
 
 
 def test_cursor_agent_argv_ask_mode() -> None:

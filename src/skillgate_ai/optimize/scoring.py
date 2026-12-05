@@ -213,10 +213,23 @@ def _resolve_case_pass(
     task_passed = _task_get(task, "passed") if task is not None else None
     judge_passed = judge.get("passed")
     quality_unscored = bool(judge.get("quality_unscored"))
+    judge_verdict = judge_passed if isinstance(judge_passed, bool) else None
+
+    unscored = (
+        judge_status == "skip" or quality_unscored or (gate_exit == 2 and judge_verdict is None)
+    )
+    if unscored:
+        reason = str(judge.get("reason") or "")
+        if not reason:
+            reasons = judge.get("reasons") or []
+            if isinstance(reasons, list) and reasons:
+                reason = str(reasons[0])
+        if not reason and isinstance(result.error, dict):
+            reason = str(result.error.get("message", ""))
+        unscored_reason = reason or "quality unscored"
+        return False, True, judge_status or "skip", unscored_reason, gate_exit
 
     if task_passed is True:
-        if gate_exit == 2 and not result.error:
-            return True, False, judge_status or "completed", "", gate_exit
         return True, False, judge_status or "completed", "", gate_exit
     if task_passed is False:
         return False, False, judge_status or "completed", "", gate_exit

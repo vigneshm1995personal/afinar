@@ -46,7 +46,15 @@ class CliOptimizerAgent:
                 self.spec.model,
                 prompt,
             ]
-        return ["claude", "-p", "--model", self.spec.model, prompt]
+        return [
+            "claude",
+            "-p",
+            "--model",
+            self.spec.model,
+            "--output-format",
+            "json",
+            prompt,
+        ]
 
     def turn(self, prompt: str) -> tuple[str, str]:
         argv = self.argv(prompt)

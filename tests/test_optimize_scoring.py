@@ -241,10 +241,11 @@ def test_primary_passed_uses_task_not_exit_code_when_gate_inflates() -> None:
     )
     result = CheckResult(report=report, exit_code=2)
     run = _case_run_from_result("c1", 0, result, 0.5, None)
-    assert run.passed is True
-    assert not run.errored
+    assert not run.passed
+    assert run.errored
     assert run.det_passed is True
     assert run.gate_exit_code == 2
+    assert run.judge_status == "skip"
 
 
 def test_primary_passed_honors_exit_one_when_task_passed() -> None:
@@ -299,3 +300,39 @@ def test_write_eval_judge_copies_project_judge_settings(tmp_path) -> None:
     assert copied is not None
     assert copied.provider == "jev"
     assert copied.model == "typesafe/jev-1.14"
+
+
+def test_write_eval_judge_uses_cfg_judge_not_home_openai(tmp_path, monkeypatch) -> None:
+    import json
+
+    from skillgate_ai.judge_settings import load_project_judge_settings
+    from skillgate_ai.optimize.config import build_config
+    from skillgate_ai.optimize.layout import create_layout, write_eval_judge
+
+    home = tmp_path / "home"
+    project = tmp_path / "proj"
+    home.mkdir()
+    project.mkdir()
+    sg = home / ".skillgate"
+    sg.mkdir(mode=0o700)
+    (sg / "judge").write_text(json.dumps({"provider": "openai"}), encoding="utf-8")
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
+    monkeypatch.setenv("SKILLGATE_ROOT", str(project))
+
+    cfg = build_config(
+        EXPANDED,
+        {
+            "dry_run": True,
+            "budget_usd": 50,
+            "out": str(tmp_path / "out"),
+            "runs": 1,
+            "judge": "jev",
+        },
+    )
+    layout = create_layout(cfg.pack, project, cfg.out)
+    assert load_project_judge_settings(project).provider == "auto"
+    write_eval_judge(layout, "jev", source_project=project)
+    written = load_project_judge_settings(layout.eval_root)
+    assert written.provider == "jev"
+    assert written.provider != "openai"

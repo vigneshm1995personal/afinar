@@ -30,7 +30,7 @@ def _assistant_content_text(message: dict[str, object]) -> str:
     return "\n".join(lines)
 
 
-def _last_assistant_text(stdout: str) -> str:
+def _stream_assistant_and_result(stdout: str) -> tuple[str, str]:
     assistant = ""
     result = ""
     for raw in (stdout or "").splitlines():
@@ -54,7 +54,7 @@ def _last_assistant_text(stdout: str) -> str:
             inner = obj.get("result")
             if isinstance(inner, str) and inner.strip():
                 result = inner.strip()
-    return assistant or result
+    return assistant, result
 
 
 def _parse_verdict_json_blob(text: str) -> dict[str, object]:
@@ -80,10 +80,15 @@ def _parse_verdict_json_blob(text: str) -> dict[str, object]:
 
 
 def _parse_second_judge_verdict(stdout: str) -> dict[str, object]:
-    text = _last_assistant_text(stdout)
-    if not text.strip():
-        return _parse_verdict_json_blob(stdout)
-    return _parse_verdict_json_blob(text)
+    assistant, result = _stream_assistant_and_result(stdout)
+    for blob in (assistant, result):
+        if not blob.strip():
+            continue
+        try:
+            return _parse_verdict_json_blob(blob)
+        except ValueError:
+            continue
+    return _parse_verdict_json_blob(stdout)
 
 
 AUTH_PATTERNS = (

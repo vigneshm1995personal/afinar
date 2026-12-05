@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from typing import Any, cast
 
-from skillgate_ai.optimize.models import default_llm_config, resolve_train_judge_model
+from skillgate_ai.optimize.layout import eval_train_judge_display
 
 
 def build_plan(state: Any) -> dict[str, object]:
@@ -16,8 +16,7 @@ def build_plan(state: Any) -> dict[str, object]:
     traps = sum(1 for r in state.all_records if r.role == "trap" and r.origin == "authored")
     guards = sum(1 for r in state.all_records if r.role == "guard" and r.origin == "authored")
     authored = traps + guards
-    llm = default_llm_config()
-    train_j = resolve_train_judge_model(llm, cfg.judge)
+    train_j = eval_train_judge_display(state.layout)
     round_n = sum(1 for r in state.all_records if r.origin == "round")
     confirm_n = sum(1 for r in state.all_records if r.origin == "confirm")
     final_n = sum(1 for r in state.all_records if r.origin == "final")

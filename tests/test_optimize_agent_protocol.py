@@ -204,6 +204,27 @@ def test_extract_optimizer_reply_from_stream_json() -> None:
     assert parse_action(reply).action == "stop"
 
 
+def test_parse_optimizer_turn_cost_reads_single_json_envelope() -> None:
+    import json
+
+    from skillgate_ai.optimize.agent_protocol import (
+        extract_optimizer_reply,
+        parse_action,
+        parse_optimizer_turn_cost,
+    )
+
+    envelope = {
+        "type": "result",
+        "result": '```json\n{"action":"stop","reason":"budget"}\n```',
+        "total_cost_usd": 0.521,
+        "usage": {"input_tokens": 1000, "output_tokens": 200},
+    }
+    raw = json.dumps(envelope)
+    assert parse_optimizer_turn_cost(raw) == (0.521, 1200)
+    reply = extract_optimizer_reply(raw, "")
+    assert parse_action(reply).action == "stop"
+
+
 def test_parse_optimizer_turn_cost_reads_cost_state() -> None:
     from skillgate_ai.optimize.agent_protocol import parse_optimizer_turn_cost
 

@@ -174,6 +174,34 @@ def test_cursor_agent_prompt_includes_no_tools_instruction() -> None:
     assert "rubric text" in argv[-1]
 
 
+def test_verdict_falls_back_to_result_line_when_assistant_lacks_json() -> None:
+    import json
+
+    from skillgate_ai.optimize.second_judge import _parse_second_judge_verdict
+
+    stdout = "\n".join(
+        [
+            json.dumps(
+                {
+                    "type": "assistant",
+                    "message": {
+                        "role": "assistant",
+                        "content": [{"type": "text", "text": "Reasoning only, no verdict block."}],
+                    },
+                }
+            ),
+            json.dumps(
+                {
+                    "type": "result",
+                    "result": '{"passed": true, "score": 90, "reason": "ok"}',
+                }
+            ),
+        ]
+    )
+    data = _parse_second_judge_verdict(stdout)
+    assert data.get("passed") is True
+
+
 def test_stream_json_verdict_uses_last_assistant_not_wrapped_blob() -> None:
     from skillgate_ai.case_pack.models import PackCase
     from skillgate_ai.optimize.cases import CaseRecord

@@ -14,7 +14,7 @@ from skillgate_ai import __version__
 from skillgate_ai.errors import SkillGateError
 from skillgate_ai.optimize.editable import EditableSet, changed_paths
 from skillgate_ai.optimize.gates import likely_overfit, rate
-from skillgate_ai.optimize.models import default_llm_config, resolve_train_judge_model
+from skillgate_ai.optimize.layout import eval_train_judge_display
 from skillgate_ai.optimize.scoring import CaseRun
 
 Label = Literal["RECOMMENDED", "NOT RECOMMENDED (likely overfit)", "NO IMPROVEMENT"]
@@ -55,8 +55,7 @@ def _median_run_field(runs: Sequence[CaseRun], field: str) -> float:
 
 def build_report(state: Any) -> dict[str, object]:
     cfg = state.cfg
-    llm = default_llm_config()
-    train_j = resolve_train_judge_model(llm, cfg.judge)
+    train_j = eval_train_judge_display(state.layout)
     baseline = list(state.baseline)
     after = list(getattr(state, "after_runs", None) or [])
     authored = [r for r in state.all_records if r.origin == "authored"]

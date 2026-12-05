@@ -186,15 +186,17 @@ def extract_optimizer_reply(text: str, raw: str = "") -> str:
     """Normalize optimizer CLI stdout to assistant reply text for ``parse_action``."""
     body = (text or "").strip()
     combined = f"{text or ''}\n{raw or ''}"
-    if "```json" in body:
-        return body
     from_stream = _assistant_text_from_stream(combined)
     if from_stream.strip():
         return from_stream
+    nested = _unwrap_envelope_text(body) or _unwrap_envelope_text(raw or text)
+    if nested:
+        return nested
+    if "```json" in body:
+        return body
     if body:
         return body
-    nested = _unwrap_envelope_text(raw or text)
-    return nested or (raw or text or "").strip()
+    return (raw or text or "").strip()
 
 
 def _unwrap_envelope_text(stdout: str) -> str:
@@ -252,8 +254,22 @@ def parse_action(final_text: str) -> Action:
     return cast(Action, cls.model_validate(data))  # type: ignore[attr-defined]  # pydantic action class
 
 
+def _turn_cost_from_envelope(obj: dict[str, object]) -> tuple[float, int] | None:
+    usd = obj.get("total_cost_usd") or obj.get("totalCostUSD")
+    if not isinstance(usd, (int, float)):
+        return None
+    tokens = 0
+    usage = obj.get("usage")
+    if isinstance(usage, dict):
+        for key in ("input_tokens", "output_tokens", "inputTokens", "outputTokens"):
+            val = usage.get(key)
+            if isinstance(val, (int, float)):
+                tokens += int(val)
+    return float(usd), tokens
+
+
 def parse_optimizer_turn_cost(raw: str) -> tuple[float, int] | None:
-    """USD and tokens from Claude stream-json cost-state / result rows."""
+    """USD and tokens from Claude stream-json cost-state / single-json result."""
     best: tuple[float, int] | None = None
     for line in (raw or "").splitlines():
         text = line.strip()
@@ -281,16 +297,20 @@ def parse_optimizer_turn_cost(raw: str) -> tuple[float, int] | None:
                                 tokens += int(val)
                 best = (float(usd), tokens)
         elif kind == "result":
-            usd = obj.get("total_cost_usd") or obj.get("totalCostUSD")
-            if isinstance(usd, (int, float)):
-                usage = obj.get("usage")
-                tokens = 0
-                if isinstance(usage, dict):
-                    for key in ("input_tokens", "output_tokens", "inputTokens", "outputTokens"):
-                        val = usage.get(key)
-                        if isinstance(val, (int, float)):
-                            tokens += int(val)
-                best = (float(usd), tokens)
+            row = _turn_cost_from_envelope(obj)
+            if row is not None:
+                best = row
+    if best is None:
+        text = (raw or "").strip()
+        if text.startswith("{"):
+            try:
+                blob = json.loads(text)
+            except json.JSONDecodeError:
+                blob = None
+            if isinstance(blob, dict):
+                row = _turn_cost_from_envelope(blob)
+                if row is not None:
+                    best = row
     return best
 
 

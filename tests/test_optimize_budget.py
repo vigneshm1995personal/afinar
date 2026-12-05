@@ -87,7 +87,7 @@ def test_auto_reduce_runs_3_to_1(tmp_path) -> None:
         EXPANDED,
         {
             "runs": 3,
-            "budget_usd": 5,
+            "budget_usd": 7,
             "dry_run": True,
             "out": str(tmp_path / "o2"),
             "agent_model": "claude-haiku-5-5",
@@ -128,7 +128,7 @@ def test_explicit_runs_reduced_only_if_needed_and_reported(tmp_path) -> None:
         EXPANDED,
         {
             "runs": 3,
-            "budget_usd": 5,
+            "budget_usd": 7,
             "dry_run": True,
             "out": str(tmp_path / "o5"),
             "agent_model": "claude-haiku-5-5",

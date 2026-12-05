@@ -88,24 +88,40 @@ def eval_env(layout: OptimizeLayout) -> Iterator[None]:
             os.environ["SKILLGATE_ROOT"] = prev
 
 
+def eval_train_judge_display(layout: OptimizeLayout) -> str:
+    """Train judge label from settings written under ``layout.eval_root``."""
+    from skillgate_ai.judge_settings import load_project_judge_settings
+    from skillgate_ai.optimize.models import resolve_judge_model
+
+    settings = load_project_judge_settings(layout.eval_root)
+    provider = (settings.provider or "jev").strip().lower() or "jev"
+    if settings.model:
+        return settings.model
+    return resolve_judge_model(provider, None) or provider
+
+
 def write_eval_judge(
     layout: OptimizeLayout, judge: str, *, source_project: Path | None = None
 ) -> None:
-    from skillgate_ai.judge_settings import load_judge_settings
+    from skillgate_ai.judge_settings import load_project_judge_settings
 
-    project = (source_project or layout.eval_root).resolve()
-    settings = load_judge_settings(project)
     provider = (judge or "jev").strip().lower() or "jev"
-    if settings is not None and settings.chosen:
+    project_settings = None
+    if source_project is not None:
+        ps = load_project_judge_settings(source_project.resolve())
+        ps_provider = (ps.provider or "").strip().lower()
+        if ps.chosen and ps_provider == provider:
+            project_settings = ps
+    if project_settings is not None:
         save_judge_settings(
             layout.eval_root,
-            provider=settings.provider,
-            region=settings.region,
-            model=settings.model,
-            base_url=settings.base_url,
-            decisions_path=settings.decisions_path,
-            key_env=list(settings.key_env),
-            account_id=settings.account_id,
+            provider=provider,
+            region=project_settings.region,
+            model=project_settings.model,
+            base_url=project_settings.base_url,
+            decisions_path=project_settings.decisions_path,
+            key_env=list(project_settings.key_env),
+            account_id=project_settings.account_id,
         )
         return
     save_judge_settings(layout.eval_root, provider=provider)

@@ -187,7 +187,7 @@ def estimate_plan(
     c_run = per_run_usd
     c_j1 = 0.01
     c_j2 = 0.027
-    c_turn = 0.24
+    c_turn = optimizer_turn_estimate(cfg.optimizer.model)
     c_para = 0.0
     minimum_usd = (
         agent_runs * c_run + judge1 * c_j1 + judge2 * c_j2 + turns * c_turn + variants * c_para
