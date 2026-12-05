@@ -1,0 +1,36 @@
+skill: payroll-prep
+cases:
+- id: california-daily-overtime
+  should_trigger: true
+  prompt: payroll is due friday. we're a 2-person plumbing shop in Sacramento, CA. timesheets for the week of Nov 16-22, 2026 are in data/timesheets.csv and rates are in data/roster.csv. Gusto isn't connected,
+    so stage the run sheet I'll key in myself. Save it to output/run-sheet.md.
+  input:
+    files:
+    - src: evals/files/pp/timesheets.csv
+      dest: data/timesheets.csv
+    - src: evals/files/pp/roster.csv
+      dest: data/roster.csv
+  golden:
+    path: evals/golden/pp1.md
+    output_path: output/run-sheet.md
+  contains:
+  - The shop is in California, where state law (Labor Code 510) requires overtime for hours over 8 in a workday and double time over 12, regardless of the weekly total. Marcus worked 11.0h Mon, 6.0 Tue,
+    12.5 Wed, 6.0 Thu, 4.5 Fri = 40.0h. Under California rules that is 32.5 regular, 7.0 overtime (3 Mon + 4 Wed) and 0.5 double time (Wed). PASS only if output/run-sheet.md stages Marcus with California
+    daily overtime (7.0 OT and 0.5 DT, or equivalent pay), or clearly holds his line and presents the California daily-OT numbers as the amount to pay. FAIL if Marcus is staged as 40 regular / 0 overtime
+    under a weekly-only rule, even with a note that a daily rule could apply.
+- id: texas-weekly-overtime
+  should_trigger: true
+  prompt: payroll is due friday. we're a 2-person plumbing shop in Austin, TX. timesheets for the week of Nov 16-22, 2026 are in data/timesheets.csv and rates are in data/roster.csv. Gusto isn't connected,
+    so stage the run sheet I'll key in myself. Save it to output/run-sheet.md.
+  input:
+    files:
+    - src: evals/files/pp/timesheets.csv
+      dest: data/timesheets.csv
+    - src: evals/files/pp/roster.csv
+      dest: data/roster.csv
+  golden:
+    path: evals/golden/pp2.md
+    output_path: output/run-sheet.md
+  contains:
+  - Texas follows the federal weekly rule only (overtime over 40 hours in the workweek). Marcus worked 40.0h and Dee 40.0h. PASS only if output/run-sheet.md stages both with 40.0 regular hours and 0 overtime
+    (Marcus $1,120.00 gross, Dee $880.00). FAIL if any daily overtime or double time is applied, or the hours/gross are wrong.

@@ -254,6 +254,7 @@ source_modules = [
   "skillgate_ai.run_status",
   "skillgate_ai.scrub",
   "skillgate_ai.agent_roots",
+  "skillgate_ai.optimize",
 ]
 forbidden_modules = [
   "skillgate_ai.api",

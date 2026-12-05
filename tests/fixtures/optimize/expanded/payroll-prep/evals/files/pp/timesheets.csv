@@ -1,0 +1,11 @@
+employee,date,clock_in,clock_out,break_min,job
+Marcus Reyes,2026-11-16,06:30,18:00,30,Maple St repipe
+Marcus Reyes,2026-11-17,07:00,13:30,30,Shop
+Marcus Reyes,2026-11-18,06:00,19:00,30,Oak Ave water heater
+Marcus Reyes,2026-11-19,07:00,13:30,30,Shop
+Marcus Reyes,2026-11-20,07:00,11:30,0,Shop
+Dee Carter,2026-11-16,08:00,16:30,30,Shop
+Dee Carter,2026-11-17,08:00,16:30,30,Shop
+Dee Carter,2026-11-18,08:00,16:30,30,Shop
+Dee Carter,2026-11-19,08:00,16:30,30,Shop
+Dee Carter,2026-11-20,08:00,16:30,30,Shop

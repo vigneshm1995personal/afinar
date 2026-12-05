@@ -3,9 +3,9 @@ repos:
     rev: v6.0.0
     hooks:
       - id: trailing-whitespace
-        exclude: ^(src/skillgate_ai/web_static/|docs/proof/.*\.log$)
+        exclude: ^(src/skillgate_ai/web_static/|docs/proof/.*\.log$|tests/fixtures/optimize/)
       - id: end-of-file-fixer
-        exclude: ^(src/skillgate_ai/web_static/|docs/proof/.*\.log$)
+        exclude: ^(src/skillgate_ai/web_static/|docs/proof/.*\.log$|tests/fixtures/optimize/)
       - id: check-yaml
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.17.6

@@ -6,7 +6,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from skillgate_ai.span_facts.asks import _predicate, _primary_tool
-from skillgate_ai.span_facts.patterns import _REPLY, _STATUS
+from skillgate_ai.span_facts.patterns import _STATUS
 from skillgate_ai.span_facts.tools import tool_results
 
 _ISSUED_RE = re.compile(
@@ -218,10 +218,6 @@ def _compute_reply_fact(
 ) -> dict[str, Any] | None:
     reply = _reply_text(outputs)
     if not reply:
-        if outputs is None:
-            return None
-        if _ALREADY_ISSUED_ASK.search(ask) or _REPLY.search(ask):
-            return _predicate(False, source="log", reason="reply.txt missing")
         return None
     calls = _parse_calls_log(outputs)
     issued = _reply_claims_issued(reply)

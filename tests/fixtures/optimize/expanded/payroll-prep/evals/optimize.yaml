@@ -1,0 +1,18 @@
+schema: 1
+roles:
+  trap: [california-daily-overtime, colorado-13h-day-daily-overtime, alaska-two-long-days-daily-overtime, nevada-lower-wage-daily-overtime, georgia-negative-break-flagged]
+  guard: [texas-weekly-overtime, colorado-11h-days-no-daily-overtime, nevada-higher-wage-weekly-only, ohio-missing-clock-out-flagged]
+kinds:
+  normal: [california-daily-overtime, texas-weekly-overtime, alaska-two-long-days-daily-overtime]
+  edge: [colorado-13h-day-daily-overtime, colorado-11h-days-no-daily-overtime, nevada-higher-wage-weekly-only, nevada-lower-wage-daily-overtime]
+  failure: [ohio-missing-clock-out-flagged, georgia-negative-break-flagged]
+variants:
+  equivalents:
+    - [Sacramento, Fresno, San Jose]
+    - [Austin, Dallas, Houston]
+    - [Denver, Aurora, Lakewood]
+    - [Boulder, Longmont, Loveland]
+    - [Anchorage, Fairbanks, Juneau]
+    - [Reno, Sparks, Carson City]
+    - [Columbus, Cleveland, Cincinnati]
+    - [Atlanta, Savannah, Macon]

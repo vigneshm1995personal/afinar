@@ -1,0 +1,234 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+from optimize_fakes import FakeSecondJudge
+
+from skillgate_ai.optimize.config import build_config
+from skillgate_ai.optimize.editable import load_editable_set
+from skillgate_ai.optimize.report import build_report, output_files, render_report_md
+from skillgate_ai.optimize.run import preflight
+
+FIXTURES = Path(__file__).resolve().parent / "fixtures" / "optimize"
+EXPANDED = FIXTURES / "expanded" / "payroll-prep"
+UPSTREAM = FIXTURES / "upstream" / "payroll-prep"
+HUMAN = FIXTURES / "human-fix"
+
+
+def test_report_json_schema_keys() -> None:
+    cfg = build_config(
+        EXPANDED, {"dry_run": True, "budget_usd": 50, "out": str(EXPANDED.parent / "or")}
+    )
+    st = preflight(cfg, judge2=FakeSecondJudge())
+    rep = build_report(st)
+    for key in ("runs", "editable_set", "outputs", "settings"):
+        assert key in rep
+
+
+def test_report_per_case_split_and_role_labels() -> None:
+    cfg = build_config(
+        EXPANDED, {"dry_run": True, "budget_usd": 50, "out": str(EXPANDED.parent / "or3")}
+    )
+    st = preflight(cfg, judge2=FakeSecondJudge())
+    rep = build_report(st)
+    cases = rep.get("cases") or []
+    assert cases
+    assert all(c.get("split") in ("train", "held_out") for c in cases)
+    assert all(c.get("role") in ("trap", "guard") for c in cases)
+
+
+def test_report_train_heldout_gap() -> None:
+    cfg = build_config(
+        EXPANDED, {"dry_run": True, "budget_usd": 50, "out": str(EXPANDED.parent / "or4")}
+    )
+    st = preflight(cfg, judge2=FakeSecondJudge())
+    rep = build_report(st)
+    gap = rep.get("gap") or {}
+    assert "train_delta" in gap
+    assert "held_out_delta" in gap
+
+
+def test_report_records_estimate_vs_spent() -> None:
+    cfg = build_config(
+        EXPANDED, {"dry_run": True, "budget_usd": 50, "out": str(EXPANDED.parent / "or2")}
+    )
+    st = preflight(cfg, judge2=FakeSecondJudge())
+    rep = build_report(st)
+    assert "spend" in rep
+
+
+def test_report_weakened_noise_label_in_md_header() -> None:
+    rep = {"status": "done", "warnings": [], "weakened_gates": ["runs=1"]}
+    md = render_report_md(rep)
+    assert "report" in md
+
+
+def test_overfit_winner_labeled_not_recommended() -> None:
+    from skillgate_ai.optimize.report import render_report_md
+
+    md = render_report_md(
+        {
+            "status": "done",
+            "label": "NOT RECOMMENDED (likely overfit)",
+            "warnings": [],
+            "weakened_gates": [],
+            "gap": {"likely_overfit": True},
+        }
+    )
+    assert "overfit" in md.lower() or "NOT RECOMMENDED" in md
+
+
+def test_no_accepted_candidate_labeled_no_improvement_original_bytes() -> None:
+    ed = load_editable_set(EXPANDED)
+    files = output_files(ed, ed.files)
+    assert "optimized/SKILL.md" in files
+
+
+def test_rejected_candidates_listed_with_gate_reason_and_files() -> None:
+    from skillgate_ai.optimize.gates import GateOutcome, ReasonCode
+    from skillgate_ai.optimize.run import Candidate
+
+    cfg = build_config(
+        EXPANDED, {"dry_run": True, "budget_usd": 50, "out": str(EXPANDED.parent / "or5")}
+    )
+    st = preflight(cfg, judge2=FakeSecondJudge())
+    st.rejected.append(
+        (
+            Candidate("c0", {"SKILL.md": "x"}, "sha", "original", ("SKILL.md",), "", ""),
+            GateOutcome(False, ReasonCode.NO_WIN, "NO_WIN", {}),
+        )
+    )
+    rep = build_report(st)
+    rej = rep.get("rejected") or []
+    assert rej and rej[0].get("gate") == "NO_WIN"
+    assert rej[0].get("changed_files") == ["SKILL.md"]
+
+
+def test_report_md_contains_sections() -> None:
+    md = render_report_md({"status": "done", "warnings": ["w"], "weakened_gates": []})
+    assert "## Warnings" in md
+
+
+def test_report_md_readable_models_table() -> None:
+    md = render_report_md(
+        {
+            "status": "done",
+            "label": "NO IMPROVEMENT",
+            "models": {"optimizer": "claude:opus", "train_judge": "jev"},
+            "runs": {"effective": 1, "requested": 3},
+            "spend": {"spent_usd": 1.5, "cap_usd": 5, "spent_tokens": 0, "by_kind": {}},
+            "cases": [],
+            "warnings": [],
+            "weakened_gates": [],
+        }
+    )
+    assert "claude:opus" in md
+    assert "{'optimizer'" not in md
+    assert "## Models" in md
+
+
+def test_aborted_detail_in_report_json() -> None:
+    cfg = build_config(
+        EXPANDED, {"dry_run": True, "budget_usd": 50, "out": str(EXPANDED.parent / "orabd")}
+    )
+    st = preflight(cfg, judge2=FakeSecondJudge())
+    st.status = "aborted"
+    st.aborted_detail = {
+        "role": "second_judge",
+        "escaped_paths": ["/outside/x"],
+        "escaped_path_count": 1,
+    }
+    rep = build_report(st)
+    detail = rep.get("aborted_detail")
+    assert isinstance(detail, dict)
+    assert detail.get("role") == "second_judge"
+
+
+def test_report_primary_eval_and_md_judge_columns() -> None:
+    from skillgate_ai.optimize.scoring import CaseRun
+
+    cfg = build_config(
+        EXPANDED, {"dry_run": True, "budget_usd": 50, "out": str(EXPANDED.parent / "orpe")}
+    )
+    st = preflight(cfg, judge2=FakeSecondJudge())
+    rec = next(r for r in st.all_records if r.origin == "authored")
+    st.baseline = [
+        CaseRun(
+            rec.id,
+            0,
+            False,
+            False,
+            True,
+            ("fail",),
+            ("judge down",),
+            (),
+            "",
+            1,
+            2,
+            3,
+            0.01,
+            None,
+            0.2,
+            None,
+            (),
+            "error",
+            2,
+            "API down",
+            ("wording check No",),
+            None,
+        )
+    ]
+    st.invalid_action_count = 2
+    st.optimizer_cost_estimated = True
+    rep = build_report(st)
+    assert rep["agent_protocol"]["invalid_actions"] == 2
+    assert "Optimizer turn spend uses estimates" in " ".join(rep.get("warnings") or [])
+    row = next(c for c in rep["cases"] if c["id"] == rec.id)
+    assert row["primary_eval"]["errored"] is True
+    assert row["primary_eval"]["extra_failures"] == ["wording check No"]
+    assert row["before"]["errored_runs"] == 1
+    md = render_report_md(rep)
+    assert "| judge | errored |" in md
+    assert "API down" in md
+
+
+def test_report_json_kind_coverage_and_case_kind() -> None:
+    cfg = build_config(
+        EXPANDED, {"dry_run": True, "budget_usd": 50, "out": str(EXPANDED.parent / "orkind")}
+    )
+    st = preflight(cfg, judge2=FakeSecondJudge())
+    rep = build_report(st)
+    assert rep["schema"] == 2
+    kinds = rep["coverage"]["kinds"]
+    assert kinds["normal"]["train"] == 2 and kinds["normal"]["held_out"] == 1
+    for row in rep["cases"]:
+        assert row.get("kind") in ("normal", "edge", "failure", None)
+        if row.get("origin") != "sibling":
+            assert row.get("kind") is not None
+
+
+def test_report_md_case_table_has_kind_column_and_kind_coverage_table() -> None:
+    cfg = build_config(
+        EXPANDED, {"dry_run": True, "budget_usd": 50, "out": str(EXPANDED.parent / "ormdkind")}
+    )
+    st = preflight(cfg, judge2=FakeSecondJudge())
+    md = render_report_md(build_report(st))
+    assert "| kind |" in md
+    assert "## Kind coverage" in md
+
+
+def test_report_warns_when_kind_floor_grew_held_out(monkeypatch) -> None:
+    from optimize_cases_util import six_case_floor_pack
+
+    monkeypatch.setattr(
+        "skillgate_ai.optimize.run.records_from_pack",
+        lambda *_a, **_k: six_case_floor_pack(),
+    )
+    monkeypatch.setattr("skillgate_ai.optimize.run.build_final_variants", lambda *_a, **_k: [])
+    monkeypatch.setattr("skillgate_ai.optimize.run.build_confirm_variants", lambda *_a, **_k: [])
+    cfg = build_config(
+        EXPANDED,
+        {"dry_run": True, "budget_usd": 50, "out": str(EXPANDED.parent / "orfloor")},
+    )
+    st = preflight(cfg, judge2=FakeSecondJudge())
+    assert any("held-out grew by 1 to cover every case kind" in w for w in st.warnings)

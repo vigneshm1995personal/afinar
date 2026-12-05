@@ -1,0 +1,337 @@
+"""Spend estimates, ledger, and auto-reduce runs."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+from typing import Literal
+
+from skillgate_ai.errors import SkillGateError
+from skillgate_ai.history import load_history
+from skillgate_ai.optimize.cases import SplitResult
+from skillgate_ai.optimize.config import Goal, OptimizeConfig
+from skillgate_ai.optimize.prices import DEFAULT_RUN_PROFILE, usage_cost_usd
+
+Kind = Literal["agent_run", "judge", "second_judge", "optimizer_turn", "variant"]
+
+
+@dataclass(frozen=True)
+class LedgerEntry:
+    kind: Kind
+    usd: float
+    tokens: int
+    estimated: bool
+    label: str
+
+
+@dataclass(frozen=True)
+class SpendEstimate:
+    runs: int
+    minimum_usd: float
+    expected_usd: float
+    worst_usd: float
+    minimum_tokens: int
+    expected_tokens: int
+    per_run_usd: float
+    per_run_source: Literal["history", "price_table", "fallback"]
+    counts: Mapping[str, int]
+    breakdown_usd: Mapping[str, float]
+    final_reserve_usd: float
+    final_reserve_tokens: int
+
+
+@dataclass(frozen=True)
+class RunsPlan:
+    requested: int
+    effective: int
+    explicit: bool
+    reduced_for_budget: bool
+    tried: tuple[tuple[int, float], ...]
+
+
+@dataclass(frozen=True)
+class PlanCounts:
+    T: int
+    H: int
+    F: int
+    Ft: int
+    Af: int
+    S: int
+    agent_mode: bool
+
+
+class BudgetStop(Exception):
+    pass
+
+
+_KIND_EST_USD: dict[Kind, float] = {
+    "agent_run": 0.0,
+    "judge": 0.01,
+    "second_judge": 0.027,
+    "optimizer_turn": 0.24,
+    "variant": 0.00045,
+}
+
+
+def optimizer_turn_preflight_usd() -> float:
+    """Spec §9.1 list price for preflight minimum (always $0.24)."""
+    return _KIND_EST_USD["optimizer_turn"]
+
+
+def optimizer_turn_estimate(model: str) -> float:
+    """Runtime ledger reserve/charge fallback when CLI cost is missing."""
+    name = (model or "").strip().lower()
+    if "opus" in name:
+        return 0.55
+    return _KIND_EST_USD["optimizer_turn"]
+
+
+def optimizer_turn_pricing_warning(model: str) -> str | None:
+    runtime = optimizer_turn_estimate(model)
+    preflight = optimizer_turn_preflight_usd()
+    if runtime <= preflight + 1e-9:
+        return None
+    return (
+        "Optimizer turns are charged at actual cost "
+        f"(about ${runtime:.2f}/turn for Opus); "
+        f"the preflight estimate uses ${preflight:.2f}/turn."
+    )
+
+
+class SpendLedger:
+    def __init__(
+        self, *, cap_usd: float | None, cap_tokens: int | None, plan: SpendEstimate
+    ) -> None:
+        self.cap_usd = cap_usd
+        self.cap_tokens = cap_tokens
+        self.plan = plan
+        self._spent_usd = 0.0
+        self._spent_tokens = 0
+        self._reserve_usd = 0.0
+        self._reserve_tokens = 0
+        self._by_kind: dict[str, float] = {k: 0.0 for k in _KIND_EST_USD}
+
+    def reserve(self, usd: float, tokens: int) -> None:
+        self._reserve_usd = usd
+        self._reserve_tokens = tokens
+
+    def release_reserve(self) -> None:
+        self._reserve_usd = 0.0
+        self._reserve_tokens = 0
+
+    def _est(self, kind: Kind, *, optimizer_model: str | None = None) -> float:
+        if kind == "agent_run":
+            return self.plan.per_run_usd + _KIND_EST_USD["judge"]
+        if kind == "optimizer_turn" and optimizer_model:
+            return optimizer_turn_estimate(optimizer_model)
+        return _KIND_EST_USD.get(kind, 0.0)
+
+    def check(self, kind: Kind, *, optimizer_model: str | None = None) -> None:
+        est = self._est(kind, optimizer_model=optimizer_model)
+        if self.cap_usd is not None and self._spent_usd + self._reserve_usd + est > self.cap_usd:
+            raise BudgetStop()
+        if (
+            self.cap_tokens is not None
+            and self._spent_tokens + self._reserve_tokens >= self.cap_tokens
+        ):
+            raise BudgetStop()
+
+    def charge(self, entry: LedgerEntry) -> None:
+        self._spent_usd += entry.usd
+        self._spent_tokens += entry.tokens
+        self._by_kind[entry.kind] = self._by_kind.get(entry.kind, 0.0) + entry.usd
+
+    def by_kind(self) -> dict[str, float]:
+        return dict(self._by_kind)
+
+    @property
+    def spent_usd(self) -> float:
+        return self._spent_usd
+
+    @property
+    def spent_tokens(self) -> int:
+        return self._spent_tokens
+
+    def to_dict(self) -> dict[str, object]:
+        return {
+            "spent_usd": self.spent_usd,
+            "spent_tokens": self.spent_tokens,
+            "by_kind": self.by_kind(),
+        }
+
+
+def plan_counts(
+    split: SplitResult,
+    *,
+    goal: Goal,
+    n_sibling_guards: int,
+    agent_mode: bool,
+) -> PlanCounts:
+    T = len(split.train)
+    H = len(split.held_out)
+    F = len({r.family for r in split.train}) or T
+    train_traps = sum(1 for r in split.train if r.role == "trap")
+    Ft = train_traps if goal != "cost" else F
+    Af = F
+    S = n_sibling_guards
+    return PlanCounts(T=T, H=H, F=F, Ft=Ft, Af=Af, S=S, agent_mode=agent_mode)
+
+
+def estimate_plan(
+    cfg: OptimizeConfig,
+    counts: PlanCounts,
+    *,
+    runs: int,
+    per_run_usd: float,
+    per_run_source: str,
+    agent_mode: bool | None = None,
+) -> SpendEstimate:
+    agent_mode = counts.agent_mode if agent_mode is None else agent_mode
+    R_min, _R_exp, _R_worst = 1, min(cfg.max_rounds, cfg.patience + 2), cfg.max_rounds
+    N = runs
+    T, H, F, Ft, Af, S = counts.T, counts.H, counts.F, counts.Ft, counts.Af, counts.S
+    V = F if agent_mode else 0
+    F + 3
+    C = 1
+    K = cfg.turns_per_round if agent_mode else 0
+    baseline = N * (T + H)
+    per_round = C * N * (T + V) + N * V + N * Ft + N * H
+    final = 2 * N * (Af + S)
+    agent_runs = baseline + R_min * per_round + final
+    judge1 = agent_runs
+    judge2 = N * H + R_min * N * H + 2 * N * T + 2 * N * (Af + S)
+    turns = R_min * K
+    variants = R_min * (F + 3) if agent_mode else 0
+    c_run = per_run_usd
+    c_j1 = 0.01
+    c_j2 = 0.027
+    c_turn = optimizer_turn_preflight_usd()
+    c_para = 0.0
+    minimum_usd = (
+        agent_runs * c_run + judge1 * c_j1 + judge2 * c_j2 + turns * c_turn + variants * c_para
+    )
+    final_reserve = final * (c_run + c_j1) + (2 * N * T + 2 * N * (Af + S)) * c_j2
+    breakdown = {
+        "agent_runs": agent_runs * c_run,
+        "judge1": judge1 * c_j1,
+        "judge2": judge2 * c_j2,
+        "turns": turns * c_turn,
+        "variants": variants * c_para,
+    }
+    tok = int((agent_runs + judge1 + judge2 + turns + variants) * 50_000)
+    per_src: Literal["history", "price_table", "fallback"]
+    if per_run_source == "history":
+        per_src = "history"
+    elif per_run_source == "fallback":
+        per_src = "fallback"
+    else:
+        per_src = "price_table"
+    return SpendEstimate(
+        runs=N,
+        minimum_usd=round(minimum_usd, 4),
+        expected_usd=round(minimum_usd * 1.5, 4),
+        worst_usd=round(minimum_usd * 2.5, 4),
+        minimum_tokens=tok,
+        expected_tokens=tok * 2,
+        per_run_usd=c_run,
+        per_run_source=per_src,
+        counts={
+            "agent_runs": agent_runs,
+            "judge1": judge1,
+            "judge2": judge2,
+            "turns": turns,
+            "variants": variants,
+        },
+        breakdown_usd=breakdown,
+        final_reserve_usd=final_reserve,
+        final_reserve_tokens=int(final_reserve * 10_000),
+    )
+
+
+def fit_runs(
+    cfg: OptimizeConfig,
+    counts: PlanCounts,
+    *,
+    per_run_usd: float,
+    per_run_source: str,
+    agent_mode: bool,
+) -> tuple[RunsPlan, SpendEstimate]:
+    tried: list[tuple[int, float]] = []
+    effective = 0
+    est: SpendEstimate | None = None
+    for n in range(cfg.runs, 0, -1):
+        est = estimate_plan(
+            cfg,
+            counts,
+            runs=n,
+            per_run_usd=per_run_usd,
+            per_run_source=per_run_source,
+            agent_mode=agent_mode,
+        )
+        tried.append((n, est.minimum_usd))
+        usd_ok = cfg.budget_usd is None or est.minimum_usd <= cfg.budget_usd
+        tok_ok = cfg.budget_tokens is None or est.minimum_tokens <= cfg.budget_tokens
+        if usd_ok and tok_ok:
+            effective = n
+            break
+    if est is None:
+        raise SkillGateError("No runs plan.", exit_code=2)
+    if effective < 1:
+        need = tried[-1][1] if tried else est.minimum_usd
+        if cfg.budget_usd is not None and need > cfg.budget_usd:
+            cap = cfg.budget_usd
+            raise SkillGateError(
+                f"This run needs at least ${need:.2f} even at 1 run per check; "
+                f"the cap is ${cap:.2f}.",
+                hint="Raise --budget, use --candidate, or choose a cheaper --agent-model.",
+                exit_code=2,
+            )
+        if cfg.budget_tokens is not None and est.minimum_tokens > cfg.budget_tokens:
+            raise SkillGateError(
+                f"This run needs at least {est.minimum_tokens} tokens even at 1 run per check; "
+                f"the cap is {cfg.budget_tokens}.",
+                exit_code=2,
+            )
+        cap_usd = cfg.budget_usd or 0.0
+        raise SkillGateError(
+            f"This run needs at least ${need:.2f} even at 1 run per check; "
+            f"the cap is ${cap_usd:.2f}.",
+            hint="Raise --budget, use --candidate, or choose a cheaper --agent-model.",
+            exit_code=2,
+        )
+    reduced = effective < cfg.runs
+    plan = RunsPlan(
+        requested=cfg.runs,
+        effective=effective,
+        explicit=cfg.runs_explicit,
+        reduced_for_budget=reduced,
+        tried=tuple(tried),
+    )
+    return plan, estimate_plan(
+        cfg,
+        counts,
+        runs=effective,
+        per_run_usd=per_run_usd,
+        per_run_source=per_run_source,
+        agent_mode=agent_mode,
+    )
+
+
+def per_run_from_history(pack, model: str | None) -> float | None:
+    rows = load_history(pack, limit=50)
+    costs = []
+    for row in rows:
+        rep = row.get("report") or {}
+        for task in rep.get("tasks") or []:
+            u = task.get("usage") or {}
+            if u.get("cost_usd") is not None:
+                costs.append(float(u["cost_usd"]))
+    if not costs:
+        return None
+    costs.sort()
+    return costs[len(costs) // 2]
+
+
+def per_run_price(model: str | None) -> tuple[float, str]:
+    usd, est = usage_cost_usd(model, DEFAULT_RUN_PROFILE)
+    return usd, "fallback" if est else "price_table"

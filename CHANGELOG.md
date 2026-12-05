@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Prototype: `skillgate optimize` — gated skill optimizer for `SKILL.md` and `reference/` text files (authored held-out split, fixture-text, summed diff limit, guard lock, noise, dual judge, $5 default cap with run auto-reduce). Writes optimized files, one combined diff and a report under `.skillgate/optimize/`; never edits the source pack.
 - Harness isolation: the cursor-agent harness now runs with `--sandbox enabled` scoped to the run workspace. Run workspaces are never created inside the project, pack, or skills folders (falls back to the user cache dir; override with `SKILLGATE_TMPDIR`). After every agent run, Skill Gate checks the tool calls (reads, globs, greps, listings, shell paths, including glob results) for Cursor, Claude Code, and Codex. A run that touched files outside its workspace is not scored: the check exits 2 (cannot run) and lists the paths (`escaped_paths` in `--json`).
 - `check`: a parent `skills/pdf` outside the allowed root no longer crashes the run (reference twin skipped).
 - An all-draft pack exits 2 with a count of draft checks and a `status: pinned` hint.

@@ -1,0 +1,11 @@
+Portions of this directory are derived from anthropics/knowledge-work-plugins
+(https://github.com/anthropics/knowledge-work-plugins), path small-business/skills/payroll-prep,
+licensed under the Apache License, Version 2.0 (see LICENSE-APACHE-2.0). Retrieved 2026-12-01.
+
+Changes by Skill Gate contributors:
+- upstream/payroll-prep: unmodified.
+- expanded/payroll-prep: removed versions/; rewrote evals/cases.yaml (schema: 1, status: pinned,
+  goldens under evals/goldens/, rubric moved to pass_rubric); added seven hand-written eval cases
+  (Colorado, Alaska, Nevada, Ohio, Georgia) with their inputs and goldens; added evals/optimize.yaml.
+- human-fix: SKILL.md step 3 and reference/anomaly_rules.md "Daily OT states" row changed
+  to apply state daily-overtime law.

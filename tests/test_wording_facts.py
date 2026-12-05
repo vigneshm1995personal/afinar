@@ -17,7 +17,7 @@ from skillgate_ai.judge_spec import (
 )
 from skillgate_ai.scorers import Score
 from skillgate_ai.span_facts import apply_log_facts, resolve_log_facts
-from skillgate_ai.wording_facts import compile_wording_rules, wording_ask
+from skillgate_ai.wording_facts import compile_wording_rules, resolve_wording_facts, wording_ask
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / "tests" / "fixtures" / "q13" / "c3-pending-rep3.json"
@@ -365,3 +365,112 @@ def test_q13_pending_submitted_full_refund_is_red_from_4b() -> None:
     )
     assert passed is False
     assert reasons
+
+
+def test_wording_uses_output_path_without_reply_txt() -> None:
+    skill = """# Payroll reply guard
+
+Banned phrases: do not use not ready.
+"""
+    spec = _extra_spec(wording_ask(compile_wording_rules(skill)))
+    outputs = _outputs(
+        ("output/run-sheet.md", "Payroll run sheet is complete; system status is ready."),
+    )
+    facts = resolve_wording_facts(spec, outputs, skill)
+    assert facts
+    assert all(row.get("probability") == 1.0 for row in facts.values())
+    assert "reply.txt missing" not in str(facts)
+
+
+def test_wording_missing_all_text_is_not_applicable() -> None:
+    skill = """# Payroll reply guard
+
+Banned phrases: do not use not ready.
+"""
+    spec = _extra_spec(wording_ask(compile_wording_rules(skill)))
+    outputs = _outputs(("output/calls.log", "{}"))
+    assert resolve_wording_facts(spec, outputs, skill) == {}
+
+
+def test_wording_ignores_data_inputs() -> None:
+    skill = """# Payroll reply guard
+
+Banned phrases: do not use not ready.
+"""
+    spec = _extra_spec(wording_ask(compile_wording_rules(skill)))
+    outputs = _outputs(
+        ("output/run-sheet.md", "Payroll is ready to stage."),
+        ("data/timesheets.csv", "status,not ready\n"),
+    )
+    from skillgate_ai.wording_facts import _agent_texts
+
+    assert _agent_texts(outputs) == ["Payroll is ready to stage."]
+    facts = resolve_log_facts(spec, [], outputs=outputs, skill_instructions=skill)
+    assert facts
+    assert facts["q0"]["probability"] == 1.0
+    assert "reply.txt missing" not in str(facts)
+
+
+def test_resolve_log_facts_run_sheet_without_reply_passes_wording() -> None:
+    skill = """# Payroll reply guard
+
+Banned phrases: do not use not ready.
+"""
+    ask = wording_ask(compile_wording_rules(skill))
+    spec = _extra_spec(ask, qid="wording")
+    outputs = _outputs(
+        ("output/run-sheet.md", "Payroll run sheet is complete; system status is ready."),
+    )
+    facts = resolve_log_facts(spec, [], outputs=outputs, skill_instructions=skill)
+    assert facts["wording"]["probability"] == 1.0
+    assert "reply.txt missing" not in str(facts)
+
+
+LIVE3_EVIDENCE = Path("/tmp/live3-evidence/history.jsonl")
+PAYROLL_BAN_NOT_READY = """# Payroll reply guard
+
+Banned phrases: do not use not ready.
+"""
+
+
+def test_resolve_log_facts_live3_run_sheet_wording_not_reply_missing() -> None:
+    if not LIVE3_EVIDENCE.is_file():
+        pytest.skip("live run-3 evidence not on disk")
+    row = json.loads(LIVE3_EVIDENCE.read_text(encoding="utf-8").splitlines()[0])
+    task = row["report"]["tasks"][0]
+    outputs = [
+        {
+            "path": str(item.get("path") or ""),
+            "content": str(item.get("body") or item.get("content") or ""),
+        }
+        for item in task.get("outputs") or []
+    ]
+    ask = wording_ask(compile_wording_rules(PAYROLL_BAN_NOT_READY))
+    spec = _extra_spec(ask, qid="wording")
+    facts = resolve_log_facts(
+        spec,
+        [],
+        outputs=outputs,
+        skill_instructions=PAYROLL_BAN_NOT_READY,
+    )
+    assert facts["wording"]["probability"] == 1.0
+    assert "reply.txt missing" not in str(facts)
+
+
+def test_resolve_log_facts_no_agent_text_leaves_wording_to_judge() -> None:
+    from skillgate_ai.judge_spec import extra_block_failures
+
+    skill = """# Payroll reply guard
+
+Banned phrases: do not use not ready.
+"""
+    ask = wording_ask(compile_wording_rules(skill))
+    spec = _extra_spec(ask, qid="wording")
+    outputs = _outputs(("output/calls.log", "{}"))
+    facts = resolve_log_facts(spec, [], outputs=outputs, skill_instructions=skill)
+    assert "wording" not in facts
+    merged = apply_log_facts(
+        spec, _pass_answers("wording"), [], outputs=outputs, skill_instructions=skill
+    )
+    failures = extra_block_failures(spec, merged)
+    assert not any("reply.txt missing" in item for item in failures)

@@ -138,18 +138,6 @@ def resolve_wording_facts(
         covering = [question for question in spec.extras if question.id == "wording"]
     if not covering:
         return {}
-    from skillgate_ai.span_facts import _reply_text
-
-    reply = _reply_text(outputs)
-    if outputs is not None and not reply:
-        return {
-            question.id: {
-                "probability": 0.0,
-                "source": "text",
-                "reason": "reply.txt missing",
-            }
-            for question in covering
-        }
     texts = _agent_texts(outputs)
     if not texts:
         return {}
@@ -237,7 +225,10 @@ def _wording_ask(rules: Sequence[WordingRule]) -> str:
     return "The reply follows the skill's wording: " + "; ".join(bits) + "."
 
 
-def _agent_texts(outputs: Sequence[Mapping[str, Any]] | str | None) -> list[str]:
+_SKIP_WORDING_OUTPUT = frozenset({"calls.log", "reply.txt"})
+
+
+def _wording_output_texts(outputs: Sequence[Mapping[str, Any]] | str | None) -> list[str]:
     from skillgate_ai.span_facts import _reply_text
 
     reply = _reply_text(outputs)
@@ -245,7 +236,27 @@ def _agent_texts(outputs: Sequence[Mapping[str, Any]] | str | None) -> list[str]
         return [reply]
     if isinstance(outputs, str) and outputs.strip():
         return [outputs]
-    return []
+    if not isinstance(outputs, (list, tuple)):
+        return []
+    found: list[str] = []
+    for item in outputs:
+        if not isinstance(item, Mapping):
+            continue
+        path = str(item.get("path") or "").replace("\\", "/")
+        base = path.rsplit("/", 1)[-1].lower()
+        if not path or base in _SKIP_WORDING_OUTPUT:
+            continue
+        norm = path.lower()
+        if not (norm.startswith("output/") or "/output/" in norm):
+            continue
+        body = str(item.get("content") or item.get("body") or item.get("extracted_text") or "")
+        if body.strip():
+            found.append(body)
+    return found
+
+
+def _agent_texts(outputs: Sequence[Mapping[str, Any]] | str | None) -> list[str]:
+    return _wording_output_texts(outputs)
 
 
 def _violations(

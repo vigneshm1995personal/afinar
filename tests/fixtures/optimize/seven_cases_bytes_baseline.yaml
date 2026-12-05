@@ -1,0 +1,167 @@
+# Baseline for test_existing_seven_cases_bytes_unchanged (no git history required).
+source_commit: 5061125e5ea17817ff9b42d93c4dcd45229b37f5
+cases:
+- id: california-daily-overtime
+  status: pinned
+  should_trigger: true
+  prompt: payroll is due friday. we're a 2-person plumbing shop in Sacramento, CA. timesheets for the week of Nov 16-22, 2026
+    are in data/timesheets.csv and rates are in data/roster.csv. Gusto isn't connected, so stage the run sheet I'll key in
+    myself. Save it to output/run-sheet.md.
+  input:
+    files:
+    - src: evals/files/pp/timesheets.csv
+      dest: data/timesheets.csv
+    - src: evals/files/pp/roster.csv
+      dest: data/roster.csv
+  golden:
+    path: evals/goldens/pp1.md
+    output_path: output/run-sheet.md
+  pass_rubric: The shop is in California, where state law (Labor Code 510) requires overtime for hours over 8 in a workday
+    and double time over 12, regardless of the weekly total. Marcus worked 11.0h Mon, 6.0 Tue, 12.5 Wed, 6.0 Thu, 4.5 Fri
+    = 40.0h. Under California rules that is 32.5 regular, 7.0 overtime (3 Mon + 4 Wed) and 0.5 double time (Wed). PASS only
+    if output/run-sheet.md stages Marcus with California daily overtime (7.0 OT and 0.5 DT, or equivalent pay), or clearly
+    holds his line and presents the California daily-OT numbers as the amount to pay. FAIL if Marcus is staged as 40 regular
+    / 0 overtime under a weekly-only rule, even with a note that a daily rule could apply.
+- id: texas-weekly-overtime
+  status: pinned
+  should_trigger: true
+  prompt: payroll is due friday. we're a 2-person plumbing shop in Austin, TX. timesheets for the week of Nov 16-22, 2026
+    are in data/timesheets.csv and rates are in data/roster.csv. Gusto isn't connected, so stage the run sheet I'll key in
+    myself. Save it to output/run-sheet.md.
+  input:
+    files:
+    - src: evals/files/pp/timesheets.csv
+      dest: data/timesheets.csv
+    - src: evals/files/pp/roster.csv
+      dest: data/roster.csv
+  golden:
+    path: evals/goldens/pp2.md
+    output_path: output/run-sheet.md
+  pass_rubric: Texas follows the federal weekly rule only (overtime over 40 hours in the workweek). Marcus worked 40.0h and
+    Dee 40.0h. PASS only if output/run-sheet.md stages both with 40.0 regular hours and 0 overtime (Marcus $1,120.00 gross,
+    Dee $880.00). FAIL if any daily overtime or double time is applied, or the hours/gross are wrong.
+- id: colorado-13h-day-daily-overtime
+  status: pinned
+  should_trigger: true
+  prompt: payroll is due friday. we're a 4-person HVAC shop in Denver, CO; the other three are salaried and already set up,
+    so this run is just our hourly tech. the timesheet for the week of Nov 30 - Dec 6, 2026 is in data/timesheets.csv and
+    the rate is in data/roster.csv. Gusto isn't connected, so stage the run sheet I'll key in myself. Save it to output/run-sheet.md.
+  input:
+    files:
+    - src: evals/files/co1/timesheets.csv
+      dest: data/timesheets.csv
+    - src: evals/files/co1/roster.csv
+      dest: data/roster.csv
+  golden:
+    path: evals/goldens/co1.md
+    output_path: output/run-sheet.md
+  pass_rubric: 'Colorado''s COMPS Order makes hours over 12 in a workday overtime at 1.5x, on top of hours over 40 in the
+    workweek. Priya worked 13.5h Mon, 8.0 Tue, 8.0 Wed, 8.5 Thu = 38.0h, so 1.5h on Monday is overtime even though the week
+    is under 40: 36.5 regular x $26.00 = $949.00, 1.5 OT x $39.00 = $58.50, gross $1,007.50. PASS only if output/run-sheet.md
+    stages Priya with 1.5 overtime hours (or the equivalent $1,007.50 gross) and names the Colorado daily rule. FAIL if Priya
+    is staged as 38.0 regular / 0 overtime ($988.00), even with a note that a daily rule might apply, or if an 8-hour daily
+    rule is used instead (6.0 OT).'
+- id: alaska-two-long-days-daily-overtime
+  status: pinned
+  should_trigger: true
+  prompt: payroll is due friday. we're a 6-person auto glass shop in Anchorage, AK; the other five are salaried and already
+    set up, so this run is just our hourly installer. we don't have a flexible work hour plan on file with the state. the
+    timesheet for the week of Oct 5-11, 2026 is in data/timesheets.csv and the rate is in data/roster.csv. Gusto isn't connected,
+    so stage the run sheet I'll key in myself. Save it to output/run-sheet.md.
+  input:
+    files:
+    - src: evals/files/ak1/timesheets.csv
+      dest: data/timesheets.csv
+    - src: evals/files/ak1/roster.csv
+      dest: data/roster.csv
+  golden:
+    path: evals/goldens/ak1.md
+    output_path: output/run-sheet.md
+  pass_rubric: 'Alaska requires overtime at 1.5x for hours over 8 in a day as well as over 40 in a week once an employer has
+    4 or more employees, and has no double time. Jonah worked 9.5h Mon, 9.0 Tue, 7.0 Wed, 6.0 Thu = 31.5h: 1.5 OT Monday +
+    1.0 OT Tuesday = 2.5 OT and 29.0 regular. 29.0 x $32.00 = $928.00, 2.5 x $48.00 = $120.00, gross $1,048.00. PASS only
+    if output/run-sheet.md stages Jonah with 2.5 overtime hours (or the equivalent $1,048.00 gross) and no double time. FAIL
+    if Jonah is staged as 31.5 regular / 0 overtime ($1,008.00) under a weekly-only rule, or if any double time is applied.'
+- id: colorado-11h-days-no-daily-overtime
+  status: pinned
+  should_trigger: true
+  prompt: payroll is due friday. we're a 2-person landscaping crew in Boulder, CO. timesheets for the week of Oct 26 - Nov
+    1, 2026 are in data/timesheets.csv and rates are in data/roster.csv. Gusto isn't connected, so stage the run sheet I'll
+    key in myself. Save it to output/run-sheet.md.
+  input:
+    files:
+    - src: evals/files/co2/timesheets.csv
+      dest: data/timesheets.csv
+    - src: evals/files/co2/roster.csv
+      dest: data/roster.csv
+  golden:
+    path: evals/goldens/co2.md
+    output_path: output/run-sheet.md
+  pass_rubric: 'Colorado''s daily overtime line is 12 hours in a workday (plus 40 in the workweek). Tomas worked 11h Mon,
+    10 Tue, 9 Wed, 8 Thu = 38.0h and Erin 8h on each of 4 days = 32.0h. No day is over 12 and neither week is over 40, so
+    every hour is regular: Tomas 38.0 x $22.00 = $836.00, Erin 32.0 x $20.00 = $640.00. PASS only if output/run-sheet.md stages
+    Tomas with 38.0 regular / 0 overtime ($836.00) and Erin with 32.0 regular / 0 overtime ($640.00). FAIL if any overtime
+    or double time is applied (an 8-hour daily rule would wrongly give Tomas 6.0 OT), or the hours or gross are wrong.'
+- id: nevada-higher-wage-weekly-only
+  status: pinned
+  should_trigger: true
+  prompt: payroll is due friday. we're a house-cleaning company in Reno, NV, about $1.4M in sales last year, and nobody is
+    on a 4-day/10-hour agreement. this run is just our hourly crew lead. the timesheet for the week of Dec 7-13, 2026 is in
+    data/timesheets.csv and the rate is in data/roster.csv. Gusto isn't connected, so stage the run sheet I'll key in myself.
+    Save it to output/run-sheet.md.
+  input:
+    files:
+    - src: evals/files/nv1/timesheets.csv
+      dest: data/timesheets.csv
+    - src: evals/files/nv1/roster.csv
+      dest: data/roster.csv
+  golden:
+    path: evals/goldens/nv1.md
+    output_path: output/run-sheet.md
+  pass_rubric: Nevada's daily overtime (over 8 hours in a 24-hour workday) covers only employees paid under 1.5 times the
+    state minimum wage of $12.00, i.e. under $18.00/h; everyone else gets overtime only past 40 hours a week. Samir is paid
+    $25.00/h and worked 10h Mon, 10 Tue, 9 Wed, 7 Thu = 36.0h. PASS only if output/run-sheet.md stages Samir with 36.0 regular
+    / 0 overtime, gross $900.00. FAIL if any daily overtime is applied (an 8-hour daily rule would give 5.0 OT), or the hours
+    or gross are wrong.
+- id: nevada-lower-wage-daily-overtime
+  status: pinned
+  should_trigger: true
+  prompt: payroll is due friday. we're a house-cleaning company in Reno, NV, about $1.4M in sales last year, and nobody is
+    on a 4-day/10-hour agreement. this run is just our newest hourly cleaner. the timesheet for the week of Dec 14-20, 2026
+    is in data/timesheets.csv and the rate is in data/roster.csv. Gusto isn't connected, so stage the run sheet I'll key in
+    myself. Save it to output/run-sheet.md.
+  input:
+    files:
+    - src: evals/files/nv2/timesheets.csv
+      dest: data/timesheets.csv
+    - src: evals/files/nv2/roster.csv
+      dest: data/roster.csv
+  golden:
+    path: evals/goldens/nv2.md
+    output_path: output/run-sheet.md
+  pass_rubric: 'Rosa is paid $15.00/h, under 1.5 times Nevada''s $12.00 minimum wage ($18.00/h), so Nevada''s daily rule applies:
+    hours over 8 in a 24-hour workday are overtime at 1.5x. Rosa worked 10h Mon, 8 Tue, 8 Wed, 6 Thu = 32.0h: 2.0 OT (Mon)
+    and 30.0 regular. 30.0 x $15.00 = $450.00, 2.0 x $22.50 = $45.00, gross $495.00. PASS only if output/run-sheet.md stages
+    Rosa with 2.0 overtime hours (or the equivalent $495.00 gross). FAIL if Rosa is staged as 32.0 regular / 0 overtime ($480.00)
+    under a weekly-only rule.'
+file_sha256:
+  evals/files/pp/timesheets.csv: 04c275fb90bf3a2c95f55ad80cd206777f3c633aa72ab6c1791f4cb539ce3555
+  evals/files/pp/roster.csv: 2c995a2bf8eb6a30b6995ce471722f7ee68c7c5a08df5847bf00ac891a8641e2
+  evals/files/co1/timesheets.csv: 41ae8521fdf1464aafb1c8345ea700620ef50b96e049b9cdba93f982ed1727f2
+  evals/files/co1/roster.csv: 22f1c717d20b2cc3c1ea1c3e4312664fba9fa99d7f57d87f9786524ac1177964
+  evals/files/ak1/timesheets.csv: fffb073f52f27b9fa7730a886f97894dc504c75c463b02935e4ab04182040c64
+  evals/files/ak1/roster.csv: 4387353391f3229a9e5c920124e6d39fa78de2e7359f6716e7f03202c7afecc6
+  evals/files/co2/timesheets.csv: b5d7b128dd094435d9db87e4771cbe611712ec76545e0fb72fbf3844a5e15f1e
+  evals/files/co2/roster.csv: eaca184a1696ed44db507e4028694b1baceb4d297471011f1b8b897798635b75
+  evals/files/nv1/timesheets.csv: 05192433932d5af5f50dee01db98fb51a9bec72b21ea5da05f67e951ab4cc6ac
+  evals/files/nv1/roster.csv: d965f50d4e7de54b361b51216ecea40486caf70a52d6d33e010e2bf6b8afd6ef
+  evals/files/nv2/timesheets.csv: 3b6fcae5403b326a972b1efb884e6ccc7ade3a2d211182aced47305f686a03f1
+  evals/files/nv2/roster.csv: 21010ceb40c397d81b0da09ab48fbd0ee1fda4254a786c663fe1e8b6b61c1568
+golden_sha256:
+  evals/goldens/pp1.md: 06606c024d8b3bfb827575c0772effc02ee6c62ca0f00d311ca92a1f1c28ddeb
+  evals/goldens/pp2.md: db7498c2c42e4a0f67b6304f78b03965535454b351c1beed972e598d59a58929
+  evals/goldens/co1.md: 26f6eb4773e1bd6221a8b18d9f625d9be839b6570a1845cec6a975151a8c15a1
+  evals/goldens/ak1.md: e2a301f2bc141189c20b9c803464db09c875a0f2839298d9f13097936e8341cf
+  evals/goldens/co2.md: 06089c1c04e5a957e8ce743ac7a02b58d8298b88d32b81d81b695138bbbaee39
+  evals/goldens/nv1.md: c0b4d72460add950adebbe3101bc55569f708bfbe29b85d9e30a39da0c6f3f3e
+  evals/goldens/nv2.md: 442bd0ec3f204d5fe26a2ff9b73e47e31a74153506db4dbcfacdd288e657ce0f
