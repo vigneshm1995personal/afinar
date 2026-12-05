@@ -124,9 +124,7 @@ SEVEN_CASE_IDS = (
     "nevada-higher-wage-weekly-only",
     "nevada-lower-wage-daily-overtime",
 )
-SEVEN_FILE_DIRS = ("pp", "co1", "ak1", "co2", "nv1", "nv2")
-SEVEN_GOLDENS = ("pp1", "pp2", "co1", "ak1", "co2", "nv1", "nv2")
-BYTES_BASELINE = "5061125"
+SEVEN_CASES_BASELINE = FIXTURES / "seven_cases_bytes_baseline.yaml"
 
 
 def test_failure_cases_have_exactly_one_defect_row() -> None:
@@ -168,29 +166,18 @@ def test_failure_goldens_stage_no_gross_for_affected_person() -> None:
 
 def test_existing_seven_cases_bytes_unchanged() -> None:
     import hashlib
-    import subprocess
 
     import yaml
 
-    base = "tests/fixtures/optimize/expanded/payroll-prep"
-    ref_cases = yaml.safe_load(
-        subprocess.check_output(["git", "show", f"{BYTES_BASELINE}:{base}/evals/cases.yaml"])
-    )
+    baseline = yaml.safe_load(SEVEN_CASES_BASELINE.read_text(encoding="utf-8"))
+    ref_by = {c["id"]: c for c in baseline["cases"]}
     cur_cases = yaml.safe_load((EXPANDED / "evals/cases.yaml").read_text(encoding="utf-8"))
-    ref_by = {c["id"]: c for c in ref_cases["cases"]}
     cur_by = {c["id"]: c for c in cur_cases["cases"]}
     for cid in SEVEN_CASE_IDS:
         assert ref_by[cid] == cur_by[cid]
-    for d in SEVEN_FILE_DIRS:
-        for fname in ("timesheets.csv", "roster.csv"):
-            rel = EXPANDED / "evals/files" / d / fname
-            ref = subprocess.check_output(
-                ["git", "show", f"{BYTES_BASELINE}:{base}/evals/files/{d}/{fname}"]
-            )
-            assert hashlib.sha256(rel.read_bytes()).hexdigest() == hashlib.sha256(ref).hexdigest()
-    for g in SEVEN_GOLDENS:
-        rel = EXPANDED / "evals/goldens" / f"{g}.md"
-        ref = subprocess.check_output(
-            ["git", "show", f"{BYTES_BASELINE}:{base}/evals/goldens/{g}.md"]
-        )
-        assert hashlib.sha256(rel.read_bytes()).hexdigest() == hashlib.sha256(ref).hexdigest()
+    for rel_path, expected in baseline["file_sha256"].items():
+        rel = EXPANDED / rel_path
+        assert hashlib.sha256(rel.read_bytes()).hexdigest() == expected
+    for rel_path, expected in baseline["golden_sha256"].items():
+        rel = EXPANDED / rel_path
+        assert hashlib.sha256(rel.read_bytes()).hexdigest() == expected
