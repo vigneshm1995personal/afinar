@@ -393,3 +393,107 @@ def test_estimate_hard_pack_default_fits_n3(tmp_path) -> None:
         "variants": 16,
     }
     assert est.final_reserve_usd == pytest.approx(0.986, abs=0.001)
+
+
+def test_dry_run_estimate_includes_ladder_costs(tmp_path) -> None:
+    from skillgate_ai.optimize.ladder import rung_pricing
+    from skillgate_ai.optimize.models import default_llm_config
+    from skillgate_ai.optimize.prices import AgentPricing
+
+    counts = plan_counts(_split(), goal="performance", n_sibling_guards=0, agent_mode=True)
+    base_cfg = build_config(
+        EXPANDED,
+        {
+            "dry_run": True,
+            "budget_usd": 200,
+            "out": str(tmp_path / "lad-est"),
+            "harness": "claude",
+            "agent_model": "claude-sonnet-5-5",
+            **SONNET_OPT,
+        },
+    )
+    base_est = estimate_plan(
+        base_cfg, counts, runs=3, per_run_usd=0.26, per_run_source="price_table"
+    )
+    llm = default_llm_config()
+    ladder_cfg = build_config(
+        EXPANDED,
+        {
+            "dry_run": True,
+            "budget_usd": 200,
+            "out": str(tmp_path / "lad-est2"),
+            "goal": "ladder",
+            "harness": "claude",
+            "agent_model": "claude-sonnet-5-5",
+            "model_ladder": "ollama:qwen3.5:9b,claude:claude-haiku-5-5",
+            **SONNET_OPT,
+        },
+    )
+    ladder_pricing = [
+        (r, rung_pricing(ladder_cfg, r, llm, history_usd=None)) for r in ladder_cfg.ladder_rungs
+    ]
+    lad_est = estimate_plan(
+        ladder_cfg,
+        counts,
+        runs=3,
+        per_run_usd=0.26,
+        per_run_source="price_table",
+        ladder_pricing=ladder_pricing,
+        reference_pricing=AgentPricing(
+            "claude",
+            "claude-sonnet-5-5",
+            "flag",
+            False,
+            0.26,
+            "price_table",
+        ),
+    )
+    assert lad_est.breakdown_usd.get("ladder_rungs", 0) > 0
+    assert lad_est.breakdown_usd.get("fresh_rerun", 0) > 0
+    assert lad_est.minimum_usd > base_est.minimum_usd
+    ollama_row = next(r for r in lad_est.ladder if r.get("rung") == "ollama:qwen3.5:9b")
+    assert ollama_row.get("cost_label") == "local (not metered)"
+    assert ollama_row.get("usd", 0) > 0
+
+
+def test_ladder_costs_count_toward_cap(tmp_path) -> None:
+    from skillgate_ai.optimize.ladder import rung_pricing
+    from skillgate_ai.optimize.models import default_llm_config
+
+    counts = plan_counts(_split(), goal="performance", n_sibling_guards=0, agent_mode=True)
+    cfg = build_config(
+        EXPANDED,
+        {
+            "dry_run": True,
+            "budget_usd": 0.5,
+            "out": str(tmp_path / "lad-cap"),
+            "goal": "ladder",
+            "harness": "claude",
+            "agent_model": "claude-sonnet-5-5",
+            "model_ladder": "claude:claude-haiku-5-5",
+            **SONNET_OPT,
+        },
+    )
+    llm = default_llm_config()
+    ladder_pricing = [(r, rung_pricing(cfg, r, llm, history_usd=None)) for r in cfg.ladder_rungs]
+    with pytest.raises(SkillGateError, match="needs at least"):
+        fit_runs(
+            cfg,
+            counts,
+            per_run_usd=0.26,
+            per_run_source="price_table",
+            agent_mode=True,
+            ladder_pricing=ladder_pricing,
+        )
+
+
+def test_ledger_check_uses_rung_run_usd() -> None:
+    est = estimate_plan(
+        build_config(EXPANDED, {"dry_run": True, "budget_usd": 50, **SONNET_OPT}),
+        plan_counts(_split(), goal="performance", n_sibling_guards=0, agent_mode=True),
+        runs=3,
+        per_run_usd=0.5,
+        per_run_source="override",
+    )
+    led = SpendLedger(cap_usd=100.0, cap_tokens=None, plan=est)
+    led.check("agent_run", agent_run_usd=0.0)

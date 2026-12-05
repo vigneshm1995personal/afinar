@@ -50,6 +50,17 @@ def build_plan(state: Any) -> dict[str, object]:
             runs=state.runs.effective,
             model=cfg.agent_model,
         )
+
+    ladder_block: dict[str, object] | None = None
+    if cfg.goal == "ladder":
+        ref_label = f"{cfg.harness}:{cfg.agent_model}" if cfg.harness else str(cfg.agent_model)
+        ladder_block = {
+            "reference": ref_label,
+            "rungs": list(est.ladder),
+            "fresh_rerun_usd": est.breakdown_usd.get("fresh_rerun", 0.0),
+            "refix_per_rung": cfg.refix_per_rung,
+            "order": "given",
+        }
     cache_block: dict[str, object] = {
         "enabled": cfg.cache,
         "path": cache_path_s,
@@ -126,6 +137,7 @@ def build_plan(state: Any) -> dict[str, object]:
         "cap_usd": cfg.budget_usd,
         "cap_tokens": cfg.budget_tokens,
         "cache": cache_block,
+        **({"ladder": ladder_block} if ladder_block else {}),
     }
 
 
@@ -188,5 +200,12 @@ def print_plan(state: Any, *, echo: Callable[[str], None] = print) -> Mapping[st
         f"expected ${est.get('expected_usd')} / worst ${est.get('worst_usd')} "
         f"(cap ${cap})"
     )
+    ladder_block = cast(dict[str, object] | None, plan.get("ladder"))
+    if getattr(state.cfg, "goal", None) == "ladder" and ladder_block:
+        for row in cast(list[dict[str, object]], ladder_block.get("rungs") or []):
+            echo(
+                f"Rung {row.get('rung')}: {row.get('cost_label')} "
+                f"× {row.get('agent_runs')} runs ≈ ${row.get('usd')}"
+            )
     echo(f"Out dir: {plan.get('out_dir')}")
     return plan

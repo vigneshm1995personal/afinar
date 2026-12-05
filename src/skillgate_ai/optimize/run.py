@@ -143,6 +143,27 @@ def preflight(cfg: OptimizeConfig, *, judge2: SecondJudge | None = None) -> Opti
     if not pricing.subscription and cfg.agent_run_usd is None:
         hist = per_run_from_history(cfg.pack, cfg.agent_model, subscription=False)
     pricing = resolve_agent_pricing(cfg, llm, history_usd=hist)
+    ladder_pricing: list = []
+    reference_pricing = pricing
+    if cfg.goal == "ladder":
+        from skillgate_ai.optimize import ladder as ladder_mod
+
+        ladder_pricing = [
+            (rung, ladder_mod.rung_pricing(cfg, rung, llm, history_usd=None))
+            for rung in cfg.ladder_rungs
+        ]
+        labels = [r.label for r, _p in ladder_pricing]
+        metered_prices = [
+            p.per_run_usd
+            for _r, p in ladder_pricing
+            if p.source not in {"local", "subscription"}
+        ]
+        if len(metered_prices) > 1 and any(
+            metered_prices[i] > metered_prices[i + 1] for i in range(len(metered_prices) - 1)
+        ):
+            warnings.append(
+                "Ladder is not cheapest-first by estimated price: " + ", ".join(labels)
+            )
     if pricing.model_source == "harness_default" and not pricing.subscription:
         warnings.append(
             f"Agent model not set; priced as {pricing.model} (metered). "
@@ -155,6 +176,8 @@ def preflight(cfg: OptimizeConfig, *, judge2: SecondJudge | None = None) -> Opti
         per_run_source=pricing.source,
         agent_mode=agent_mode,
         agent_pricing=pricing,
+        ladder_pricing=ladder_pricing,
+        reference_pricing=reference_pricing,
     )
     weakened = list(cfg.weakened_gates)
     if runs_plan.effective < 3:
