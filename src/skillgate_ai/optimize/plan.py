@@ -12,7 +12,7 @@ from skillgate_ai.optimize.layout import eval_train_judge_display
 from skillgate_ai.optimize.models import default_llm_config
 from skillgate_ai.optimize.prices import resolve_agent_pricing
 from skillgate_ai.optimize.run_cache import build_cache_context, cache_path, probe_baseline_hits
-from skillgate_ai.usage import SUBSCRIPTION_COST_LABEL
+from skillgate_ai.usage import LOCAL_COST_LABEL, SUBSCRIPTION_COST_LABEL
 
 
 def build_plan(state: Any) -> dict[str, object]:
@@ -140,7 +140,9 @@ def print_plan(state: Any, *, echo: Callable[[str], None] = print) -> Mapping[st
     )
     ap = state.estimate.agent_pricing
     if ap is not None:
-        bracket = SUBSCRIPTION_COST_LABEL if ap.source == "subscription" else ap.source
+        bracket = {"subscription": SUBSCRIPTION_COST_LABEL, "local": LOCAL_COST_LABEL}.get(
+            ap.source, ap.source
+        )
         echo(
             f"Agent runs: {ap.harness}/{ap.model} ({ap.model_source}) "
             f"${ap.per_run_usd:.3f}/run [{bracket}]"

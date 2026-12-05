@@ -164,3 +164,6 @@ def project_root(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
     monkeypatch.delenv("CODEX_REASONING_EFFORT", raising=False)
     monkeypatch.delenv("CODEX_MODEL", raising=False)
     return ROOT
+
+
+pytest_plugins = ["helpers"]

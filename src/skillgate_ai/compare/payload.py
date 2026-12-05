@@ -184,7 +184,7 @@ def scrub_compare_payload(payload: dict[str, Any]) -> dict[str, Any]:
         if isinstance(cfg, dict):
             if arm.get("model") is None:
                 harness = str(cfg.get("harness") or "").strip().lower()
-                if harness in {"cursor-agent", "codex", "claude", "claude-code"}:
+                if harness in {"cursor-agent", "codex", "claude", "claude-code", "ollama"}:
                     arm["model"] = _blank(cfg.get("model"))
             cfg.pop("model", None)
             cfg.pop("config_label_raw", None)

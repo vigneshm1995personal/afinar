@@ -29,8 +29,8 @@ from skillgate_ai.engine.task import _run_task as _run_task
 from skillgate_ai.engine.task import _seed_skill_selection as _seed_skill_selection
 from skillgate_ai.engine.task import _skipped_report as _skipped_report
 from skillgate_ai.engine.task import _spans_from_transcript as _spans_from_transcript
-from skillgate_ai.engine.task import env_task_timeout_sec as env_task_timeout_sec
-from skillgate_ai.engine.task import task_timeout_sec as task_timeout_sec
+from skillgate_ai.engine.timeouts import env_task_timeout_sec as env_task_timeout_sec
+from skillgate_ai.engine.timeouts import task_timeout_sec as task_timeout_sec
 from skillgate_ai.engine.verdict import CORRECTLY_SKIPPED as CORRECTLY_SKIPPED
 from skillgate_ai.engine.verdict import _apply_mismatch as _apply_mismatch
 from skillgate_ai.engine.verdict import _live_verdict as _live_verdict

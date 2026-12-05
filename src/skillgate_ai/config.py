@@ -35,6 +35,8 @@ DEFAULT_JUDGE_REASONING_EFFORT = "low"
 CODEX_REASONING_EFFORTS = frozenset({"low", "medium", "high", "ultra"})
 DEFAULT_CODEX_REASONING_EFFORT = "medium"
 
+DEFAULT_LOCAL_ENDPOINT = "http://127.0.0.1:11434"
+
 # Pack/repo `.env` must not set trust roots or paths that locate user config / allow-root.
 DOTENV_BLOCKED_TRUST_KEYS = frozenset(
     {
@@ -150,6 +152,8 @@ class LLMConfig:
     judge_key_env: tuple[str, ...] = ()
     judge_account_id: str | None = None
     custom_api_key: str | None = None
+    local_endpoint: str = DEFAULT_LOCAL_ENDPOINT
+    local_model: str | None = None
 
     @property
     def has_any_key(self) -> bool:
@@ -237,6 +241,9 @@ def get_llm_config(root: Path | None = None) -> LLMConfig:
         judge_decisions_path=settings.decisions_path,
         judge_key_env=tuple(settings.key_env),
         judge_account_id=settings.account_id,
+        local_endpoint=os.environ.get("SKILLGATE_LOCAL_ENDPOINT", "").strip()
+        or DEFAULT_LOCAL_ENDPOINT,
+        local_model=_opt("SKILLGATE_LOCAL_MODEL"),
     )
 
 
@@ -300,6 +307,8 @@ AGENT_LABELS = {
     "codex": "Terminal agent",
     "claude": "Code agent",
     "claude-code": "Code agent",
+    "ollama": "Local agent",
+    "local": "Local agent",
 }
 
 

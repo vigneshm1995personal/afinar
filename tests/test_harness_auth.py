@@ -551,7 +551,7 @@ def test_harness_auth_status_shape(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_doctor_and_login_status(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         "skillgate_ai.harness.harness_auth_status",
-        lambda _cfg: [
+        lambda _cfg, **kwargs: [
             {
                 "name": "Cursor",
                 "kind": "cursor-agent",
@@ -712,7 +712,7 @@ def test_login_no_arg_runs_missing(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr(
         "skillgate_ai.harness.harness_auth_status",
-        lambda _cfg: [
+        lambda _cfg, **kwargs: [
             {
                 "name": "Cursor",
                 "kind": "cursor-agent",
@@ -1400,3 +1400,64 @@ def test_login_status_probes_isolate_stdio(monkeypatch: pytest.MonkeyPatch) -> N
         assert kwargs["close_fds"] is True
         if sys.platform != "win32":
             assert kwargs["start_new_session"] is True
+
+
+def test_doctor_lists_local_agent(
+    fake_ollama: tuple[str, object, list], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from test_judge import _cfg
+
+    from skillgate_ai.harness import AUTH_LOCAL, harness_auth_status
+
+    url, _set, _hits = fake_ollama
+    monkeypatch.setattr("skillgate_ai.harness.bins._resolve_claude_bin", lambda _p: "/bin/claude")
+    cfg = _cfg(local_endpoint=url, local_model="qwen3.5:9b")
+    rows = harness_auth_status(cfg, include_local=True)
+    last = rows[-1]
+    assert last["kind"] == "ollama"
+    assert last["auth"] == AUTH_LOCAL
+    assert last["status"] == "local (not metered)"
+    default_rows = harness_auth_status(cfg)
+    assert not any(row.get("kind") == "ollama" for row in default_rows)
+
+
+def test_format_status_local_not_running() -> None:
+    from skillgate_ai.harness import AUTH_NONE, format_harness_status
+
+    rows = [
+        {
+            "name": "Local agent",
+            "kind": "ollama",
+            "agent": "ollama",
+            "installed": True,
+            "auth": AUTH_NONE,
+            "status": "installed",
+            "install": "brew install ollama",
+            "command": "ollama serve && ollama pull qwen3.5:9b",
+        }
+    ]
+    text = format_harness_status(rows)
+    assert "start      ollama serve" in text
+    assert "skillgate login" not in text
+
+
+def test_doctor_cli_json_includes_ollama(
+    fake_ollama: tuple[str, object, list], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from test_judge import _cfg
+    from typer.testing import CliRunner
+
+    url, _set, _hits = fake_ollama
+    cfg = _cfg(local_endpoint=url, local_model="qwen3.5:9b")
+
+    def _llm_config(*_a, **_k):
+        return cfg
+
+    monkeypatch.setattr("skillgate_ai.config.get_llm_config", _llm_config)
+    monkeypatch.setattr("skillgate_ai.harness.bins._resolve_claude_bin", lambda _p: "/bin/claude")
+
+    result = CliRunner().invoke(app, ["doctor", "--json"])
+    assert result.exit_code == 0, result.stdout + result.stderr
+    payload = json.loads(result.stdout)
+    kinds = [row.get("kind") for row in payload.get("harnesses", [])]
+    assert "ollama" in kinds

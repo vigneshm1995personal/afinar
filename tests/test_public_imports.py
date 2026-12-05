@@ -615,6 +615,7 @@ REGISTRY: dict[str, tuple[str, ...]] = {
         "_OUT_KEYS",
         "_TOTAL_KEYS",
         "_MODEL_USD_PER_MILLION",
+        "LOCAL_COST_LABEL",
         "SUBSCRIPTION_COST_LABEL",
         "_COST_KEYS",
         "_CODEX_BOOKKEEPING",
@@ -793,7 +794,7 @@ SUB_COMMANDS: dict[str, tuple[str, ...]] = {
     "history": ("show",),
     "compare": ("models", "versions", "show", "cancel", "list"),
 }
-CLI_SURFACE_SHA256 = "d0b2b19832b6a4430edc7e5aec2b87cfe1c871f4757c12c2dead5625a5abc146"
+CLI_SURFACE_SHA256 = "f991bb9f5fe1a6df1b1d6ababd6148e5ca4ac1aad22f4a9ea1cff5d15d081f6d"
 
 _ALL = [(m, n) for m, names in REGISTRY.items() for n in names]
 _ALL += [(m, n) for m, names in PASS_THROUGH.items() for n in names]

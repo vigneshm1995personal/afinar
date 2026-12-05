@@ -46,6 +46,7 @@ from skillgate_ai.harness.base import _CODEX_SUPPORTED_MODELS as _CODEX_SUPPORTE
 from skillgate_ai.harness.base import _STOP as _STOP
 from skillgate_ai.harness.base import AUTH_API_KEY as AUTH_API_KEY
 from skillgate_ai.harness.base import AUTH_CLI_LOGIN as AUTH_CLI_LOGIN
+from skillgate_ai.harness.base import AUTH_LOCAL as AUTH_LOCAL
 from skillgate_ai.harness.base import AUTH_NONE as AUTH_NONE
 from skillgate_ai.harness.base import CODEX_CHATGPT_DEFAULT as CODEX_CHATGPT_DEFAULT
 from skillgate_ai.harness.base import LIVE_HARNESS_NAMES as LIVE_HARNESS_NAMES
@@ -86,6 +87,11 @@ from skillgate_ai.harness.commands import _cursor_exec_command as _cursor_exec_c
 from skillgate_ai.harness.commands import _sandbox_run as _sandbox_run
 from skillgate_ai.harness.commands import _skill_markdown_files as _skill_markdown_files
 from skillgate_ai.harness.commands import _toml_basic_string as _toml_basic_string
+from skillgate_ai.harness.local import LOCAL_MIN_TIMEOUT_SEC as LOCAL_MIN_TIMEOUT_SEC
+from skillgate_ai.harness.local import OllamaHarness as OllamaHarness
+from skillgate_ai.harness.local import local_child_env as local_child_env
+from skillgate_ai.harness.local import require_local_model as require_local_model
+from skillgate_ai.harness.local import validate_local_endpoint as validate_local_endpoint
 from skillgate_ai.harness.login import _run_inherited as _run_inherited
 from skillgate_ai.harness.login import _terminate_process_group as _terminate_process_group
 from skillgate_ai.harness.login import run_official_login as run_official_login

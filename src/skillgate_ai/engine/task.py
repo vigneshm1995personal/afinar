@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 import subprocess
 from collections.abc import Mapping, Sequence
 from pathlib import Path
@@ -11,6 +10,7 @@ from typing import Any
 from skillgate_ai.advice import FixAdvice, advise_task
 from skillgate_ai.engine.adherence import stabilize_adherence_review
 from skillgate_ai.engine.models import KILL_FAILURE, SKIP_FAILURE, TaskReport
+from skillgate_ai.engine.timeouts import task_timeout_sec
 from skillgate_ai.engine.verdict import (
     _apply_tool_failures,
     _live_verdict,
@@ -26,6 +26,8 @@ from skillgate_ai.errors import (
     timeout_harness_error,
 )
 from skillgate_ai.harness import (
+    AUTH_CLI_LOGIN,
+    AUTH_LOCAL,
     Harness,
     HarnessResult,
     _write_selection,
@@ -42,32 +44,6 @@ from skillgate_ai.scorers import RunArtifacts, Score, score_task
 from skillgate_ai.suite import SuiteSpec, TaskSpec
 from skillgate_ai.tool_checks import score_tool_checks, tool_check_failures
 from skillgate_ai.workspace_guard import guard_harness_run, protected_roots_for
-
-
-def task_timeout_sec(
-    task: TaskSpec,
-    spec: SuiteSpec,
-    timeout_override: int | None = None,
-) -> int:
-    if timeout_override is not None:
-        return timeout_override
-    env_override = env_task_timeout_sec()
-    if env_override is not None:
-        return env_override
-    return task.timeout_sec or spec.timeout_sec
-
-
-def env_task_timeout_sec() -> int | None:
-    raw = os.environ.get("SKILLGATE_TASK_TIMEOUT_SEC", "").strip()
-    if not raw:
-        return None
-    try:
-        value = int(raw)
-    except ValueError:
-        return None
-    if value <= 0:
-        return None
-    return value
 
 
 def _seed_skill_selection(workspace: Path, expect_skill: str | None) -> None:
@@ -103,6 +79,12 @@ def _skill_arm_from_config(run_config: Mapping[str, Any] | None) -> str:
     return arm if arm in {"with", "none"} else "with"
 
 
+def stage_claude_native_for_harness(harness: Harness) -> bool:
+    from skillgate_ai.harness import claude_native_skills_enabled
+
+    return harness.name in {"claude", "ollama"} and claude_native_skills_enabled()
+
+
 def _stage_workspace(
     task: TaskSpec,
     skills: list[Skill],
@@ -136,13 +118,11 @@ def _stage_workspace(
         staged: list[Skill] = []
     else:
         staged = skills if task.expect_skill is not None else []
-    from skillgate_ai.harness import claude_native_skills_enabled
-
     prepare_workspace(
         sandbox.workspace,
         staged,
         copies,
-        stage_claude_native=harness.name == "claude" and claude_native_skills_enabled(),
+        stage_claude_native=stage_claude_native_for_harness(harness),
     )
     if task.trigger_mode:
         mode = sandbox.workspace / ".skillgate" / "mode"
@@ -323,8 +303,6 @@ def _combined_usage(
         if isinstance(judge_block, dict) and judge_block.get("model")
         else None
     )
-    from skillgate_ai.harness import AUTH_CLI_LOGIN
-
     used_model = (result.model or "").strip() or None
     agent_model = used_model or (str(cfg_model).strip() if cfg_model else None)
     return combine_task_usage(
@@ -333,6 +311,7 @@ def _combined_usage(
         agent_model=agent_model,
         judge_model=judge_model,
         agent_subscription=getattr(result, "auth_mode", None) == AUTH_CLI_LOGIN,
+        agent_local=getattr(result, "auth_mode", None) == AUTH_LOCAL,
     )
 
 
@@ -506,7 +485,12 @@ def _run_task(
     if protected_roots is None:
         guard_skills = [*skills, *([reference] if reference is not None else [])]
         protected_roots = protected_roots_for(root, suite_dir, guard_skills)
-    timeout = task_timeout_sec(task, spec, timeout_override=timeout_override)
+    timeout = task_timeout_sec(
+        task,
+        spec,
+        timeout_override=timeout_override,
+        harness_floor=getattr(harness, "min_timeout_sec", None),
+    )
     if control is not None:
         sandbox.output_sink = control
         control.begin_task(task.id, task.prompt)

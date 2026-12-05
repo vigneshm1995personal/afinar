@@ -52,6 +52,7 @@ from skillgate_ai.usage.model import _MODEL_USD_PER_MILLION as _MODEL_USD_PER_MI
 from skillgate_ai.usage.model import _NON_CONTENT_EVENTS as _NON_CONTENT_EVENTS
 from skillgate_ai.usage.model import _OUT_KEYS as _OUT_KEYS
 from skillgate_ai.usage.model import _TOTAL_KEYS as _TOTAL_KEYS
+from skillgate_ai.usage.model import LOCAL_COST_LABEL as LOCAL_COST_LABEL
 from skillgate_ai.usage.model import SUBSCRIPTION_COST_LABEL as SUBSCRIPTION_COST_LABEL
 from skillgate_ai.usage.model import Usage as Usage
 from skillgate_ai.usage.parse import _Num as _Num

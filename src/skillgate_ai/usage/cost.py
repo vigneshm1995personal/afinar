@@ -9,6 +9,7 @@ from skillgate_ai.usage.model import (
     _MODEL_USD_PER_MILLION,
     _OUT_KEYS,
     _TOTAL_KEYS,
+    LOCAL_COST_LABEL,
     SUBSCRIPTION_COST_LABEL,
     Usage,
 )
@@ -110,6 +111,7 @@ def combine_task_usage(
     agent_model: str | None = None,
     judge_model: str | None = None,
     agent_subscription: bool = False,
+    agent_local: bool = False,
 ) -> dict[str, Any] | None:
     """Merge harness usage with the judge call's usage for check results."""
     agent_u = usage_from_mapping(agent)
@@ -117,7 +119,14 @@ def combine_task_usage(
     judge_u = usage_from_mapping(judge_raw)
     if agent_u is None and judge_u is None:
         return None if agent is None else dict(agent)
-    if agent_subscription and agent_u is not None:
+    if agent_local and agent_u is not None:
+        agent_u = Usage(
+            tokens_in=agent_u.tokens_in,
+            tokens_out=agent_u.tokens_out,
+            tokens_total=agent_u.tokens_total,
+            cost_usd=0.0,
+        )
+    elif agent_subscription and agent_u is not None:
         agent_u = Usage(
             tokens_in=agent_u.tokens_in,
             tokens_out=agent_u.tokens_out,
@@ -172,9 +181,11 @@ def combine_task_usage(
         or out.get("tokens_in") is not None
         or out.get("tokens_out") is not None
     )
-    if agent_subscription:
+    if agent_local:
+        out["agent_cost_label"] = LOCAL_COST_LABEL
+    elif agent_subscription:
         out["agent_cost_label"] = SUBSCRIPTION_COST_LABEL
-    if tokens_seen and total_cost is None and not agent_subscription:
+    if tokens_seen and total_cost is None and not agent_subscription and not agent_local:
         out["cost_unknown"] = True
     elif total_cost is not None:
         out.pop("cost_unknown", None)

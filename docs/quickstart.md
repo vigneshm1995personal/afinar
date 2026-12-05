@@ -220,3 +220,24 @@ Run workspaces are created outside your project and skill pack folders. If your 
 
 Agents may write ad-hoc files directly under `/tmp` (for example `/tmp/status.txt`). Other `skillgate-*` workspace folders under temp are treated as escapes. Paths under protected project or pack folders are always flagged.
 
+## Local models (Ollama)
+
+Run a local model as the agent (no Anthropic key; agent cost is labeled **local (not metered)**):
+
+```bash
+brew install ollama
+OLLAMA_CONTEXT_LENGTH=32768 ollama serve      # keep context modest on 16 GB Macs
+ollama pull qwen3.5:9b
+skillgate doctor                               # shows "Local agent  status local (not metered)"
+skillgate check <pack> --harness ollama --model qwen3.5:9b
+```
+
+The `claude` CLI is required (it drives the agent). Skill Gate sets a placeholder token and isolates Claude config under the workspace so host `~/.claude` OAuth, hooks, and MCP are not used.
+
+- **Endpoint:** `SKILLGATE_LOCAL_ENDPOINT` (default `http://127.0.0.1:11434`, loopback only).
+- **Model:** `--model` / `--agent-model`, or env `SKILLGATE_LOCAL_MODEL` (no default model).
+- **Timeout:** per-task floor **900 s** unless you pass `--timeout` or `SKILLGATE_TASK_TIMEOUT_SEC`.
+- **Judge:** still uses your configured decision model; only the agent is free.
+
+**Re-pull note:** some machines delete Ollama models during disk cleanup. If `doctor` says the model is missing, run `ollama pull <model>` again. Add `~/.ollama/models` to your cleanup tool exclusion list when possible.
+

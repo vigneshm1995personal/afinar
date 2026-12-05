@@ -9,7 +9,7 @@ from pathlib import Path
 
 from skillgate_ai.engine.models import EvalProgress, TaskReport
 from skillgate_ai.engine.run_progress import _emit_progress
-from skillgate_ai.engine.task import task_timeout_sec
+from skillgate_ai.engine.timeouts import task_timeout_sec
 from skillgate_ai.errors import IngestError, SuiteError
 from skillgate_ai.harness import Harness
 from skillgate_ai.ingest import Skill, ingest_skill, ingest_skills
@@ -101,7 +101,12 @@ def _eval_run_preamble(
         reports = reports[:start_index]
     skill_name = skills[0].name if skills else spec.skill
     timeout_effective = (
-        task_timeout_sec(spec.tasks[0], spec, timeout_override=timeout_override)
+        task_timeout_sec(
+            spec.tasks[0],
+            spec,
+            timeout_override=timeout_override,
+            harness_floor=getattr(harness, "min_timeout_sec", None),
+        )
         if spec.tasks
         else timeout_override
     )

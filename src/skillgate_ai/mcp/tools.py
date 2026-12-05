@@ -538,7 +538,7 @@ def doctor(ctx: McpContext) -> dict[str, Any]:
     cfg = get_llm_config(ctx.root)
     from skillgate_ai.harness import harness_auth_status
 
-    agents = harness_auth_status(cfg)
+    agents = harness_auth_status(cfg, include_local=True)
     raw_keys = key_presence(ctx.root)
     keys = {name: {k: bool(v) for k, v in meta.items()} for name, meta in raw_keys.items()}
     return {

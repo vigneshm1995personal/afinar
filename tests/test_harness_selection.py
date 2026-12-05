@@ -99,3 +99,66 @@ def test_resolve_trigger_evidence_uses_reads(tmp_path: Path) -> None:
     selected, reads = sel._resolve_trigger_evidence(tmp_path, transcript, skills)
     assert reads
     assert selected == "pdf"
+
+
+def test_auto_never_selects_ollama(
+    monkeypatch: pytest.MonkeyPatch, fake_ollama: tuple[str, object, list]
+) -> None:
+    from test_judge import _cfg
+
+    from skillgate_ai.config import MissingLLMKeyError
+    from skillgate_ai.harness import (
+        auto_live_harness_name,
+        live_harness_or_error,
+        startable_agent_kinds,
+    )
+
+    url, _set, _hits = fake_ollama
+    monkeypatch.setattr("skillgate_ai.harness.bins._resolve_agent_bin", lambda _p: None)
+    monkeypatch.setattr("skillgate_ai.harness.bins._resolve_codex_bin", lambda _p: None)
+    monkeypatch.setattr("skillgate_ai.harness.bins._resolve_claude_bin", lambda _p: "/bin/claude")
+    monkeypatch.setattr("skillgate_ai.harness.auth._claude_ready", lambda _c: False)
+    monkeypatch.setattr("skillgate_ai.harness.local.local_ready", lambda _c: True)
+    cfg = _cfg(local_endpoint=url, local_model="qwen3.5:9b")
+    with pytest.raises(MissingLLMKeyError):
+        live_harness_or_error("auto", cfg)
+    assert "ollama" not in startable_agent_kinds(cfg)
+    assert auto_live_harness_name(cfg) == "auto"
+
+
+def test_explicit_ollama_and_local_alias_resolve(
+    fake_ollama: tuple[str, object, list], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from test_judge import _cfg
+
+    from skillgate_ai.harness import OllamaHarness, live_harness_or_error
+
+    url, _set, _hits = fake_ollama
+    monkeypatch.setattr("skillgate_ai.harness.bins._resolve_claude_bin", lambda _p: "/bin/claude")
+    cfg = _cfg(local_endpoint=url, local_model="qwen3.5:9b")
+    for kind in ("ollama", "local"):
+        harness = live_harness_or_error(kind, cfg)
+        assert isinstance(harness, OllamaHarness)
+
+
+def test_explicit_ollama_unreachable_is_precise(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import socket
+
+    from test_judge import _cfg
+
+    from skillgate_ai.errors import HarnessError
+    from skillgate_ai.harness import live_harness_or_error
+
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    sock.bind(("127.0.0.1", 0))
+    port = sock.getsockname()[1]
+    sock.close()
+    cfg = _cfg(local_endpoint=f"http://127.0.0.1:{port}", local_model="qwen3.5:9b")
+    monkeypatch.setattr("skillgate_ai.harness.bins._resolve_claude_bin", lambda _p: "/bin/claude")
+    with pytest.raises(HarnessError) as caught:
+        live_harness_or_error("ollama", cfg)
+    blob = f"{caught.value.message} {caught.value.hint or ''}"
+    assert "ollama serve" in blob
+    assert "skillgate login" not in blob

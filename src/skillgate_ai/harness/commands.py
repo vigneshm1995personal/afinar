@@ -136,6 +136,7 @@ def _claude_code_exec_command(
     prompt: str,
     *,
     model: str | None = None,
+    tools: str | None = None,
 ) -> list[str]:
     """argv for headless ``claude -p`` confined to the sandbox cwd."""
     command = [
@@ -153,6 +154,8 @@ def _claude_code_exec_command(
         "stream-json",
         "--verbose",
     ]
+    if tools:
+        command.extend(["--tools", tools])
     if model:
         command.extend(["--model", model])
     command.append(prompt)
