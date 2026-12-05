@@ -15,6 +15,7 @@ from skillgate_ai.optimize.budget import (
     SpendEstimate,
     SpendLedger,
     fit_runs,
+    optimizer_turn_pricing_warning,
     per_run_from_history,
     per_run_price,
     plan_counts,
@@ -140,6 +141,10 @@ def preflight(cfg: OptimizeConfig, *, judge2: SecondJudge | None = None) -> Opti
         per_run_source=source,
         agent_mode=agent_mode,
     )
+    if agent_mode:
+        turn_warn = optimizer_turn_pricing_warning(cfg.optimizer.model)
+        if turn_warn:
+            warnings.append(turn_warn)
     weakened = list(cfg.weakened_gates)
     if runs_plan.effective < 3:
         weakened.append(f"noise: runs={runs_plan.effective} (requested {runs_plan.requested})")

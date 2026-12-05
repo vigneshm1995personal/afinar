@@ -73,11 +73,29 @@ _KIND_EST_USD: dict[Kind, float] = {
 }
 
 
+def optimizer_turn_preflight_usd() -> float:
+    """Spec §9.1 list price for preflight minimum (always $0.24)."""
+    return _KIND_EST_USD["optimizer_turn"]
+
+
 def optimizer_turn_estimate(model: str) -> float:
+    """Runtime ledger reserve/charge fallback when CLI cost is missing."""
     name = (model or "").strip().lower()
     if "opus" in name:
         return 0.55
     return _KIND_EST_USD["optimizer_turn"]
+
+
+def optimizer_turn_pricing_warning(model: str) -> str | None:
+    runtime = optimizer_turn_estimate(model)
+    preflight = optimizer_turn_preflight_usd()
+    if runtime <= preflight + 1e-9:
+        return None
+    return (
+        "Optimizer turns are charged at actual cost "
+        f"(about ${runtime:.2f}/turn for Opus); "
+        f"the preflight estimate uses ${preflight:.2f}/turn."
+    )
 
 
 class SpendLedger:
@@ -187,7 +205,7 @@ def estimate_plan(
     c_run = per_run_usd
     c_j1 = 0.01
     c_j2 = 0.027
-    c_turn = optimizer_turn_estimate(cfg.optimizer.model)
+    c_turn = optimizer_turn_preflight_usd()
     c_para = 0.0
     minimum_usd = (
         agent_runs * c_run + judge1 * c_j1 + judge2 * c_j2 + turns * c_turn + variants * c_para

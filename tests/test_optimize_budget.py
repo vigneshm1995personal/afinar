@@ -35,12 +35,28 @@ def _split():
 
 
 def test_estimate_formula_payroll_expanded_table() -> None:
-    cfg = build_config(
+    counts = plan_counts(_split(), goal="performance", n_sibling_guards=0, agent_mode=True)
+    cfg_grok = build_config(
         EXPANDED, {"dry_run": True, "budget_usd": 50, "out": str(EXPANDED.parent / "o1")}
     )
-    counts = plan_counts(_split(), goal="performance", n_sibling_guards=0, agent_mode=True)
-    est = estimate_plan(cfg, counts, runs=3, per_run_usd=0.472, per_run_source="price_table")
-    assert est.minimum_usd > 0
+    for n, want in ((3, 57.29), (2, 38.89), (1, 20.40)):
+        est = estimate_plan(
+            cfg_grok, counts, runs=n, per_run_usd=0.472, per_run_source="price_table"
+        )
+        assert est.minimum_usd == pytest.approx(want, abs=0.10)
+    cfg_haiku = build_config(
+        EXPANDED,
+        {
+            "dry_run": True,
+            "budget_usd": 50,
+            "out": str(EXPANDED.parent / "o1h"),
+            "agent_model": "claude-haiku-5-5",
+        },
+    )
+    per, src = per_run_price("claude-haiku-5-5")
+    for n, want in ((3, 7.86), (2, 5.88), (1, 3.90)):
+        est = estimate_plan(cfg_haiku, counts, runs=n, per_run_usd=per, per_run_source=src)
+        assert est.minimum_usd == pytest.approx(want, abs=0.02)
 
 
 def test_estimate_uses_history_median_when_available(monkeypatch) -> None:
@@ -206,8 +222,16 @@ def test_subscription_cost_charged_at_list_price() -> None:
     assert usd > 0 and not est
 
 
-def test_optimizer_turn_estimate_opus_higher() -> None:
-    from skillgate_ai.optimize.budget import optimizer_turn_estimate
+def test_optimizer_turn_preflight_vs_runtime_estimate() -> None:
+    from skillgate_ai.optimize.budget import (
+        optimizer_turn_estimate,
+        optimizer_turn_preflight_usd,
+        optimizer_turn_pricing_warning,
+    )
 
+    assert optimizer_turn_preflight_usd() == 0.24
     assert optimizer_turn_estimate("claude-opus-5-5") == 0.55
     assert optimizer_turn_estimate("claude-haiku-5-5") == 0.24
+    w = optimizer_turn_pricing_warning("claude-opus-5-5")
+    assert w is not None and "0.24" in w and "0.55" in w
+    assert optimizer_turn_pricing_warning("claude-haiku-5-5") is None
