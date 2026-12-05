@@ -1,9 +1,8 @@
 from __future__ import annotations
 
-from typing import cast
-
 from collections.abc import Callable, Collection, Mapping, Sequence
 from pathlib import Path
+from typing import cast
 
 from skillgate_ai.ingest import discover_skills
 from skillgate_ai.optimize.cases import CaseRecord

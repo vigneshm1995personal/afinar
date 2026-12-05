@@ -101,7 +101,8 @@ def print_plan(state: Any, *, echo: Callable[[str], None] = print) -> Mapping[st
     split = cast(dict[str, object], plan["split"])
     echo(f"Held-out ids: {split.get('held_out')}")
     ed = cast(dict[str, object], plan["editable_set"])
-    echo(f"Editable: {len(cast(list[str], ed.get('files') or []))} files, {ed.get('total_lines')} lines")
+    nfiles = len(cast(list[str], ed.get("files") or []))
+    echo(f"Editable: {nfiles} files, {ed.get('total_lines')} lines")
     runs = cast(dict[str, object], plan["runs"])
     echo(
         f"Runs: requested {runs.get('requested')} -> effective {runs.get('effective')}; "
