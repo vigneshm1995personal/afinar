@@ -35,6 +35,8 @@ _MODEL_USD_PER_MILLION: dict[str, tuple[float, float]] = {
 
 SUBSCRIPTION_COST_LABEL = "subscription (not metered)"
 
+LOCAL_COST_LABEL = "local (not metered)"
+
 _COST_KEYS = (
     "cost_usd",
     "total_cost_usd",

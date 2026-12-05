@@ -14,7 +14,7 @@ from skillgate_ai.optimize.models import normalize_model_id
 from skillgate_ai.usage.cost import _normalize_model_id as usage_norm
 from skillgate_ai.usage.model import _MODEL_USD_PER_MILLION, Usage
 
-PricingSource = Literal["override", "subscription", "history", "price_table", "fallback"]
+PricingSource = Literal["override", "subscription", "local", "history", "price_table", "fallback"]
 ModelSource = Literal["flag", "env", "harness_default"]
 
 OPTIMIZE_USD_PER_MILLION: dict[str, tuple[float, float]] = {"grok-4.7": (2.00, 6.00)}
@@ -67,6 +67,8 @@ def resolve_harness_name(harness: str | None, llm: LLMConfig) -> str:
     raw = (harness or "").strip().lower()
     if raw == "claude-code":
         raw = "claude"
+    if raw == "local":
+        raw = "ollama"
     if not raw or raw == "auto":
         try:
             return llm.default_harness
@@ -93,6 +95,8 @@ def resolve_agent_pricing(
             env_model = (llm.anthropic_model or "").strip()
         elif harness == "cursor-agent":
             env_model = (llm.cursor_model or "").strip()
+        elif harness == "ollama":
+            env_model = (llm.local_model or "").strip()
         elif harness == "codex":
             env_model = (llm.codex_model or "").strip()
         if env_model:
@@ -102,8 +106,9 @@ def resolve_agent_pricing(
             model = HARNESS_DEFAULT_PRICING_MODEL.get(harness, "")
             model_source = "harness_default"
 
-    subscription = False
-    if harness == "claude":
+    local = harness == "ollama"
+    subscription = local
+    if not local and harness == "claude":
         subscription = not (llm.anthropic_api_key or "").strip()
     elif harness == "cursor-agent":
         subscription = not (llm.cursor_api_key or "").strip()
@@ -114,6 +119,8 @@ def resolve_agent_pricing(
     source: PricingSource = "fallback"
     if cfg.agent_run_usd is not None:
         per_run, source = float(cfg.agent_run_usd), "override"
+    elif local:
+        per_run, source = 0.0, "local"
     elif subscription:
         per_run, source = 0.0, "subscription"
     elif history_usd is not None:
