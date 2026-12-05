@@ -93,9 +93,7 @@ class Scorer:
                 latency = self.clock() - started
                 run = _case_run_from_result(rec.id, run_index, result, latency, model)
                 self._charge_run(run)
-                escaped = (
-                    result.error.get("escaped_paths") if result.error else None
-                )
+                escaped = result.error.get("escaped_paths") if result.error else None
                 if escaped:
                     exc = WorkspaceEscapeError([str(x) for x in escaped])
                     exc.optimize_escape_role = "agent_under_test"  # type: ignore[attr-defined]  # escape metadata
@@ -208,10 +206,9 @@ def _case_run_from_result(
 ) -> CaseRun:
     task = _first_task(result)
     passed = _primary_passed(result, task)
+    # Exit 2 is "cannot run" (auth, judge skipped/errored, etc.); see gate.run_check.
     errored = result.exit_code == 2
-    if errored and passed and not (result.error and result.error.get("escaped_paths")):
-        errored = False
-    elif errored:
+    if errored:
         passed = False
     det_passed = passed
     failures: tuple[str, ...] = ()

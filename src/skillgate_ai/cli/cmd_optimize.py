@@ -5,7 +5,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import typer
-from click.core import ParameterSource
 
 import skillgate_ai.cli.base as base
 from skillgate_ai.cli.gate_output import _exit_with_error
@@ -13,6 +12,13 @@ from skillgate_ai.errors import SkillGateError
 from skillgate_ai.optimize.config import build_config
 from skillgate_ai.optimize.run import run_optimize
 from skillgate_ai.paths import is_skill_pack, project_root, resolve_user_path
+
+
+def _option_from_command_line(ctx: typer.Context, name: str) -> bool:
+    """Whether ``name`` was set on the CLI (Typer vendors Click as ``typer._click``)."""
+    from typer._click.core import ParameterSource
+
+    return ctx.get_parameter_source(name) == ParameterSource.COMMANDLINE
 
 
 def optimize_cmd(
@@ -77,7 +83,7 @@ def optimize_cmd(
             SkillGateError(f"Not a skill pack: {pack}", exit_code=2),
             machine=machine,
         )
-    runs_explicit = ctx.get_parameter_source("runs") == ParameterSource.COMMANDLINE
+    runs_explicit = _option_from_command_line(ctx, "runs")
     cli_map: dict = {
         "goal": goal,
         "runs": runs,

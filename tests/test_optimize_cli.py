@@ -1,11 +1,15 @@
 from __future__ import annotations
 
+import subprocess
+import sys
 from pathlib import Path
 from unittest.mock import patch
 
 from optimize_fakes import FakeSecondJudge
 from typer.testing import CliRunner
 
+ROOT = Path(__file__).resolve().parents[1]
+SRC = ROOT / "src"
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "optimize"
 EXPANDED = FIXTURES / "expanded" / "payroll-prep"
 UPSTREAM = FIXTURES / "upstream" / "payroll-prep"
@@ -66,6 +70,26 @@ def test_json_flag_emits_report(tmp_path, monkeypatch) -> None:
         ],
     )
     assert result.exit_code in (0, 1, 2)
+
+
+def test_cli_and_cmd_optimize_import_without_click_module(tmp_path: Path) -> None:
+    """Typer vendors Click; the standalone ``click`` package must not be required."""
+    code = (
+        "import sys\n"
+        "sys.modules['click'] = None\n"
+        "import skillgate_ai.cli\n"
+        "import skillgate_ai.cli.cmd_optimize\n"
+    )
+    env = {**dict(__import__("os").environ), "HOME": str(tmp_path), "PYTHONPATH": str(SRC)}
+    proc = subprocess.run(
+        [sys.executable, "-c", code],
+        capture_output=True,
+        text=True,
+        env=env,
+        cwd=str(ROOT),
+        timeout=60,
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
 
 
 def test_never_invokes_git() -> None:

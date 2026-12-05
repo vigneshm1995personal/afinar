@@ -241,8 +241,8 @@ def test_primary_passed_uses_task_not_exit_code_when_gate_inflates() -> None:
     )
     result = CheckResult(report=report, exit_code=2)
     run = _case_run_from_result("c1", 0, result, 0.5, None)
-    assert run.passed is True
-    assert run.errored is False
+    assert run.passed is False
+    assert run.errored is True
     assert run.det_passed is True
 
 
