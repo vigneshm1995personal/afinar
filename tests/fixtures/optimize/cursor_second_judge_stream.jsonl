@@ -1,0 +1,3 @@
+{"type":"system","subtype":"init","session_id":"j1"}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"{\"passed\": true, \"reason\": \"Totals match the rubric.\"}"}]}}
+{"type":"result","subtype":"success","is_error":false,"result":"{\"passed\": false, \"reason\": \"stale\"}"}

@@ -30,8 +30,10 @@ def _case_stats(runs: Sequence[CaseRun], case_id: str) -> dict[str, float | int]
             "median_tokens": 0,
             "median_latency_sec": 0.0,
             "median_cost_usd": 0.0,
+            "errored_runs": 0,
         }
     passed = sum(1 for r in rs if r.passed and not r.errored)
+    errored = sum(1 for r in rs if r.errored)
     toks = [float(r.tokens_total or 0) for r in rs if r.tokens_total]
     lats = [float(r.latency_sec) for r in rs]
     costs = [float(r.agent_cost_usd or 0) for r in rs if r.agent_cost_usd is not None]
@@ -42,6 +44,7 @@ def _case_stats(runs: Sequence[CaseRun], case_id: str) -> dict[str, float | int]
         "median_tokens": int(median(toks)) if toks else 0,
         "median_latency_sec": float(median(lats)) if lats else 0.0,
         "median_cost_usd": float(median(costs)) if costs else 0.0,
+        "errored_runs": errored,
     }
 
 
@@ -77,6 +80,24 @@ def build_report(state: Any) -> dict[str, object]:
     gap_val = train_delta - held_delta
     overfit = likely_overfit(train_delta, held_delta, margin=cfg.min_effect, gap=cfg.overfit_gap)
     cases_out = []
+
+    def _primary_eval(runs: Sequence[CaseRun], case_id: str) -> dict[str, object]:
+        rs = [r for r in runs if r.case_id == case_id]
+        if not rs:
+            return {
+                "judge_status": "",
+                "gate_exit_code": None,
+                "errored": False,
+                "unscored_reason": "",
+            }
+        r0 = rs[0]
+        return {
+            "judge_status": r0.judge_status,
+            "gate_exit_code": r0.gate_exit_code,
+            "errored": r0.errored,
+            "unscored_reason": r0.unscored_reason,
+        }
+
     for rec in authored:
         before_s = _case_stats(baseline, rec.id)
         after_s = _case_stats(after, rec.id) if after else before_s
@@ -89,6 +110,7 @@ def build_report(state: Any) -> dict[str, object]:
                 "skill": rec.skill,
                 "before": before_s,
                 "after": after_s,
+                "primary_eval": _primary_eval(baseline, rec.id),
                 "second_judge": {
                     "before_rate": rate(baseline, [rec.id], verdict="second")
                     if rec.split == "held_out"
@@ -165,7 +187,12 @@ def build_report(state: Any) -> dict[str, object]:
             "turns_per_round": cfg.turns_per_round,
         },
         "weakened_gates": list(cfg.weakened_gates),
-        "warnings": list(state.warnings),
+        "warnings": list(state.warnings)
+        + (
+            ["Optimizer turn spend uses estimates when CLI cost is unavailable."]
+            if getattr(state, "optimizer_cost_estimated", False)
+            else []
+        ),
         "normalization": {
             "notes": list(state.normalization.notes),
             "excluded_dirs": list(state.normalization.excluded_dirs),
@@ -245,6 +272,9 @@ def build_report(state: Any) -> dict[str, object]:
         "fixture_soft_hits": list(getattr(state, "fixture_soft_hits", ()) or ()),
         "reference_files_read_in_failures": list(getattr(state, "reference_files_read", ()) or ()),
         "rounds": list(getattr(state, "rounds_log", ()) or ()),
+        "agent_protocol": {
+            "invalid_actions": int(getattr(state, "invalid_action_count", 0) or 0),
+        },
         "outputs": [],
         "spend": {
             "cap_usd": cfg.budget_usd,
@@ -356,8 +386,10 @@ def render_report_md(report: Mapping[str, Any]) -> str:
     lines.append("")
 
     lines.append("## Per-case results")
-    lines.append("| case | role | split | before | after | 2nd before | 2nd after |")
-    lines.append("| --- | --- | --- | --- | --- | --- | --- |")
+    lines.append(
+        "| case | role | split | before | after | judge | errored | | 2nd before | 2nd after |"
+    )
+    lines.append("| --- | --- | --- | --- | --- | --- | --- | --- | --- |")
     for row in report.get("cases") or ():
         if not isinstance(row, dict):
             continue
@@ -370,9 +402,14 @@ def render_report_md(report: Mapping[str, Any]) -> str:
         ar = after.get("runs", 0)
         sj_b = sj.get("before_rate")
         sj_a = sj.get("after_rate")
+        pe = row.get("primary_eval") or {}
+        js = pe.get("judge_status") or "—"
+        er = "yes" if pe.get("errored") else "no"
+        if pe.get("unscored_reason"):
+            js = f"{js} ({pe.get('unscored_reason')})"
         lines.append(
             f"| {row.get('id')} | {row.get('role')} | {row.get('split')} | "
-            f"{b}/{br} | {a}/{ar} | "
+            f"{b}/{br} | {a}/{ar} | {js} | {er} | "
             f"{_fmt_pct(float(sj_b)) if sj_b is not None else '—'} | "
             f"{_fmt_pct(float(sj_a)) if sj_a is not None else '—'} |"
         )

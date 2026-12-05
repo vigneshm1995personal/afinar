@@ -167,3 +167,86 @@ def test_run_check_model_param_only_for_model_goal(tmp_path, monkeypatch) -> Non
 def test_vault_text_guard_raises_on_injected_leak() -> None:
     with pytest.raises(RuntimeError):
         assert_no_vault_text("secret held-out-id", ("held-out-id",))
+
+
+def test_parse_opus_propose_edit_with_extra_thought_keys() -> None:
+    reply = (
+        "Reasoning here.\n```json\n"
+        '{"action":"propose_edit","base":"original",'
+        '"files":{"SKILL.md":"a\\nb\\nc\\n"},'
+        '"hypothesis":"weekly vs daily",'
+        '"general_rule":"apply state daily rules",'
+        '"thought":{"step":"propose","why":"both files default to weekly"}}\n'
+        "```"
+    )
+    act = parse_action(reply)
+    assert isinstance(act, ProposeEditAction)
+    assert act.thought is not None
+    assert act.thought.step == "propose"  # type: ignore[attr-defined]
+
+
+def test_extract_optimizer_reply_from_stream_json() -> None:
+    import json
+
+    from skillgate_ai.optimize.agent_protocol import extract_optimizer_reply, parse_action
+
+    payload = {
+        "type": "assistant",
+        "message": {
+            "role": "assistant",
+            "content": [
+                {"type": "text", "text": '```json\n{"action":"stop","reason":"done"}\n```'}
+            ],
+        },
+    }
+    raw = json.dumps(payload) + "\n"
+    reply = extract_optimizer_reply("", raw)
+    assert parse_action(reply).action == "stop"
+
+
+def test_parse_optimizer_turn_cost_reads_cost_state() -> None:
+    from skillgate_ai.optimize.agent_protocol import parse_optimizer_turn_cost
+
+    raw = (
+        '{"type":"cost-state","totalCostUSD":0.527,'
+        '"modelUsage":{"claude-opus-5-5":{"inputTokens":10,"outputTokens":5,"thinkingTokens":2}}}\n'
+    )
+    assert parse_optimizer_turn_cost(raw) == (0.527, 17)
+
+
+def test_coerce_non_dict_thought_to_empty_dict() -> None:
+    from skillgate_ai.optimize.agent_protocol import _coerce_action_payload
+
+    assert _coerce_action_payload({"thought": "text"})["thought"] == {}
+
+
+def test_agent_protocol_lists_invalid_actions_in_report(tmp_path, monkeypatch) -> None:
+    from optimize_fakes import FakeOptimizerAgent, FakeRunner, FakeSecondJudge
+
+    from skillgate_ai.optimize.config import build_config
+    from skillgate_ai.optimize.loop import run_agent_loop
+    from skillgate_ai.optimize.report import build_report
+    from skillgate_ai.optimize.run import preflight
+
+    monkeypatch.setattr(
+        "skillgate_ai.optimize.scoring.write_eval_pack", lambda *a, **k: tmp_path / "p"
+    )
+    cfg = build_config(
+        EXPANDED,
+        {
+            "dry_run": False,
+            "budget_usd": 50,
+            "out": str(tmp_path / "out"),
+            "max_rounds": 1,
+            "turns_per_round": 2,
+            "patience": 2,
+        },
+    )
+    st = preflight(cfg, judge2=FakeSecondJudge())
+    agent = FakeOptimizerAgent(["not json", "still not json"])
+    scorer = __import__("skillgate_ai.optimize.scoring", fromlist=["Scorer"]).Scorer(
+        st.layout, cfg, st.ledger, 1, cfg.pack, runner=FakeRunner()
+    )
+    run_agent_loop(st, agent=agent, scorer=scorer, judge2=FakeSecondJudge(), echo=lambda *_: None)
+    rep = build_report(st)
+    assert rep["agent_protocol"]["invalid_actions"] >= 1

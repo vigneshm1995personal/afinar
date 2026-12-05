@@ -4,6 +4,8 @@ import json
 from collections.abc import Callable
 from typing import Any
 
+from pydantic import ValidationError
+
 from skillgate_ai.optimize.agent_protocol import (
     OPTIMIZER_SYSTEM,
     LoopContext,
@@ -11,10 +13,12 @@ from skillgate_ai.optimize.agent_protocol import (
     assert_no_vault_text,
     build_agent_prompt,
     dispatch,
+    extract_optimizer_reply,
     parse_action,
+    parse_optimizer_turn_cost,
     write_agent_workspace,
 )
-from skillgate_ai.optimize.budget import BudgetStop, LedgerEntry
+from skillgate_ai.optimize.budget import BudgetStop, LedgerEntry, optimizer_turn_estimate
 from skillgate_ai.optimize.fixture_text import build_fixture_index
 from skillgate_ai.optimize.layout import guard_cli_turn
 from skillgate_ai.optimize.vault_cases import build_confirm_variants, build_round_variants
@@ -103,7 +107,7 @@ def run_agent_loop(
         submitted = None
         for _turn in range(state.cfg.turns_per_round):
             try:
-                state.ledger.check("optimizer_turn")
+                state.ledger.check("optimizer_turn", optimizer_model=state.cfg.optimizer.model)
             except BudgetStop:
                 state.stopped_reason = "budget"
                 stopped_budget = True
@@ -123,20 +127,46 @@ def run_agent_loop(
                 state.layout,
                 escape_role="optimizer",
             )
+            cost = parse_optimizer_turn_cost(raw)
+            est = optimizer_turn_estimate(state.cfg.optimizer.model)
+            if cost is not None:
+                usd, tokens = cost
+                estimated = False
+            else:
+                usd, tokens, estimated = est, 5000, True
+                state.optimizer_cost_estimated = True
             state.ledger.charge(
                 LedgerEntry(
                     kind="optimizer_turn",
-                    usd=0.24,
-                    tokens=5000,
-                    estimated=True,
+                    usd=usd,
+                    tokens=tokens,
+                    estimated=estimated,
                     label="turn",
                 )
             )
             turns += 1
+            reply = extract_optimizer_reply(text, raw)
             try:
-                action = parse_action(text)
-            except (ValueError, json.JSONDecodeError):
+                action = parse_action(reply)
+            except (ValueError, json.JSONDecodeError, ValidationError) as exc:
+                err_obj: object
+                if isinstance(exc, ValidationError):
+                    err_obj = exc.errors(include_url=False)
+                else:
+                    err_obj = str(exc)
                 ctx.invalid_streak += 1
+                state.invalid_action_count += 1
+                log_path.open("a", encoding="utf-8").write(
+                    json.dumps(
+                        {
+                            "round": round_no,
+                            "invalid_action": True,
+                            "error": err_obj,
+                            "reply_tail": reply[-2000:],
+                        }
+                    )
+                    + "\n"
+                )
                 if ctx.invalid_streak >= 3:
                     state.stopped_reason = "agent_protocol"
                     return

@@ -142,3 +142,49 @@ def test_aborted_detail_in_report_json() -> None:
     detail = rep.get("aborted_detail")
     assert isinstance(detail, dict)
     assert detail.get("role") == "second_judge"
+
+
+def test_report_primary_eval_and_md_judge_columns() -> None:
+    from skillgate_ai.optimize.scoring import CaseRun
+
+    cfg = build_config(
+        EXPANDED, {"dry_run": True, "budget_usd": 50, "out": str(EXPANDED.parent / "orpe")}
+    )
+    st = preflight(cfg, judge2=FakeSecondJudge())
+    rec = next(r for r in st.all_records if r.origin == "authored")
+    st.baseline = [
+        CaseRun(
+            rec.id,
+            0,
+            False,
+            False,
+            True,
+            ("fail",),
+            ("judge down",),
+            (),
+            "",
+            1,
+            2,
+            3,
+            0.01,
+            None,
+            0.2,
+            None,
+            (),
+            "error",
+            2,
+            "API down",
+            None,
+        )
+    ]
+    st.invalid_action_count = 2
+    st.optimizer_cost_estimated = True
+    rep = build_report(st)
+    assert rep["agent_protocol"]["invalid_actions"] == 2
+    assert "Optimizer turn spend uses estimates" in " ".join(rep.get("warnings") or [])
+    row = next(c for c in rep["cases"] if c["id"] == rec.id)
+    assert row["primary_eval"]["errored"] is True
+    assert row["before"]["errored_runs"] == 1
+    md = render_report_md(rep)
+    assert "| judge | errored |" in md
+    assert "API down" in md

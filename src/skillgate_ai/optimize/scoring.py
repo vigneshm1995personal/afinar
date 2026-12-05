@@ -39,6 +39,9 @@ class CaseRun:
     latency_sec: float
     model: str | None
     read_paths: tuple[str, ...] = ()
+    judge_status: str = ""
+    gate_exit_code: int | None = None
+    unscored_reason: str = ""
     second: Any | None = None
 
 
@@ -186,15 +189,63 @@ def _report_attr(result: CheckResult, name: str) -> bool | None:
     return bool(val)
 
 
-def _primary_passed(result: CheckResult, task: Any | None) -> bool:
-    if task is not None:
-        task_passed = _task_get(task, "passed")
-        if task_passed is not None:
-            return bool(task_passed)
+def _judge_blob(task: Any | None) -> Mapping[str, object]:
+    if task is None:
+        return {}
+    judge = _task_get(task, "judge") or {}
+    return judge if isinstance(judge, dict) else {}
+
+
+def _resolve_case_pass(
+    result: CheckResult, task: Any | None
+) -> tuple[bool, bool, str, str, int | None]:
+    """Return passed, errored, judge_status, unscored_reason, gate_exit_code."""
+    gate_exit = int(result.exit_code)
+    judge = _judge_blob(task)
+    judge_status = str(judge.get("status") or "")
+    unscored_reason = ""
+    if result.error and result.report is None:
+        msg = ""
+        if isinstance(result.error, dict):
+            msg = str(result.error.get("message", ""))
+        return False, True, judge_status or "error", msg, gate_exit
+
+    task_passed = _task_get(task, "passed") if task is not None else None
+    judge_passed = judge.get("passed")
+    quality_unscored = bool(judge.get("quality_unscored"))
+
+    if task_passed is True:
+        if gate_exit == 2 and not result.error:
+            return True, False, judge_status or "completed", "", gate_exit
+        return True, False, judge_status or "completed", "", gate_exit
+    if task_passed is False:
+        return False, False, judge_status or "completed", "", gate_exit
+
+    if judge_passed is True:
+        return True, False, judge_status or "completed", "", gate_exit
+    if judge_passed is False:
+        return False, False, judge_status or "completed", "", gate_exit
+
+    if judge_status == "error" or quality_unscored or gate_exit == 2:
+        reason = str(judge.get("reason") or "")
+        if not reason:
+            reasons = judge.get("reasons") or []
+            if isinstance(reasons, list) and reasons:
+                reason = str(reasons[0])
+        if not reason and isinstance(result.error, dict):
+            reason = str(result.error.get("message", ""))
+        unscored_reason = reason or "quality unscored"
+        return False, True, judge_status or "error", unscored_reason, gate_exit
+
     report_passed = _report_attr(result, "passed")
     if report_passed is not None:
-        return report_passed
-    return result.exit_code == 0
+        return bool(report_passed), False, judge_status, "", gate_exit
+    return gate_exit == 0, gate_exit == 2, judge_status, "", gate_exit
+
+
+def _primary_passed(result: CheckResult, task: Any | None) -> bool:
+    passed, errored, _, _, _ = _resolve_case_pass(result, task)
+    return passed and not errored
 
 
 def _case_run_from_result(
@@ -205,11 +256,7 @@ def _case_run_from_result(
     model: str | None,
 ) -> CaseRun:
     task = _first_task(result)
-    passed = _primary_passed(result, task)
-    # Exit 2 is "cannot run" (auth, judge skipped/errored, etc.); see gate.run_check.
-    errored = result.exit_code == 2
-    if errored:
-        passed = False
+    passed, errored, judge_status, unscored_reason, gate_exit = _resolve_case_pass(result, task)
     det_passed = passed
     failures: tuple[str, ...] = ()
     reasons: tuple[str, ...] = ()
@@ -274,4 +321,7 @@ def _case_run_from_result(
         model=model,
         second=None,
         read_paths=read_paths,
+        judge_status=judge_status,
+        gate_exit_code=gate_exit,
+        unscored_reason=unscored_reason,
     )

@@ -73,6 +73,13 @@ _KIND_EST_USD: dict[Kind, float] = {
 }
 
 
+def optimizer_turn_estimate(model: str) -> float:
+    name = (model or "").strip().lower()
+    if "opus" in name:
+        return 0.55
+    return _KIND_EST_USD["optimizer_turn"]
+
+
 class SpendLedger:
     def __init__(
         self, *, cap_usd: float | None, cap_tokens: int | None, plan: SpendEstimate
@@ -94,13 +101,15 @@ class SpendLedger:
         self._reserve_usd = 0.0
         self._reserve_tokens = 0
 
-    def _est(self, kind: Kind) -> float:
+    def _est(self, kind: Kind, *, optimizer_model: str | None = None) -> float:
         if kind == "agent_run":
             return self.plan.per_run_usd + _KIND_EST_USD["judge"]
+        if kind == "optimizer_turn" and optimizer_model:
+            return optimizer_turn_estimate(optimizer_model)
         return _KIND_EST_USD.get(kind, 0.0)
 
-    def check(self, kind: Kind) -> None:
-        est = self._est(kind)
+    def check(self, kind: Kind, *, optimizer_model: str | None = None) -> None:
+        est = self._est(kind, optimizer_model=optimizer_model)
         if self.cap_usd is not None and self._spent_usd + self._reserve_usd + est > self.cap_usd:
             raise BudgetStop()
         if (

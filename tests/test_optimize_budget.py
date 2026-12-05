@@ -204,3 +204,10 @@ def test_subscription_cost_charged_at_list_price() -> None:
 
     usd, est = usage_cost_usd("grok-4.7", DEFAULT_RUN_PROFILE)
     assert usd > 0 and not est
+
+
+def test_optimizer_turn_estimate_opus_higher() -> None:
+    from skillgate_ai.optimize.budget import optimizer_turn_estimate
+
+    assert optimizer_turn_estimate("claude-opus-5-5") == 0.55
+    assert optimizer_turn_estimate("claude-haiku-5-5") == 0.24

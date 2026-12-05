@@ -22,7 +22,9 @@ from skillgate_ai.optimize.run import Candidate
 
 
 class Thought(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    """Optimizer metadata; extra keys (step, why, risk, …) are allowed."""
+
+    model_config = ConfigDict(extra="allow")
     observation: str = ""
     hypothesis: str = ""
     plan: str = ""
@@ -142,11 +144,100 @@ class TrainView:
     round_variants: tuple[CaseRecord, ...]
 
 
+def _coerce_action_payload(data: Mapping[str, object]) -> dict[str, object]:
+    out = dict(data)
+    thought = out.get("thought")
+    if thought is not None and not isinstance(thought, dict):
+        out["thought"] = {}
+    return out
+
+
+def _assistant_text_from_stream(stdout: str) -> str:
+    chunks: list[str] = []
+    for raw in (stdout or "").splitlines():
+        line = raw.strip()
+        if not line.startswith("{"):
+            continue
+        try:
+            obj = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(obj, dict):
+            continue
+        kind = str(obj.get("type") or "")
+        if kind == "assistant":
+            msg = obj.get("message")
+            if isinstance(msg, dict):
+                parts = msg.get("content")
+                if isinstance(parts, list):
+                    for part in parts:
+                        if isinstance(part, dict) and part.get("type") == "text":
+                            text = str(part.get("text") or "").strip()
+                            if text:
+                                chunks.append(text)
+        elif kind == "result":
+            inner = obj.get("result")
+            if isinstance(inner, str) and inner.strip():
+                chunks.append(inner.strip())
+    return "\n".join(chunks)
+
+
+def extract_optimizer_reply(text: str, raw: str = "") -> str:
+    """Normalize optimizer CLI stdout to assistant reply text for ``parse_action``."""
+    body = (text or "").strip()
+    combined = f"{text or ''}\n{raw or ''}"
+    if "```json" in body:
+        return body
+    from_stream = _assistant_text_from_stream(combined)
+    if from_stream.strip():
+        return from_stream
+    if body:
+        return body
+    nested = _unwrap_envelope_text(raw or text)
+    return nested or (raw or text or "").strip()
+
+
+def _unwrap_envelope_text(stdout: str) -> str:
+    text = (stdout or "").strip()
+    if not text.startswith("{"):
+        return ""
+    try:
+        blob = json.loads(text)
+    except json.JSONDecodeError:
+        start = text.find("{")
+        end = text.rfind("}")
+        if start < 0 or end <= start:
+            return ""
+        try:
+            blob = json.loads(text[start : end + 1])
+        except json.JSONDecodeError:
+            return ""
+    if not isinstance(blob, dict):
+        return ""
+    inner = blob.get("result")
+    if isinstance(inner, str) and inner.strip():
+        return inner.strip()
+    msg = blob.get("message")
+    if isinstance(msg, dict) and msg.get("role") == "assistant":
+        parts = msg.get("content")
+        if isinstance(parts, list):
+            lines = [
+                str(p.get("text") or "")
+                for p in parts
+                if isinstance(p, dict) and p.get("type") == "text"
+            ]
+            joined = "\n".join(x for x in lines if x.strip())
+            if joined.strip():
+                return joined
+    return ""
+
+
 def parse_action(final_text: str) -> Action:
-    blocks = re.findall(r"```json\s*({.*?})\s*```", final_text, flags=re.S)
-    raw = blocks[-1] if blocks else final_text.strip()
-    data = json.loads(raw)
-    action = data.get("action")
+    reply = extract_optimizer_reply(final_text, "")
+    blocks = re.findall(r"```json\s*({.*?})\s*```", reply, flags=re.S)
+    raw = blocks[-1] if blocks else reply.strip()
+    data = _coerce_action_payload(json.loads(raw))
+    action = str(data.get("action") or "")
     mapping = {
         "run_check": RunCheckAction,
         "read_failures": ReadFailuresAction,
@@ -159,6 +250,48 @@ def parse_action(final_text: str) -> Action:
     if cls is None:
         raise ValueError("unknown action")
     return cast(Action, cls.model_validate(data))  # type: ignore[attr-defined]  # pydantic action class
+
+
+def parse_optimizer_turn_cost(raw: str) -> tuple[float, int] | None:
+    """USD and tokens from Claude stream-json cost-state / result rows."""
+    best: tuple[float, int] | None = None
+    for line in (raw or "").splitlines():
+        text = line.strip()
+        if not text.startswith("{"):
+            continue
+        try:
+            obj = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(obj, dict):
+            continue
+        kind = str(obj.get("type") or "")
+        if kind == "cost-state":
+            usd = obj.get("totalCostUSD")
+            if isinstance(usd, (int, float)):
+                tokens = 0
+                usage = obj.get("modelUsage")
+                if isinstance(usage, dict):
+                    for stats in usage.values():
+                        if not isinstance(stats, dict):
+                            continue
+                        for key in ("inputTokens", "outputTokens", "thinkingTokens"):
+                            val = stats.get(key)
+                            if isinstance(val, (int, float)):
+                                tokens += int(val)
+                best = (float(usd), tokens)
+        elif kind == "result":
+            usd = obj.get("total_cost_usd") or obj.get("totalCostUSD")
+            if isinstance(usd, (int, float)):
+                usage = obj.get("usage")
+                tokens = 0
+                if isinstance(usage, dict):
+                    for key in ("input_tokens", "output_tokens", "inputTokens", "outputTokens"):
+                        val = usage.get(key)
+                        if isinstance(val, (int, float)):
+                            tokens += int(val)
+                best = (float(usd), tokens)
+    return best
 
 
 def build_vault_index(held_out, vault_only):

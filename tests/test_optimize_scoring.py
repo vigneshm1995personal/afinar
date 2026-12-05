@@ -241,9 +241,10 @@ def test_primary_passed_uses_task_not_exit_code_when_gate_inflates() -> None:
     )
     result = CheckResult(report=report, exit_code=2)
     run = _case_run_from_result("c1", 0, result, 0.5, None)
-    assert run.passed is False
-    assert run.errored is True
+    assert run.passed is True
+    assert not run.errored
     assert run.det_passed is True
+    assert run.gate_exit_code == 2
 
 
 def test_primary_passed_honors_exit_one_when_task_passed() -> None:
@@ -258,3 +259,43 @@ def test_primary_passed_honors_exit_one_when_task_passed() -> None:
     run = _case_run_from_result("c1", 0, result, 0.1, None)
     assert run.passed is True
     assert not run.errored
+
+
+def test_judge_error_marks_errored_not_silent_fail() -> None:
+    from skillgate_ai.gate import CheckResult
+    from skillgate_ai.optimize.scoring import _case_run_from_result
+
+    report = {
+        "tasks": [
+            {
+                "passed": None,
+                "judge": {"status": "error", "quality_unscored": True, "reason": "API down"},
+                "scores": [{"scorer": "task_completion", "passed": True}],
+            }
+        ]
+    }
+    result = CheckResult(report=report, exit_code=2)  # type: ignore[arg-type]
+    run = _case_run_from_result("c1", 0, result, 0.1, None)
+    assert run.errored
+    assert not run.passed
+    assert "API down" in run.unscored_reason
+
+
+def test_write_eval_judge_copies_project_judge_settings(tmp_path) -> None:
+    from skillgate_ai.judge_settings import load_judge_settings, save_judge_settings
+    from skillgate_ai.optimize.config import build_config
+    from skillgate_ai.optimize.layout import create_layout, write_eval_judge
+
+    cfg = build_config(
+        EXPANDED,
+        {"dry_run": True, "budget_usd": 50, "out": str(tmp_path / "out"), "runs": 1},
+    )
+    project = tmp_path / "proj"
+    project.mkdir()
+    save_judge_settings(project, provider="jev", model="typesafe/jev-1.14")
+    layout = create_layout(cfg.pack, project, cfg.out)
+    write_eval_judge(layout, "jev", source_project=project)
+    copied = load_judge_settings(layout.eval_root)
+    assert copied is not None
+    assert copied.provider == "jev"
+    assert copied.model == "typesafe/jev-1.14"

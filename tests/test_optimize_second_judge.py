@@ -172,3 +172,34 @@ def test_cursor_agent_prompt_includes_no_tools_instruction() -> None:
     assert "--mode" in argv and "ask" in argv
     assert "Do not use any tools" in argv[-1]
     assert "rubric text" in argv[-1]
+
+
+def test_stream_json_verdict_uses_last_assistant_not_wrapped_blob() -> None:
+    from skillgate_ai.case_pack.models import PackCase
+    from skillgate_ai.optimize.cases import CaseRecord
+    from skillgate_ai.optimize.scoring import CaseRun
+
+    root = Path(__file__).resolve().parent / "fixtures" / "optimize"
+    fixture = root / "cursor_second_judge_stream.jsonl"
+    stdout = fixture.read_text(encoding="utf-8")
+    cfg = build_config(
+        EXPANDED, {"dry_run": True, "budget_usd": 50, "out": str(EXPANDED.parent / "ojs")}
+    )
+    layout = create_layout(cfg.pack, dpp(cfg.pack), cfg.out)
+    runner = FakeCliRunner(responses={"agent": (0, stdout, "")})
+    spec = parse_role_spec("cursor-agent:grok-4.7-high")
+    j = CliJudge(spec, layout, bin_path="agent", runner=runner)
+    rec = CaseRecord(
+        "x",
+        "s",
+        "trap",
+        "authored",
+        "x",
+        "held_out",
+        PackCase(id="x", prompt="p", status="pinned"),
+        {},
+    )
+    run = CaseRun("x", 0, True, True, False, (), (), (), "", 0, 0, 0, 0.0, None, 0.0, None, None)
+    v = j.verdict(rec, run)
+    assert v.passed and not v.errored
+    assert "rubric" in v.reason

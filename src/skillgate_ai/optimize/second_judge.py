@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol
 
-from skillgate_ai.agent_session_judge import _unwrap_cli_json
 from skillgate_ai.errors import SkillGateError
 from skillgate_ai.optimize.cases import CaseRecord
 from skillgate_ai.optimize.config import RoleSpec
@@ -15,6 +15,76 @@ from skillgate_ai.optimize.layout import OptimizeLayout, guard_cli_turn
 
 if TYPE_CHECKING:
     from skillgate_ai.optimize.scoring import CaseRun
+
+
+def _assistant_content_text(message: dict[str, object]) -> str:
+    parts = message.get("content")
+    if not isinstance(parts, list):
+        return ""
+    lines: list[str] = []
+    for part in parts:
+        if isinstance(part, dict) and part.get("type") == "text":
+            text = str(part.get("text") or "").strip()
+            if text:
+                lines.append(text)
+    return "\n".join(lines)
+
+
+def _last_assistant_text(stdout: str) -> str:
+    assistant = ""
+    result = ""
+    for raw in (stdout or "").splitlines():
+        line = raw.strip()
+        if not line.startswith("{"):
+            continue
+        try:
+            obj = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(obj, dict):
+            continue
+        kind = str(obj.get("type") or "")
+        if kind == "assistant":
+            msg = obj.get("message")
+            if isinstance(msg, dict):
+                text = _assistant_content_text(msg)
+                if text:
+                    assistant = text
+        elif kind == "result":
+            inner = obj.get("result")
+            if isinstance(inner, str) and inner.strip():
+                result = inner.strip()
+    return assistant or result
+
+
+def _parse_verdict_json_blob(text: str) -> dict[str, object]:
+    body = (text or "").strip()
+    if not body:
+        raise ValueError("empty assistant text")
+    blocks = re.findall(r"```json\s*(\{.*?\})\s*```", body, flags=re.S)
+    candidates = [blocks[-1]] if blocks else []
+    candidates.append(body)
+    marker = body.find('{"passed"')
+    if marker >= 0:
+        end = body.rfind("}")
+        if end > marker:
+            candidates.append(body[marker : end + 1])
+    for raw in candidates:
+        try:
+            data = json.loads(raw)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(data, dict) and "passed" in data:
+            return data
+    raise ValueError("no verdict object")
+
+
+def _parse_second_judge_verdict(stdout: str) -> dict[str, object]:
+    text = _last_assistant_text(stdout)
+    if not text.strip():
+        return _parse_verdict_json_blob(stdout)
+    return _parse_verdict_json_blob(text)
+
 
 AUTH_PATTERNS = (
     "authentication required",
@@ -176,7 +246,7 @@ class CliJudge:
         if code != 0:
             return SecondVerdict(False, "judge errored", True, 0.0, 0, False)
         try:
-            data = _unwrap_cli_json(out)
+            data = _parse_second_judge_verdict(out)
             passed = bool(data.get("passed"))
             reason = str(data.get("reason", ""))
             return SecondVerdict(passed, reason, False, 0.0, 0, True)

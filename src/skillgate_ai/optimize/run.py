@@ -91,6 +91,8 @@ class OptimizeState:
     failure_runs: list[CaseRun] = field(default_factory=list)
     vault_index: tuple[str, ...] = ()
     round_no: int = 0
+    invalid_action_count: int = 0
+    optimizer_cost_estimated: bool = False
 
 
 @dataclass(frozen=True)
@@ -151,7 +153,7 @@ def preflight(cfg: OptimizeConfig, *, judge2: SecondJudge | None = None) -> Opti
     vault_index = build_vault_index(split.held_out, tuple(final_vars) + tuple(confirm_vars))
     ledger = SpendLedger(cap_usd=cfg.budget_usd, cap_tokens=cfg.budget_tokens, plan=estimate)
     ledger.reserve(estimate.final_reserve_usd, estimate.final_reserve_tokens)
-    write_eval_judge(layout, cfg.judge)
+    write_eval_judge(layout, cfg.judge, source_project=default_project_for_pack(cfg.pack))
     state = OptimizeState(
         cfg=cfg,
         layout=layout,
