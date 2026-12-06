@@ -262,6 +262,34 @@ def test_edit_lowering_mean_beyond_noise_rejected() -> None:
     assert not d.accepted and d.reason == "mean_drop"
 
 
+def test_second_bar_binary_agreeing_runs_uses_quantization() -> None:
+    from types import SimpleNamespace
+
+    from skillgate_ai.optimize.second_judge import SecondVerdict
+
+    verdict = SecondVerdict(True, "ok", False, 0.0, 0, False)
+    runs = []
+    for case in ("a", "b"):
+        for i in range(3):
+            runs.append(
+                SimpleNamespace(
+                    case_id=case,
+                    run_index=i,
+                    second=verdict,
+                    passed=True,
+                    errored=False,
+                    confidence_score=1.0,
+                    confidence_source="binary",
+                    key_scores=(),
+                )
+            )
+    conf = case_confidence(runs, verdict="second")
+    assert all(c.source == "binary" for c in conf.values())
+    bar = noise_bar(conf, n=3)
+    assert bar.sigma_source == "quantization"
+    assert bar.sigma == pytest.approx(1 / 3)
+
+
 def test_all_not_worse_rows() -> None:
     ref = case_confidence(_runs("a", [0.7, 0.7, 0.7]))
     cand = case_confidence(_runs("a", [0.7, 0.7, 0.7]))

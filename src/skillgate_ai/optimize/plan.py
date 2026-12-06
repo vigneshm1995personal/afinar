@@ -7,11 +7,17 @@ from collections.abc import Callable, Mapping
 from typing import Any, cast
 
 from skillgate_ai.optimize.budget import optimizer_turn_usd
+from skillgate_ai.optimize.config import held_out_judge_kind
 from skillgate_ai.optimize.editable import candidate_sha
 from skillgate_ai.optimize.layout import eval_train_judge_display
 from skillgate_ai.optimize.models import default_llm_config
-from skillgate_ai.optimize.prices import resolve_agent_pricing
-from skillgate_ai.optimize.run_cache import build_cache_context, cache_path, probe_baseline_hits
+from skillgate_ai.optimize.prices import JUDGE1_CALL_USD, resolve_agent_pricing
+from skillgate_ai.optimize.run_cache import (
+    build_cache_context,
+    cache_path,
+    held_out_judge_label,
+    probe_baseline_hits,
+)
 from skillgate_ai.usage import LOCAL_COST_LABEL, SUBSCRIPTION_COST_LABEL
 
 
@@ -28,6 +34,7 @@ def build_plan(state: Any) -> dict[str, object]:
     confirm_n = sum(1 for r in state.all_records if r.origin == "confirm")
     final_n = sum(1 for r in state.all_records if r.origin == "final")
     est = state.estimate
+    hj = cfg.held_out_judge
     agent_h = cfg.harness or "default"
     cache_path_s = str(cache_path(cfg.pack).resolve())
     authored_recs = [r for r in state.all_records if r.origin == "authored"]
@@ -82,9 +89,7 @@ def build_plan(state: Any) -> dict[str, object]:
             else cfg.optimizer.model,
             "agent": {"harness": agent_h, "model": cfg.agent_model},
             "train_judge": train_j,
-            "held_out_judge": f"{cfg.held_out_judge.cli}:{cfg.held_out_judge.model}"
-            if cfg.held_out_judge.cli
-            else cfg.held_out_judge.model,
+            "held_out_judge": held_out_judge_label(cfg),
             "variant": f"{cfg.variant_model.cli}:{cfg.variant_model.model}"
             if cfg.variant_model.cli
             else cfg.variant_model.model,
@@ -134,6 +139,24 @@ def build_plan(state: Any) -> dict[str, object]:
             "final_reserve_usd": est.final_reserve_usd,
             "agent_pricing": dataclasses.asdict(est.agent_pricing) if est.agent_pricing else None,
         },
+        "judges": {
+            "primary": {
+                "provider": cfg.judge,
+                "model": train_j,
+                "per_call_usd": JUDGE1_CALL_USD,
+                "calls": est.counts.get("judge1", 0),
+                "usd": est.breakdown_usd.get("judge1", 0.0),
+            },
+            "second": {
+                "provider": hj.provider or hj.cli or "",
+                "model": hj.model,
+                "kind": held_out_judge_kind(hj),
+                "confidence": "binary",
+                "per_call_usd": est.judge2_call_usd,
+                "calls": est.counts.get("judge2", 0),
+                "usd": est.breakdown_usd.get("judge2", 0.0),
+            },
+        },
         "cap_usd": cfg.budget_usd,
         "cap_tokens": cfg.budget_tokens,
         "cache": cache_block,
@@ -160,6 +183,20 @@ def print_plan(state: Any, *, echo: Callable[[str], None] = print) -> Mapping[st
             f"${ap.per_run_usd:.3f}/run [{bracket}]"
         )
     echo(f"Train judge: {models.get('train_judge')}; held-out: {models.get('held_out_judge')}")
+    judges = cast(dict[str, dict[str, object]] | None, plan.get("judges"))
+    if judges:
+        p, s = judges["primary"], judges["second"]
+        est_block = plan.get("estimate") or {}
+        turns_usd = float(
+            cast(dict[str, object], est_block.get("breakdown_usd") or {}).get("turns", 0.0)
+        )
+        p_call = float(p["per_call_usd"])
+        echo(
+            f"Judge spend: primary {p['provider']}/{p['model']} ${p_call:.4f}/call "
+            f"x {p['calls']} = ${float(p['usd']):.4f}; second {s['provider']}:{s['model']} "
+            f"({s['kind']}, binary) ${float(s['per_call_usd']):.5f}/call x {s['calls']} = "
+            f"${float(s['usd']):.4f}; optimizer turns ${turns_usd:.4f}"
+        )
     cov = cast(dict[str, object], plan["coverage"])
     echo(
         f"Coverage: {cov.get('authored')} authored "

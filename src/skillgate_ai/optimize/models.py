@@ -88,6 +88,12 @@ def validate_role_models(cfg: OptimizeConfig, *, train_judge_model: str) -> list
             "Agent-under-test model is the same family as the held-out judge; "
             "results may correlate."
         )
+    if cfg.held_out_judge.provider is None:
+        warnings.append(
+            f"Held-out judge {cfg.held_out_judge.cli}:{cfg.held_out_judge.model} is a reasoning "
+            "CLI model (opt-in). Skill Gate checks are judged by decision models; "
+            "use --held-out-judge clef or clef-flash."
+        )
     return warnings
 
 

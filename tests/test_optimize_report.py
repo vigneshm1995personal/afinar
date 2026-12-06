@@ -15,6 +15,18 @@ UPSTREAM = FIXTURES / "upstream" / "payroll-prep"
 HUMAN = FIXTURES / "human-fix"
 
 
+def test_report_labels_held_out_judge_binary() -> None:
+    cfg = build_config(
+        EXPANDED, {"dry_run": True, "budget_usd": 50, "out": str(EXPANDED.parent / "or-bin")}
+    )
+    st = preflight(cfg, judge2=FakeSecondJudge())
+    report = build_report(st)
+    models = report["models"]
+    assert models["held_out_judge"] == "clef:clef"
+    assert models["held_out_judge_kind"] == "decision"
+    assert models["held_out_judge_confidence"] == "binary"
+
+
 def test_report_json_schema_keys() -> None:
     cfg = build_config(
         EXPANDED, {"dry_run": True, "budget_usd": 50, "out": str(EXPANDED.parent / "or")}

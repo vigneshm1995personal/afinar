@@ -13,10 +13,11 @@ from typing import Any, Literal
 from skillgate_ai import __version__
 from skillgate_ai.errors import SkillGateError
 from skillgate_ai.optimize.budget import optimizer_turn_usd
+from skillgate_ai.optimize.config import held_out_judge_kind
 from skillgate_ai.optimize.editable import EditableSet, changed_paths
 from skillgate_ai.optimize.gates import likely_overfit, rate
 from skillgate_ai.optimize.layout import eval_train_judge_display
-from skillgate_ai.optimize.run_cache import cache_report_from_state
+from skillgate_ai.optimize.run_cache import cache_report_from_state, held_out_judge_label
 from skillgate_ai.optimize.scoring import CaseRun
 
 Label = Literal["RECOMMENDED", "NOT RECOMMENDED (likely overfit)", "NO IMPROVEMENT"]
@@ -213,9 +214,9 @@ def build_report(state: Any) -> dict[str, object]:
             else cfg.optimizer.model,
             "agent": {"harness": cfg.harness, "model": cfg.agent_model},
             "train_judge": train_j,
-            "held_out_judge": f"{cfg.held_out_judge.cli}:{cfg.held_out_judge.model}"
-            if cfg.held_out_judge.cli
-            else cfg.held_out_judge.model,
+            "held_out_judge": held_out_judge_label(cfg),
+            "held_out_judge_kind": held_out_judge_kind(cfg.held_out_judge),
+            "held_out_judge_confidence": "binary",
             "variant": f"{cfg.variant_model.cli}:{cfg.variant_model.model}"
             if cfg.variant_model.cli
             else cfg.variant_model.model,

@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 from unittest.mock import patch
 
+import pytest
 import yaml
 from optimize_fakes import FakeSecondJudge
 from typer.testing import CliRunner
@@ -266,3 +267,56 @@ def test_cli_refix_per_rung_flag_reaches_config(tmp_path, monkeypatch) -> None:
     )
     assert result.exit_code == 0
     assert captured and captured[0].refix_per_rung is True
+
+
+def test_dry_run_plan_has_judges_block(tmp_path) -> None:
+    import json
+
+    from skillgate_ai.optimize.config import build_config
+    from skillgate_ai.optimize.plan import build_plan
+    from skillgate_ai.optimize.run import preflight
+
+    cfg = build_config(
+        EXPANDED,
+        {
+            "dry_run": True,
+            "budget_usd": 50,
+            "out": str(tmp_path / "o"),
+            "agent_model": "claude-haiku-5-5",
+        },
+    )
+    state = preflight(cfg, judge2=FakeSecondJudge())
+    plan = build_plan(state)
+    second = plan["judges"]["second"]
+    assert second["provider"] == "clef"
+    assert second["model"] == "clef"
+    assert second["kind"] == "decision"
+    assert second["confidence"] == "binary"
+    assert second["per_call_usd"] == pytest.approx(0.00144)
+    est = plan["estimate"]
+    assert second["calls"] == est["counts"]["judge2"]
+    assert second["usd"] == pytest.approx(est["breakdown_usd"]["judge2"])
+    primary = plan["judges"]["primary"]
+    assert primary["provider"] == "jev"
+    assert primary["per_call_usd"] == 0.002
+    assert primary["calls"] == est["counts"]["judge1"]
+    assert plan["models"]["held_out_judge"] == "clef:clef"
+    json.dumps(plan)
+
+
+def test_print_plan_shows_judge_spend_split(tmp_path) -> None:
+    from skillgate_ai.optimize.config import build_config
+    from skillgate_ai.optimize.plan import print_plan
+    from skillgate_ai.optimize.run import preflight
+
+    cfg = build_config(
+        EXPANDED,
+        {"dry_run": True, "budget_usd": 50, "out": str(tmp_path / "o")},
+    )
+    state = preflight(cfg, judge2=FakeSecondJudge())
+    lines: list[str] = []
+    print_plan(state, echo=lines.append)
+    judge_line = next(ln for ln in lines if ln.startswith("Judge spend:"))
+    assert "second clef:clef" in judge_line
+    assert "$0.00144/call" in judge_line
+    assert "optimizer turns $" in judge_line

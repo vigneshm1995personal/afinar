@@ -7,7 +7,12 @@ from pathlib import Path
 import pytest
 
 from skillgate_ai.errors import SkillGateError
-from skillgate_ai.optimize.config import OptimizeConfig, build_config, parse_role_spec
+from skillgate_ai.optimize.config import (
+    OptimizeConfig,
+    build_config,
+    parse_held_out_judge,
+    parse_role_spec,
+)
 from skillgate_ai.optimize.models import normalize_model_id, validate_role_models
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "optimize"
@@ -101,6 +106,26 @@ def test_grok_xhigh_optimizer_with_grok_high_judge_refused() -> None:
     with pytest.raises(SkillGateError) as exc:
         validate_role_models(cfg, train_judge_model="jev")
     assert exc.value.exit_code == 2
+
+
+def test_reasoning_held_out_judge_warns() -> None:
+    cfg = _cfg(held_out_judge=parse_role_spec("cursor-agent:my-judge"))
+    warnings = validate_role_models(cfg, train_judge_model="jev")
+    joined = " ".join(warnings)
+    assert "reasoning" in joined.lower()
+    assert "clef" in joined.lower()
+
+
+def test_bank_held_out_judge_no_reasoning_warning() -> None:
+    cfg = _cfg(held_out_judge=parse_held_out_judge("clef"))
+    warnings = validate_role_models(cfg, train_judge_model="jev")
+    assert not any("reasoning" in w.lower() for w in warnings)
+
+
+def test_bank_held_out_equal_to_train_judge_rejected() -> None:
+    cfg = _cfg(held_out_judge=parse_held_out_judge("clef"), judge="clef")
+    with pytest.raises(SkillGateError):
+        validate_role_models(cfg, train_judge_model="clef")
 
 
 def test_heldout_judge_equal_train_judge_refused() -> None:
