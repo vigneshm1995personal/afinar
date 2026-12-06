@@ -54,13 +54,17 @@ def test_balanced_gain_gives_pass() -> None:
 
 
 def test_gap_with_held_out_improved_gives_warn() -> None:
-    train_ref = {"t": _cc("t", min_v=0.2, mean=0.2, max_v=0.2)}
-    train_new = {"t": _cc("t", min_v=0.8, mean=0.8, max_v=0.8)}
-    held_ref = {"h": _cc("h", min_v=0.2, mean=0.2, max_v=0.2)}
-    held_new = {"h": _cc("h", min_v=0.4, mean=0.4, max_v=0.4)}
+    train_ref = {f"t{i}": _cc(f"t{i}", min_v=0.2, mean=0.2, max_v=0.2) for i in range(4)}
+    train_new = {f"t{i}": _cc(f"t{i}", min_v=0.8, mean=0.8, max_v=0.8) for i in range(4)}
+    held_ref = {f"h{i}": _cc(f"h{i}", min_v=0.2, mean=0.2, max_v=0.2) for i in range(4)}
+    held_new = {f"h{i}": _cc(f"h{i}", min_v=0.4, mean=0.4, max_v=0.4) for i in range(4)}
     from skillgate_ai.optimize.confidence import noise_bar
 
+    train_ids = list(train_ref)
+    held_ids = list(held_ref)
     bar_t = noise_bar(train_ref, n=3)
     bar_h = noise_bar(held_ref, n=3)
-    gap = kind_gap(train_ref, train_new, held_ref, held_new, ["t"], ["h"], bar_t, bar_h)
+    gap = kind_gap(
+        train_ref, train_new, held_ref, held_new, train_ids, held_ids, bar_t, bar_h
+    )
     assert gap["verdict"] == "WARN"

@@ -19,7 +19,6 @@ ConfidenceSource = Literal["jev", "binary", "mixed"]
 KIND_RANK: Mapping[str, int] = {"failure": 0, "edge": 1, "normal": 2}
 NOISE_K: float = 2.0
 TOP_TARGETS: int = 3
-_SD_EPSILON: float = 1e-12
 Verdict2 = Literal["primary", "second"]
 GapVerdict = Literal["PASS", "WARN", "FAIL"]
 
@@ -124,13 +123,11 @@ def range_stats(values: Sequence[float]) -> RangeStats:
     mx = max(values)
     mean = sum(values) / n
     rng = mx - mn
-    if n < 2:
+    if n < 2 or rng == 0.0:
         sd = 0.0
     else:
         var = sum((v - mean) ** 2 for v in values) / (n - 1)
         sd = math.sqrt(var)
-        if sd < _SD_EPSILON:
-            sd = 0.0
     return RangeStats(n=n, min=mn, mean=mean, max=mx, range=rng, sd=sd)
 
 
@@ -377,12 +374,11 @@ def edit_decision(
         "margin_floor": mf,
         "margin_mean": mm,
     }
-    if mean_delta < -mm:
-        return Decision(False, "mean_drop", detail)
-    gain_bar = min(mf, mm)
-    if floor_gain > gain_bar or range_narrow > gain_bar:
+    mean_ok = mean_delta >= -mm
+    gain_ok = floor_gain > mf or range_narrow > mf
+    if mean_ok and gain_ok:
         return Decision(True, "ok", detail)
-    if mean_delta < 0:
+    if not mean_ok:
         return Decision(False, "mean_drop", detail)
     return Decision(False, "no_floor_or_range_gain", detail)
 
@@ -463,10 +459,11 @@ def kind_gap(
         result[f"train_gain_{metric}"] = train_gain
         result[f"held_out_gain_{metric}"] = held_gain
         result[f"gap_{metric}"] = gap
+        flat_or_worse = held_gain <= mh
         if held_gain < -mh:
             metric_verdicts.append("FAIL")
             reasons.append(f"{metric}: held-out worse")
-        elif train_gain > mt and held_gain <= 0:
+        elif train_gain > mt and flat_or_worse:
             metric_verdicts.append("FAIL")
             reasons.append(f"{metric}: train-only gain")
         elif gap > mg and held_gain > mh:
