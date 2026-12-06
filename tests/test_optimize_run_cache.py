@@ -339,13 +339,15 @@ def _cfg_held_out(raw: str, tmp_path: Path):
 
 
 def test_held_out_judge_label_tracks_bank_identity(tmp_path: Path) -> None:
+    or_clef = held_out_judge_label(_cfg_held_out("openrouter:cloudflare/clef", tmp_path / "or"))
     clef = held_out_judge_label(_cfg_held_out("clef", tmp_path))
     flash = held_out_judge_label(_cfg_held_out("clef-flash", tmp_path))
     grok = held_out_judge_label(_cfg_held_out("cursor-agent:grok-4.7-high", tmp_path / "g"))
+    assert or_clef == "openrouter:cloudflare/clef"
     assert clef == "clef:clef"
     assert flash == "clef:clef-flash"
     assert grok == "cursor-agent:grok-4.7-high"
-    assert len({clef, flash, grok}) == 3
+    assert len({or_clef, clef, flash, grok}) == 4
 
 
 def test_store_second_dropped_when_bank_judge_model_differs(tmp_path: Path) -> None:

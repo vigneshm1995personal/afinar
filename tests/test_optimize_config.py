@@ -9,8 +9,10 @@ from skillgate_ai.errors import SkillGateError
 from skillgate_ai.optimize.config import (
     RoleSpec,
     build_config,
+    held_out_judge_confidence,
     load_optimize_yaml,
     parse_held_out_judge,
+    parse_role_spec,
     resolve_roles,
 )
 
@@ -269,7 +271,7 @@ def test_default_held_out_judge_is_clef_decision_model(tmp_path) -> None:
         EXPANDED,
         {"dry_run": True, "budget_usd": 50, "out": str(tmp_path / "o")},
     )
-    assert cfg.held_out_judge == RoleSpec(cli=None, model="clef", provider="clef")
+    assert cfg.held_out_judge == RoleSpec(cli=None, model="cloudflare/clef", provider="openrouter")
     assert "grok" not in cfg.held_out_judge.model
 
 
@@ -290,6 +292,28 @@ def test_parse_held_out_judge_bank_ids(raw: str, expected_model: str) -> None:
     assert spec.model == expected_model
 
 
+@pytest.mark.parametrize(
+    ("raw", "expected_model"),
+    [
+        ("openrouter:cloudflare/clef", "cloudflare/clef"),
+        ("openrouter:cloudflare/clef-flash", "cloudflare/clef-flash"),
+        (" OpenRouter:Cloudflare/Clef ", "cloudflare/clef"),
+    ],
+)
+def test_parse_held_out_judge_openrouter_routes(raw: str, expected_model: str) -> None:
+    spec = parse_held_out_judge(raw)
+    assert spec.provider == "openrouter"
+    assert spec.cli is None
+    assert spec.model == expected_model
+
+
+def test_held_out_judge_confidence_by_route() -> None:
+    or_spec = parse_held_out_judge("openrouter:cloudflare/clef")
+    assert held_out_judge_confidence(or_spec) == "decision"
+    assert held_out_judge_confidence(parse_held_out_judge("clef")) == "binary"
+    assert held_out_judge_confidence(parse_role_spec("cursor-agent:x")) == "binary"
+
+
 def test_parse_held_out_judge_legacy_cli_specs() -> None:
     ca = parse_held_out_judge("cursor-agent:grok-4.7-high")
     assert ca.cli == "cursor-agent"
@@ -299,7 +323,18 @@ def test_parse_held_out_judge_legacy_cli_specs() -> None:
     assert cl.provider is None
 
 
-@pytest.mark.parametrize("raw", ["jev", "pplx", "grok-4.7-high", "clef:gpt-6", ""])
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "jev",
+        "pplx",
+        "grok-4.7-high",
+        "clef:gpt-6",
+        "",
+        "openrouter:deepinfra/clef",
+        "openrouter:clef",
+    ],
+)
 def test_parse_held_out_judge_rejects_unknown(raw: str) -> None:
     with pytest.raises(SkillGateError) as exc:
         parse_held_out_judge(raw)

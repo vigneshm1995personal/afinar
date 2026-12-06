@@ -44,15 +44,18 @@ KNOWN_YAML_KEYS = frozenset(
 )
 
 
-DEFAULT_HELD_OUT_JUDGE = "clef"
+DEFAULT_HELD_OUT_JUDGE = "openrouter:cloudflare/clef"
 HELD_OUT_BANK_IDS: dict[str, tuple[str, str]] = {
+    "openrouter:cloudflare/clef": ("openrouter", "cloudflare/clef"),
+    "openrouter:cloudflare/clef-flash": ("openrouter", "cloudflare/clef-flash"),
     "clef": ("clef", "clef"),
     "clef:clef": ("clef", "clef"),
     "clef-flash": ("clef", "clef-flash"),
     "clef:clef-flash": ("clef", "clef-flash"),
 }
 HELD_OUT_JUDGE_HINT = (
-    "Use clef or clef-flash (System 1 decision models). "
+    "Use openrouter:cloudflare/clef (default) or openrouter:cloudflare/clef-flash, "
+    "or clef / clef-flash via Cloudflare directly. "
     "claude:<model> and cursor-agent:<model> still work as opt-in reasoning judges."
 )
 
@@ -144,6 +147,10 @@ def parse_held_out_judge(raw: str) -> RoleSpec:
 
 def held_out_judge_kind(spec: RoleSpec) -> Literal["decision", "reasoning"]:
     return "decision" if spec.provider is not None else "reasoning"
+
+
+def held_out_judge_confidence(spec: RoleSpec) -> Literal["decision", "binary"]:
+    return "decision" if spec.provider == "openrouter" else "binary"
 
 
 def load_optimize_yaml(path: Path) -> dict[str, object]:

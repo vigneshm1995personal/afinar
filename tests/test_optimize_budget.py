@@ -515,6 +515,8 @@ def test_second_judge_call_usd_per_provider() -> None:
     assert flash == pytest.approx(JUDGE2_INPUT_TOKENS_PER_CALL * 0.038 / 1e6)
     assert second_judge_call_usd(parse_held_out_judge("cursor-agent:grok-4.7-high")) == 0.027
     assert second_judge_call_usd(parse_held_out_judge("claude:claude-haiku-5-5")) == 0.027
+    or_flash = second_judge_call_usd(parse_held_out_judge("openrouter:cloudflare/clef-flash"))
+    assert or_flash == pytest.approx(6000 * 0.038 / 1e6)
 
 
 def test_estimate_hard_pack_judge2_clef_formula() -> None:

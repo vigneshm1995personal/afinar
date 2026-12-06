@@ -283,6 +283,7 @@ def test_dry_run_plan_has_judges_block(tmp_path) -> None:
             "budget_usd": 50,
             "out": str(tmp_path / "o"),
             "agent_model": "claude-haiku-5-5",
+            "held_out_judge": "clef",
         },
     )
     state = preflight(cfg, judge2=FakeSecondJudge())
@@ -311,7 +312,12 @@ def test_print_plan_shows_judge_spend_split(tmp_path) -> None:
 
     cfg = build_config(
         EXPANDED,
-        {"dry_run": True, "budget_usd": 50, "out": str(tmp_path / "o")},
+        {
+            "dry_run": True,
+            "budget_usd": 50,
+            "out": str(tmp_path / "o"),
+            "held_out_judge": "clef",
+        },
     )
     state = preflight(cfg, judge2=FakeSecondJudge())
     lines: list[str] = []

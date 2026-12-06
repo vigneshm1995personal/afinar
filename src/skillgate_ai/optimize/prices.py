@@ -26,6 +26,11 @@ OPTIMIZE_USD_PER_MILLION: dict[str, tuple[float, float]] = {"grok-4.7": (2.00, 6
 DECISION_JUDGE_USD_PER_MILLION: dict[str, tuple[float, float]] = {
     "clef": (0.24, 0.0),
     "clef-flash": (0.038, 0.0),
+    # OpenRouter, provider pinned to Cloudflare (ZDR), checked 2026-12-05:
+    # https://openrouter.ai/cloudflare/clef  https://openrouter.ai/api/v1/endpoints/zdr
+    # usage.cost is charged when the response reports it.
+    "cloudflare/clef": (0.24, 0.0),
+    "cloudflare/clef-flash": (0.038, 0.0),
 }
 JUDGE1_CALL_USD = 0.002
 LEGACY_JUDGE2_CALL_USD = 0.027
