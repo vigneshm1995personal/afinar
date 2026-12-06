@@ -46,7 +46,7 @@ from skillgate_ai.optimize.plan import build_plan, print_plan
 from skillgate_ai.optimize.prices import resolve_agent_pricing
 from skillgate_ai.optimize.report import Label, build_report, output_files, write_outputs
 from skillgate_ai.optimize.scoring import CaseRun, Scorer
-from skillgate_ai.optimize.second_judge import CliJudge, JudgeAuthError, SecondJudge
+from skillgate_ai.optimize.second_judge import JudgeAuthError, SecondJudge, make_second_judge
 from skillgate_ai.optimize.sweep import sibling_guard_cases
 from skillgate_ai.optimize.vault_cases import build_confirm_variants, build_final_variants
 from skillgate_ai.workspace_guard import WorkspaceEscapeError
@@ -140,7 +140,7 @@ def preflight(cfg: OptimizeConfig, *, judge2: SecondJudge | None = None) -> Opti
         )
     layout = create_layout(cfg.pack, default_project_for_pack(cfg.pack), cfg.out)
     if judge2 is None:
-        judge2 = CliJudge(cfg.held_out_judge, layout, bin_path=cfg.cursor_agent_bin)
+        judge2 = make_second_judge(cfg, layout)
     judge2.probe()
     agent_mode = cfg.candidate_path is None
     siblings_preview = sibling_guard_cases(
@@ -417,7 +417,7 @@ def run_optimize(cfg, *, runner=run_check, judge2=None, agent=None, echo=print):
     if cfg.dry_run:
         shutil.rmtree(state.layout.run_root, ignore_errors=True)
         return OptimizeOutcome(None, 0, None, build_plan(state), None)
-    judge2 = judge2 or CliJudge(cfg.held_out_judge, state.layout, bin_path=cfg.cursor_agent_bin)
+    judge2 = judge2 or make_second_judge(cfg, state.layout)
     baseline_sha = candidate_sha(state.editable.files)
     store = None
     if cfg.cache:

@@ -17,6 +17,13 @@ UPSTREAM = FIXTURES / "upstream" / "payroll-prep"
 HUMAN = FIXTURES / "human-fix"
 
 
+def _patch_fake_second_judge(monkeypatch) -> None:
+    monkeypatch.setattr(
+        "skillgate_ai.optimize.run.make_second_judge",
+        lambda *_a, **_k: FakeSecondJudge(),
+    )
+
+
 def _merged_optimize_yaml(tmp_path: Path, defaults: dict) -> Path:
     base = yaml.safe_load((EXPANDED / "evals" / "optimize.yaml").read_text(encoding="utf-8"))
     merged = dict(base)
@@ -29,7 +36,7 @@ def _merged_optimize_yaml(tmp_path: Path, defaults: dict) -> Path:
 def test_dry_run_prints_runs_plan_and_estimate_no_paid_calls(tmp_path, monkeypatch) -> None:
     runner = CliRunner()
     out = tmp_path / "out"
-    monkeypatch.setattr("skillgate_ai.optimize.run.CliJudge", lambda *a, **k: FakeSecondJudge())
+    _patch_fake_second_judge(monkeypatch)
     with patch("skillgate_ai.optimize.run.preflight") as pre:
         pre.return_value = type(
             "S",
@@ -115,7 +122,7 @@ def test_never_invokes_git() -> None:
 
 
 def test_dry_run_plan_shows_kind_coverage(tmp_path, monkeypatch) -> None:
-    monkeypatch.setattr("skillgate_ai.optimize.run.CliJudge", lambda *a, **k: FakeSecondJudge())
+    _patch_fake_second_judge(monkeypatch)
     runner = CliRunner()
     out = tmp_path / "dry-kind"
     result = runner.invoke(
@@ -160,7 +167,7 @@ def test_optimize_cli_yaml_defaults_honored_without_flags(tmp_path, monkeypatch)
         return OptimizeOutcome("PLAN", 0, {"dry": True}, None, tmp_path)
 
     monkeypatch.setattr("skillgate_ai.cli.cmd_optimize.run_optimize", capture)
-    monkeypatch.setattr("skillgate_ai.optimize.run.CliJudge", lambda *a, **k: FakeSecondJudge())
+    _patch_fake_second_judge(monkeypatch)
     runner = CliRunner()
     out = tmp_path / "out"
     app = __import__("skillgate_ai.cli.tree", fromlist=["app"]).app
@@ -200,7 +207,7 @@ def test_optimize_cli_flag_overrides_yaml_default(tmp_path, monkeypatch) -> None
         return OptimizeOutcome("PLAN", 0, {"dry": True}, None, tmp_path)
 
     monkeypatch.setattr("skillgate_ai.cli.cmd_optimize.run_optimize", capture)
-    monkeypatch.setattr("skillgate_ai.optimize.run.CliJudge", lambda *a, **k: FakeSecondJudge())
+    _patch_fake_second_judge(monkeypatch)
     runner = CliRunner()
     out = tmp_path / "out"
     app = __import__("skillgate_ai.cli.tree", fromlist=["app"]).app
@@ -234,7 +241,7 @@ def test_cli_refix_per_rung_flag_reaches_config(tmp_path, monkeypatch) -> None:
         return OptimizeOutcome("PLAN", 0, {"dry": True}, None, tmp_path)
 
     monkeypatch.setattr("skillgate_ai.cli.cmd_optimize.run_optimize", capture)
-    monkeypatch.setattr("skillgate_ai.optimize.run.CliJudge", lambda *a, **k: FakeSecondJudge())
+    _patch_fake_second_judge(monkeypatch)
     runner = CliRunner()
     out_dir = tmp_path / "cli-rung"
     app = __import__("skillgate_ai.cli.tree", fromlist=["app"]).app
