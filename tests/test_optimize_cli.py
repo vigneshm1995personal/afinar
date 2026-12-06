@@ -222,3 +222,40 @@ def test_optimize_cli_flag_overrides_yaml_default(tmp_path, monkeypatch) -> None
     )
     assert result.exit_code == 0, result.output
     assert captured[0].cache_ttl_days == 21
+
+
+def test_cli_refix_per_rung_flag_reaches_config(tmp_path, monkeypatch) -> None:
+    captured: list = []
+
+    def capture(cfg, **kwargs):
+        captured.append(cfg)
+        from skillgate_ai.optimize.run import OptimizeOutcome
+
+        return OptimizeOutcome("PLAN", 0, {"dry": True}, None, tmp_path)
+
+    monkeypatch.setattr("skillgate_ai.cli.cmd_optimize.run_optimize", capture)
+    monkeypatch.setattr("skillgate_ai.optimize.run.CliJudge", lambda *a, **k: FakeSecondJudge())
+    runner = CliRunner()
+    out_dir = tmp_path / "cli-rung"
+    app = __import__("skillgate_ai.cli.tree", fromlist=["app"]).app
+    result = runner.invoke(
+        app,
+        [
+            "optimize",
+            str(EXPANDED),
+            "--dry-run",
+            "--out",
+            str(out_dir),
+            "--goal",
+            "ladder",
+            "--harness",
+            "claude",
+            "--agent-model",
+            "claude-sonnet-5-5",
+            "--model-ladder",
+            "claude:claude-haiku-5-5",
+            "--refix-per-rung",
+        ],
+    )
+    assert result.exit_code == 0
+    assert captured and captured[0].refix_per_rung is True

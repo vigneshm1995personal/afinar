@@ -123,6 +123,14 @@ def _eval_state(tmp_path, monkeypatch):
         "skillgate_ai.optimize.run.held_out_gate",
         lambda *a, **k: GateOutcome(True, ReasonCode.OK, "held_out", {}),
     )
+    monkeypatch.setattr(
+        "skillgate_ai.optimize.run.win_gate",
+        lambda *a, **k: GateOutcome(True, ReasonCode.OK, "win", {}),
+    )
+    monkeypatch.setattr(
+        "skillgate_ai.optimize.run.held_out_gate",
+        lambda *a, **k: GateOutcome(True, ReasonCode.OK, "held_out", {}),
+    )
     files = {**st.editable.files, "SKILL.md": st.editable.files["SKILL.md"] + "\nTweak.\n"}
     cand = Candidate(
         "cand",
@@ -212,3 +220,43 @@ def test_final_reserve_released_before_after_runs(tmp_path, monkeypatch) -> None
     assert outcome.report["label"] == "RECOMMENDED"
     assert release_calls, "expected release_reserve before after_runs"
     assert release_calls[0] > 0
+
+
+def test_existing_goals_unaffected_by_ladder(tmp_path, monkeypatch) -> None:
+    from optimize_fakes import FakeRunner, FakeSecondJudge
+
+    from skillgate_ai.optimize.config import build_config
+
+    # performance path with candidate
+    cfg = build_config(
+        FIXTURES / "expanded" / "payroll-prep",
+        {
+            "dry_run": False,
+            "budget_usd": 50,
+            "out": str(tmp_path / "perf"),
+            "goal": "performance",
+            "runs": 1,
+            "candidate": str(FIXTURES / "human-fix"),
+            "screen": False,
+            "optimizer_model": "claude:claude-sonnet-5-5",
+        },
+    )
+    monkeypatch.setattr("skillgate_ai.optimize.run.check_candidate_shape", lambda *a, **k: None)
+    monkeypatch.setattr("skillgate_ai.optimize.run.check_fixture_text", lambda *a, **k: ([], None))
+    monkeypatch.setattr(
+        "skillgate_ai.optimize.sweep.final_sweep",
+        lambda *a, **k: __import__(
+            "skillgate_ai.optimize.gates", fromlist=["GateOutcome", "ReasonCode"]
+        ).GateOutcome(
+            True,
+            __import__("skillgate_ai.optimize.gates", fromlist=["ReasonCode"]).ReasonCode.OK,
+            "sweep",
+            {},
+        ),
+    )
+    out = run_optimize(cfg, runner=FakeRunner(), judge2=FakeSecondJudge(), echo=lambda _s: None)
+    assert out.report is not None
+    assert "confidence" not in out.report
+    assert "ladder" not in out.report
+    assert "overfitting" not in out.report
+    assert out.report["models"]["recommended_model"] is None

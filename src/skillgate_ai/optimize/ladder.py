@@ -22,6 +22,14 @@ from skillgate_ai.optimize.confidence import (
 from skillgate_ai.optimize.config import OptimizeConfig
 from skillgate_ai.optimize.gates import GateOutcome, ReasonCode
 from skillgate_ai.optimize.ladder_config import LadderRung
+from skillgate_ai.optimize.ladder_report import (
+    build_model_case_rows,
+    build_model_row_summary,
+    cost_label_for_pricing,
+)
+from skillgate_ai.optimize.ladder_report import (
+    percent_saved as ladder_percent_saved,
+)
 from skillgate_ai.optimize.models import LLMConfig
 from skillgate_ai.optimize.prices import AgentPricing, resolve_agent_pricing
 from skillgate_ai.optimize.report import Label
@@ -72,7 +80,9 @@ def init_confidence(state) -> None:
     train_runs = _train_baseline_runs(state)
     held_ids = set(_authored_held_ids(state))
     held_runs = [r for r in state.baseline if r.case_id in held_ids]
-    ref_primary = case_confidence(cast(Sequence[ConfidenceRun], train_runs))
+    train_ids_set = set(_authored_train_ids(state))
+    authored_runs = [r for r in state.baseline if r.case_id in train_ids_set | held_ids]
+    ref_primary = case_confidence(cast(Sequence[ConfidenceRun], authored_runs))
     ref_second = case_confidence(cast(Sequence[ConfidenceRun], held_runs), verdict="second")
     state.ref_conf = {"primary": ref_primary, "second": ref_second}
     state.bars = {
@@ -232,6 +242,17 @@ def overfitting_check(
         "reasons": reasons,
         "label": label,
         "generalization_gap": gap_out,
+        "k": NOISE_K,
+        "n": state.runs.effective,
+        "margins": {
+            k: v
+            for k, v in (
+                ("train", state.bars.get("train")),
+                ("held_out_primary", state.bars.get("held_out_primary")),
+                ("held_out_second", state.bars.get("held_out_second")),
+            )
+            if v is not None
+        },
         "leakage": {
             "verdict": leakage_v,
             "hits": [
@@ -311,7 +332,13 @@ def run_ladder(
     recommended: str | None = None
     stopped_reason = "exhausted"
 
+    ref_price = state.reference_pricing.per_run_usd if state.reference_pricing is not None else None
+    if ref_price is not None and ref_price <= 0:
+        state.warnings.append("Reference is not metered; % saved unavailable.")
+
     for rung, pricing in state.ladder_pricing:
+        cost_lbl = cost_label_for_pricing(pricing)
+        pct = ladder_percent_saved(ref_price, pricing.per_run_usd)
         row: dict[str, object] = {
             "model": rung.label,
             "harness": rung.harness or cfg.harness,
@@ -319,7 +346,11 @@ def run_ladder(
             "skill": "fixed",
             "cost_per_run_usd": pricing.per_run_usd,
             "cost_source": pricing.source,
-            "cost_label": pricing.source,
+            "cost_label": cost_lbl,
+            "percent_saved": pct,
+            "summary": {},
+            "cases": [],
+            "fail_reasons": [],
             "overfitting": None,
         }
         if rung.label == ref_label:
@@ -353,6 +384,16 @@ def run_ladder(
         held_ids = _authored_held_ids(state)
         train_runs = [r for r in runs if r.case_id in train_ids]
         held_runs = [r for r in runs if r.case_id in held_ids]
+        row["summary"] = build_model_row_summary(state, runs)
+        row["cases"] = build_model_case_rows(
+            state,
+            runs,
+            ref_primary=state.ref_conf["primary"],
+            ref_second=state.ref_conf["second"],
+            bar_train=state.bars["train"],
+            bar_held_p=state.bars["held_out_primary"],
+            bar_held_s=state.bars["held_out_second"],
+        )
         ok_t, _ = all_not_worse(
             case_confidence(cast(Sequence[ConfidenceRun], _train_baseline_runs(state))),
             case_confidence(cast(Sequence[ConfidenceRun], train_runs)),
@@ -422,8 +463,32 @@ def run_ladder(
                 stopped_reason = "budget"
                 break
 
+    seen_models = {str(r.get("model", "")) for r in models_rows}
+    for rung, pricing in state.ladder_pricing:
+        if rung.label in seen_models:
+            continue
+        models_rows.append(
+            {
+                "model": rung.label,
+                "harness": rung.harness or cfg.harness,
+                "status": "not_run",
+                "skill": "fixed",
+                "cost_per_run_usd": pricing.per_run_usd,
+                "cost_source": pricing.source,
+                "cost_label": cost_label_for_pricing(pricing),
+                "percent_saved": ladder_percent_saved(ref_price, pricing.per_run_usd),
+                "summary": {},
+                "cases": [],
+                "fail_reasons": [],
+                "overfitting": None,
+            }
+        )
     if recommended is None:
         recommended = ref_label
+    rec_row = next((r for r in models_rows if r.get("model") == recommended), None)
+    top_pct = rec_row.get("percent_saved") if isinstance(rec_row, dict) else None
+    if ref_price is not None and ref_price <= 0:
+        top_pct = None
     state.ladder = {
         "reference": {
             "harness": cfg.harness,
@@ -433,7 +498,7 @@ def run_ladder(
         "order": "given_cheapest_first_stop_at_first_pass",
         "recommended": recommended,
         "recommended_is_reference": recommended == ref_label,
-        "percent_saved": None,
+        "percent_saved": top_pct,
         "stopped_reason": stopped_reason,
         "models": models_rows,
     }
@@ -471,6 +536,10 @@ def finish_ladder_goal(
             label=ref_label,
         )
         state.overfitting = of
+        raw_per = of.get("per_model")
+        per = dict(cast(dict[str, object], raw_per)) if isinstance(raw_per, dict) else {}
+        per[ref_label] = {"verdict": of.get("verdict"), "reasons": list(cast(list[object], of.get("reasons"))) if isinstance(of.get("reasons"), list) else []}
+        of["per_model"] = per
         if of.get("verdict") == "FAIL":
             files = dict(state.editable.files)
             out_label = "NOT RECOMMENDED (likely overfit)"

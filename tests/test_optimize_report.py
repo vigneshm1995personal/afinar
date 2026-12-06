@@ -249,3 +249,158 @@ def test_report_and_plan_show_optimizer_and_source(tmp_path) -> None:
     assert rep["models"]["optimizer"] == "claude:claude-sonnet-5-5"
     assert rep["models"]["optimizer_source"] == "default"
     assert rep["models"]["optimizer_turn_usd"] == 0.26
+
+
+def test_ladder_report_fields_and_percent_saved(tmp_path) -> None:
+    from optimize_fakes import FakeSecondJudge
+
+    from skillgate_ai.optimize.config import build_config
+    from skillgate_ai.optimize.ladder_report import apply_ladder_report_json
+    from skillgate_ai.optimize.report import build_report
+    from skillgate_ai.optimize.run import preflight
+
+    cfg = build_config(
+        EXPANDED,
+        {
+            "dry_run": True,
+            "budget_usd": 50,
+            "out": str(tmp_path / "lr"),
+            "goal": "ladder",
+            "harness": "claude",
+            "agent_model": "claude-sonnet-5-5",
+            "model_ladder": "claude:claude-haiku-5-5",
+        },
+    )
+    st = preflight(cfg, judge2=FakeSecondJudge())
+    st.ladder = {
+        "reference": {
+            "harness": "claude",
+            "model": "claude-sonnet-5-5",
+            "label": "claude:claude-sonnet-5-5",
+        },
+        "recommended": "claude:claude-haiku-5-5",
+        "percent_saved": 75.0,
+        "models": [
+            {
+                "model": "claude:claude-haiku-5-5",
+                "status": "pass",
+                "summary": {
+                    "train": {
+                        "normal": {
+                            "cases": 1,
+                            "min": 0.8,
+                            "mean": 0.9,
+                            "max": 1.0,
+                            "range": 0.2,
+                            "pass_rate": 1.0,
+                        },
+                        "all": {
+                            "cases": 1,
+                            "min": 0.8,
+                            "mean": 0.9,
+                            "max": 1.0,
+                            "range": 0.2,
+                            "pass_rate": 1.0,
+                        },
+                    },
+                    "held_out": {
+                        "all": {
+                            "cases": 1,
+                            "min": 0.8,
+                            "mean": 0.9,
+                            "max": 1.0,
+                            "range": 0.2,
+                            "pass_rate": 1.0,
+                        }
+                    },
+                },
+            }
+        ],
+    }
+    report = build_report(st)
+    apply_ladder_report_json(report, st, goal="ladder")
+    assert report["models"]["recommended_model"] == "claude:claude-haiku-5-5"
+    assert report["ladder"]["percent_saved"] == 75.0
+    row = report["ladder"]["models"][0]
+    assert row["summary"]["train"]["normal"]["range"] == 0.2
+
+
+def test_ladder_report_markdown_tables(tmp_path) -> None:
+    from optimize_fakes import FakeSecondJudge
+
+    from skillgate_ai.optimize.config import build_config
+    from skillgate_ai.optimize.ladder_report import apply_ladder_report_json
+    from skillgate_ai.optimize.report import build_report, render_report_md
+    from skillgate_ai.optimize.run import preflight
+
+    cfg = build_config(
+        EXPANDED,
+        {
+            "dry_run": True,
+            "budget_usd": 50,
+            "out": str(tmp_path / "lmd"),
+            "goal": "ladder",
+            "harness": "claude",
+            "agent_model": "m",
+            "model_ladder": "claude:h",
+        },
+    )
+    st = preflight(cfg, judge2=FakeSecondJudge())
+    st.ladder = {
+        "recommended": "claude:h",
+        "models": [
+            {
+                "model": "claude:h",
+                "status": "pass",
+                "cost_per_run_usd": 0.05,
+                "percent_saved": 10.0,
+                "summary": {
+                    "train": {
+                        "all": {
+                            "cases": 1,
+                            "min": 0.5,
+                            "mean": 0.5,
+                            "max": 0.5,
+                            "range": 0.0,
+                            "pass_rate": 1.0,
+                        }
+                    }
+                },
+            }
+        ],
+    }
+    report = build_report(st)
+    apply_ladder_report_json(report, st, goal="ladder")
+    md = render_report_md(report)
+    assert "## Fix then cheapen (ladder)" in md
+    assert "## Case confidence" in md
+    assert "Range" in md
+
+
+def test_percent_saved_null_when_reference_unmetered(tmp_path) -> None:
+    from optimize_fakes import FakeSecondJudge
+
+    from skillgate_ai.optimize.config import build_config
+    from skillgate_ai.optimize.ladder_report import apply_ladder_report_json
+    from skillgate_ai.optimize.report import build_report
+    from skillgate_ai.optimize.run import preflight
+
+    cfg = build_config(
+        EXPANDED,
+        {
+            "dry_run": True,
+            "budget_usd": 50,
+            "out": str(tmp_path / "nullpct"),
+            "goal": "ladder",
+            "harness": "claude",
+            "agent_model": "m",
+            "model_ladder": "ollama:qwen3.5:9b",
+        },
+    )
+    st = preflight(cfg, judge2=FakeSecondJudge())
+    st.warnings.append("Reference is not metered; % saved unavailable.")
+    st.ladder = {"recommended": "ollama:qwen3.5:9b", "percent_saved": None, "models": []}
+    report = build_report(st)
+    apply_ladder_report_json(report, st, goal="ladder")
+    assert report["ladder"]["percent_saved"] is None
+    assert any("not metered" in w for w in st.warnings)

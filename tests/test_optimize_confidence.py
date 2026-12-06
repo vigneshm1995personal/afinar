@@ -227,14 +227,10 @@ def test_edit_raising_mean_but_lowering_floor_rejected() -> None:
 
 def test_edit_raising_floor_accepted() -> None:
     ref = case_confidence(
-        _runs("a", [1.0, 0.2, 0.6])
-        + _runs("b", [1.0, 0.2, 0.6])
-        + _runs("c", [1.0, 0.2, 0.6])
+        _runs("a", [1.0, 0.2, 0.6]) + _runs("b", [1.0, 0.2, 0.6]) + _runs("c", [1.0, 0.2, 0.6])
     )
     cand = case_confidence(
-        _runs("a", [1.0, 0.9, 0.95])
-        + _runs("b", [1.0, 0.9, 0.95])
-        + _runs("c", [1.0, 0.9, 0.95])
+        _runs("a", [1.0, 0.9, 0.95]) + _runs("b", [1.0, 0.9, 0.95]) + _runs("c", [1.0, 0.9, 0.95])
     )
     bar = noise_bar(ref, n=3)
     d = edit_decision(ref, cand, ["a", "b", "c"], bar)
@@ -243,14 +239,10 @@ def test_edit_raising_floor_accepted() -> None:
 
 def test_edit_lowering_mean_beyond_noise_rejected() -> None:
     ref = case_confidence(
-        _runs("a", [0.5, 0.6, 0.9])
-        + _runs("b", [0.5, 0.6, 0.9])
-        + _runs("c", [0.5, 0.6, 0.9])
+        _runs("a", [0.5, 0.6, 0.9]) + _runs("b", [0.5, 0.6, 0.9]) + _runs("c", [0.5, 0.6, 0.9])
     )
     cand = case_confidence(
-        _runs("a", [0.5, 0.6, 0.2])
-        + _runs("b", [0.5, 0.6, 0.2])
-        + _runs("c", [0.5, 0.6, 0.2])
+        _runs("a", [0.5, 0.6, 0.2]) + _runs("b", [0.5, 0.6, 0.2]) + _runs("c", [0.5, 0.6, 0.2])
     )
     bar = noise_bar(ref, n=3)
     d = edit_decision(ref, cand, ["a", "b", "c"], bar)

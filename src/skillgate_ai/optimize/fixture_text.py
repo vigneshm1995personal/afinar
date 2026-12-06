@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import contextlib
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Literal
+
+import yaml
 
 from skillgate_ai.optimize.cases import CaseRecord, Split
 from skillgate_ai.optimize.diff_gate import added_lines_per_file
@@ -29,6 +32,7 @@ _DATE_RE = re.compile(
 _FILE_RE = re.compile(r"\b[a-z0-9][a-z0-9._/-]*\.(?:csv|md|txt|yaml|yml|json)\b", re.I)
 _WORD_RE = re.compile(r"[a-z0-9]+")
 _SOFT_WORD = re.compile(r"\b[A-Z][a-z]{2,}\b")
+_ID_LEAK_RE = re.compile(r"\b[A-Za-z][A-Za-z0-9_-]{5,}\b")
 
 
 @dataclass(frozen=True)
@@ -344,11 +348,50 @@ def build_leakage_index(
     return build_fixture_index(records, original_skill=skill, name_pool=())
 
 
+def _yaml_string_leaves(obj: object, out: set[str]) -> None:
+    if isinstance(obj, dict):
+        for v in obj.values():
+            _yaml_string_leaves(v, out)
+    elif isinstance(obj, list):
+        for v in obj:
+            _yaml_string_leaves(v, out)
+    elif isinstance(obj, str) and len(obj.split()) >= 3:
+        out.add(obj)
+
+
+def _id_leak_literals(text: str) -> set[str]:
+    found: set[str] = set()
+    for token in _ID_LEAK_RE.findall(text):
+        inner_upper = any(ch.isupper() for ch in token[1:])
+        if any(ch.isdigit() for ch in token) or "_" in token or inner_upper:
+            found.add(token)
+    return found
+
+
+def _leak_hit_in_added(
+    candidate: Mapping[str, str],
+    original_files: Mapping[str, str],
+    literal: str,
+    *,
+    case_insensitive: bool = False,
+) -> tuple[str, str] | None:
+    added = added_lines_per_file(original_files, candidate)
+    needle = literal.lower() if case_insensitive else literal
+    for path, lines in added.items():
+        blob = "\n".join(lines)
+        hay = blob.lower() if case_insensitive else blob
+        if needle in hay:
+            return path, literal
+    return None
+
+
 def scan_leakage(
     candidate: Mapping[str, str],
     original: EditableSet,
     records: Sequence[CaseRecord],
 ) -> list[FixtureHit]:
+    from skillgate_ai.optimize.second_judge import golden_text
+
     index = build_leakage_index(records, original_files=original.files)
     hits, _ = check_fixture_text(
         candidate,
@@ -376,6 +419,47 @@ def scan_leakage(
                     out.append(
                         FixtureHit(kind="rubric", literal=phrase, split=rec.split, path=path)
                     )
+    orig_blob = "\n".join(original.files.values())
+    orig_lower = orig_blob.lower()
+    for rec in records:
+        gtext = golden_text(rec)
+        if not gtext:
+            continue
+        exempt = set(GENERIC_MULTIPLIER)
+        exempt.update(_l2_from_text(orig_blob))
+        exempt.update(_l3_from_text(orig_blob))
+        literals: set[tuple[str, Literal["golden", "number"]]] = set()
+        for num in _l2_from_text(gtext):
+            if num in exempt or (num.isdigit() and len(num) < 3):
+                continue
+            literals.add((num, "number"))
+        for dt in _l3_from_text(gtext):
+            if dt in exempt or dt in orig_blob:
+                continue
+            literals.add((dt, "golden"))
+        for ident in _id_leak_literals(gtext):
+            if ident in orig_blob:
+                continue
+            literals.add((ident, "golden"))
+        leaves: set[str] = set()
+        with contextlib.suppress(yaml.YAMLError, TypeError, ValueError):
+            _yaml_string_leaves(yaml.safe_load(gtext), leaves)
+        for leaf in leaves:
+            if leaf.lower() in orig_lower:
+                continue
+            literals.add((leaf, "golden"))
+        for lit, kind in literals:
+            if lit in orig_blob or (kind == "number" and lit in orig_lower):
+                continue
+            hit = _leak_hit_in_added(
+                candidate,
+                original.files,
+                lit,
+                case_insensitive=kind == "golden" and " " in lit,
+            )
+            if hit:
+                path, literal = hit
+                out.append(FixtureHit(kind=kind, literal=literal, split=rec.split, path=path))
     dedup: dict[tuple[str, str, str, str], FixtureHit] = {}
     for h in out:
         dedup[(h.kind, h.literal, h.split, h.path)] = h
