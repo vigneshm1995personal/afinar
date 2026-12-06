@@ -61,7 +61,7 @@ def parse_second_judge(raw: str) -> SecondJudgeSpec:
             exit_code=2,
         )
     provider, model = spec
-    return SecondJudgeSpec(provider=provider, model=model)  # type: ignore[arg-type]
+    return SecondJudgeSpec(provider=provider, model=model)  # type: ignore[arg-type]  # SECOND_JUDGE_IDS unpack
 
 
 def openrouter_provider_pin() -> dict[str, object]:

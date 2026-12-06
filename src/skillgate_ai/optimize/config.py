@@ -100,7 +100,7 @@ def parse_role_spec(raw: str) -> RoleSpec:
         cli_s, model = text.split(":", 1)
         if cli_s not in {"claude", "cursor-agent"}:
             raise SkillGateError(f"Unknown CLI in role spec: {cli_s}", exit_code=2)
-        return RoleSpec(cli=cli_s, model=model.strip())  # type: ignore[arg-type]
+        return RoleSpec(cli=cli_s, model=model.strip())  # type: ignore[arg-type]  # cli_s checked vs RoleSpec.cli Literal
     return RoleSpec(cli=None, model=text)
 
 
@@ -141,7 +141,7 @@ def resolve_roles(
                         hint="Use ids from evals/cases.yaml.",
                         exit_code=2,
                     )
-                roles[cid] = label  # type: ignore[assignment]
+                roles[cid] = label  # type: ignore[assignment]  # trap/guard tuple literal
     for cid in traps:
         if cid not in ids:
             raise SkillGateError(f"Unknown --trap id: {cid}", exit_code=2)

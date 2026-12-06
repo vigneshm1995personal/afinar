@@ -99,7 +99,7 @@ def _run_from_json(data: Mapping[str, Any], *, from_cache: bool) -> CaseRun:
             kwargs[f.name] = tuple(str(x) for x in val)
         else:
             kwargs[f.name] = val
-    return CaseRun(**kwargs, from_cache=from_cache)  # type: ignore[arg-type]
+    return CaseRun(**kwargs, from_cache=from_cache)  # type: ignore[arg-type]  # kwargs from CaseRun fields
 
 
 class RunStore:
