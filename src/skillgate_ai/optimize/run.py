@@ -507,6 +507,9 @@ def run_optimize(cfg, *, runner=run_check, judge2=None, agent=None, echo=print):
             if label == "NO IMPROVEMENT":
                 final_files = dict(state.editable.files)
     except WorkspaceEscapeError as exc:
+        role = getattr(exc, "optimize_escape_role", None) or "unknown"
+        if role == "agent_under_test":
+            raise
         state.status = "aborted"
         state.stopped_reason = WORKSPACE_ESCAPE_MESSAGE
         state.aborted_detail = {

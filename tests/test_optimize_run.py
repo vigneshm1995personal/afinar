@@ -305,3 +305,82 @@ def test_existing_goals_unaffected_by_ladder(tmp_path, monkeypatch) -> None:
     )
     assert out_model.report is not None
     assert "ladder" not in out_model.report
+
+
+def test_session_continues_after_agent_escape(tmp_path: Path, monkeypatch) -> None:
+    from optimize_fakes import FakeRunner
+
+    from skillgate_ai.errors import WORKSPACE_ESCAPE_MESSAGE
+    from skillgate_ai.gate import CheckResult
+
+    cfg = build_cfg(
+        EXPANDED,
+        {
+            "dry_run": False,
+            "cache": False,
+            "budget_usd": 50,
+            "runs": 1,
+            "out": str(tmp_path / "out"),
+            "max_rounds": 0,
+        },
+    )
+    calls = {"n": 0}
+    base_runner = FakeRunner()
+
+    def runner(pack, **kwargs):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            return CheckResult(
+                report=None,
+                exit_code=2,
+                error={
+                    "escaped_paths": ["/outside"],
+                    "escaped_path_count": 1,
+                    "message": WORKSPACE_ESCAPE_MESSAGE,
+                },
+            )
+        return base_runner(pack, **kwargs)
+
+    monkeypatch.setattr("skillgate_ai.optimize.loop.run_agent_loop", lambda *a, **k: None)
+    outcome = run_optimize(cfg, runner=runner, judge2=FakeSecondJudge(), echo=lambda _s: None)
+    assert outcome.report is not None
+    assert outcome.report["status"] == "done"
+    assert outcome.report.get("stopped_reason") != WORKSPACE_ESCAPE_MESSAGE
+    assert outcome.report.get("aborted_detail") is None
+    cases = outcome.report.get("cases") or []
+    assert any(
+        (c.get("primary_eval") or {}).get("unscored_reason") == "workspace_escape" for c in cases
+    )
+
+
+def test_optimizer_role_escape_still_aborts(tmp_path: Path, monkeypatch) -> None:
+    from optimize_fakes import FakeRunner
+
+    from skillgate_ai.errors import WORKSPACE_ESCAPE_MESSAGE, WorkspaceEscapeError
+
+    cfg = build_cfg(
+        EXPANDED,
+        {
+            "dry_run": False,
+            "cache": False,
+            "budget_usd": 50,
+            "runs": 1,
+            "out": str(tmp_path / "out-opt"),
+            "max_rounds": 0,
+        },
+    )
+
+    def boom(*a, **k):
+        exc = WorkspaceEscapeError(["/outside/vault"])
+        exc.optimize_escape_role = "optimizer"  # type: ignore[attr-defined]
+        raise exc
+
+    monkeypatch.setattr("skillgate_ai.optimize.loop.run_agent_loop", boom)
+    outcome = run_optimize(cfg, runner=FakeRunner(), judge2=FakeSecondJudge(), echo=lambda _s: None)
+    assert outcome.exit_code == 2
+    assert outcome.report is not None
+    assert outcome.report["status"] == "aborted"
+    assert outcome.report["stopped_reason"] == WORKSPACE_ESCAPE_MESSAGE
+    detail = outcome.report.get("aborted_detail") or {}
+    assert detail.get("role") == "optimizer"
+    assert detail.get("escaped_paths") == ["/outside/vault"]

@@ -511,3 +511,48 @@ def test_percent_saved_null_when_reference_unmetered(tmp_path) -> None:
     apply_ladder_report_json(report, st, goal="ladder")
     assert report["ladder"]["percent_saved"] is None
     assert any("not metered" in w for w in st.warnings)
+
+
+def test_report_shows_workspace_escape_run_as_unscored() -> None:
+    from skillgate_ai.optimize.scoring import CaseRun
+
+    cfg = build_cfg(
+        EXPANDED, {"dry_run": True, "budget_usd": 50, "out": str(EXPANDED.parent / "orwe")}
+    )
+    st = preflight(cfg, judge2=FakeSecondJudge())
+    rec = next(r for r in st.all_records if r.origin == "authored")
+    st.baseline = [
+        CaseRun(
+            rec.id,
+            0,
+            False,
+            False,
+            True,
+            (),
+            (),
+            (),
+            "",
+            None,
+            None,
+            None,
+            None,
+            None,
+            0.0,
+            None,
+            (),
+            "error",
+            2,
+            "workspace_escape",
+            (),
+            None,
+        )
+    ]
+    rep = build_report(st)
+    row = next(c for c in rep["cases"] if c["id"] == rec.id)
+    pe = row["primary_eval"]
+    assert pe["unscored_reason"] == "workspace_escape"
+    assert pe["errored"] is True
+    assert row["before"]["errored_runs"] == 1
+    md = render_report_md(rep)
+    assert "workspace_escape" in md
+    assert "unscored" in md or "error (workspace_escape)" in md

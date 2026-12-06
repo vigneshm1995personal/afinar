@@ -431,6 +431,8 @@ def render_report_md(report: Mapping[str, Any]) -> str:
         pe = row.get("primary_eval") or {}
         js = pe.get("judge_status") or "—"
         er = "yes" if pe.get("errored") else "no"
+        if pe.get("unscored_reason") == "workspace_escape":
+            er = "unscored"
         if pe.get("unscored_reason"):
             js = f"{js} ({pe.get('unscored_reason')})"
         kind_cell = row.get("kind") if row.get("kind") is not None else "—"

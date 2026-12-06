@@ -42,6 +42,24 @@ def _state_parts(tmp_path, monkeypatch):
     return cfg, layout, ledger, plan, split
 
 
+def _train_batch(split, n: int = 4) -> list:
+    recs = list(split.train)
+    assert len(recs) >= n, f"fixture needs at least {n} train cases, got {len(recs)}"
+    return recs[:n]
+
+
+def _runner_escape_once(escape_fn, ok_fn):
+    escaped = {"done": False}
+
+    def runner(pack, **kwargs):
+        if not escaped["done"]:
+            escaped["done"] = True
+            return escape_fn(pack, **kwargs)
+        return ok_fn(pack, **kwargs)
+
+    return runner
+
+
 def test_one_run_check_per_case_per_run_with_latency(tmp_path, monkeypatch) -> None:
     cfg, layout, ledger, plan, split = _state_parts(tmp_path, monkeypatch)
     runner = FakeRunner()
@@ -91,22 +109,150 @@ def test_result_cache_reused_for_identical_candidate(tmp_path, monkeypatch) -> N
     assert runner.calls == 1
 
 
-def test_workspace_escape_from_agent_under_test_aborts_exit_2(tmp_path, monkeypatch) -> None:
-    cfg, layout, ledger, plan, split = _state_parts(tmp_path, monkeypatch)
+def test_workspace_escape_marks_run_unscored_not_raise(tmp_path, monkeypatch) -> None:
     from skillgate_ai.gate import CheckResult
+    from skillgate_ai.optimize.scoring import WORKSPACE_ESCAPE_REASON
     from skillgate_ai.workspace_guard import WorkspaceEscapeError
+
+    cfg, layout, ledger, plan, split = _state_parts(tmp_path, monkeypatch)
+    files = load_editable_set(EXPANDED).files
+
+    def escape_once(pack, **kwargs):
+        del pack, kwargs
+        return CheckResult(
+            report={
+                "tasks": [
+                    {
+                        "passed": True,
+                        "usage": {"tokens_total": 4, "cost_usd": 0.2},
+                    }
+                ]
+            },
+            exit_code=2,
+            error={
+                "message": "The agent used files outside its workspace. This check cannot run.",
+                "escaped_paths": ["/outside"],
+                "escaped_path_count": 1,
+            },
+        )
+
+    from optimize_fakes import _default_result
+
+    def ok_run(pack, **kwargs):
+        del pack, kwargs
+        return _default_result(cost=0.0)
+
+    batch = _train_batch(split)
+    scorer = Scorer(
+        layout,
+        cfg,
+        ledger,
+        1,
+        cfg.pack,
+        runner=_runner_escape_once(escape_once, ok_run),
+    )
+    runs = scorer.score(files, batch)
+    run = next(r for r in runs if r.unscored_reason == WORKSPACE_ESCAPE_REASON)
+    assert run.errored is True
+    assert run.passed is False
+    assert run.unscored_reason == WORKSPACE_ESCAPE_REASON
+    assert run.agent_cost_usd == 0.2
+    assert run.confidence_score == 0.0
+    assert ledger.spent_usd == 0.2
+
+    def gate_escape(pack, **kwargs):
+        del pack, kwargs
+        return CheckResult(
+            report=None,
+            exit_code=2,
+            error={
+                "message": "The agent used files outside its workspace. This check cannot run.",
+                "escaped_paths": ["/outside"],
+                "escaped_path_count": 1,
+            },
+        )
+
+    scorer2 = Scorer(
+        layout,
+        cfg,
+        ledger,
+        1,
+        cfg.pack,
+        runner=_runner_escape_once(gate_escape, ok_run),
+    )
+    try:
+        runs2 = scorer2.score(files, batch, fresh=True)
+    except Exception as exc:
+        assert type(exc) is not WorkspaceEscapeError
+        raise
+    assert any(r.unscored_reason == WORKSPACE_ESCAPE_REASON for r in runs2)
+
+
+def test_escaped_run_not_cached(tmp_path, monkeypatch) -> None:
+    from unittest.mock import MagicMock
+
+    from skillgate_ai.gate import CheckResult
+    from skillgate_ai.optimize.editable import candidate_sha
+    from skillgate_ai.optimize.scoring import WORKSPACE_ESCAPE_REASON
+
+    cfg, layout, ledger, plan, split = _state_parts(tmp_path, monkeypatch)
+    files = load_editable_set(EXPANDED).files
+    calls = {"n": 0}
+    from optimize_fakes import _default_result
+
+    def escape_once(pack, **kwargs):
+        del pack, kwargs
+        calls["n"] += 1
+        return CheckResult(
+            report=None,
+            exit_code=2,
+            error={"escaped_paths": ["/outside"], "escaped_path_count": 1},
+        )
+
+    def ok_run(pack, **kwargs):
+        del pack, kwargs
+        calls["n"] += 1
+        return _default_result()
+
+    batch = _train_batch(split)
+    scorer = Scorer(
+        layout,
+        cfg,
+        ledger,
+        1,
+        cfg.pack,
+        runner=_runner_escape_once(escape_once, ok_run),
+    )
+    scorer.store = MagicMock()
+    scorer.store.get.return_value = None
+    scorer.store_sha = candidate_sha(files)
+    scorer.score(files, batch)
+    assert scorer.store.put.call_count == len(batch) - 1
+    for call in scorer.store.put.call_args_list:
+        assert call.args[3].unscored_reason != WORKSPACE_ESCAPE_REASON
+    scorer.score(files, batch)
+    assert calls["n"] == len(batch)
+
+
+def test_many_escapes_trip_abort_if_unreliable(tmp_path, monkeypatch) -> None:
+    from skillgate_ai.gate import CheckResult
+
+    cfg, layout, ledger, plan, split = _state_parts(tmp_path, monkeypatch)
 
     def escape_runner(pack, **kwargs):
         del pack, kwargs
         return CheckResult(
             report=None,
             exit_code=2,
-            error={"escaped_paths": ["/outside"]},
+            error={"escaped_paths": ["/outside"], "escaped_path_count": 1},
         )
 
     scorer = Scorer(layout, cfg, ledger, 1, cfg.pack, runner=escape_runner)
-    with pytest.raises(WorkspaceEscapeError):
-        scorer.score(load_editable_set(EXPANDED).files, list(split.train)[:1])
+    with pytest.raises(SkillGateError) as exc:
+        scorer.score(load_editable_set(EXPANDED).files, list(split.train)[:2])
+    assert type(exc.value) is SkillGateError
+    assert exc.value.message == "Too many errored runs in batch."
+    assert exc.value.exit_code == 2
 
 
 def test_too_many_errored_runs_abort_exit_2(tmp_path, monkeypatch) -> None:

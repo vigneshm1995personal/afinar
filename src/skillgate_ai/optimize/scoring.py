@@ -15,9 +15,11 @@ from skillgate_ai.optimize.cases import CaseRecord
 from skillgate_ai.optimize.config import OptimizeConfig
 from skillgate_ai.optimize.layout import OptimizeLayout, eval_env
 from skillgate_ai.optimize.pack_prep import write_eval_pack
-from skillgate_ai.workspace_guard import WorkspaceEscapeError
 
 RunCheckFn = Callable[..., CheckResult]
+
+
+WORKSPACE_ESCAPE_REASON = "workspace_escape"
 
 
 @dataclass
@@ -116,7 +118,12 @@ class Scorer:
                 run = self._execute(pack, rec.id, run_index, model, harness=harness)
                 if not fresh:
                     self.cache[key] = run
-                    if harness is None and self.store is not None and sha == self.store_sha:
+                    if (
+                        harness is None
+                        and self.store is not None
+                        and sha == self.store_sha
+                        and run.unscored_reason != WORKSPACE_ESCAPE_REASON
+                    ):
                         self.store.put(rec, run_index, model, run)
                 out.append(run)
         self._abort_if_unreliable(out)
@@ -203,11 +210,19 @@ class Scorer:
         latency = self.clock() - started
         run = _case_run_from_result(rec_id, run_index, result, latency, model)
         self._charge_run(run)
-        escaped = result.error.get("escaped_paths") if result.error else None
+        escaped = None
+        if isinstance(result.error, dict):
+            raw = result.error.get("escaped_paths")
+            if isinstance(raw, (list, tuple)) and raw:
+                escaped = raw
         if escaped:
-            exc = WorkspaceEscapeError([str(x) for x in escaped])
-            exc.optimize_escape_role = "agent_under_test"  # type: ignore[attr-defined]  # escape metadata
-            raise exc
+            run.passed = False
+            run.errored = True
+            run.unscored_reason = WORKSPACE_ESCAPE_REASON
+            from skillgate_ai.optimize.confidence import run_score
+
+            run.confidence_score, run.confidence_source = run_score(False, True, run.key_scores)
+            return run
         return run
 
     def _charge_run(self, run: CaseRun) -> None:

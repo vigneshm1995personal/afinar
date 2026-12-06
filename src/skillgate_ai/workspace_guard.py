@@ -81,7 +81,47 @@ _SHELL_TOOLS = frozenset({"shell", "bash", "run", "terminal"})
 _REDIRECTS = frozenset({"<", ">", ">>", ">&", "&>"})
 _SHELL_WRAPPERS = frozenset({"sh", "bash", "zsh", "dash"})
 _CMD_SPLITTERS = re.compile(r"&&|\|\||;|\||&|\(|\)")
-_FALLBACK_PATH = re.compile(r"(?:^|[\s=:'\"(])((?:~|/)[^\s'\";|&<>()]*)")
+_FALLBACK_PATH = re.compile(r"(?:^|[\s=:'\"(])((?:~|/)[^\s'\";|&<>()]+)")
+_REGEX_METACHARS = frozenset("^$*+?[]()|{")
+_PATTERN_PROGS = frozenset({"grep", "rg", "egrep", "fgrep", "sed", "awk"})
+_PATTERN_FLAGS = frozenset({"-e", "--regexp", "--expression"})
+_PATH_FLAGS = frozenset({"-f", "--file"})
+
+
+def _has_unescaped_metachar(text: str) -> bool:
+    i = 0
+    while i < len(text):
+        if text[i] == "\\" and i + 1 < len(text):
+            i += 2
+            continue
+        if text[i] in _REGEX_METACHARS:
+            return True
+        i += 1
+    return False
+
+
+def is_plausible_path(raw: str) -> bool:
+    """False for regex/sed patterns and other non-paths.
+
+    Bare "/" is False here. Filesystem root is still an escape when it is an
+    explicit path operand (resolve_tool_path(..., explicit=True)): a Grep/Read/
+    Glob/ls path argument, cd's argument, a redirect target, or a non-pattern
+    shell token that is exactly "/".
+    """
+    text = raw.strip().strip("'\"")
+    if not text or text == "/":
+        return False
+    if len(text) == 1 and text != "~":
+        return False
+    if text.startswith("/^") or text.startswith("~/^") or text.endswith("$/"):
+        return False
+    if re.fullmatch(r"s/.+/.*/?[gimsux]*", text):
+        return False
+    if _has_unescaped_metachar(text) and (text.startswith("/") or text.startswith("~/")):
+        body = text[2:] if text.startswith("~/") else text[1:]
+        if "/" not in body:
+            return False
+    return True
 
 
 @dataclass(frozen=True)
@@ -97,6 +137,7 @@ class WorkspaceScope:
     aliases: tuple[str, ...]
     protected: tuple[str, ...]
     scratch: tuple[str, ...]
+    harness_cache: tuple[str, ...] = ()
 
 
 def protected_roots_for(
@@ -162,6 +203,7 @@ def scope_for(
         aliases=tuple(aliases),
         protected=protected,
         scratch=scratch,
+        harness_cache=harness_cache_roots(),
     )
 
 
@@ -176,9 +218,51 @@ def _within(path: str, root: str) -> bool:
         return False
 
 
-def resolve_tool_path(raw: str, *, base: str, scope: WorkspaceScope) -> str | None:
+def harness_cache_roots() -> tuple[str, ...]:
+    if os.environ.get("SKILLGATE_GUARD_NO_HARNESS_CACHE") == "1":
+        return ()
+    home = os.path.expanduser("~")
+    if not home or home == "~":
+        return ()
+    home_real = os.path.realpath(home)
+    root_real = os.path.realpath("/")
+    candidates = [
+        os.path.join(home, ".claude", "plugins", "cache"),
+        os.path.join(home, ".claude", "plugins", "marketplaces"),
+        os.path.join(home, ".cursor", "plugins"),
+        os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.join(home, ".cache"), "cursor"),
+    ]
+    library = os.path.join(home, "Library", "Caches")
+    if os.path.isdir(library):
+        for name in os.listdir(library):
+            if name.startswith("cursor"):
+                candidates.append(os.path.join(library, name))
+    out: list[str] = []
+    seen: set[str] = set()
+    for candidate in candidates:
+        parent = os.path.dirname(candidate)
+        try:
+            real = os.path.realpath(candidate)
+            parent_real = os.path.realpath(parent)
+        except OSError:
+            continue
+        if not _within(real, parent_real):
+            continue
+        if real in {home_real, root_real}:
+            continue
+        if real not in seen:
+            seen.add(real)
+            out.append(real)
+    return tuple(out)
+
+
+def resolve_tool_path(
+    raw: str, *, base: str, scope: WorkspaceScope, explicit: bool = False
+) -> str | None:
     text = raw.strip().strip("'\"")
     if not text or "://" in text:
+        return None
+    if not explicit and not is_plausible_path(text):
         return None
     path = os.path.expanduser(text)
     home = os.environ.get("HOME", "")
@@ -240,7 +324,18 @@ def is_escape(resolved: str, scope: WorkspaceScope) -> bool:
             if first.startswith(WORKSPACE_PREFIX):
                 break
             return False
+    # Path-only allowlist. PathAccess has no read/write mode, so a write
+    # under these cache roots is ignored too. Roots are harness plugin and
+    # tool caches, not credentials or chat history. Opt out with
+    # SKILLGATE_GUARD_NO_HARNESS_CACHE=1.
+    for root in scope.harness_cache:  # noqa: SIM110
+        if root and _within(resolved, root):
+            return False
     return True
+
+
+def _shell_positional_explicit(*, pattern_prog: bool, tok: str) -> bool:
+    return not pattern_prog and tok == "/"
 
 
 def shell_path_args(command: str, *, cwd: str, scope: WorkspaceScope) -> list[tuple[str, str]]:
@@ -287,14 +382,45 @@ def _shell_segment(
                 return out, cwd
     if prog == "cd" and track_cd:
         arg = tokens[1] if len(tokens) > 1 else os.environ.get("HOME", cwd)
-        resolved = resolve_tool_path(arg, base=cwd, scope=scope)
+        resolved = resolve_tool_path(arg, base=cwd, scope=scope, explicit=True)
         if resolved:
             out.append((arg, resolved))
             cwd = resolved
         return out, cwd
+    pattern_prog = prog in _PATTERN_PROGS
+    pattern_seen = False
     redirect = False
+    end_options = False
     while idx < len(tokens):
         tok = tokens[idx]
+        if tok == "--":
+            idx += 1
+            if pattern_prog and not pattern_seen and idx < len(tokens):
+                pattern_seen = True
+                idx += 1
+            end_options = True
+            continue
+        if end_options:
+            if tok in _REDIRECTS:
+                redirect = True
+                idx += 1
+                continue
+            if redirect:
+                redirect = False
+                if tok.isdigit() or (tok.startswith("&") and tok[1:].isdigit()):
+                    idx += 1
+                    continue
+                resolved = resolve_tool_path(tok, base=cwd, scope=scope, explicit=True)
+                if resolved:
+                    out.append((tok, resolved))
+                idx += 1
+                continue
+            explicit = _shell_positional_explicit(pattern_prog=pattern_prog, tok=tok)
+            resolved = resolve_tool_path(tok, base=cwd, scope=scope, explicit=explicit)
+            if resolved:
+                out.append((tok, resolved))
+            idx += 1
+            continue
         if tok in _REDIRECTS:
             redirect = True
             idx += 1
@@ -304,22 +430,51 @@ def _shell_segment(
             if tok.isdigit() or (tok.startswith("&") and tok[1:].isdigit()):
                 idx += 1
                 continue
-            resolved = resolve_tool_path(tok, base=cwd, scope=scope)
+            resolved = resolve_tool_path(tok, base=cwd, scope=scope, explicit=True)
             if resolved:
                 out.append((tok, resolved))
             idx += 1
             continue
         if tok.startswith("-") and "=" not in tok:
+            if tok in _PATH_FLAGS and idx + 1 < len(tokens):
+                idx += 1
+                val = tokens[idx]
+                resolved = resolve_tool_path(val, base=cwd, scope=scope, explicit=True)
+                if resolved:
+                    out.append((val, resolved))
+                idx += 1
+                pattern_seen = True
+                continue
+            if tok in _PATTERN_FLAGS and idx + 1 < len(tokens):
+                idx += 2
+                pattern_seen = True
+                continue
             idx += 1
             continue
         if tok.startswith("-") and "=" in tok:
-            _opt, val = tok.split("=", 1)
-            resolved = resolve_tool_path(val, base=cwd, scope=scope)
+            opt, val = tok.split("=", 1)
+            if opt in _PATTERN_FLAGS:
+                pattern_seen = True
+                idx += 1
+                continue
+            if opt in _PATH_FLAGS:
+                resolved = resolve_tool_path(val, base=cwd, scope=scope, explicit=True)
+                if resolved:
+                    out.append((val, resolved))
+                pattern_seen = True
+                idx += 1
+                continue
+            resolved = resolve_tool_path(val, base=cwd, scope=scope, explicit=False)
             if resolved:
                 out.append((val, resolved))
             idx += 1
             continue
-        resolved = resolve_tool_path(tok, base=cwd, scope=scope)
+        if pattern_prog and not pattern_seen:
+            pattern_seen = True
+            idx += 1
+            continue
+        explicit = _shell_positional_explicit(pattern_prog=pattern_prog, tok=tok)
+        resolved = resolve_tool_path(tok, base=cwd, scope=scope, explicit=explicit)
         if resolved:
             out.append((tok, resolved))
         idx += 1
