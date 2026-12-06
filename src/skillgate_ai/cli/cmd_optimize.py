@@ -56,7 +56,12 @@ def optimize_cmd(
     ),
     judge: str = typer.Option("jev", "--judge", help="Train-scoring judge provider id"),
     held_out_judge: str | None = typer.Option(
-        None, "--held-out-judge", help="Second judge CLI:model"
+        None,
+        "--held-out-judge",
+        help=(
+            "Second judge: clef (default) or clef-flash; "
+            "claude:<model> / cursor-agent:<model> are opt-in reasoning judges"
+        ),
     ),
     variant_model: str | None = typer.Option(
         None, "--variant-model", help="Variant paraphrase CLI:model"

@@ -186,16 +186,18 @@ def print_plan(state: Any, *, echo: Callable[[str], None] = print) -> Mapping[st
     judges = cast(dict[str, dict[str, object]] | None, plan.get("judges"))
     if judges:
         p, s = judges["primary"], judges["second"]
-        est_block = plan.get("estimate") or {}
-        turns_usd = float(
-            cast(dict[str, object], est_block.get("breakdown_usd") or {}).get("turns", 0.0)
-        )
-        p_call = float(p["per_call_usd"])
+        est_block = cast(dict[str, object], plan.get("estimate") or {})
+        bd = cast(dict[str, object], est_block.get("breakdown_usd") or {})
+        turns_usd = float(cast(float, bd.get("turns", 0.0)))
+        p_call = float(cast(float, p["per_call_usd"]))
+        p_usd = float(cast(float, p["usd"]))
+        s_call = float(cast(float, s["per_call_usd"]))
+        s_usd = float(cast(float, s["usd"]))
         echo(
             f"Judge spend: primary {p['provider']}/{p['model']} ${p_call:.4f}/call "
-            f"x {p['calls']} = ${float(p['usd']):.4f}; second {s['provider']}:{s['model']} "
-            f"({s['kind']}, binary) ${float(s['per_call_usd']):.5f}/call x {s['calls']} = "
-            f"${float(s['usd']):.4f}; optimizer turns ${turns_usd:.4f}"
+            f"x {p['calls']} = ${p_usd:.4f}; second {s['provider']}:{s['model']} "
+            f"({s['kind']}, binary) ${s_call:.5f}/call x {s['calls']} = "
+            f"${s_usd:.4f}; optimizer turns ${turns_usd:.4f}"
         )
     cov = cast(dict[str, object], plan["coverage"])
     echo(

@@ -350,6 +350,9 @@ class BankJudge:
     def verdict(self, rec: CaseRecord, run: CaseRun) -> SecondVerdict:
         if self._judge is None:
             self.probe()
+        judge = self._judge
+        if judge is None:
+            raise JudgeAuthError("Held-out judge unavailable.", exit_code=2)
         golden: dict[str, object] = {
             "kind": "text",
             "body": golden_text(rec)[:20000] or None,
@@ -358,7 +361,7 @@ class BankJudge:
             rubric = str(rec.case.pass_rubric).strip()
             if rubric:
                 golden["pass_rubric"] = rubric
-        payload = self._judge.judge(rec.case.prompt, list(run.outputs), "", golden=golden)
+        payload = judge.judge(rec.case.prompt, list(run.outputs), "", golden=golden)
         usd, tokens, estimated = self._cost(payload.get("usage"))
         status = str(payload.get("status") or "")
         reasons = [str(r) for r in (payload.get("reasons") or []) if str(r)]

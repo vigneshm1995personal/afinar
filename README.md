@@ -287,6 +287,8 @@ Exit 0 passes, exit 1 fails, and exit 2 means the check cannot run. The job summ
 
 For fix-then-cheapen across models, see `docs/optimize.md` (section **Fix then cheapen (ladder)**) and `--goal ladder`.
 
+The optimizer's held-out judge defaults to the `clef` decision model; see `docs/optimize.md` (**Held-out judge**).
+
 
 [Documentation](https://www.skill-gate-ai.app/docs) · [Plugin install (skills + MCP)](https://github.com/vigneshm1995personal/skillgate/blob/main/docs/plugin.md)
 
