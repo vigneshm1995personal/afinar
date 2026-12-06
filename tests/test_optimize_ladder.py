@@ -292,6 +292,7 @@ def test_read_failures_ladder_targets_train_only_ranked(tmp_path, monkeypatch) -
     held = {r.id for r in st.all_records if r.split == "held_out"}
     assert all(f.get("case_id") not in held for f in failures)
     assert failures and "confidence" in failures[0]
+    assert "per_key" in failures[0]
     assert failures[0]["worst_run"]["rationale"] is not None
 
 
@@ -334,10 +335,65 @@ def test_refix_per_rung_runs_fix_loop_for_short_rung(tmp_path, monkeypatch) -> N
     monkeypatch.setattr("skillgate_ai.optimize.sweep.final_sweep", track_sweep)
 
     accepted_files: dict[str, str] | None = None
+    phase1_targets_snapshot: list[object] | None = None
+    parent_targets_ref: list[object] | None = None
+
+    import skillgate_ai.optimize.ladder_walk as ladder_walk_mod
+
+    _real_run_ladder = ladder_walk_mod.run_ladder
+
+    def run_ladder_capture_phase1(state, scorer, judge2, files, *, agent, echo):
+        nonlocal phase1_targets_snapshot, parent_targets_ref
+        phase1_targets_snapshot = list(state.confidence_targets)
+        parent_targets_ref = state.confidence_targets
+        return _real_run_ladder(state, scorer, judge2, files, agent=agent, echo=echo)
+
+    monkeypatch.setattr(ladder_walk_mod, "run_ladder", run_ladder_capture_phase1)
 
     def fake_loop(rstate, *, agent, scorer, judge2, echo):
         nonlocal accepted_files
+        from typing import cast
+
+        from skillgate_ai.optimize.agent_protocol import LoopContext, build_agent_prompt
+        from skillgate_ai.optimize.confidence import ConfidenceRun, case_confidence, rank_targets
+        from skillgate_ai.optimize.fixture_text import build_fixture_index
+        from skillgate_ai.optimize.loop import OPTIMIZER_SYSTEM
+
         agent_calls.append(1)
+        expected_targets = rank_targets(
+            case_confidence(cast(list[ConfidenceRun], rstate.fix_reference_runs)),
+            rstate.cfg.kinds,
+        )
+        assert rstate.confidence_targets == expected_targets
+        assert parent_targets_ref is not None
+        assert rstate.confidence_targets is not parent_targets_ref
+        assert phase1_targets_snapshot is not None
+        assert rstate.confidence_targets != phase1_targets_snapshot
+        train_recs = [
+            r for r in rstate.all_records if r.split == "train" and r.origin == "authored"
+        ]
+        idx = build_fixture_index(
+            train_recs, original_skill=rstate.editable.files["SKILL.md"], name_pool=()
+        )
+        ctx = LoopContext(rstate, scorer, judge2, dict(rstate.editable.files), {}, idx)
+        prompt = build_agent_prompt(ctx, round_no=1, system=OPTIMIZER_SYSTEM)
+        top = expected_targets[0]
+        st0 = top.conf.stats
+        rung_bit = (
+            f"{top.case_id} [{top.kind}] min={st0.min:.2f} mean={st0.mean:.2f} "
+            f"max={st0.max:.2f} range={st0.range:.2f}"
+        )
+        assert rung_bit in prompt
+        if phase1_targets_snapshot:
+            p1 = phase1_targets_snapshot[0]
+            phase1_bit = (
+                f"{p1.case_id} [{p1.kind}] min={p1.conf.stats.min:.2f} "
+                f"mean={p1.conf.stats.mean:.2f} max={p1.conf.stats.max:.2f} "
+                f"range={p1.conf.stats.range:.2f}"
+            )
+            assert phase1_bit != rung_bit
+        else:
+            assert "Targets (train" in prompt
         rung = rstate.phase_rung
         if rung is not None:
             runner.model_script[(f"claude:{rung.model}", "*", "*")] = jev_result(True, 0.95)
@@ -380,7 +436,7 @@ def test_refix_per_rung_runs_fix_loop_for_short_rung(tmp_path, monkeypatch) -> N
     sweep_calls.clear()
     out_dir = tmp_path / "b"
     cfg2 = _ladder_cfg(out_dir, refix_per_rung=True)
-    run_optimize(
+    outcome = run_optimize(
         cfg2,
         runner=runner,
         judge2=FakeSecondJudge(),
@@ -391,3 +447,8 @@ def test_refix_per_rung_runs_fix_loop_for_short_rung(tmp_path, monkeypatch) -> N
     assert sweep_calls
     slug_skill = out_dir / "out" / "rungs" / "claude-cheap-model" / "optimized" / "SKILL.md"
     assert slug_skill.is_file()
+    assert outcome.report is not None
+    cheap = next(
+        m for m in outcome.report["ladder"]["models"] if m["model"] == "claude:cheap-model"
+    )
+    assert cheap["skill"] == "refixed"

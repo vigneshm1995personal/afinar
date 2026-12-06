@@ -6,7 +6,12 @@ import dataclasses
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any, cast
 
-from skillgate_ai.optimize.confidence import ConfidenceRun, all_not_worse, case_confidence
+from skillgate_ai.optimize.confidence import (
+    ConfidenceRun,
+    all_not_worse,
+    case_confidence,
+    rank_targets,
+)
 from skillgate_ai.optimize.ladder import (
     _authored_held_ids,
     _authored_train_ids,
@@ -148,6 +153,7 @@ def run_ladder(
         )
 
         if not (ok_t and ok_h and ok_s) and cfg.refix_per_rung:
+            rung_train_conf = case_confidence(cast(Sequence[ConfidenceRun], train_runs))
             rstate = dataclasses.replace(
                 state,
                 accepted=[],
@@ -156,6 +162,7 @@ def run_ladder(
                 failure_runs=[],
                 phase_rung=rung,
                 fix_reference_runs=list(train_runs),
+                confidence_targets=rank_targets(rung_train_conf, state.cfg.kinds),
             )
             rstate.editable = dataclasses.replace(state.editable, files=dict(fixed_files))
             try:
@@ -219,6 +226,7 @@ def run_ladder(
                     held_runs = [r for r in runs if r.case_id in held_ids]
                     rung_files = refixed_files
                     refixed = True
+                    row["skill"] = "refixed"
                     row["summary"] = build_model_row_summary(state, runs)
                     row["cases"] = build_model_case_rows(
                         state,
