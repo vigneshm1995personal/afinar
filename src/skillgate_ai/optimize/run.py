@@ -166,16 +166,12 @@ def preflight(cfg: OptimizeConfig, *, judge2: SecondJudge | None = None) -> Opti
         ]
         labels = [r.label for r, _p in ladder_pricing]
         metered_prices = [
-            p.per_run_usd
-            for _r, p in ladder_pricing
-            if p.source not in {"local", "subscription"}
+            p.per_run_usd for _r, p in ladder_pricing if p.source not in {"local", "subscription"}
         ]
         if len(metered_prices) > 1 and any(
             metered_prices[i] > metered_prices[i + 1] for i in range(len(metered_prices) - 1)
         ):
-            warnings.append(
-                "Ladder is not cheapest-first by estimated price: " + ", ".join(labels)
-            )
+            warnings.append("Ladder is not cheapest-first by estimated price: " + ", ".join(labels))
     if pricing.model_source == "harness_default" and not pricing.subscription:
         warnings.append(
             f"Agent model not set; priced as {pricing.model} (metered). "
@@ -287,14 +283,10 @@ def evaluate_candidate(state, cand, scorer, judge2, *, train_runs=None) -> GateO
     confirm_recs = [r for r in state.all_records if r.origin == "confirm"]
     runs_n = state.runs.effective if train_runs is None else train_runs
     if train_recs:
-        train_cand = scorer.score(
-            cand.files, train_recs, model=cand.model, harness=cand.harness
-        )
+        train_cand = scorer.score(cand.files, train_recs, model=cand.model, harness=cand.harness)
         confirm: list = []
         if confirm_recs:
-            confirm = scorer.score(
-                cand.files, confirm_recs, model=cand.model, harness=cand.harness
-            )
+            confirm = scorer.score(cand.files, confirm_recs, model=cand.model, harness=cand.harness)
         win = win_gate(
             state.cfg.goal,
             state.baseline,
@@ -314,9 +306,7 @@ def evaluate_candidate(state, cand, scorer, judge2, *, train_runs=None) -> GateO
                 return cwin
         held_recs = [r for r in state.all_records if r.split == "held_out"]
         if held_recs:
-            held_cand = scorer.score(
-                cand.files, held_recs, model=cand.model, harness=cand.harness
-            )
+            held_cand = scorer.score(cand.files, held_recs, model=cand.model, harness=cand.harness)
             for run in held_cand:
                 rec = next(r for r in held_recs if r.id == run.case_id)
                 from skillgate_ai.optimize.second_judge import judge_and_charge

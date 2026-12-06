@@ -176,6 +176,7 @@ class SpendLedger:
             "by_kind": self.by_kind(),
         }
 
+
 def _ladder_cost_label(pricing: AgentPricing) -> str:
     if pricing.source == "local":
         return LOCAL_COST_LABEL
@@ -253,7 +254,6 @@ def _ladder_estimate_extra(
     return extra, breakdown, counts_add, tuple(rows)
 
 
-
 def plan_counts(
     split: SplitResult,
     *,
@@ -315,7 +315,11 @@ def estimate_plan(
         reference_pricing=reference_pricing or agent_pricing,
     )
     minimum_usd = (
-        agent_runs * c_run + judge1 * c_j1 + judge2 * c_j2 + turns * c_turn + variants * c_para
+        agent_runs * c_run
+        + judge1 * c_j1
+        + judge2 * c_j2
+        + turns * c_turn
+        + variants * c_para
         + ladder_extra
     )
     final_reserve = final * (c_run + c_j1) + (2 * n_f * Af + 2 * n_f * S) * c_j2
