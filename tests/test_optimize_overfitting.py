@@ -169,7 +169,7 @@ def test_leaked_rubric_phrase_detected(tmp_path) -> None:
 
 
 def test_fresh_rerun_bypasses_cache_and_fails_on_drop(tmp_path) -> None:
-    from optimize_fakes import FakeRunner, FakeSecondJudge
+    from optimize_fakes import FakeRunner, FakeSecondJudge, jev_result
 
     from skillgate_ai.optimize import ladder as ladder_mod
     from skillgate_ai.optimize.config import build_config
@@ -209,39 +209,11 @@ def test_fresh_rerun_bypasses_cache_and_fails_on_drop(tmp_path) -> None:
             {},
         )
     )
-    from skillgate_ai.optimize.scoring import CaseRun
-
-    real_score = scorer.score
-
-    def fresh_drop(files, cases, **kwargs):
-        if kwargs.get("fresh"):
-            return [
-                CaseRun(
-                    case_id=rec.id,
-                    run_index=0,
-                    passed=False,
-                    det_passed=False,
-                    errored=False,
-                    failures=(),
-                    judge_reasons=(),
-                    outputs=(),
-                    transcript_tail="",
-                    tokens_in=0,
-                    tokens_out=0,
-                    tokens_total=0,
-                    agent_cost_usd=0.0,
-                    judge_cost_usd=0.0,
-                    latency_sec=0.0,
-                    model=kwargs.get("model"),
-                    confidence_score=0.0,
-                    confidence_source="binary",
-                )
-                for rec in cases
-            ]
-        return real_score(files, cases, **kwargs)
-
-    scorer.score = fresh_drop  # type: ignore[method-assign]
+    held_recs = [r for r in st.all_records if r.split == "held_out" and r.origin == "authored"]
+    for rec in held_recs:
+        runner.model_script[("claude:m", rec.id, "*")] = jev_result(False, 0.05)
     held = [r for r in st.baseline if r.case_id in {x.id for x in st.split.held_out}]
+    calls_before = runner.calls
     out = ladder_mod.overfitting_check(
         st,
         scorer,
@@ -249,8 +221,12 @@ def test_fresh_rerun_bypasses_cache_and_fails_on_drop(tmp_path) -> None:
         files=st.editable.files,
         runs_train=st.baseline,
         runs_held=held,
-        label="ref",
+        harness="claude",
+        model="m",
+        label="claude:cheap-model",
+        run_leakage_scan=False,
     )
+    assert runner.calls > calls_before
     assert out["fresh_rerun"]["verdict"] == "FAIL"
     assert out["fresh_rerun"]["cases"]
 

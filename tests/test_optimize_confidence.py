@@ -202,6 +202,19 @@ def test_not_worse_binary_fail_override() -> None:
     assert not ok and reason == "binary_fail"
 
 
+def test_rank_targets_kind_tiebreaker_failure_before_edge() -> None:
+    from skillgate_ai.optimize.confidence import rank_targets
+
+    tie_min, tie_range, tie_mean = 0.5, 0.4, 0.7
+    conf = case_confidence(
+        _runs("edge_case", [tie_mean, tie_min, tie_mean + tie_range])
+        + _runs("fail_case", [tie_mean, tie_min, tie_mean + tie_range])
+    )
+    kinds = {"edge_case": "edge", "fail_case": "failure"}
+    targets = rank_targets(conf, kinds)
+    assert [t.case_id for t in targets] == ["fail_case", "edge_case"]
+
+
 def test_flaky_case_ranks_above_steady_same_mean() -> None:
     conf = case_confidence(
         _runs("flaky", [1.0, 0.4, 0.7])

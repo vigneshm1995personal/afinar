@@ -260,3 +260,51 @@ def test_existing_goals_unaffected_by_ladder(tmp_path, monkeypatch) -> None:
     assert "ladder" not in out.report
     assert "overfitting" not in out.report
     assert out.report["models"]["recommended_model"] is None
+
+    # cost goal
+    cfg_cost = build_config(
+        FIXTURES / "expanded" / "payroll-prep",
+        {
+            "dry_run": False,
+            "budget_usd": 50,
+            "out": str(tmp_path / "cost"),
+            "goal": "cost",
+            "runs": 1,
+            "candidate": str(FIXTURES / "human-fix"),
+            "screen": False,
+            "optimizer_model": "claude:claude-sonnet-5-5",
+        },
+    )
+    out_cost = run_optimize(
+        cfg_cost,
+        runner=FakeRunner(),
+        judge2=FakeSecondJudge(),
+        echo=lambda _s: None,
+    )
+    assert out_cost.report is not None
+    assert "ladder" not in out_cost.report
+    assert "overfitting" not in out_cost.report
+
+    # model goal
+    cfg_model = build_config(
+        FIXTURES / "expanded" / "payroll-prep",
+        {
+            "dry_run": False,
+            "budget_usd": 50,
+            "out": str(tmp_path / "model"),
+            "goal": "model",
+            "model_ladder": "claude:haiku",
+            "runs": 1,
+            "candidate": str(FIXTURES / "human-fix"),
+            "screen": False,
+            "optimizer_model": "claude:claude-sonnet-5-5",
+        },
+    )
+    out_model = run_optimize(
+        cfg_model,
+        runner=FakeRunner(),
+        judge2=FakeSecondJudge(),
+        echo=lambda _s: None,
+    )
+    assert out_model.report is not None
+    assert "ladder" not in out_model.report

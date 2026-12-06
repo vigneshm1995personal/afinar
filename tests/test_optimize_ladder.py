@@ -122,6 +122,7 @@ def test_rung_blocked_by_held_out_drop_second_judge(tmp_path, monkeypatch) -> No
 
 def test_edit_blocked_by_held_out_drop(tmp_path, monkeypatch) -> None:
     from skillgate_ai.optimize import ladder as ladder_mod
+    from skillgate_ai.optimize.run import _second_judge_held_out
 
     cfg = build_config(
         EXPANDED,
@@ -133,17 +134,23 @@ def test_edit_blocked_by_held_out_drop(tmp_path, monkeypatch) -> None:
             "harness": "claude",
             "agent_model": "claude-sonnet-5-5",
             "model_ladder": "claude:haiku",
-            "runs": 1,
+            "runs": 3,
             "screen": False,
             **SONNET_OPT,
         },
     )
     st = preflight(cfg, judge2=FakeSecondJudge())
-    scorer = Scorer(st.layout, cfg, st.ledger, 1, cfg.pack, runner=FakeRunner())
+    held_id = next(r.id for r in st.all_records if r.split == "held_out")
+    mkey = "claude:claude-sonnet-5-5"
+    runner = FakeRunner()
+    runner.model_script[(mkey, "*", "*")] = jev_result(True, 0.95)
+    scorer = Scorer(st.layout, cfg, st.ledger, 3, cfg.pack, runner=runner)
     st.baseline = scorer.score(
         st.editable.files, [r for r in st.all_records if r.origin == "authored"]
     )
+    _second_judge_held_out(st, FakeSecondJudge())
     ladder_mod.init_confidence(st)
+    runner.model_script[(mkey, held_id, "*")] = jev_result(True, 0.05)
     monkeypatch.setattr("skillgate_ai.optimize.run.check_candidate_shape", lambda *a, **k: None)
     monkeypatch.setattr("skillgate_ai.optimize.run.check_fixture_text", lambda *a, **k: ([], None))
     monkeypatch.setattr(
@@ -153,6 +160,11 @@ def test_edit_blocked_by_held_out_drop(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(
         "skillgate_ai.optimize.run.held_out_gate",
         lambda *a, **k: GateOutcome(True, ReasonCode.OK, "held_out", {}),
+    )
+    monkeypatch.setattr(
+        ladder_mod,
+        "confidence_win",
+        lambda _s, _t: GateOutcome(True, ReasonCode.OK, "confidence_win", {}),
     )
 
     files = {**st.editable.files, "SKILL.md": st.editable.files["SKILL.md"] + "\nfix\n"}
@@ -164,22 +176,6 @@ def test_edit_blocked_by_held_out_drop(tmp_path, monkeypatch) -> None:
         changed_paths(st.editable.files, files),
         "h",
         "g",
-    )
-
-    monkeypatch.setattr(
-        ladder_mod,
-        "confidence_win",
-        lambda _s, _t: GateOutcome(True, ReasonCode.OK, "confidence_win", {}),
-    )
-    monkeypatch.setattr(
-        ladder_mod,
-        "confidence_held_out",
-        lambda _s, _h: GateOutcome(
-            False,
-            ReasonCode.HELDOUT_DROP,
-            "confidence_held_out",
-            {"verdict": "FAIL"},
-        ),
     )
     gate = evaluate_candidate(st, cand, scorer, FakeSecondJudge())
     assert gate.gate == "confidence_held_out"
@@ -324,14 +320,53 @@ def test_budget_stop_mid_ladder_writes_partial_report(tmp_path, monkeypatch) -> 
 def test_refix_per_rung_runs_fix_loop_for_short_rung(tmp_path, monkeypatch) -> None:
     _patch_gates(monkeypatch)
     agent_calls: list[int] = []
+    sweep_calls: list[int] = []
 
     class CountingAgent(FakeOptimizerAgent):
         def turn(self, prompt: str):
             agent_calls.append(1)
             return super().turn(prompt)
 
+    def track_sweep(*_a, **_k):
+        sweep_calls.append(1)
+        return GateOutcome(True, ReasonCode.OK, "sweep", {})
+
+    monkeypatch.setattr("skillgate_ai.optimize.sweep.final_sweep", track_sweep)
+
+    accepted_files: dict[str, str] | None = None
+
+    def fake_loop(rstate, *, agent, scorer, judge2, echo):
+        nonlocal accepted_files
+        agent_calls.append(1)
+        rung = rstate.phase_rung
+        if rung is not None:
+            runner.model_script[(f"claude:{rung.model}", "*", "*")] = jev_result(True, 0.95)
+        files = {
+            **rstate.editable.files,
+            "SKILL.md": rstate.editable.files["SKILL.md"] + "\nrefix tweak\n",
+        }
+        accepted_files = files
+        rstate.accepted.append(
+            (
+                Candidate(
+                    "r1",
+                    files,
+                    candidate_sha(files),
+                    "original",
+                    changed_paths(rstate.editable.files, files),
+                    "h",
+                    "g",
+                ),
+                GateOutcome(True, ReasonCode.OK, "win", {}),
+                {},
+            )
+        )
+
+    monkeypatch.setattr("skillgate_ai.optimize.loop.run_agent_loop", fake_loop)
+
     runner = FakeRunner()
     runner.model_script[("claude:cheap-model", "*", "*")] = jev_result(False, 0.2)
+    runner.model_script[("claude:mid-model", "*", "*")] = jev_result(True, 0.95)
     cfg = _ladder_cfg(tmp_path, refix_per_rung=False)
     run_optimize(
         cfg,
@@ -342,7 +377,9 @@ def test_refix_per_rung_runs_fix_loop_for_short_rung(tmp_path, monkeypatch) -> N
     )
     assert not agent_calls
     agent_calls.clear()
-    cfg2 = _ladder_cfg(tmp_path / "b", refix_per_rung=True)
+    sweep_calls.clear()
+    out_dir = tmp_path / "b"
+    cfg2 = _ladder_cfg(out_dir, refix_per_rung=True)
     run_optimize(
         cfg2,
         runner=runner,
@@ -351,3 +388,6 @@ def test_refix_per_rung_runs_fix_loop_for_short_rung(tmp_path, monkeypatch) -> N
         echo=lambda _s: None,
     )
     assert agent_calls
+    assert sweep_calls
+    slug_skill = out_dir / "out" / "rungs" / "claude-cheap-model" / "optimized" / "SKILL.md"
+    assert slug_skill.is_file()

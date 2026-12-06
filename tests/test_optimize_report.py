@@ -272,6 +272,21 @@ def test_ladder_report_fields_and_percent_saved(tmp_path) -> None:
         },
     )
     st = preflight(cfg, judge2=FakeSecondJudge())
+    from skillgate_ai.optimize.ladder_report import percent_saved
+    from skillgate_ai.optimize.prices import AgentPricing
+
+    ref_usd = 0.20
+    run_usd = 0.05
+    st.reference_pricing = AgentPricing(
+        harness="claude",
+        model="claude-sonnet-5-5",
+        model_source="flag",
+        subscription=False,
+        per_run_usd=ref_usd,
+        source="price_table",
+    )
+    pct = percent_saved(ref_usd, run_usd)
+    assert pct == 75.0
     st.ladder = {
         "reference": {
             "harness": "claude",
@@ -279,11 +294,13 @@ def test_ladder_report_fields_and_percent_saved(tmp_path) -> None:
             "label": "claude:claude-sonnet-5-5",
         },
         "recommended": "claude:claude-haiku-5-5",
-        "percent_saved": 75.0,
+        "percent_saved": pct,
         "models": [
             {
                 "model": "claude:claude-haiku-5-5",
                 "status": "pass",
+                "cost_per_run_usd": run_usd,
+                "percent_saved": pct,
                 "summary": {
                     "train": {
                         "normal": {
@@ -399,6 +416,9 @@ def test_percent_saved_null_when_reference_unmetered(tmp_path) -> None:
     )
     st = preflight(cfg, judge2=FakeSecondJudge())
     st.warnings.append("Reference is not metered; % saved unavailable.")
+    from skillgate_ai.optimize.ladder_report import percent_saved
+
+    assert percent_saved(0.0, 0.05) is None
     st.ladder = {"recommended": "ollama:qwen3.5:9b", "percent_saved": None, "models": []}
     report = build_report(st)
     apply_ladder_report_json(report, st, goal="ladder")
