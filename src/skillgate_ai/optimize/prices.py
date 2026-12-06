@@ -9,7 +9,7 @@ from skillgate_ai.config import LLMConfig
 from skillgate_ai.errors import HarnessError, SkillGateError
 from skillgate_ai.harness.agents import codex_auth_key
 from skillgate_ai.harness.base import CODEX_CHATGPT_DEFAULT
-from skillgate_ai.optimize.config import OptimizeConfig
+from skillgate_ai.optimize.config import OptimizeConfig, RoleSpec
 from skillgate_ai.optimize.models import normalize_model_id
 from skillgate_ai.usage.cost import _normalize_model_id as usage_norm
 from skillgate_ai.usage.model import _MODEL_USD_PER_MILLION, Usage
@@ -18,6 +18,38 @@ PricingSource = Literal["override", "subscription", "local", "history", "price_t
 ModelSource = Literal["flag", "env", "harness_default"]
 
 OPTIMIZE_USD_PER_MILLION: dict[str, tuple[float, float]] = {"grok-4.7": (2.00, 6.00)}
+
+# Cloudflare Workers AI, checked 2026-11/12:
+# https://developers.cloudflare.com/workers-ai/platform/pricing/
+# https://developers.cloudflare.com/workers-ai/models/clef/  (Zero data retention: Yes)
+# clef-flash was $0.09/M input before 2026-10-19. Output tokens are free.
+DECISION_JUDGE_USD_PER_MILLION: dict[str, tuple[float, float]] = {
+    "clef": (0.24, 0.0),
+    "clef-flash": (0.038, 0.0),
+}
+JUDGE1_CALL_USD = 0.002
+LEGACY_JUDGE2_CALL_USD = 0.027
+# Typical judge2 input. Builtin question bank (~1.5k tokens) + task/rubric (~0.3k)
+# + golden text sent twice (state.golden.body and expected_outcome; ~2k each for a
+# typical golden, capped at 20,000 chars) + outputs (~0.5k). Real usage is charged
+# when the backend reports it.
+JUDGE2_INPUT_TOKENS_PER_CALL = 6_000
+
+
+def second_judge_call_usd(spec: RoleSpec) -> float:
+    if spec.provider is None:
+        return LEGACY_JUDGE2_CALL_USD
+    price_in, _ = DECISION_JUDGE_USD_PER_MILLION[spec.model]
+    return JUDGE2_INPUT_TOKENS_PER_CALL * price_in / 1_000_000
+
+
+def second_judge_usage_usd(spec: RoleSpec, tokens_in: int, tokens_out: int) -> float:
+    if spec.provider is None:
+        return LEGACY_JUDGE2_CALL_USD
+    price_in, price_out = DECISION_JUDGE_USD_PER_MILLION[spec.model]
+    return (tokens_in * price_in + tokens_out * price_out) / 1_000_000
+
+
 DEFAULT_RUN_PROFILE = Usage(tokens_in=200_000, tokens_out=12_000)
 UNKNOWN_RUN_USD = 0.50
 

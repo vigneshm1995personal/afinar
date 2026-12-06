@@ -24,7 +24,10 @@ FIXTURES = Path(__file__).resolve().parent / "fixtures" / "optimize"
 EXPANDED = FIXTURES / "expanded" / "payroll-prep"
 HUMAN = FIXTURES / "human-fix"
 
-SONNET_OPT = {"optimizer_model": "claude:claude-sonnet-5-5"}
+SONNET_OPT = {
+    "optimizer_model": "claude:claude-sonnet-5-5",
+    "held_out_judge": "cursor-agent:grok-4.7-high",
+}  # pin legacy judge2 so existing totals keep testing the 0.027 formula
 
 
 def _split():
@@ -497,3 +500,119 @@ def test_ledger_check_uses_rung_run_usd() -> None:
     )
     led = SpendLedger(cap_usd=100.0, cap_tokens=None, plan=est)
     led.check("agent_run", agent_run_usd=0.0)
+
+
+def test_second_judge_call_usd_per_provider() -> None:
+    from skillgate_ai.optimize.config import parse_held_out_judge
+    from skillgate_ai.optimize.prices import (
+        JUDGE2_INPUT_TOKENS_PER_CALL,
+        second_judge_call_usd,
+    )
+
+    clef = second_judge_call_usd(parse_held_out_judge("clef"))
+    assert clef == pytest.approx(JUDGE2_INPUT_TOKENS_PER_CALL * 0.24 / 1e6)
+    flash = second_judge_call_usd(parse_held_out_judge("clef-flash"))
+    assert flash == pytest.approx(JUDGE2_INPUT_TOKENS_PER_CALL * 0.038 / 1e6)
+    assert second_judge_call_usd(parse_held_out_judge("cursor-agent:grok-4.7-high")) == 0.027
+    assert second_judge_call_usd(parse_held_out_judge("claude:claude-haiku-5-5")) == 0.027
+
+
+def test_estimate_hard_pack_judge2_clef_formula() -> None:
+    counts = PlanCounts(T=13, H=5, F=13, Ft=8, Af=13, S=4, agent_mode=True)
+    clef_cfg = build_config(
+        EXPANDED,
+        {
+            "dry_run": True,
+            "budget_usd": 50,
+            "out": str(EXPANDED.parent / "hp-clef"),
+            "optimizer_model": "claude:claude-sonnet-5-5",
+        },
+    )
+    legacy_cfg = build_config(
+        EXPANDED,
+        {
+            "dry_run": True,
+            "budget_usd": 50,
+            "out": str(EXPANDED.parent / "hp-leg"),
+            **SONNET_OPT,
+        },
+    )
+    est = estimate_plan(clef_cfg, counts, runs=3, per_run_usd=0.0, per_run_source="subscription")
+    legacy = estimate_plan(
+        legacy_cfg, counts, runs=3, per_run_usd=0.0, per_run_source="subscription"
+    )
+    assert est.counts["judge2"] == 64
+    assert est.breakdown_usd["judge2"] == pytest.approx(64 * est.judge2_call_usd)
+    assert est.judge2_call_usd == pytest.approx(6000 * 0.24 / 1e6)
+    assert est.breakdown_usd["judge2"] * 10 < legacy.breakdown_usd["judge2"]
+    assert {"agent_runs", "judge1", "judge2", "turns", "variants"} <= set(est.breakdown_usd)
+    assert est.breakdown_usd["judge1"] == legacy.breakdown_usd["judge1"]
+
+
+def test_ladder_fresh_rerun_uses_judge2_price(tmp_path) -> None:
+    from skillgate_ai.optimize.ladder import rung_pricing
+    from skillgate_ai.optimize.models import default_llm_config
+    from skillgate_ai.optimize.prices import AgentPricing
+
+    counts = plan_counts(_split(), goal="performance", n_sibling_guards=0, agent_mode=True)
+    ladder_kw = {
+        "dry_run": True,
+        "budget_usd": 200,
+        "goal": "ladder",
+        "harness": "claude",
+        "agent_model": "claude-sonnet-5-5",
+        "model_ladder": "ollama:qwen3.5:9b,claude:claude-haiku-5-5",
+    }
+    clef_cfg = build_config(
+        EXPANDED,
+        {
+            **ladder_kw,
+            "out": str(tmp_path / "lad-clef"),
+            "optimizer_model": "claude:claude-sonnet-5-5",
+        },
+    )
+    legacy_cfg = build_config(
+        EXPANDED,
+        {**ladder_kw, "out": str(tmp_path / "lad-leg"), **SONNET_OPT},
+    )
+    llm = default_llm_config()
+    ref = AgentPricing("claude", "claude-sonnet-5-5", "flag", False, 0.26, "price_table")
+
+    def _lad_est(cfg):
+        ladder_pricing = [
+            (r, rung_pricing(cfg, r, llm, history_usd=None)) for r in cfg.ladder_rungs
+        ]
+        return estimate_plan(
+            cfg,
+            counts,
+            runs=3,
+            per_run_usd=0.26,
+            per_run_source="price_table",
+            ladder_pricing=ladder_pricing,
+            reference_pricing=ref,
+        )
+
+    clef = _lad_est(clef_cfg)
+    legacy = _lad_est(legacy_cfg)
+    delta = legacy.breakdown_usd["fresh_rerun"] - clef.breakdown_usd["fresh_rerun"]
+    assert delta == pytest.approx(3 * counts.H * (0.027 - clef.judge2_call_usd), abs=1e-3)
+
+
+def test_ledger_second_judge_estimate_uses_plan_price() -> None:
+    counts = PlanCounts(T=13, H=5, F=13, Ft=8, Af=13, S=4, agent_mode=True)
+    est_clef = estimate_plan(
+        build_config(
+            EXPANDED,
+            {
+                "dry_run": True,
+                "budget_usd": 50,
+                "out": str(EXPANDED.parent / "led-clef"),
+            },
+        ),
+        counts,
+        runs=3,
+        per_run_usd=0.0,
+        per_run_source="subscription",
+    )
+    led = SpendLedger(cap_usd=None, cap_tokens=None, plan=est_clef)
+    assert led._est("second_judge") == est_clef.judge2_call_usd

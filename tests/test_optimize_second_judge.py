@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 from optimize_fakes import FakeCliRunner
 
 from skillgate_ai.optimize.config import build_config, parse_role_spec
@@ -231,3 +232,48 @@ def test_stream_json_verdict_uses_last_assistant_not_wrapped_blob() -> None:
     v = j.verdict(rec, run)
     assert v.passed and not v.errored
     assert "rubric" in v.reason
+
+
+def test_judge_and_charge_uses_plan_price_when_verdict_usd_zero() -> None:
+    from skillgate_ai.case_pack.models import PackCase
+    from skillgate_ai.optimize.budget import SpendEstimate, SpendLedger
+    from skillgate_ai.optimize.cases import CaseRecord
+    from skillgate_ai.optimize.scoring import CaseRun
+    from skillgate_ai.optimize.second_judge import SecondVerdict, judge_and_charge
+
+    class _ZeroUsdJudge:
+        def probe(self) -> None:
+            return
+
+        def verdict(self, rec, run) -> SecondVerdict:
+            return SecondVerdict(True, "ok", False, 0.0, 0, True)
+
+    est = SpendEstimate(
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        "fallback",
+        {},
+        {},
+        0,
+        0,
+        judge2_call_usd=0.00144,
+    )
+    ledger = SpendLedger(cap_usd=10.0, cap_tokens=None, plan=est)
+    rec = CaseRecord(
+        "c1",
+        "s",
+        "trap",
+        "authored",
+        "c1",
+        "held_out",
+        PackCase(id="c1", prompt="p", status="pinned"),
+        {},
+    )
+    run = CaseRun("c1", 0, True, True, False, (), (), (), "", 0, 0, 0, 0.0, None, 0.0, None, None)
+    judge_and_charge(_ZeroUsdJudge(), rec, run, ledger)
+    assert ledger.by_kind()["second_judge"] == pytest.approx(0.00144)

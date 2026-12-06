@@ -176,7 +176,7 @@ def judge_and_charge(
     ledger.charge(
         LedgerEntry(
             kind="second_judge",
-            usd=float(getattr(run.second, "usd", 0.0) or 0.027),
+            usd=float(getattr(run.second, "usd", 0.0) or ledger.plan.judge2_call_usd),
             tokens=int(getattr(run.second, "tokens", 0) or 0),
             estimated=bool(getattr(run.second, "estimated", True)),
             label=run.case_id,

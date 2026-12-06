@@ -13,8 +13,11 @@ from skillgate_ai.optimize.config import Goal, OptimizeConfig
 from skillgate_ai.optimize.ladder_config import LadderRung
 from skillgate_ai.optimize.models import normalize_model_id
 from skillgate_ai.optimize.prices import (
+    JUDGE1_CALL_USD,
+    LEGACY_JUDGE2_CALL_USD,
     AgentPricing,
     PricingSource,
+    second_judge_call_usd,
     usage_cost_usd,
 )
 from skillgate_ai.usage.model import LOCAL_COST_LABEL, SUBSCRIPTION_COST_LABEL
@@ -63,6 +66,7 @@ class SpendEstimate:
     final_reserve_tokens: int
     agent_pricing: AgentPricing | None = None
     ladder: tuple[Mapping[str, object], ...] = ()
+    judge2_call_usd: float = LEGACY_JUDGE2_CALL_USD
 
 
 @dataclass(frozen=True)
@@ -91,8 +95,8 @@ class BudgetStop(Exception):
 
 _KIND_EST_USD: dict[Kind, float] = {
     "agent_run": 0.0,
-    "judge": 0.002,
-    "second_judge": 0.027,
+    "judge": JUDGE1_CALL_USD,
+    "second_judge": LEGACY_JUDGE2_CALL_USD,
     "optimizer_turn": UNKNOWN_TURN_USD,
     "variant": 0.00045,
 }
@@ -131,6 +135,8 @@ class SpendLedger:
             return base + _KIND_EST_USD["judge"]
         if kind == "optimizer_turn" and optimizer_model:
             return optimizer_turn_usd(optimizer_model)
+        if kind == "second_judge":
+            return self.plan.judge2_call_usd
         return _KIND_EST_USD.get(kind, 0.0)
 
     def check(
@@ -199,6 +205,7 @@ def _ladder_estimate_extra(
     reference_usd: float,
     ladder_pricing: Sequence[tuple[LadderRung, AgentPricing]],
     reference_pricing: AgentPricing | None,
+    c_j2: float,
 ) -> tuple[float, dict[str, float], dict[str, int], tuple[Mapping[str, object], ...]]:
     if cfg.goal != "ladder" or not ladder_pricing:
         return 0.0, {}, {}, ()
@@ -206,7 +213,7 @@ def _ladder_estimate_extra(
     t, h = counts.T, counts.H
     f, ft = counts.F, counts.Ft
     v = f if counts.agent_mode else 0
-    c_j1, c_j2 = 0.002, 0.027
+    c_j1 = JUDGE1_CALL_USD
     ref_label = _reference_label(cfg, reference_pricing)
     fresh_runs = n * h
     fresh_usd = fresh_runs * (reference_usd + c_j1 + c_j2)
@@ -300,8 +307,8 @@ def estimate_plan(
     turns = R_min * K
     variants = R_min * (F + 3) if agent_mode else 0
     c_run = per_run_usd
-    c_j1 = 0.002
-    c_j2 = 0.027
+    c_j1 = JUDGE1_CALL_USD
+    c_j2 = second_judge_call_usd(cfg.held_out_judge)
     if turn_usd is None:
         turn_usd = optimizer_turn_usd(cfg.optimizer.model)
     c_turn = turn_usd
@@ -313,6 +320,7 @@ def estimate_plan(
         reference_usd=c_run,
         ladder_pricing=ladder_pricing,
         reference_pricing=reference_pricing or agent_pricing,
+        c_j2=c_j2,
     )
     minimum_usd = (
         agent_runs * c_run
@@ -355,6 +363,7 @@ def estimate_plan(
         final_reserve_tokens=int(final_reserve * 10_000),
         agent_pricing=agent_pricing,
         ladder=ladder_rows,
+        judge2_call_usd=c_j2,
     )
 
 
