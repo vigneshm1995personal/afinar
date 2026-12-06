@@ -44,10 +44,24 @@ KNOWN_YAML_KEYS = frozenset(
 )
 
 
+DEFAULT_HELD_OUT_JUDGE = "clef"
+HELD_OUT_BANK_IDS: dict[str, tuple[str, str]] = {
+    "clef": ("clef", "clef"),
+    "clef:clef": ("clef", "clef"),
+    "clef-flash": ("clef", "clef-flash"),
+    "clef:clef-flash": ("clef", "clef-flash"),
+}
+HELD_OUT_JUDGE_HINT = (
+    "Use clef or clef-flash (System 1 decision models). "
+    "claude:<model> and cursor-agent:<model> still work as opt-in reasoning judges."
+)
+
+
 @dataclass(frozen=True)
 class RoleSpec:
     cli: Literal["claude", "cursor-agent"] | None
     model: str
+    provider: str | None = None
 
 
 @dataclass(frozen=True)
@@ -111,6 +125,25 @@ def parse_role_spec(raw: str) -> RoleSpec:
             raise SkillGateError(f"Unknown CLI in role spec: {cli_s}", exit_code=2)
         return RoleSpec(cli=cli_s, model=model.strip())  # type: ignore[arg-type]  # CLI slug from user YAML
     return RoleSpec(cli=None, model=text)
+
+
+def parse_held_out_judge(raw: str) -> RoleSpec:
+    text = (raw or "").strip()
+    low = text.lower()
+    if low in HELD_OUT_BANK_IDS:
+        provider, model = HELD_OUT_BANK_IDS[low]
+        return RoleSpec(cli=None, model=model, provider=provider)
+    if low.startswith("claude:") or low.startswith("cursor-agent:"):
+        return parse_role_spec(text)
+    raise SkillGateError(
+        f"Unknown held-out judge: {text or '(empty)'}.",
+        hint=HELD_OUT_JUDGE_HINT,
+        exit_code=2,
+    )
+
+
+def held_out_judge_kind(spec: RoleSpec) -> Literal["decision", "reasoning"]:
+    return "decision" if spec.provider is not None else "reasoning"
 
 
 def load_optimize_yaml(path: Path) -> dict[str, object]:
@@ -372,9 +405,7 @@ def build_config(pack: Path, cli: Mapping[str, Any]) -> OptimizeConfig:
         models["variant_model"] = cli["variant_model"]
 
     optimizer = parse_role_spec(str(models.get("optimizer", DEFAULT_OPTIMIZER)))
-    held_out_judge = parse_role_spec(
-        str(models.get("held_out_judge", "cursor-agent:grok-4.7-high"))
-    )
+    held_out_judge = parse_held_out_judge(str(models.get("held_out_judge", DEFAULT_HELD_OUT_JUDGE)))
     variant_model = parse_role_spec(str(models.get("variant_model", "claude:claude-haiku-5-5")))
 
     ladder_raw = (

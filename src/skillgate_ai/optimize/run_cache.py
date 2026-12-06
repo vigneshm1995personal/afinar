@@ -53,6 +53,8 @@ class CacheContext:
 
 def held_out_judge_label(cfg: OptimizeConfig) -> str:
     hj = cfg.held_out_judge
+    if hj.provider:
+        return f"{hj.provider}:{hj.model}"
     return f"{hj.cli}:{hj.model}" if hj.cli else hj.model
 
 

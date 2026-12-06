@@ -1,11 +1,18 @@
 from __future__ import annotations
 
+import shutil
 from pathlib import Path
 
 import pytest
 
 from skillgate_ai.errors import SkillGateError
-from skillgate_ai.optimize.config import build_config, load_optimize_yaml, resolve_roles
+from skillgate_ai.optimize.config import (
+    RoleSpec,
+    build_config,
+    load_optimize_yaml,
+    parse_held_out_judge,
+    resolve_roles,
+)
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "optimize"
 EXPANDED = FIXTURES / "expanded" / "payroll-prep"
@@ -255,3 +262,67 @@ def test_goal_model_ladder_parsing_unchanged(tmp_path) -> None:
         },
     )
     assert cfg.model_ladder == ("haiku", "opus", "qwen")
+
+
+def test_default_held_out_judge_is_clef_decision_model(tmp_path) -> None:
+    cfg = build_config(
+        EXPANDED,
+        {"dry_run": True, "budget_usd": 50, "out": str(tmp_path / "o")},
+    )
+    assert cfg.held_out_judge == RoleSpec(cli=None, model="clef", provider="clef")
+    assert "grok" not in cfg.held_out_judge.model
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected_model"),
+    [
+        ("clef", "clef"),
+        ("clef:clef", "clef"),
+        ("clef-flash", "clef-flash"),
+        ("clef:clef-flash", "clef-flash"),
+        (" CLEF-Flash ", "clef-flash"),
+    ],
+)
+def test_parse_held_out_judge_bank_ids(raw: str, expected_model: str) -> None:
+    spec = parse_held_out_judge(raw)
+    assert spec.provider == "clef"
+    assert spec.cli is None
+    assert spec.model == expected_model
+
+
+def test_parse_held_out_judge_legacy_cli_specs() -> None:
+    ca = parse_held_out_judge("cursor-agent:grok-4.7-high")
+    assert ca.cli == "cursor-agent"
+    assert ca.provider is None
+    cl = parse_held_out_judge("claude:claude-haiku-5-5")
+    assert cl.cli == "claude"
+    assert cl.provider is None
+
+
+@pytest.mark.parametrize("raw", ["jev", "pplx", "grok-4.7-high", "clef:gpt-6", ""])
+def test_parse_held_out_judge_rejects_unknown(raw: str) -> None:
+    with pytest.raises(SkillGateError) as exc:
+        parse_held_out_judge(raw)
+    assert exc.value.exit_code == 2
+    assert "clef" in exc.value.hint
+
+
+def test_held_out_judge_from_optimize_yaml(tmp_path: Path) -> None:
+    src = EXPANDED / "evals" / "optimize.yaml"
+    dest = tmp_path / "optimize.yaml"
+    shutil.copy(src, dest)
+    text = dest.read_text(encoding="utf-8")
+    dest.write_text(
+        text + "\nmodels:\n  held_out_judge: clef-flash\n",
+        encoding="utf-8",
+    )
+    cfg = build_config(
+        EXPANDED,
+        {
+            "dry_run": True,
+            "budget_usd": 50,
+            "out": str(tmp_path / "o"),
+            "config_file": str(dest),
+        },
+    )
+    assert cfg.held_out_judge.model == "clef-flash"

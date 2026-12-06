@@ -14,6 +14,7 @@ from skillgate_ai.optimize.run import run_optimize
 from skillgate_ai.optimize.run_cache import (
     CacheContext,
     RunStore,
+    held_out_judge_label,
 )
 from skillgate_ai.optimize.scoring import CaseRun
 from skillgate_ai.optimize.second_judge import SecondVerdict
@@ -323,3 +324,39 @@ def test_dry_run_never_writes_cache(tmp_path: Path, monkeypatch: pytest.MonkeyPa
     )
     run_optimize(cfg, runner=FakeRunner(), judge2=FakeSecondJudge(), echo=lambda _s: None)
     assert not cache_file.exists()
+
+
+def _cfg_held_out(raw: str, tmp_path: Path):
+    return build_config(
+        EXPANDED,
+        {
+            "dry_run": True,
+            "budget_usd": 50,
+            "out": str(tmp_path / "o"),
+            "held_out_judge": raw,
+        },
+    )
+
+
+def test_held_out_judge_label_tracks_bank_identity(tmp_path: Path) -> None:
+    clef = held_out_judge_label(_cfg_held_out("clef", tmp_path))
+    flash = held_out_judge_label(_cfg_held_out("clef-flash", tmp_path))
+    grok = held_out_judge_label(_cfg_held_out("cursor-agent:grok-4.7-high", tmp_path / "g"))
+    assert clef == "clef:clef"
+    assert flash == "clef:clef-flash"
+    assert grok == "cursor-agent:grok-4.7-high"
+    assert len({clef, flash, grok}) == 3
+
+
+def test_store_second_dropped_when_bank_judge_model_differs(tmp_path: Path) -> None:
+    path = tmp_path / "c.jsonl"
+    store = RunStore(path, _ctx(held_out_judge="clef:clef"), ttl_days=7)
+    rec = _sample_rec()
+    run = _run()
+    run.second = SecondVerdict(True, "ok", False, 0.01, 10, False)
+    store.put(rec, 0, None, run)
+    store.flush()
+    other = RunStore(path, _ctx(held_out_judge="clef:clef-flash"), ttl_days=7)
+    got = other.get(rec, 0, None)
+    assert got is not None
+    assert got.second is None
