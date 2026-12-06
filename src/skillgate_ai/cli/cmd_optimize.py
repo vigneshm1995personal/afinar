@@ -59,8 +59,9 @@ def optimize_cmd(
         None,
         "--held-out-judge",
         help=(
-            "Second judge: clef (default) or clef-flash; "
-            "claude:<model> / cursor-agent:<model> are opt-in reasoning judges"
+            "Second judge: openrouter:cloudflare/clef (default, Cloudflare-pinned ZDR) "
+            "or openrouter:cloudflare/clef-flash; clef / clef-flash call Cloudflare "
+            "directly; claude:<model> / cursor-agent:<model> are opt-in reasoning judges"
         ),
     ),
     variant_model: str | None = typer.Option(

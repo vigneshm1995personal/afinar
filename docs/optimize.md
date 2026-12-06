@@ -44,22 +44,25 @@ Minimum cost is estimated before the run. If no run count fits the cap, the CLI 
 
 Skill Gate checks are judged only by System 1 decision models, never a reasoning or chat LLM. There is no silent fallback to a reasoning judge, including defaults and `auto`.
 
-| Input | Parsed | Kind |
+| Input | Parsed | Confidence |
 |---|---|---|
-| `clef`, `clef:clef` | `clef` / provider `clef` | decision |
-| `clef-flash`, `clef:clef-flash` | `clef-flash` / provider `clef` | decision |
-| `claude:<model>`, `cursor-agent:<model>` | CLI role spec | reasoning (opt-in) |
-| anything else (`jev`, `pplx`, bare model ids, empty) | error, exit 2 | — |
+| `openrouter:cloudflare/clef` (**default**) | `cloudflare/clef` / provider `openrouter` | decision |
+| `openrouter:cloudflare/clef-flash` | `cloudflare/clef-flash` / provider `openrouter` | decision |
+| `clef`, `clef:clef`, `clef-flash`, `clef:clef-flash` | clef models / provider `clef` | binary |
+| `claude:<m>`, `cursor-agent:<m>` | CLI role spec | binary |
+| anything else (incl. `openrouter:deepinfra/clef`, `openrouter:clef`) | error, exit 2 | — |
 
-Default: `clef`.
+Default: `openrouter:cloudflare/clef`.
 
-**Setup.** Token: `CLOUDFLARE_API_TOKEN` via `skillgate keys set`. Account id: `CLOUDFLARE_ACCOUNT_ID`, or `skillgate judge provider set clef --account-id <id>` (also makes clef the project check judge). Preflight fails with exit 2 and names what is missing.
+**Setup.** OpenRouter route: `JEV_API_KEY` (your OpenRouter key; `skillgate keys set`). **Opt-in `clef`/`clef-flash` (Cloudflare direct):** `CLOUDFLARE_API_TOKEN` via `skillgate keys set`, account id `CLOUDFLARE_ACCOUNT_ID` or `skillgate judge provider set clef --account-id <id>`. Preflight fails with exit 2 and names what is missing.
 
-**Privacy.** Zero data retention: Yes — https://developers.cloudflare.com/workers-ai/models/clef/
+**Privacy / ZDR proof.** Every request sends `"provider": {"zdr": true, "only": ["Cloudflare"], "allow_fallbacks": false}`. Responses whose `provider` is not `Cloudflare` are scored as errors (fail closed, no fallback). Sources: https://openrouter.ai/api/v1/endpoints/zdr lists `Cloudflare | cloudflare/clef` and `cloudflare/clef-flash`. The Cloudflare model page https://developers.cloudflare.com/workers-ai/models/clef/ says "Zero data retention: Yes". DeepInfra and PrimeIntellect also serve clef on OpenRouter but are excluded: DeepInfra serves fp8 quantization (a different model than the one validated), and pinning to one provider keeps judge identity stable.
 
-**Prices** (as of 2026-11/12, https://developers.cloudflare.com/workers-ai/platform/pricing/): clef $0.24 per 1M input tokens (output free); clef-flash $0.038 per 1M input ($0.09 before 2026-10-19; output free). Estimates assume 6,000 input tokens per call (~$0.00144 clef, ~$0.000228 clef-flash). Legacy CLI judges are estimated at $0.027/call. Real usage is charged when the endpoint reports it. Example (hard pack, 64 judge2 calls at N=3): legacy $1.728, clef ≈ $0.092, clef-flash ≈ $0.015.
+**Prices.** OpenRouter clef costs $0.24/M input and clef-flash $0.038/M input, with output free. `usage.cost` is charged per call when reported; otherwise the estimate is 6,000 tokens × price. Legacy CLI judges are estimated at $0.027/call.
 
-**Confidence.** clef has no per-key confidence; judge2 scores are binary (pass 1.0, fail 0.0, source `binary`). The ladder `held_out_second` bar uses pooled run SD, or the `quantization` fallback (σ = 1/n) when runs agree. Reports include `held_out_judge_confidence: "binary"`.
+**Confidence.** The OpenRouter route returns per-key confidence. Each verdict records `confidence` and `confidence_source`, and the report shows `held_out_judge_confidence: "decision"`. The Cloudflare-direct route stays `binary`. Held-out gates and the ladder `held_out_second` bar still score judge2 as pass = 1.0 and fail = 0.0, because `confidence.py` is unchanged.
+
+**Vercel AI Gateway:** not supported. The available key was rejected (401), and no decisions endpoint was tested.
 
 **Perplexity (`pplx`).** Not available in this repo's judge bank; zero-retention and no-training terms are unverified. Could only be added later as an opt-in adapter after retention terms are verified.
 

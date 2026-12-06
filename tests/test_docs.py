@@ -70,7 +70,9 @@ def test_readme_points_at_docs() -> None:
     assert "decision model" in text.lower()
     assert "custom" in text.lower()
     assert "## Set up a decision model" in text
-    lowered = _readme_outside_decision_setup(text).lower()
+    lowered = _strip_heading_section(
+        _readme_outside_decision_setup(text), "## Documentation"
+    ).lower()
     for needle in (
         "promptfoo",
         "agentskills.io",
