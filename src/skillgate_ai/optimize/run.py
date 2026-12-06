@@ -364,6 +364,9 @@ def _finalize_outputs(
     report["label"] = label
     report["exit_code"] = exit_code
     outs = output_files(state.editable, final_files)
+    pending_rungs = getattr(state, "pending_rung_writes", None)
+    if isinstance(pending_rungs, dict) and pending_rungs:
+        outs = {**outs, **pending_rungs}
     report["outputs"] = sorted(
         list(outs.keys()) + ["optimized/combined.diff", "report.md", "report.json"]
     )

@@ -426,6 +426,8 @@ def kind_gap(
     held_ids: Sequence[str],
     train_bar: NoiseBar,
     held_bar: NoiseBar,
+    *,
+    kind_label: str = "kind",
 ) -> dict[str, object]:
     if not held_ids:
         return {
@@ -438,7 +440,7 @@ def kind_gap(
             "margin_mean": 0.0,
             "margin_floor": 0.0,
             "verdict": "PASS",
-            "reasons": ["no held-out cases"],
+            "reasons": [f"no held-out {kind_label} cases"],
         }
 
     reasons: list[str] = []

@@ -398,8 +398,13 @@ def build_agent_prompt(ctx: LoopContext, *, round_no: int, system: str) -> str:
     if cfg.goal == "ladder" and getattr(ctx.state, "confidence_targets", None):
         from skillgate_ai.optimize.confidence import TOP_TARGETS
 
+        train_ids = {
+            r.id for r in ctx.state.all_records if r.split == "train" and r.origin == "authored"
+        }
         bits = []
         for t in ctx.state.confidence_targets[:TOP_TARGETS]:
+            if t.case_id not in train_ids:
+                continue
             st = t.conf.stats
             bits.append(
                 f"{t.case_id} [{t.kind}] min={st.min:.2f} mean={st.mean:.2f} "

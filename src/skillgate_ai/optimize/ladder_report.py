@@ -274,10 +274,9 @@ def enrich_overfitting_block(state: Any, block: dict[str, object]) -> dict[str, 
     per_model = dict(cast(dict[str, object], raw_per)) if isinstance(raw_per, dict) else {}
     label = str(enriched.get("label", ""))
     if label:
-        per_model[label] = {
-            "verdict": enriched.get("verdict"),
-            "reasons": list(cast(list[object], enriched.get("reasons"))) if isinstance(enriched.get("reasons"), list) else [],
-        }
+        raw_reasons = enriched.get("reasons")
+        reasons = list(cast(list[object], raw_reasons)) if isinstance(raw_reasons, list) else []
+        per_model[label] = {"verdict": enriched.get("verdict"), "reasons": reasons}
     enriched["per_model"] = per_model
     enriched.pop("label", None)
     return enriched
@@ -349,9 +348,7 @@ def ladder_report_md_lines(report: Mapping[str, Any]) -> list[str]:
         cpr = mrow.get("cost_per_run_usd", "")
         saved = mrow.get("percent_saved", "")
         summary_obj = mrow.get("summary")
-        summary = (
-            cast(dict[str, object], summary_obj) if isinstance(summary_obj, dict) else {}
-        )
+        summary = cast(dict[str, object], summary_obj) if isinstance(summary_obj, dict) else {}
         for split, kinds in summary.items():
             if not isinstance(kinds, dict):
                 continue
