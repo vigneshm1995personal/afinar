@@ -17,13 +17,37 @@ Under `--out` (default `<project>/.skillgate/optimize/<skill>-<timestamp>/`):
 
 ## Goals and flags
 
-- `--goal performance|cost|model` (default `performance`)
+- `--goal performance|cost|model|ladder` (default `performance`)
+- `--agent-model` **required** for every goal (or `models.agent` in `evals/optimize.yaml`; the flag wins)
+- `--optimizer-model`, `--variant-model` (defaults `claude:claude-sonnet-5-5` / `claude:claude-haiku-5-5`)
 - `--runs` (default 3; may auto-reduce to fit `--budget`)
 - `--budget` USD cap (default `5`; use `0` with `--budget-tokens` for token-only cap)
 - `--candidate` — evaluate a fixed SKILL.md or directory instead of the agent loop
 - `--dry-run` — print plan and estimate; no paid calls, no output dir
 
 Exit codes: `0` recommended improvement, `1` no improvement, `2` refusal or abort.
+
+## Agent model (required)
+
+Precedence for the reference/agent-under-test model:
+
+1. `--agent-model` (CLI flag)
+2. `models.agent` in the file passed to `--config`
+3. `models.agent` in the pack sidecar `evals/optimize.yaml`
+
+If none is set, the CLI exits `2` and lists supported models for the harness (`--harness` omitted or `auto` lists every agent harness). Environment variables (`ANTHROPIC_MODEL`, `CURSOR_MODEL`, `CODEX_MODEL`, `SKILLGATE_LOCAL_MODEL`) and the Claude CLI default are **never** used as the optimize agent model.
+
+Pricing and agent runs use the same model. Plan and report JSON expose:
+
+- `models.agent.source`: `flag` or `config`
+- `optimizer_source` and `variant_source`: `default`, `config`, or `flag`
+
+Example sidecar:
+
+```yaml
+models:
+  agent: claude-sonnet-5-5
+```
 
 ## Gates (order)
 
@@ -76,7 +100,7 @@ Default: `openrouter:cloudflare/clef`.
 
 ## Config sidecar
 
-`evals/optimize.yaml` may set `roles`, `defaults`, `models`, and variant equivalents. See the expanded payroll fixture under `tests/fixtures/optimize/`.
+`evals/optimize.yaml` may set `roles`, `defaults`, `models` (`agent`, `optimizer`, `variant_model`, `held_out_judge`, `train_judge`), and variant equivalents. See the expanded payroll fixture under `tests/fixtures/optimize/`.
 
 ## Prototype status
 
@@ -86,4 +110,4 @@ OSS prototype only — no MCP surface, no UI, no auto-apply to the source pack. 
 
 `--goal ladder` runs two phases in one optimize session. **Phase 1 (FIX)** is the normal optimizer loop with existing gates, plus confidence gates on train wins and held-out not-worse checks driven by Jev per-key confidence. **Phase 2 (CHEAPEN)** walks `--model-ladder` in the order you give (cheapest first) and stops at the first rung that passes against the reference noise margins.
 
-Rung syntax: `harness:model` (e.g. `ollama:qwen3.5:9b`, `claude:claude-haiku-5-5`) or legacy plain model names that run on `--harness`. The reference baseline is `--agent-model` on `--harness`; margins use k=2 times pooled within-case SD (mean uses √(2/N), floor/range uses √2). Zero within-case range implies zero SD; pooled SD then falls back to key SD, then quantization `1/N`. The proposer sees train-only targets ranked by lowest floor and widest range. Overfitting combines generalization gap, leakage scan, and a fresh held-out re-run. Use `--refix-per-rung` to re-run the fix loop when a rung almost passes. Local Ollama rungs are priced as `local (not metered)` in dry-run plans. Ladder report `cost_source: "measured"` (median agent spend per rung) is deferred; rows use pricing-table `local`, `subscription`, or `override` sources only.
+Rung syntax: `harness:model` (e.g. `ollama:qwen3.5:9b`, `claude:claude-haiku-5-5`) or legacy plain model names that run on `--harness`. The reference baseline is `--agent-model` (or `models.agent`) on `--harness`; margins use k=2 times pooled within-case SD (mean uses √(2/N), floor/range uses √2). Zero within-case range implies zero SD; pooled SD then falls back to key SD, then quantization `1/N`. The proposer sees train-only targets ranked by lowest floor and widest range. Overfitting combines generalization gap, leakage scan, and a fresh held-out re-run. Use `--refix-per-rung` to re-run the fix loop when a rung almost passes. Local Ollama rungs are priced as `local (not metered)` in dry-run plans. Ladder report `cost_source: "measured"` (median agent spend per rung) is deferred; rows use pricing-table `local`, `subscription`, or `override` sources only.

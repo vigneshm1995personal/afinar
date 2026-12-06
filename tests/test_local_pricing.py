@@ -4,9 +4,9 @@ import dataclasses
 from pathlib import Path
 
 import pytest
+from optimize_build_util import build_cfg
 
 from skillgate_ai.config import get_llm_config
-from skillgate_ai.optimize.config import build_config
 from skillgate_ai.optimize.plan import print_plan
 from skillgate_ai.optimize.prices import resolve_agent_pricing
 from skillgate_ai.report.formatting import _cost_line
@@ -42,7 +42,7 @@ def test_combine_task_usage_subscription_unchanged() -> None:
 def test_resolve_agent_pricing_ollama() -> None:
     llm = dataclasses.replace(get_llm_config(), local_model="qwen3.5:9b")
     for harness in ("ollama", "local"):
-        cfg = build_config(
+        cfg = build_cfg(
             EXPANDED,
             {
                 "dry_run": True,
@@ -60,7 +60,7 @@ def test_resolve_agent_pricing_ollama() -> None:
 
 def test_pricing_override_beats_local() -> None:
     llm = dataclasses.replace(get_llm_config())
-    cfg = build_config(
+    cfg = build_cfg(
         EXPANDED,
         {
             "dry_run": True,

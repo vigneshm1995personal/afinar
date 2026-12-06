@@ -5,11 +5,11 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from optimize_build_util import build_cfg
 
 from skillgate_ai.errors import SkillGateError
 from skillgate_ai.optimize.config import (
     OptimizeConfig,
-    build_config,
     parse_held_out_judge,
     parse_role_spec,
 )
@@ -28,7 +28,7 @@ def test_normalize_model_id_strips_effort_suffixes() -> None:
 
 
 def _cfg(**overrides) -> OptimizeConfig:
-    base = build_config(
+    base = build_cfg(
         EXPANDED,
         {
             "budget_usd": 50.0,

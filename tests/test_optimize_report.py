@@ -2,9 +2,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+from optimize_build_util import build_cfg
 from optimize_fakes import FakeSecondJudge
 
-from skillgate_ai.optimize.config import build_config
 from skillgate_ai.optimize.editable import load_editable_set
 from skillgate_ai.optimize.report import build_report, output_files, render_report_md
 from skillgate_ai.optimize.run import preflight
@@ -16,7 +17,7 @@ HUMAN = FIXTURES / "human-fix"
 
 
 def test_report_labels_held_out_judge_decision_route() -> None:
-    cfg = build_config(
+    cfg = build_cfg(
         EXPANDED,
         {"dry_run": True, "budget_usd": 50, "out": str(EXPANDED.parent / "or-bin")},
     )
@@ -29,7 +30,7 @@ def test_report_labels_held_out_judge_decision_route() -> None:
 
 
 def test_report_labels_held_out_judge_clef_direct_binary() -> None:
-    cfg = build_config(
+    cfg = build_cfg(
         EXPANDED,
         {
             "dry_run": True,
@@ -45,7 +46,7 @@ def test_report_labels_held_out_judge_clef_direct_binary() -> None:
 
 
 def test_report_json_schema_keys() -> None:
-    cfg = build_config(
+    cfg = build_cfg(
         EXPANDED, {"dry_run": True, "budget_usd": 50, "out": str(EXPANDED.parent / "or")}
     )
     st = preflight(cfg, judge2=FakeSecondJudge())
@@ -55,7 +56,7 @@ def test_report_json_schema_keys() -> None:
 
 
 def test_report_per_case_split_and_role_labels() -> None:
-    cfg = build_config(
+    cfg = build_cfg(
         EXPANDED, {"dry_run": True, "budget_usd": 50, "out": str(EXPANDED.parent / "or3")}
     )
     st = preflight(cfg, judge2=FakeSecondJudge())
@@ -67,7 +68,7 @@ def test_report_per_case_split_and_role_labels() -> None:
 
 
 def test_report_train_heldout_gap() -> None:
-    cfg = build_config(
+    cfg = build_cfg(
         EXPANDED, {"dry_run": True, "budget_usd": 50, "out": str(EXPANDED.parent / "or4")}
     )
     st = preflight(cfg, judge2=FakeSecondJudge())
@@ -78,7 +79,7 @@ def test_report_train_heldout_gap() -> None:
 
 
 def test_report_records_estimate_vs_spent() -> None:
-    cfg = build_config(
+    cfg = build_cfg(
         EXPANDED, {"dry_run": True, "budget_usd": 50, "out": str(EXPANDED.parent / "or2")}
     )
     st = preflight(cfg, judge2=FakeSecondJudge())
@@ -117,7 +118,7 @@ def test_rejected_candidates_listed_with_gate_reason_and_files() -> None:
     from skillgate_ai.optimize.gates import GateOutcome, ReasonCode
     from skillgate_ai.optimize.run import Candidate
 
-    cfg = build_config(
+    cfg = build_cfg(
         EXPANDED, {"dry_run": True, "budget_usd": 50, "out": str(EXPANDED.parent / "or5")}
     )
     st = preflight(cfg, judge2=FakeSecondJudge())
@@ -157,7 +158,7 @@ def test_report_md_readable_models_table() -> None:
 
 
 def test_aborted_detail_in_report_json() -> None:
-    cfg = build_config(
+    cfg = build_cfg(
         EXPANDED, {"dry_run": True, "budget_usd": 50, "out": str(EXPANDED.parent / "orabd")}
     )
     st = preflight(cfg, judge2=FakeSecondJudge())
@@ -176,7 +177,7 @@ def test_aborted_detail_in_report_json() -> None:
 def test_report_primary_eval_and_md_judge_columns() -> None:
     from skillgate_ai.optimize.scoring import CaseRun
 
-    cfg = build_config(
+    cfg = build_cfg(
         EXPANDED, {"dry_run": True, "budget_usd": 50, "out": str(EXPANDED.parent / "orpe")}
     )
     st = preflight(cfg, judge2=FakeSecondJudge())
@@ -222,7 +223,7 @@ def test_report_primary_eval_and_md_judge_columns() -> None:
 
 
 def test_report_json_kind_coverage_and_case_kind() -> None:
-    cfg = build_config(
+    cfg = build_cfg(
         EXPANDED, {"dry_run": True, "budget_usd": 50, "out": str(EXPANDED.parent / "orkind")}
     )
     st = preflight(cfg, judge2=FakeSecondJudge())
@@ -237,7 +238,7 @@ def test_report_json_kind_coverage_and_case_kind() -> None:
 
 
 def test_report_md_case_table_has_kind_column_and_kind_coverage_table() -> None:
-    cfg = build_config(
+    cfg = build_cfg(
         EXPANDED, {"dry_run": True, "budget_usd": 50, "out": str(EXPANDED.parent / "ormdkind")}
     )
     st = preflight(cfg, judge2=FakeSecondJudge())
@@ -255,7 +256,7 @@ def test_report_warns_when_kind_floor_grew_held_out(monkeypatch) -> None:
     )
     monkeypatch.setattr("skillgate_ai.optimize.run.build_final_variants", lambda *_a, **_k: [])
     monkeypatch.setattr("skillgate_ai.optimize.run.build_confirm_variants", lambda *_a, **_k: [])
-    cfg = build_config(
+    cfg = build_cfg(
         EXPANDED,
         {"dry_run": True, "budget_usd": 50, "out": str(EXPANDED.parent / "orfloor")},
     )
@@ -266,9 +267,7 @@ def test_report_warns_when_kind_floor_grew_held_out(monkeypatch) -> None:
 def test_report_and_plan_show_optimizer_and_source(tmp_path) -> None:
     from skillgate_ai.optimize.plan import build_plan
 
-    cfg = build_config(
-        EXPANDED, {"dry_run": True, "budget_usd": 50, "out": str(tmp_path / "opt-rpt")}
-    )
+    cfg = build_cfg(EXPANDED, {"dry_run": True, "budget_usd": 50, "out": str(tmp_path / "opt-rpt")})
     st = preflight(cfg, judge2=FakeSecondJudge())
     plan = build_plan(st)
     assert plan["models"]["optimizer"] == "claude:claude-sonnet-5-5"
@@ -280,15 +279,76 @@ def test_report_and_plan_show_optimizer_and_source(tmp_path) -> None:
     assert rep["models"]["optimizer_turn_usd"] == 0.26
 
 
+def test_plan_shows_agent_model_and_source(tmp_path: Path) -> None:
+    from skillgate_ai.optimize.plan import build_plan, print_plan
+
+    cfg = build_cfg(
+        EXPANDED,
+        {
+            "dry_run": True,
+            "budget_usd": 50,
+            "harness": "claude",
+            "out": str(tmp_path / "agent-src"),
+        },
+    )
+    st = preflight(cfg, judge2=FakeSecondJudge())
+    plan = build_plan(st)
+    assert plan["models"]["agent"] == {
+        "harness": "claude",
+        "model": "claude-haiku-5-5",
+        "source": "flag",
+    }
+    assert build_report(st)["models"]["agent"]["source"] == "flag"
+    lines: list[str] = []
+    print_plan(st, echo=lines.append)
+    assert any("agent=claude/claude-haiku-5-5 (flag)" in ln for ln in lines)
+
+
+@pytest.mark.parametrize("mode", ["default", "config", "flag"])
+def test_plan_shows_variant_source_and_optimizer_source(tmp_path: Path, mode: str) -> None:
+    import shutil
+
+    from skillgate_ai.optimize.plan import build_plan, print_plan
+
+    cli: dict = {
+        "dry_run": True,
+        "budget_usd": 50,
+        "out": str(tmp_path / f"vs-{mode}"),
+    }
+    if mode == "config":
+        src = EXPANDED / "evals" / "optimize.yaml"
+        dest = tmp_path / f"opt-{mode}.yaml"
+        shutil.copy(src, dest)
+        dest.write_text(
+            dest.read_text(encoding="utf-8")
+            + "\nmodels:\n  optimizer: claude:claude-sonnet-5-5\n"
+            + "  variant_model: claude:claude-haiku-5-5\n",
+            encoding="utf-8",
+        )
+        cli["config_file"] = str(dest)
+    elif mode == "flag":
+        cli["optimizer_model"] = "claude:claude-sonnet-5-5"
+        cli["variant_model"] = "claude:claude-haiku-5-5"
+    cfg = build_cfg(EXPANDED, cli)
+    st = preflight(cfg, judge2=FakeSecondJudge())
+    plan = build_plan(st)
+    assert plan["models"]["optimizer_source"] == mode
+    assert plan["models"]["variant_source"] == mode
+    assert build_report(st)["models"]["variant_source"] == mode
+    lines: list[str] = []
+    print_plan(st, echo=lines.append)
+    model_line = next(ln for ln in lines if ln.startswith("Models:"))
+    assert f"variant=claude:claude-haiku-5-5 ({mode})" in model_line
+
+
 def test_ladder_report_fields_and_percent_saved(tmp_path) -> None:
     from optimize_fakes import FakeSecondJudge
 
-    from skillgate_ai.optimize.config import build_config
     from skillgate_ai.optimize.ladder_report import apply_ladder_report_json
     from skillgate_ai.optimize.report import build_report
     from skillgate_ai.optimize.run import preflight
 
-    cfg = build_config(
+    cfg = build_cfg(
         EXPANDED,
         {
             "dry_run": True,
@@ -374,12 +434,11 @@ def test_ladder_report_fields_and_percent_saved(tmp_path) -> None:
 def test_ladder_report_markdown_tables(tmp_path) -> None:
     from optimize_fakes import FakeSecondJudge
 
-    from skillgate_ai.optimize.config import build_config
     from skillgate_ai.optimize.ladder_report import apply_ladder_report_json
     from skillgate_ai.optimize.report import build_report, render_report_md
     from skillgate_ai.optimize.run import preflight
 
-    cfg = build_config(
+    cfg = build_cfg(
         EXPANDED,
         {
             "dry_run": True,
@@ -426,12 +485,11 @@ def test_ladder_report_markdown_tables(tmp_path) -> None:
 def test_percent_saved_null_when_reference_unmetered(tmp_path) -> None:
     from optimize_fakes import FakeSecondJudge
 
-    from skillgate_ai.optimize.config import build_config
     from skillgate_ai.optimize.ladder_report import apply_ladder_report_json
     from skillgate_ai.optimize.report import build_report
     from skillgate_ai.optimize.run import preflight
 
-    cfg = build_config(
+    cfg = build_cfg(
         EXPANDED,
         {
             "dry_run": True,

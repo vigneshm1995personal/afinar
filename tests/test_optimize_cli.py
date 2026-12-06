@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 import pytest
 import yaml
+from optimize_build_util import build_cfg
 from optimize_fakes import FakeSecondJudge
 from typer.testing import CliRunner
 
@@ -51,7 +52,17 @@ def test_dry_run_prints_runs_plan_and_estimate_no_paid_calls(tmp_path, monkeypat
         # invoke real dry_run path
     result = runner.invoke(
         __import__("skillgate_ai.cli.tree", fromlist=["app"]).app,
-        ["optimize", str(EXPANDED), "--dry-run", "--out", str(out), "--budget", "50"],
+        [
+            "optimize",
+            str(EXPANDED),
+            "--dry-run",
+            "--out",
+            str(out),
+            "--budget",
+            "50",
+            "--agent-model",
+            "claude-haiku-5-5",
+        ],
     )
     assert result.exit_code in (0, 2)
 
@@ -61,9 +72,19 @@ def test_refusal_exit_2_writes_nothing(tmp_path) -> None:
     out = EXPANDED / "bad-out"
     result = runner.invoke(
         __import__("skillgate_ai.cli.tree", fromlist=["app"]).app,
-        ["optimize", str(EXPANDED), "--out", str(out), "--budget", "50"],
+        [
+            "optimize",
+            str(EXPANDED),
+            "--out",
+            str(out),
+            "--budget",
+            "50",
+            "--agent-model",
+            "claude-haiku-5-5",
+        ],
     )
     assert result.exit_code == 2
+    assert "--out must not be inside" in result.output
 
 
 def test_json_flag_emits_report(tmp_path, monkeypatch) -> None:
@@ -85,6 +106,8 @@ def test_json_flag_emits_report(tmp_path, monkeypatch) -> None:
             str(tmp_path / "o"),
             "--budget",
             "50",
+            "--agent-model",
+            "claude-haiku-5-5",
         ],
     )
     assert result.exit_code in (0, 1, 2)
@@ -184,6 +207,8 @@ def test_optimize_cli_yaml_defaults_honored_without_flags(tmp_path, monkeypatch)
             "50",
             "--out",
             str(out),
+            "--agent-model",
+            "claude-haiku-5-5",
         ],
     )
     assert result.exit_code == 0, result.output
@@ -226,6 +251,8 @@ def test_optimize_cli_flag_overrides_yaml_default(tmp_path, monkeypatch) -> None
             str(out),
             "--cache-ttl-days",
             "21",
+            "--agent-model",
+            "claude-haiku-5-5",
         ],
     )
     assert result.exit_code == 0, result.output
@@ -272,11 +299,10 @@ def test_cli_refix_per_rung_flag_reaches_config(tmp_path, monkeypatch) -> None:
 def test_dry_run_plan_has_judges_block(tmp_path) -> None:
     import json
 
-    from skillgate_ai.optimize.config import build_config
     from skillgate_ai.optimize.plan import build_plan
     from skillgate_ai.optimize.run import preflight
 
-    cfg = build_config(
+    cfg = build_cfg(
         EXPANDED,
         {
             "dry_run": True,
@@ -306,11 +332,10 @@ def test_dry_run_plan_has_judges_block(tmp_path) -> None:
 
 
 def test_print_plan_shows_judge_spend_split(tmp_path) -> None:
-    from skillgate_ai.optimize.config import build_config
     from skillgate_ai.optimize.plan import print_plan
     from skillgate_ai.optimize.run import preflight
 
-    cfg = build_config(
+    cfg = build_cfg(
         EXPANDED,
         {"dry_run": True, "budget_usd": 50, "out": str(tmp_path / "o")},
     )
@@ -322,3 +347,62 @@ def test_print_plan_shows_judge_spend_split(tmp_path) -> None:
     assert "(decision, decision)" in judge_line
     assert "$0.00144/call" in judge_line
     assert "optimizer turns $" in judge_line
+
+
+def test_cli_missing_agent_model_exit_code_2(tmp_path, monkeypatch) -> None:
+    _patch_fake_second_judge(monkeypatch)
+    runner = CliRunner()
+    app = __import__("skillgate_ai.cli.tree", fromlist=["app"]).app
+    result = runner.invoke(
+        app,
+        [
+            "optimize",
+            str(EXPANDED),
+            "--dry-run",
+            "--harness",
+            "claude",
+            "--budget",
+            "50",
+            "--out",
+            str(tmp_path / "o"),
+        ],
+    )
+    assert result.exit_code == 2
+    assert "--agent-model" in result.output
+    assert "claude-haiku-5-5" in result.output
+    assert not (tmp_path / "o").exists()
+
+
+def test_cli_agent_model_from_yaml_reaches_config(tmp_path, monkeypatch) -> None:
+    ypath = _merged_optimize_yaml(tmp_path, {})
+    text = ypath.read_text(encoding="utf-8")
+    ypath.write_text(text + "\nmodels:\n  agent: claude-sonnet-5-5\n", encoding="utf-8")
+    captured: list = []
+
+    def capture(cfg, **kwargs):
+        captured.append(cfg)
+        from skillgate_ai.optimize.run import OptimizeOutcome
+
+        return OptimizeOutcome("PLAN", 0, {"dry": True}, None, tmp_path)
+
+    monkeypatch.setattr("skillgate_ai.cli.cmd_optimize.run_optimize", capture)
+    _patch_fake_second_judge(monkeypatch)
+    runner = CliRunner()
+    app = __import__("skillgate_ai.cli.tree", fromlist=["app"]).app
+    result = runner.invoke(
+        app,
+        [
+            "optimize",
+            str(EXPANDED),
+            "--config",
+            str(ypath),
+            "--dry-run",
+            "--budget",
+            "50",
+            "--out",
+            str(tmp_path / "o"),
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    assert captured[0].agent_model == "claude-sonnet-5-5"
+    assert captured[0].agent_model_source == "config"

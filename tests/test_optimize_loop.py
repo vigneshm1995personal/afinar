@@ -2,9 +2,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from optimize_build_util import build_cfg
 from optimize_fakes import FakeOptimizerAgent, FakeRunner, FakeSecondJudge
 
-from skillgate_ai.optimize.config import build_config
 from skillgate_ai.optimize.loop import model_ladder, run_agent_loop
 from skillgate_ai.optimize.run import preflight
 from skillgate_ai.optimize.scoring import Scorer
@@ -16,7 +16,7 @@ HUMAN = FIXTURES / "human-fix"
 
 
 def test_loop_stop_on_budget_then_final_sweep_runs(tmp_path) -> None:
-    cfg = build_config(
+    cfg = build_cfg(
         EXPANDED,
         {
             "dry_run": False,
@@ -34,7 +34,7 @@ def test_loop_stop_on_budget_then_final_sweep_runs(tmp_path) -> None:
 
 
 def test_model_goal_walks_ladder_by_price() -> None:
-    cfg = build_config(
+    cfg = build_cfg(
         EXPANDED,
         {
             "dry_run": True,

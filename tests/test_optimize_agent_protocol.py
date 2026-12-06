@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 import pytest
+from optimize_build_util import build_cfg
 from optimize_fakes import FakeSecondJudge
 
 from skillgate_ai.optimize.agent_protocol import (
@@ -13,7 +14,6 @@ from skillgate_ai.optimize.agent_protocol import (
     dispatch,
     parse_action,
 )
-from skillgate_ai.optimize.config import build_config
 from skillgate_ai.optimize.run import preflight
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "optimize"
@@ -26,7 +26,7 @@ def _ctx(tmp_path, monkeypatch):
     monkeypatch.setattr(
         "skillgate_ai.optimize.agent_protocol.check_candidate_shape", lambda *a, **k: None
     )
-    cfg = build_config(EXPANDED, {"dry_run": True, "budget_usd": 50, "out": str(tmp_path / "out")})
+    cfg = build_cfg(EXPANDED, {"dry_run": True, "budget_usd": 50, "out": str(tmp_path / "out")})
     st = preflight(cfg, judge2=FakeSecondJudge())
     from skillgate_ai.optimize.fixture_text import build_fixture_index
 
@@ -336,7 +336,6 @@ def test_coerce_non_dict_thought_to_empty_dict() -> None:
 def test_agent_protocol_lists_invalid_actions_in_report(tmp_path, monkeypatch) -> None:
     from optimize_fakes import FakeOptimizerAgent, FakeRunner, FakeSecondJudge
 
-    from skillgate_ai.optimize.config import build_config
     from skillgate_ai.optimize.loop import run_agent_loop
     from skillgate_ai.optimize.report import build_report
     from skillgate_ai.optimize.run import preflight
@@ -344,7 +343,7 @@ def test_agent_protocol_lists_invalid_actions_in_report(tmp_path, monkeypatch) -
     monkeypatch.setattr(
         "skillgate_ai.optimize.scoring.write_eval_pack", lambda *a, **k: tmp_path / "p"
     )
-    cfg = build_config(
+    cfg = build_cfg(
         EXPANDED,
         {
             "dry_run": False,

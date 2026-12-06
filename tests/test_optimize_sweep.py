@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 import yaml
+from optimize_build_util import build_cfg
 from optimize_fakes import FakeRunner, FakeSecondJudge, _default_result
 from optimize_fixtures_util import _expanded_sidecar
 
@@ -11,7 +12,6 @@ from skillgate_ai.engine.run_setup import _load_eval_inputs
 from skillgate_ai.optimize.budget import SpendLedger, fit_runs, per_run_price, plan_counts
 from skillgate_ai.optimize.cases import records_from_pack, split_cases
 from skillgate_ai.optimize.config import (
-    build_config,
     default_project_for_pack,
 )
 from skillgate_ai.optimize.editable import load_editable_set
@@ -29,7 +29,7 @@ HUMAN = FIXTURES / "human-fix"
 
 def _scorer(tmp_path, monkeypatch):
     monkeypatch.setattr("skillgate_ai.optimize.scoring.write_eval_pack", lambda *a, **k: a[0])
-    cfg = build_config(
+    cfg = build_cfg(
         EXPANDED, {"dry_run": True, "budget_usd": 50, "out": str(tmp_path / "out"), "runs": 1}
     )
     layout = create_layout(cfg.pack, default_project_for_pack(cfg.pack), cfg.out)
@@ -138,7 +138,7 @@ def _sibling_world(tmp_path: Path) -> tuple[Path, Path]:
 
 
 def _sib_scorer(tmp_path: Path, runner, src: Path) -> tuple:
-    cfg = build_config(
+    cfg = build_cfg(
         src, {"dry_run": True, "budget_usd": 50, "out": str(tmp_path / "out"), "runs": 1}
     )
     layout = create_layout(cfg.pack, default_project_for_pack(cfg.pack), cfg.out)
@@ -328,7 +328,7 @@ def test_sibling_suite_run_check_ingests_primary_and_coinstalled(tmp_path, monke
 
 def _adaptive_setup(tmp_path, monkeypatch, *, runs: int = 3):
     monkeypatch.setattr("skillgate_ai.optimize.scoring.write_eval_pack", lambda *a, **k: a[0])
-    cfg = build_config(
+    cfg = build_cfg(
         EXPANDED,
         {
             "dry_run": True,
@@ -525,7 +525,7 @@ def test_second_judge_called_on_finals_and_siblings_both_sides(tmp_path, monkeyp
     src, sib = _sibling_world(tmp_path)
     runner = SiblingRunner()
     cfg, scorer = _sib_scorer(tmp_path, runner, src)
-    cfg = build_config(
+    cfg = build_cfg(
         src,
         {
             "dry_run": True,
@@ -577,7 +577,7 @@ def test_adaptive_sibling_guard_lock_full_n_on_disagreement(tmp_path) -> None:
     src, sib = _sibling_world(tmp_path)
     runner = SiblingRunner()
     cfg, scorer = _sib_scorer(tmp_path, runner, src)
-    cfg = build_config(
+    cfg = build_cfg(
         src,
         {"dry_run": True, "budget_usd": 50, "out": str(tmp_path / "outs"), "runs": 3},
     )

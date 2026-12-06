@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from optimize_build_util import build_cfg
 from optimize_fakes import FakeCliRunner
 
 from skillgate_ai.case_pack.models import PackCase
@@ -12,8 +13,8 @@ from skillgate_ai.config import get_llm_config
 from skillgate_ai.judge_providers.jev import PROVIDER_MISMATCH, JevBackend
 from skillgate_ai.optimize.cases import CaseRecord
 from skillgate_ai.optimize.confidence import second_score
-from skillgate_ai.optimize.config import build_config, parse_held_out_judge, parse_role_spec
 from skillgate_ai.optimize.config import default_project_for_pack as dpp
+from skillgate_ai.optimize.config import parse_held_out_judge, parse_role_spec
 from skillgate_ai.optimize.layout import create_layout
 from skillgate_ai.optimize.scoring import CaseRun
 from skillgate_ai.optimize.second_judge import (
@@ -33,7 +34,7 @@ HUMAN = FIXTURES / "human-fix"
 
 def test_cursor_agent_argv_ask_mode_empty_workspace_model() -> None:
 
-    cfg = build_config(
+    cfg = build_cfg(
         EXPANDED, {"dry_run": True, "budget_usd": 50, "out": str(EXPANDED.parent / "oj")}
     )
     layout = create_layout(cfg.pack, dpp(cfg.pack), cfg.out)
@@ -43,7 +44,7 @@ def test_cursor_agent_argv_ask_mode_empty_workspace_model() -> None:
 
 
 def test_claude_argv_disallows_tools() -> None:
-    cfg = build_config(
+    cfg = build_cfg(
         EXPANDED, {"dry_run": True, "budget_usd": 50, "out": str(EXPANDED.parent / "oj2")}
     )
     layout = create_layout(cfg.pack, dpp(cfg.pack), cfg.out)
@@ -57,7 +58,7 @@ def test_parses_json_verdict() -> None:
     from skillgate_ai.optimize.cases import CaseRecord
     from skillgate_ai.optimize.scoring import CaseRun
 
-    cfg = build_config(
+    cfg = build_cfg(
         EXPANDED, {"dry_run": True, "budget_usd": 50, "out": str(EXPANDED.parent / "ojp")}
     )
     layout = create_layout(cfg.pack, dpp(cfg.pack), cfg.out)
@@ -82,7 +83,7 @@ def test_unparseable_output_fails_closed() -> None:
     from skillgate_ai.optimize.cases import CaseRecord
     from skillgate_ai.optimize.scoring import CaseRun
 
-    cfg = build_config(
+    cfg = build_cfg(
         EXPANDED, {"dry_run": True, "budget_usd": 50, "out": str(EXPANDED.parent / "oju")}
     )
     layout = create_layout(cfg.pack, dpp(cfg.pack), cfg.out)
@@ -163,12 +164,12 @@ def test_second_judge_prompt_uses_golden_not_input_csv() -> None:
 def test_cursor_agent_prompt_includes_no_tools_instruction() -> None:
     from skillgate_ai.case_pack.models import PackCase
     from skillgate_ai.optimize.cases import CaseRecord
-    from skillgate_ai.optimize.config import build_config, default_project_for_pack, parse_role_spec
+    from skillgate_ai.optimize.config import default_project_for_pack, parse_role_spec
     from skillgate_ai.optimize.layout import create_layout
     from skillgate_ai.optimize.scoring import CaseRun
     from skillgate_ai.optimize.second_judge import CliJudge, build_second_judge_prompt
 
-    cfg = build_config(
+    cfg = build_cfg(
         EXPANDED, {"dry_run": True, "budget_usd": 50, "out": str(EXPANDED.parent / "ojnt")}
     )
     layout = create_layout(cfg.pack, default_project_for_pack(cfg.pack), cfg.out)
@@ -226,7 +227,7 @@ def test_stream_json_verdict_uses_last_assistant_not_wrapped_blob() -> None:
     root = Path(__file__).resolve().parent / "fixtures" / "optimize"
     fixture = root / "cursor_second_judge_stream.jsonl"
     stdout = fixture.read_text(encoding="utf-8")
-    cfg = build_config(
+    cfg = build_cfg(
         EXPANDED, {"dry_run": True, "budget_usd": 50, "out": str(EXPANDED.parent / "ojs")}
     )
     layout = create_layout(cfg.pack, dpp(cfg.pack), cfg.out)
@@ -404,7 +405,7 @@ def _run() -> CaseRun:
 
 
 def _cfg_held_out(raw: str, tmp_path):
-    return build_config(
+    return build_cfg(
         EXPANDED,
         {"dry_run": True, "budget_usd": 50, "out": str(tmp_path / "o"), "held_out_judge": raw},
     )
@@ -646,7 +647,7 @@ def test_openrouter_probe_is_local(tmp_path, monkeypatch) -> None:
 
 
 def test_make_second_judge_default_is_openrouter_bank_judge(tmp_path, monkeypatch) -> None:
-    cfg = build_config(
+    cfg = build_cfg(
         EXPANDED,
         {"dry_run": True, "budget_usd": 50, "out": str(tmp_path / "o")},
     )

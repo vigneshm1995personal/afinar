@@ -4,10 +4,10 @@ import dataclasses
 import json
 from pathlib import Path
 
+from optimize_build_util import build_cfg
 from optimize_fakes import FakeRunner, FakeSecondJudge
 
 from skillgate_ai.optimize.agent_protocol import LoopContext, SubmitAction, dispatch
-from skillgate_ai.optimize.config import build_config
 from skillgate_ai.optimize.fixture_text import build_fixture_index
 from skillgate_ai.optimize.gates import GateOutcome, ReasonCode
 from skillgate_ai.optimize.run import evaluate_candidate, preflight
@@ -21,7 +21,7 @@ _FAIL = {"exit_code": 1, "report": {"tasks": [{"passed": False}]}}
 
 
 def _preflight_scorer(tmp_path, *, runs=3, screen=True, goal="performance"):
-    cfg = build_config(
+    cfg = build_cfg(
         EXPANDED,
         {
             "dry_run": False,

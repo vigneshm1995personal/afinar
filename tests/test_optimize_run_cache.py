@@ -4,12 +4,12 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
+from optimize_build_util import build_cfg
 from optimize_fakes import FakeRunner, FakeSecondJudge
 from optimize_fixtures_util import _expanded_sidecar
 
 from skillgate_ai.case_pack.models import PackCase
 from skillgate_ai.optimize.cases import CaseRecord, records_from_pack
-from skillgate_ai.optimize.config import build_config
 from skillgate_ai.optimize.run import run_optimize
 from skillgate_ai.optimize.run_cache import (
     CacheContext,
@@ -219,7 +219,7 @@ def test_second_optimize_run_reuses_baseline_and_held_out_verdicts(
         "screen": False,
         "optimizer_model": "claude:claude-sonnet-5-5",
     }
-    cfg = build_config(EXPANDED, {**base_cli, "out": str(tmp_path / "out1")})
+    cfg = build_cfg(EXPANDED, {**base_cli, "out": str(tmp_path / "out1")})
     exp, pack, role_map, kinds = _expanded_sidecar()
     authored = records_from_pack(exp, pack, role_map, kinds=kinds, origin="authored")
     n_auth = len(authored)
@@ -231,7 +231,7 @@ def test_second_optimize_run_reuses_baseline_and_held_out_verdicts(
     judge1_calls = judge1.calls
     agent1 = out1.report["spend"]["by_kind"]["agent_run"] if out1.report else 0.0
 
-    cfg2 = build_config(EXPANDED, {**base_cli, "out": str(tmp_path / "out2")})
+    cfg2 = build_cfg(EXPANDED, {**base_cli, "out": str(tmp_path / "out2")})
     runner2 = FakeRunner()
     judge2 = FakeSecondJudge()
     out2 = run_optimize(cfg2, runner=runner2, judge2=judge2, echo=lambda _s: None)
@@ -294,7 +294,7 @@ def test_no_cache_flag_disables_read_and_write(
     }
     runner1 = FakeRunner()
     run_optimize(
-        build_config(EXPANDED, cli),
+        build_cfg(EXPANDED, cli),
         runner=runner1,
         judge2=FakeSecondJudge(),
         echo=lambda _s: None,
@@ -302,7 +302,7 @@ def test_no_cache_flag_disables_read_and_write(
     assert not cache_file.exists()
     runner2 = FakeRunner()
     run_optimize(
-        build_config(EXPANDED, {**cli, "out": str(tmp_path / "out2")}),
+        build_cfg(EXPANDED, {**cli, "out": str(tmp_path / "out2")}),
         runner=runner2,
         judge2=FakeSecondJudge(),
         echo=lambda _s: None,
@@ -313,7 +313,7 @@ def test_no_cache_flag_disables_read_and_write(
 def test_dry_run_never_writes_cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     cache_file = tmp_path / "c.jsonl"
     monkeypatch.setattr("skillgate_ai.optimize.run_cache.cache_path", lambda _p: cache_file)
-    cfg = build_config(
+    cfg = build_cfg(
         EXPANDED,
         {
             "dry_run": True,
@@ -327,7 +327,7 @@ def test_dry_run_never_writes_cache(tmp_path: Path, monkeypatch: pytest.MonkeyPa
 
 
 def _cfg_held_out(raw: str, tmp_path: Path):
-    return build_config(
+    return build_cfg(
         EXPANDED,
         {
             "dry_run": True,

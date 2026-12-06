@@ -50,7 +50,13 @@ def optimize_cmd(
         None, "--optimizer-model", help="Optimizer CLI:model"
     ),
     harness: str | None = typer.Option(None, "--harness", help=base._HARNESS_HELP),
-    agent_model: str | None = typer.Option(None, "--agent-model", help="Agent-under-test model"),
+    agent_model: str | None = typer.Option(
+        None,
+        "--agent-model",
+        help=(
+            "Required (or models.agent in evals/optimize.yaml): reference/agent-under-test model"
+        ),
+    ),
     agent_run_usd: float | None = typer.Option(
         None, "--agent-run-usd", help="Override $ per agent-under-test run (0 = unmetered)"
     ),

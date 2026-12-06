@@ -6,10 +6,10 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
+from optimize_build_util import build_cfg
 from optimize_fakes import FakeRunner, FakeSecondJudge
 
 from skillgate_ai.errors import IngestError, SkillGateError
-from skillgate_ai.optimize.config import build_config
 from skillgate_ai.optimize.run import run_optimize
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "optimize"
@@ -17,7 +17,7 @@ EXPANDED = FIXTURES / "expanded" / "payroll-prep"
 
 
 def test_run_optimize_skill_gate_error_writes_aborted_report(tmp_path: Path) -> None:
-    cfg = build_config(
+    cfg = build_cfg(
         EXPANDED,
         {
             "dry_run": False,
@@ -70,7 +70,7 @@ def test_preflight_kind_split_refusal_dry_run_exit_2_no_paid_calls(
 
     monkeypatch.setattr("skillgate_ai.optimize.run.records_from_pack", fake_records)
     monkeypatch.setattr("skillgate_ai.optimize.run.split_cases", fail_split)
-    cfg = build_config(
+    cfg = build_cfg(
         EXPANDED,
         {
             "dry_run": True,
@@ -92,13 +92,12 @@ def test_preflight_kind_split_refusal_dry_run_exit_2_no_paid_calls(
 
 
 def _eval_state(tmp_path, monkeypatch):
-    from skillgate_ai.optimize.config import build_config
     from skillgate_ai.optimize.editable import candidate_sha, changed_paths
     from skillgate_ai.optimize.gates import GateOutcome, ReasonCode
     from skillgate_ai.optimize.run import Candidate, preflight
     from skillgate_ai.optimize.scoring import Scorer
 
-    cfg = build_config(
+    cfg = build_cfg(
         EXPANDED,
         {
             "dry_run": False,
@@ -178,7 +177,7 @@ def test_final_reserve_released_before_after_runs(tmp_path, monkeypatch) -> None
     from skillgate_ai.optimize.budget import SpendLedger
     from skillgate_ai.optimize.gates import GateOutcome, ReasonCode
 
-    cfg = build_config(
+    cfg = build_cfg(
         EXPANDED,
         {
             "dry_run": False,
@@ -225,10 +224,8 @@ def test_final_reserve_released_before_after_runs(tmp_path, monkeypatch) -> None
 def test_existing_goals_unaffected_by_ladder(tmp_path, monkeypatch) -> None:
     from optimize_fakes import FakeRunner, FakeSecondJudge
 
-    from skillgate_ai.optimize.config import build_config
-
     # performance path with candidate
-    cfg = build_config(
+    cfg = build_cfg(
         FIXTURES / "expanded" / "payroll-prep",
         {
             "dry_run": False,
@@ -262,7 +259,7 @@ def test_existing_goals_unaffected_by_ladder(tmp_path, monkeypatch) -> None:
     assert out.report["models"]["recommended_model"] is None
 
     # cost goal
-    cfg_cost = build_config(
+    cfg_cost = build_cfg(
         FIXTURES / "expanded" / "payroll-prep",
         {
             "dry_run": False,
@@ -286,7 +283,7 @@ def test_existing_goals_unaffected_by_ladder(tmp_path, monkeypatch) -> None:
     assert "overfitting" not in out_cost.report
 
     # model goal
-    cfg_model = build_config(
+    cfg_model = build_cfg(
         FIXTURES / "expanded" / "payroll-prep",
         {
             "dry_run": False,

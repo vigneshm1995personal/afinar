@@ -3,11 +3,12 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from optimize_build_util import build_cfg
 from optimize_fakes import FakeOptimizerAgent, FakeRunner, FakeSecondJudge, jev_result
 
 from skillgate_ai.errors import SkillGateError
 from skillgate_ai.optimize.agent_protocol import ReadFailuresAction, dispatch
-from skillgate_ai.optimize.config import build_config, parse_ladder_rung, parse_ladder_rungs
+from skillgate_ai.optimize.config import parse_ladder_rung, parse_ladder_rungs
 from skillgate_ai.optimize.editable import candidate_sha, changed_paths
 from skillgate_ai.optimize.gates import GateOutcome, ReasonCode
 from skillgate_ai.optimize.run import Candidate, evaluate_candidate, preflight, run_optimize
@@ -20,7 +21,7 @@ SONNET_OPT = {"optimizer_model": "claude:claude-sonnet-5-5"}
 
 
 def _ladder_cfg(tmp_path: Path, **extra: object):
-    return build_config(
+    return build_cfg(
         EXPANDED,
         {
             "dry_run": False,
@@ -124,7 +125,7 @@ def test_edit_blocked_by_held_out_drop(tmp_path, monkeypatch) -> None:
     from skillgate_ai.optimize import ladder as ladder_mod
     from skillgate_ai.optimize.run import _second_judge_held_out
 
-    cfg = build_config(
+    cfg = build_cfg(
         EXPANDED,
         {
             "dry_run": False,
@@ -183,7 +184,7 @@ def test_edit_blocked_by_held_out_drop(tmp_path, monkeypatch) -> None:
 
 
 def test_existing_gates_run_in_order_for_ladder(tmp_path, monkeypatch) -> None:
-    cfg = build_config(
+    cfg = build_cfg(
         EXPANDED,
         {
             "dry_run": False,
@@ -235,7 +236,7 @@ def test_existing_gates_run_in_order_for_ladder(tmp_path, monkeypatch) -> None:
 def test_read_failures_ladder_targets_train_only_ranked(tmp_path, monkeypatch) -> None:
     from skillgate_ai.optimize.agent_protocol import LoopContext
 
-    cfg = build_config(
+    cfg = build_cfg(
         EXPANDED,
         {
             "dry_run": True,

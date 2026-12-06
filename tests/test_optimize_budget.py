@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from optimize_build_util import UNPRICED_AGENT_MODEL, build_cfg
 from optimize_fixtures_util import _expanded_sidecar
 
 from skillgate_ai.errors import SkillGateError
@@ -18,7 +19,6 @@ from skillgate_ai.optimize.budget import (
     plan_counts,
 )
 from skillgate_ai.optimize.cases import records_from_pack, split_cases
-from skillgate_ai.optimize.config import build_config
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "optimize"
 EXPANDED = FIXTURES / "expanded" / "payroll-prep"
@@ -38,7 +38,7 @@ def _split():
 
 def test_estimate_formula_payroll_expanded_table() -> None:
     counts = plan_counts(_split(), goal="performance", n_sibling_guards=0, agent_mode=True)
-    cfg_grok = build_config(
+    cfg_grok = build_cfg(
         EXPANDED,
         {
             "dry_run": True,
@@ -46,13 +46,14 @@ def test_estimate_formula_payroll_expanded_table() -> None:
             "out": str(EXPANDED.parent / "o1"),
             **SONNET_OPT,
         },
+        agent_model=UNPRICED_AGENT_MODEL,
     )
     for n, want in ((3, 46.972), (2, 34.012), (1, 21.052)):
         est = estimate_plan(
             cfg_grok, counts, runs=n, per_run_usd=0.472, per_run_source="price_table"
         )
         assert est.minimum_usd == pytest.approx(want, abs=0.10)
-    cfg_haiku = build_config(
+    cfg_haiku = build_cfg(
         EXPANDED,
         {
             "dry_run": True,
@@ -91,7 +92,7 @@ def test_grok_priced_from_overlay_not_usage_table() -> None:
 
 
 def test_auto_reduce_runs_3_to_2(tmp_path) -> None:
-    cfg = build_config(
+    cfg = build_cfg(
         EXPANDED,
         {
             "runs": 3,
@@ -109,7 +110,7 @@ def test_auto_reduce_runs_3_to_2(tmp_path) -> None:
 
 
 def test_auto_reduce_runs_3_to_2_at_5usd(tmp_path) -> None:
-    cfg = build_config(
+    cfg = build_cfg(
         EXPANDED,
         {
             "runs": 3,
@@ -127,7 +128,7 @@ def test_auto_reduce_runs_3_to_2_at_5usd(tmp_path) -> None:
 
 
 def test_runs_below_three_marks_noise_gate_weakened_with_effective_n() -> None:
-    cfg = build_config(
+    cfg = build_cfg(
         EXPANDED,
         {
             "runs": 1,
@@ -136,12 +137,13 @@ def test_runs_below_three_marks_noise_gate_weakened_with_effective_n() -> None:
             "out": str(EXPANDED.parent / "o3"),
             **SONNET_OPT,
         },
+        agent_model=UNPRICED_AGENT_MODEL,
     )
     assert cfg.runs == 1
 
 
 def test_refuse_when_one_run_does_not_fit_exit_2(tmp_path) -> None:
-    cfg = build_config(
+    cfg = build_cfg(
         EXPANDED,
         {
             "runs": 3,
@@ -160,7 +162,7 @@ def test_refuse_when_one_run_does_not_fit_exit_2(tmp_path) -> None:
 
 
 def test_explicit_runs_reduced_only_if_needed_and_reported(tmp_path) -> None:
-    cfg = build_config(
+    cfg = build_cfg(
         EXPANDED,
         {
             "runs": 3,
@@ -178,7 +180,7 @@ def test_explicit_runs_reduced_only_if_needed_and_reported(tmp_path) -> None:
 
 
 def test_explicit_runs_that_fit_are_kept(tmp_path) -> None:
-    cfg = build_config(
+    cfg = build_cfg(
         EXPANDED,
         {
             "runs": 2,
@@ -187,6 +189,7 @@ def test_explicit_runs_that_fit_are_kept(tmp_path) -> None:
             "out": str(tmp_path / "o6"),
             **SONNET_OPT,
         },
+        agent_model=UNPRICED_AGENT_MODEL,
     )
     counts = plan_counts(_split(), goal="performance", n_sibling_guards=0, agent_mode=False)
     per, src = per_run_price(cfg.agent_model)
@@ -195,7 +198,7 @@ def test_explicit_runs_that_fit_are_kept(tmp_path) -> None:
 
 
 def test_auto_reduce_keeps_hard_gate_counts_at_n1(tmp_path) -> None:
-    cfg = build_config(
+    cfg = build_cfg(
         EXPANDED,
         {
             "runs": 1,
@@ -204,6 +207,7 @@ def test_auto_reduce_keeps_hard_gate_counts_at_n1(tmp_path) -> None:
             "out": str(tmp_path / "o7"),
             **SONNET_OPT,
         },
+        agent_model=UNPRICED_AGENT_MODEL,
     )
     counts = plan_counts(_split(), goal="performance", n_sibling_guards=0, agent_mode=True)
     est = estimate_plan(cfg, counts, runs=1, per_run_usd=0.05, per_run_source="fallback")
@@ -211,7 +215,7 @@ def test_auto_reduce_keeps_hard_gate_counts_at_n1(tmp_path) -> None:
 
 
 def test_token_cap_participates_in_fit(tmp_path) -> None:
-    cfg = build_config(
+    cfg = build_cfg(
         EXPANDED,
         {
             "runs": 3,
@@ -221,6 +225,7 @@ def test_token_cap_participates_in_fit(tmp_path) -> None:
             "out": str(tmp_path / "o8"),
             **SONNET_OPT,
         },
+        agent_model=UNPRICED_AGENT_MODEL,
     )
     counts = plan_counts(_split(), goal="performance", n_sibling_guards=0, agent_mode=True)
     per, src = per_run_price(cfg.agent_model)
@@ -240,9 +245,10 @@ def test_ledger_stops_before_call_that_would_exceed_cap() -> None:
 
 
 def test_ledger_reserves_final_sweep() -> None:
-    cfg = build_config(
+    cfg = build_cfg(
         EXPANDED,
         {"dry_run": True, "budget_usd": 50, "out": str(EXPANDED.parent / "o9"), **SONNET_OPT},
+        agent_model=UNPRICED_AGENT_MODEL,
     )
     from optimize_fakes import FakeSecondJudge
 
@@ -286,7 +292,7 @@ def test_optimizer_turn_usd_table() -> None:
 
 
 def test_haiku_agent_mode_refused_at_2_75_candidate_fits_n1(tmp_path) -> None:
-    cfg_agent = build_config(
+    cfg_agent = build_cfg(
         EXPANDED,
         {
             "dry_run": True,
@@ -301,7 +307,7 @@ def test_haiku_agent_mode_refused_at_2_75_candidate_fits_n1(tmp_path) -> None:
     with pytest.raises(SkillGateError, match=r"\$3\.66"):
         fit_runs(cfg_agent, counts, per_run_usd=per, per_run_source=src, agent_mode=True)
 
-    cfg_cand = build_config(
+    cfg_cand = build_cfg(
         EXPANDED,
         {
             "dry_run": True,
@@ -320,7 +326,7 @@ def test_haiku_agent_mode_refused_at_2_75_candidate_fits_n1(tmp_path) -> None:
 
 def test_estimate_hard_pack_counts_part_c() -> None:
     counts = PlanCounts(T=13, H=5, F=13, Ft=8, Af=13, S=4, agent_mode=True)
-    cfg = build_config(
+    cfg = build_cfg(
         EXPANDED,
         {
             "dry_run": True,
@@ -345,14 +351,22 @@ def test_estimate_hard_pack_counts_part_c() -> None:
 
 def test_estimate_no_v_double_count_no_2nt() -> None:
     counts = PlanCounts(T=4, H=2, F=4, Ft=2, Af=4, S=0, agent_mode=True)
-    cfg = build_config(EXPANDED, {"dry_run": True, "budget_usd": 50, **SONNET_OPT})
+    cfg = build_cfg(
+        EXPANDED,
+        {"dry_run": True, "budget_usd": 50, **SONNET_OPT},
+        agent_model=UNPRICED_AGENT_MODEL,
+    )
     est = estimate_plan(cfg, counts, runs=1, per_run_usd=0.0, per_run_source="subscription")
     assert est.counts["agent_runs"] == 6 + (4 + 4 + 2 + 2) + 8
     assert est.counts["judge2"] == 2 + 2 + 8
 
 
 def test_siblings_counted_once_per_side_with_second_judge() -> None:
-    cfg = build_config(EXPANDED, {"dry_run": True, "budget_usd": 50, **SONNET_OPT})
+    cfg = build_cfg(
+        EXPANDED,
+        {"dry_run": True, "budget_usd": 50, **SONNET_OPT},
+        agent_model=UNPRICED_AGENT_MODEL,
+    )
     c0 = PlanCounts(T=4, H=2, F=4, Ft=2, Af=4, S=0, agent_mode=False)
     c4 = PlanCounts(T=4, H=2, F=4, Ft=2, Af=4, S=4, agent_mode=False)
     e0 = estimate_plan(cfg, c0, runs=1, per_run_usd=0.1, per_run_source="override")
@@ -363,14 +377,18 @@ def test_siblings_counted_once_per_side_with_second_judge() -> None:
 
 def test_final_reserve_matches_final_phase() -> None:
     counts = PlanCounts(T=13, H=5, F=13, Ft=8, Af=13, S=4, agent_mode=True)
-    cfg = build_config(EXPANDED, {"dry_run": True, "budget_usd": 50, **SONNET_OPT})
+    cfg = build_cfg(
+        EXPANDED,
+        {"dry_run": True, "budget_usd": 50, **SONNET_OPT},
+        agent_model=UNPRICED_AGENT_MODEL,
+    )
     est = estimate_plan(cfg, counts, runs=3, per_run_usd=0.0, per_run_source="subscription")
     assert est.final_reserve_usd == pytest.approx(0.986, abs=0.01)
 
 
 def test_estimate_hard_pack_default_fits_n3(tmp_path) -> None:
     counts = PlanCounts(T=13, H=5, F=13, Ft=8, Af=13, S=4, agent_mode=True)
-    cfg = build_config(
+    cfg = build_cfg(
         EXPANDED,
         {
             "dry_run": True,
@@ -378,6 +396,7 @@ def test_estimate_hard_pack_default_fits_n3(tmp_path) -> None:
             "out": str(tmp_path / "hp3"),
             **SONNET_OPT,
         },
+        agent_model=UNPRICED_AGENT_MODEL,
     )
     plan, est = fit_runs(
         cfg,
@@ -404,7 +423,7 @@ def test_dry_run_estimate_includes_ladder_costs(tmp_path) -> None:
     from skillgate_ai.optimize.prices import AgentPricing
 
     counts = plan_counts(_split(), goal="performance", n_sibling_guards=0, agent_mode=True)
-    base_cfg = build_config(
+    base_cfg = build_cfg(
         EXPANDED,
         {
             "dry_run": True,
@@ -419,7 +438,7 @@ def test_dry_run_estimate_includes_ladder_costs(tmp_path) -> None:
         base_cfg, counts, runs=3, per_run_usd=0.26, per_run_source="price_table"
     )
     llm = default_llm_config()
-    ladder_cfg = build_config(
+    ladder_cfg = build_cfg(
         EXPANDED,
         {
             "dry_run": True,
@@ -464,7 +483,7 @@ def test_ladder_costs_count_toward_cap(tmp_path) -> None:
     from skillgate_ai.optimize.models import default_llm_config
 
     counts = plan_counts(_split(), goal="performance", n_sibling_guards=0, agent_mode=True)
-    cfg = build_config(
+    cfg = build_cfg(
         EXPANDED,
         {
             "dry_run": True,
@@ -492,7 +511,11 @@ def test_ladder_costs_count_toward_cap(tmp_path) -> None:
 
 def test_ledger_check_uses_rung_run_usd() -> None:
     est = estimate_plan(
-        build_config(EXPANDED, {"dry_run": True, "budget_usd": 50, **SONNET_OPT}),
+        build_cfg(
+            EXPANDED,
+            {"dry_run": True, "budget_usd": 50, **SONNET_OPT},
+            agent_model=UNPRICED_AGENT_MODEL,
+        ),
         plan_counts(_split(), goal="performance", n_sibling_guards=0, agent_mode=True),
         runs=3,
         per_run_usd=0.5,
@@ -521,7 +544,7 @@ def test_second_judge_call_usd_per_provider() -> None:
 
 def test_estimate_hard_pack_judge2_clef_formula() -> None:
     counts = PlanCounts(T=13, H=5, F=13, Ft=8, Af=13, S=4, agent_mode=True)
-    clef_cfg = build_config(
+    clef_cfg = build_cfg(
         EXPANDED,
         {
             "dry_run": True,
@@ -529,8 +552,9 @@ def test_estimate_hard_pack_judge2_clef_formula() -> None:
             "out": str(EXPANDED.parent / "hp-clef"),
             "optimizer_model": "claude:claude-sonnet-5-5",
         },
+        agent_model=UNPRICED_AGENT_MODEL,
     )
-    legacy_cfg = build_config(
+    legacy_cfg = build_cfg(
         EXPANDED,
         {
             "dry_run": True,
@@ -538,6 +562,7 @@ def test_estimate_hard_pack_judge2_clef_formula() -> None:
             "out": str(EXPANDED.parent / "hp-leg"),
             **SONNET_OPT,
         },
+        agent_model=UNPRICED_AGENT_MODEL,
     )
     est = estimate_plan(clef_cfg, counts, runs=3, per_run_usd=0.0, per_run_source="subscription")
     legacy = estimate_plan(
@@ -565,17 +590,19 @@ def test_ladder_fresh_rerun_uses_judge2_price(tmp_path) -> None:
         "agent_model": "claude-sonnet-5-5",
         "model_ladder": "ollama:qwen3.5:9b,claude:claude-haiku-5-5",
     }
-    clef_cfg = build_config(
+    clef_cfg = build_cfg(
         EXPANDED,
         {
             **ladder_kw,
             "out": str(tmp_path / "lad-clef"),
             "optimizer_model": "claude:claude-sonnet-5-5",
         },
+        agent_model=UNPRICED_AGENT_MODEL,
     )
-    legacy_cfg = build_config(
+    legacy_cfg = build_cfg(
         EXPANDED,
         {**ladder_kw, "out": str(tmp_path / "lad-leg"), **SONNET_OPT},
+        agent_model=UNPRICED_AGENT_MODEL,
     )
     llm = default_llm_config()
     ref = AgentPricing("claude", "claude-sonnet-5-5", "flag", False, 0.26, "price_table")
@@ -603,13 +630,14 @@ def test_ladder_fresh_rerun_uses_judge2_price(tmp_path) -> None:
 def test_ledger_second_judge_estimate_uses_plan_price() -> None:
     counts = PlanCounts(T=13, H=5, F=13, Ft=8, Af=13, S=4, agent_mode=True)
     est_clef = estimate_plan(
-        build_config(
+        build_cfg(
             EXPANDED,
             {
                 "dry_run": True,
                 "budget_usd": 50,
                 "out": str(EXPANDED.parent / "led-clef"),
             },
+            agent_model=UNPRICED_AGENT_MODEL,
         ),
         counts,
         runs=3,

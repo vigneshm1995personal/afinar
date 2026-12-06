@@ -212,7 +212,11 @@ def build_report(state: Any) -> dict[str, object]:
             "optimizer": f"{cfg.optimizer.cli}:{cfg.optimizer.model}"
             if cfg.optimizer.cli
             else cfg.optimizer.model,
-            "agent": {"harness": cfg.harness, "model": cfg.agent_model},
+            "agent": {
+                "harness": cfg.harness,
+                "model": cfg.agent_model,
+                "source": cfg.agent_model_source,
+            },
             "train_judge": train_j,
             "held_out_judge": held_out_judge_label(cfg),
             "held_out_judge_kind": held_out_judge_kind(cfg.held_out_judge),
@@ -221,6 +225,7 @@ def build_report(state: Any) -> dict[str, object]:
             if cfg.variant_model.cli
             else cfg.variant_model.model,
             "optimizer_source": cfg.optimizer_source,
+            "variant_source": cfg.variant_source,
             "optimizer_turn_usd": optimizer_turn_usd(cfg.optimizer.model),
             "recommended_model": None,
         },

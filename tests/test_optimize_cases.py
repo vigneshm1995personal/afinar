@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from optimize_build_util import build_cfg
 from optimize_cases_util import (
     five_case_kind_train_miss_pack,
     half_up_trap_pack,
@@ -118,9 +119,8 @@ def test_upstream_two_case_pack_refused_exit_2() -> None:
 
 
 def test_min_cases_override_recorded_as_weakened_gate() -> None:
-    from skillgate_ai.optimize.config import build_config
 
-    cfg = build_config(EXPANDED, {"min_cases": 4, "dry_run": True})
+    cfg = build_cfg(EXPANDED, {"min_cases": 4, "dry_run": True})
     assert "min_cases=4" in cfg.weakened_gates
 
 

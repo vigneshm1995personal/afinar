@@ -87,13 +87,18 @@ def build_plan(state: Any) -> dict[str, object]:
             "optimizer": f"{cfg.optimizer.cli}:{cfg.optimizer.model}"
             if cfg.optimizer.cli
             else cfg.optimizer.model,
-            "agent": {"harness": agent_h, "model": cfg.agent_model},
+            "agent": {
+                "harness": agent_h,
+                "model": cfg.agent_model,
+                "source": cfg.agent_model_source,
+            },
             "train_judge": train_j,
             "held_out_judge": held_out_judge_label(cfg),
             "variant": f"{cfg.variant_model.cli}:{cfg.variant_model.model}"
             if cfg.variant_model.cli
             else cfg.variant_model.model,
             "optimizer_source": cfg.optimizer_source,
+            "variant_source": cfg.variant_source,
             "optimizer_turn_usd": optimizer_turn_usd(cfg.optimizer.model),
         },
         "coverage": {
@@ -170,9 +175,17 @@ def print_plan(state: Any, *, echo: Callable[[str], None] = print) -> Mapping[st
     echo("=== skillgate optimize plan ===")
     models = cast(dict[str, object], plan["models"])
     opt_turn = models.get("optimizer_turn_usd")
+    agent_block = models.get("agent")
+    if isinstance(agent_block, dict):
+        agent_s = (
+            f"{agent_block.get('harness')}/{agent_block.get('model')} ({agent_block.get('source')})"
+        )
+    else:
+        agent_s = str(agent_block)
     echo(
         f"Models: optimizer={models.get('optimizer')} "
-        f"({state.cfg.optimizer_source}, ~${opt_turn:.2f}/turn) agent={models.get('agent')}"
+        f"({state.cfg.optimizer_source}, ~${opt_turn:.2f}/turn) agent={agent_s} "
+        f"variant={models.get('variant')} ({models.get('variant_source', 'default')})"
     )
     ap = state.estimate.agent_pricing
     if ap is not None:

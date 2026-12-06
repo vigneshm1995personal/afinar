@@ -172,11 +172,6 @@ def preflight(cfg: OptimizeConfig, *, judge2: SecondJudge | None = None) -> Opti
             metered_prices[i] > metered_prices[i + 1] for i in range(len(metered_prices) - 1)
         ):
             warnings.append("Ladder is not cheapest-first by estimated price: " + ", ".join(labels))
-    if pricing.model_source == "harness_default" and not pricing.subscription:
-        warnings.append(
-            f"Agent model not set; priced as {pricing.model} (metered). "
-            "Pass --agent-model or --agent-run-usd."
-        )
     runs_plan, estimate = fit_runs(
         cfg,
         counts,

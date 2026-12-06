@@ -1,5 +1,7 @@
 from pathlib import Path
 
+from optimize_build_util import build_cfg
+
 from skillgate_ai.optimize.confidence import (
     RangeStats,
     kind_gap,
@@ -74,14 +76,13 @@ def test_leaked_case_value_in_edit_gives_fail(tmp_path) -> None:
     from optimize_fakes import FakeRunner, FakeSecondJudge
 
     from skillgate_ai.optimize import ladder as ladder_mod
-    from skillgate_ai.optimize.config import build_config
     from skillgate_ai.optimize.fixture_text import scan_leakage
     from skillgate_ai.optimize.gates import GateOutcome, ReasonCode
     from skillgate_ai.optimize.run import preflight
     from skillgate_ai.optimize.scoring import Scorer
     from skillgate_ai.optimize.second_judge import golden_text
 
-    cfg = build_config(
+    cfg = build_cfg(
         Path(__file__).resolve().parent / "fixtures" / "optimize" / "expanded" / "payroll-prep",
         {
             "dry_run": True,
@@ -136,12 +137,11 @@ def test_leaked_rubric_phrase_detected(tmp_path) -> None:
 
     from optimize_fakes import FakeSecondJudge
 
-    from skillgate_ai.optimize.config import build_config
     from skillgate_ai.optimize.fixture_text import scan_leakage
     from skillgate_ai.optimize.run import preflight
 
     pack = Path(__file__).resolve().parent / "fixtures" / "optimize" / "expanded" / "payroll-prep"
-    cfg = build_config(
+    cfg = build_cfg(
         pack,
         {
             "dry_run": True,
@@ -172,12 +172,11 @@ def test_fresh_rerun_bypasses_cache_and_fails_on_drop(tmp_path) -> None:
     from optimize_fakes import FakeRunner, FakeSecondJudge, jev_result
 
     from skillgate_ai.optimize import ladder as ladder_mod
-    from skillgate_ai.optimize.config import build_config
     from skillgate_ai.optimize.gates import GateOutcome, ReasonCode
     from skillgate_ai.optimize.run import _second_judge_held_out, preflight
     from skillgate_ai.optimize.scoring import Scorer
 
-    cfg = build_config(
+    cfg = build_cfg(
         Path(__file__).resolve().parent / "fixtures" / "optimize" / "expanded" / "payroll-prep",
         {
             "dry_run": False,
@@ -234,12 +233,11 @@ def test_fresh_rerun_bypasses_cache_and_fails_on_drop(tmp_path) -> None:
 def test_overfitting_verdict_in_report_json_and_markdown(tmp_path) -> None:
     from optimize_fakes import FakeSecondJudge
 
-    from skillgate_ai.optimize.config import build_config
     from skillgate_ai.optimize.ladder_report import apply_ladder_report_json
     from skillgate_ai.optimize.report import build_report, render_report_md
     from skillgate_ai.optimize.run import preflight
 
-    cfg = build_config(
+    cfg = build_cfg(
         Path(__file__).resolve().parent / "fixtures" / "optimize" / "expanded" / "payroll-prep",
         {
             "dry_run": True,

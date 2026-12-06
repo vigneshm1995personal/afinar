@@ -20,6 +20,7 @@ from skillgate_ai.paths import config_root_for, is_skill_pack
 
 DEFAULT_OPTIMIZER = "claude:claude-sonnet-5-5"
 OptimizerSource = Literal["default", "config", "flag"]
+AgentModelSource = Literal["flag", "config"]
 
 Goal = Literal["performance", "cost", "model", "ladder"]
 Role = Literal["trap", "guard"]
@@ -113,6 +114,8 @@ class OptimizeConfig:
     cache_ttl_days: float = 7.0
     adaptive_repeats: bool = True
     optimizer_source: OptimizerSource = "default"
+    variant_source: OptimizerSource = "default"
+    agent_model_source: AgentModelSource = "flag"
     cursor_agent_bin: str = "agent"
     ladder_rungs: tuple[LadderRung, ...] = ()
     refix_per_rung: bool = False
@@ -299,6 +302,38 @@ def _coerce_int(val: Any, default: int) -> int:
     return int(val)
 
 
+def _missing_agent_model_error(goal: str, harness: str | None) -> SkillGateError:
+    from skillgate_ai.config import get_llm_config
+    from skillgate_ai.optimize.prices import (
+        AGENT_HARNESS_NAMES,
+        resolve_harness_name,
+        supported_models_for_harness,
+    )
+
+    raw = (harness or "").strip().lower()
+    name = "" if raw in {"", "auto"} else resolve_harness_name(raw, get_llm_config())
+    models = supported_models_for_harness(name)
+    if models:
+        listing = f"Supported models for {name}: {', '.join(models)}."
+    else:
+        listing = (
+            "Supported models: "
+            + "; ".join(
+                f"{h}: {', '.join(supported_models_for_harness(h))}" for h in AGENT_HARNESS_NAMES
+            )
+            + "."
+        )
+    return SkillGateError(
+        f"--goal {goal} needs --agent-model (the reference/agent-under-test model) "
+        f"or models.agent in evals/optimize.yaml. {listing}",
+        hint=(
+            "ANTHROPIC_MODEL, CURSOR_MODEL, CODEX_MODEL, SKILLGATE_LOCAL_MODEL and the "
+            "Claude CLI default are not used as the optimize agent model."
+        ),
+        exit_code=2,
+    )
+
+
 def build_config(pack: Path, cli: Mapping[str, Any]) -> OptimizeConfig:
     pack = pack.expanduser().resolve()
     if not is_skill_pack(pack):
@@ -406,10 +441,14 @@ def build_config(pack: Path, cli: Mapping[str, Any]) -> OptimizeConfig:
     if cli.get("optimizer_model"):
         models["optimizer"] = cli["optimizer_model"]
         optimizer_source = "flag"
+    variant_source: OptimizerSource = "default"
+    if "variant_model" in file_models or "variant_model" in sidecar_models:
+        variant_source = "config"
     if cli.get("held_out_judge"):
         models["held_out_judge"] = cli["held_out_judge"]
     if cli.get("variant_model"):
         models["variant_model"] = cli["variant_model"]
+        variant_source = "flag"
 
     optimizer = parse_role_spec(str(models.get("optimizer", DEFAULT_OPTIMIZER)))
     held_out_judge = parse_held_out_judge(str(models.get("held_out_judge", DEFAULT_HELD_OUT_JUDGE)))
@@ -436,11 +475,14 @@ def build_config(pack: Path, cli: Mapping[str, Any]) -> OptimizeConfig:
             "--goal ladder requires --model-ladder or model_ladder in config.",
             exit_code=2,
         )
-    if goal == "ladder" and not cli.get("agent_model"):
-        raise SkillGateError(
-            "--goal ladder needs --agent-model (the reference model).",
-            exit_code=2,
-        )
+    agent_model = str(cli.get("agent_model") or "").strip()
+    agent_model_source: AgentModelSource = "flag"
+    if not agent_model:
+        yaml_agent = models.get("agent")
+        agent_model = str(yaml_agent).strip() if yaml_agent is not None else ""
+        agent_model_source = "config"
+    if not agent_model:
+        raise _missing_agent_model_error(goal, cli.get("harness"))
     refix_per_rung = bool(cli.get("refix_per_rung"))
 
     variants_cfg = _mapping(sidecar.get("variants")) or _mapping(file_cfg.get("variants"))
@@ -586,7 +628,8 @@ def build_config(pack: Path, cli: Mapping[str, Any]) -> OptimizeConfig:
             _coerce_float(_mapping(file_cfg.get("defaults")).get("target_saving"), 0.30),
         ),
         harness=cli.get("harness"),
-        agent_model=cli.get("agent_model"),
+        agent_model=agent_model,
+        agent_model_source=agent_model_source,
         agent_run_usd=agent_run_usd,
         screen=screen,
         cache=cache,
@@ -597,6 +640,7 @@ def build_config(pack: Path, cli: Mapping[str, Any]) -> OptimizeConfig:
         held_out_judge=held_out_judge,
         optimizer=optimizer,
         optimizer_source=optimizer_source,
+        variant_source=variant_source,
         variant_model=variant_model,
         model_ladder=ladder,
         ladder_rungs=ladder_rungs,

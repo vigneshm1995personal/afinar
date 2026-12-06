@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from optimize_build_util import build_cfg
 from optimize_fakes import FakeRunner
 from optimize_fixtures_util import _expanded_sidecar
 
@@ -10,7 +11,6 @@ from skillgate_ai.errors import SkillGateError
 from skillgate_ai.optimize.budget import SpendLedger
 from skillgate_ai.optimize.cases import records_from_pack, split_cases
 from skillgate_ai.optimize.config import (
-    build_config,
     default_project_for_pack,
 )
 from skillgate_ai.optimize.editable import load_editable_set
@@ -27,7 +27,7 @@ def _state_parts(tmp_path, monkeypatch):
     monkeypatch.setattr(
         "skillgate_ai.optimize.scoring.write_eval_pack", lambda *a, **k: tmp_path / "stub-pack"
     )
-    cfg = build_config(
+    cfg = build_cfg(
         EXPANDED, {"dry_run": True, "budget_usd": 50, "out": str(tmp_path / "out"), "runs": 1}
     )
     layout = create_layout(cfg.pack, default_project_for_pack(cfg.pack), cfg.out)
@@ -164,13 +164,12 @@ def test_write_eval_pack_unmocked_reaches_runner(tmp_path) -> None:
     from skillgate_ai.optimize.budget import SpendLedger, fit_runs, per_run_price, plan_counts
     from skillgate_ai.optimize.cases import records_from_pack
     from skillgate_ai.optimize.config import (
-        build_config,
         default_project_for_pack,
     )
     from skillgate_ai.optimize.editable import load_editable_set
     from skillgate_ai.optimize.layout import create_layout
 
-    cfg = build_config(
+    cfg = build_cfg(
         EXPANDED,
         {"dry_run": True, "budget_usd": 50, "out": str(tmp_path / "out"), "runs": 1},
     )
@@ -271,10 +270,9 @@ def test_judge_error_marks_errored_not_silent_fail() -> None:
 
 def test_write_eval_judge_copies_project_judge_settings(tmp_path) -> None:
     from skillgate_ai.judge_settings import load_judge_settings, save_judge_settings
-    from skillgate_ai.optimize.config import build_config
     from skillgate_ai.optimize.layout import create_layout, write_eval_judge
 
-    cfg = build_config(
+    cfg = build_cfg(
         EXPANDED,
         {"dry_run": True, "budget_usd": 50, "out": str(tmp_path / "out"), "runs": 1},
     )
@@ -293,7 +291,6 @@ def test_write_eval_judge_uses_cfg_judge_not_home_openai(tmp_path, monkeypatch) 
     import json
 
     from skillgate_ai.judge_settings import load_project_judge_settings
-    from skillgate_ai.optimize.config import build_config
     from skillgate_ai.optimize.layout import create_layout, write_eval_judge
 
     home = tmp_path / "home"
@@ -307,7 +304,7 @@ def test_write_eval_judge_uses_cfg_judge_not_home_openai(tmp_path, monkeypatch) 
     monkeypatch.setenv("USERPROFILE", str(home))
     monkeypatch.setenv("SKILLGATE_ROOT", str(project))
 
-    cfg = build_config(
+    cfg = build_cfg(
         EXPANDED,
         {
             "dry_run": True,

@@ -7,15 +7,20 @@ from typing import Literal
 
 from skillgate_ai.config import LLMConfig
 from skillgate_ai.errors import HarnessError, SkillGateError
-from skillgate_ai.harness.agents import codex_auth_key
-from skillgate_ai.harness.base import CODEX_CHATGPT_DEFAULT
-from skillgate_ai.optimize.config import OptimizeConfig, RoleSpec
+from skillgate_ai.harness.agents import (
+    ClaudeCodeHarness,
+    CodexCliHarness,
+    CursorAgentHarness,
+    codex_auth_key,
+)
+from skillgate_ai.harness.local import OllamaHarness
+from skillgate_ai.optimize.config import AgentModelSource, OptimizeConfig, RoleSpec
 from skillgate_ai.optimize.models import normalize_model_id
 from skillgate_ai.usage.cost import _normalize_model_id as usage_norm
 from skillgate_ai.usage.model import _MODEL_USD_PER_MILLION, Usage
 
 PricingSource = Literal["override", "subscription", "local", "history", "price_table", "fallback"]
-ModelSource = Literal["flag", "env", "harness_default"]
+ModelSource = AgentModelSource
 
 OPTIMIZE_USD_PER_MILLION: dict[str, tuple[float, float]] = {"grok-4.7": (2.00, 6.00)}
 
@@ -58,11 +63,21 @@ def second_judge_usage_usd(spec: RoleSpec, tokens_in: int, tokens_out: int) -> f
 DEFAULT_RUN_PROFILE = Usage(tokens_in=200_000, tokens_out=12_000)
 UNKNOWN_RUN_USD = 0.50
 
-HARNESS_DEFAULT_PRICING_MODEL: dict[str, str] = {
-    "claude": "claude-sonnet-5-5",
-    "cursor-agent": "composer-2.5",
-    "codex": CODEX_CHATGPT_DEFAULT,
+AGENT_HARNESS_NAMES: tuple[str, ...] = ("claude", "cursor-agent", "codex", "ollama")
+
+_HARNESS_MODELS: dict[str, tuple[str, ...]] = {
+    "claude": ClaudeCodeHarness.supported_models,
+    "claude-code": ClaudeCodeHarness.supported_models,
+    "cursor-agent": CursorAgentHarness.supported_models,
+    "cursor": CursorAgentHarness.supported_models,
+    "codex": CodexCliHarness.supported_models,
+    "ollama": OllamaHarness.supported_models,
+    "local": OllamaHarness.supported_models,
 }
+
+
+def supported_models_for_harness(name: str | None) -> tuple[str, ...]:
+    return _HARNESS_MODELS.get((name or "").strip().lower(), ())
 
 
 @dataclass(frozen=True)
@@ -121,27 +136,8 @@ def resolve_agent_pricing(
     history_usd: float | None,
 ) -> AgentPricing:
     harness = resolve_harness_name(cfg.harness, llm)
-    model = ""
-    model_source: ModelSource = "harness_default"
-    if cfg.agent_model:
-        model = cfg.agent_model.strip()
-        model_source = "flag"
-    else:
-        env_model = ""
-        if harness == "claude":
-            env_model = (llm.anthropic_model or "").strip()
-        elif harness == "cursor-agent":
-            env_model = (llm.cursor_model or "").strip()
-        elif harness == "ollama":
-            env_model = (llm.local_model or "").strip()
-        elif harness == "codex":
-            env_model = (llm.codex_model or "").strip()
-        if env_model:
-            model = env_model
-            model_source = "env"
-        else:
-            model = HARNESS_DEFAULT_PRICING_MODEL.get(harness, "")
-            model_source = "harness_default"
+    model = (cfg.agent_model or "").strip()
+    model_source: ModelSource = cfg.agent_model_source
 
     local = harness == "ollama"
     subscription = local
