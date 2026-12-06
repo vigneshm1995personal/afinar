@@ -6,20 +6,24 @@ import time
 import uuid
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from skillgate_ai.errors import SkillGateError
 from skillgate_ai.gate import CheckResult, run_check
-from skillgate_ai.optimize.budget import SpendLedger
 from skillgate_ai.optimize.cases import CaseRecord
 from skillgate_ai.optimize.config import OptimizeConfig
 from skillgate_ai.optimize.layout import OptimizeLayout, eval_env
 from skillgate_ai.optimize.pack_prep import write_eval_pack
+from skillgate_ai.optimize.spend import Spend
+
+if TYPE_CHECKING:
+    from skillgate_ai.optimize.clef_grade import ClefGrader
 
 RunCheckFn = Callable[..., CheckResult]
 
 
 WORKSPACE_ESCAPE_REASON = "workspace_escape"
+CLEF_ERROR_REASON = "clef_error"
 
 
 @dataclass
@@ -45,18 +49,18 @@ class CaseRun:
     gate_exit_code: int | None = None
     unscored_reason: str = ""
     extra_failures: tuple[str, ...] = ()
-    second: Any | None = None
+    jev_passed: bool | None = None
+    clef_passed: bool | None = None
+    clef_cost_usd: float = 0.0
+    clef_tokens: int = 0
     from_cache: bool = False
-    key_scores: tuple[Mapping[str, Any], ...] = ()
-    confidence_score: float = 0.0
-    confidence_source: str = "binary"
 
 
 @dataclass
 class Scorer:
     layout: OptimizeLayout
     cfg: OptimizeConfig
-    ledger: SpendLedger
+    spend: Spend
     runs: int
     source: Any
     runner: RunCheckFn = run_check
@@ -64,6 +68,7 @@ class Scorer:
     cache: dict[tuple[str, str, str, int], CaseRun] = field(default_factory=dict)
     store: Any | None = None
     store_sha: str = ""
+    grader: ClefGrader | None = None
 
     def score(
         self,
@@ -71,9 +76,7 @@ class Scorer:
         cases: Sequence[CaseRecord],
         *,
         model: str | None = None,
-        indices: Sequence[int] | None = None,
         harness: str | None = None,
-        run_usd: float | None = None,
         fresh: bool = False,
     ) -> list[CaseRun]:
         from skillgate_ai.optimize.editable import candidate_sha
@@ -81,10 +84,7 @@ class Scorer:
         sha = candidate_sha(files)
         raw_model = model or self.cfg.agent_model or ""
         mkey = raw_model if harness is None else f"{harness}:{raw_model}"
-        idxs = list(range(self.runs)) if indices is None else list(indices)
-        for i in idxs:
-            if i < 0 or i >= self.runs:
-                raise ValueError(f"run index {i} out of range 0..{self.runs - 1}")
+        idxs = list(range(self.runs))
         out: list[CaseRun] = []
         for rec in cases:
             for run_index in idxs:
@@ -96,17 +96,10 @@ class Scorer:
                     if harness is None and self.store is not None and sha == self.store_sha:
                         hit = self.store.get(rec, run_index, model)
                         if hit is not None:
-                            if (
-                                self.cfg.goal == "ladder"
-                                and hit.key_scores == ()
-                                and not hit.errored
-                            ):
-                                hit = None
-                            if hit is not None:
-                                self.cache[key] = hit
-                                out.append(hit)
-                                continue
-                self.ledger.check("agent_run", agent_run_usd=run_usd)
+                            self.cache[key] = hit
+                            out.append(hit)
+                            continue
+                self.spend.check()
                 pack = self.layout.eval_root / "skills" / rec.skill
                 write_eval_pack(
                     pack,
@@ -115,74 +108,16 @@ class Scorer:
                     cases=[rec],
                     extra_files=dict(rec.files),
                 )
-                run = self._execute(pack, rec.id, run_index, model, harness=harness)
+                run = self._execute(pack, rec, run_index, model, harness=harness)
                 if not fresh:
                     self.cache[key] = run
                     if (
                         harness is None
                         and self.store is not None
                         and sha == self.store_sha
-                        and run.unscored_reason != WORKSPACE_ESCAPE_REASON
+                        and run.unscored_reason not in {WORKSPACE_ESCAPE_REASON, CLEF_ERROR_REASON}
                     ):
                         self.store.put(rec, run_index, model, run)
-                out.append(run)
-        self._abort_if_unreliable(out)
-        return out
-
-    def cached_runs(
-        self,
-        files: Mapping[str, str],
-        cases: Sequence[CaseRecord],
-        *,
-        model: str | None = None,
-    ) -> list[CaseRun]:
-        from skillgate_ai.optimize.editable import candidate_sha
-
-        sha = candidate_sha(files)
-        out: list[CaseRun] = []
-        for rec in cases:
-            for run_index in range(self.runs):
-                key = (sha, rec.id, model or "", run_index)
-                cached = self.cache.get(key)
-                if cached is not None:
-                    out.append(cached)
-        return out
-
-    def score_sibling(
-        self,
-        files: Mapping[str, str],
-        sibling: Any,
-        cases: Sequence[CaseRecord],
-        *,
-        indices: Sequence[int] | None = None,
-    ) -> list[CaseRun]:
-        from pathlib import Path
-
-        from skillgate_ai.optimize.editable import candidate_sha
-        from skillgate_ai.optimize.pack_prep import write_sibling_suite
-
-        sha = f"{Path(sibling).name}:{candidate_sha(files)}"
-        idxs = list(range(self.runs)) if indices is None else list(indices)
-        for i in idxs:
-            if i < 0 or i >= self.runs:
-                raise ValueError(f"run index {i} out of range 0..{self.runs - 1}")
-        out: list[CaseRun] = []
-        for rec in cases:
-            for run_index in idxs:
-                key = (sha, rec.id, "", run_index)
-                if key in self.cache:
-                    out.append(self.cache[key])
-                    continue
-                self.ledger.check("agent_run")
-                target = write_sibling_suite(
-                    self.layout.eval_root,
-                    sibling=Path(sibling),
-                    source=Path(self.source),
-                    files=files,
-                    rec=rec,
-                )
-                run = self._execute(target, rec.id, run_index, None)
-                self.cache[key] = run
                 out.append(run)
         self._abort_if_unreliable(out)
         return out
@@ -190,7 +125,7 @@ class Scorer:
     def _execute(
         self,
         target: Any,
-        rec_id: str,
+        rec: CaseRecord,
         run_index: int,
         model: str | None,
         *,
@@ -207,8 +142,7 @@ class Scorer:
                 run_id=uuid.uuid4().hex[:12],
                 timeout=self.cfg.timeout,
             )
-        latency = self.clock() - started
-        run = _case_run_from_result(rec_id, run_index, result, latency, model)
+        run = _case_run_from_result(rec.id, run_index, result, 0.0, model)
         self._charge_run(run)
         escaped = None
         if isinstance(result.error, dict):
@@ -219,24 +153,27 @@ class Scorer:
             run.passed = False
             run.errored = True
             run.unscored_reason = WORKSPACE_ESCAPE_REASON
-            from skillgate_ai.optimize.confidence import run_score
-
-            run.confidence_score, run.confidence_source = run_score(False, True, run.key_scores)
+            run.jev_passed = False
+            run.latency_sec = self.clock() - started
             return run
+        run.jev_passed = run.passed and not run.errored
+        if self.grader is not None and run.jev_passed:
+            v = self.grader.grade(rec, run)
+            self.spend.charge_clef(v.usd, v.tokens)
+            run.clef_passed = v.passed
+            run.clef_cost_usd = v.usd
+            run.clef_tokens = v.tokens
+            if not v.passed:
+                run.passed = False
+                run.judge_reasons += (f"clef: {v.reason}",)
+            if v.errored:
+                run.errored = True
+                run.unscored_reason = CLEF_ERROR_REASON
+        run.latency_sec = self.clock() - started
         return run
 
     def _charge_run(self, run: CaseRun) -> None:
-        from skillgate_ai.optimize.budget import LedgerEntry
-
-        self.ledger.charge(
-            LedgerEntry(
-                kind="agent_run",
-                usd=float(run.agent_cost_usd or 0.0),
-                tokens=int(run.tokens_total or 0),
-                estimated=False,
-                label=run.case_id,
-            )
-        )
+        self.spend.charge_agent(float(run.agent_cost_usd or 0.0), int(run.tokens_total or 0))
 
     def _abort_if_unreliable(self, runs: list[CaseRun]) -> None:
         if not runs:
@@ -247,24 +184,6 @@ class Scorer:
 
 
 _TRANSCRIPT_TAIL_CHARS = 4000
-
-
-def append_train_failure_runs(state: Any, runs: Sequence[CaseRun]) -> None:
-    train_ids = {r.id for r in state.all_records if r.split == "train"}
-    seen = {(r.case_id, r.run_index) for r in state.failure_runs}
-    refs: list[str] = list(getattr(state, "reference_files_read", []) or [])
-    for run in runs:
-        if run.case_id not in train_ids or run.passed or run.errored:
-            continue
-        key = (run.case_id, run.run_index)
-        if key in seen:
-            continue
-        state.failure_runs.append(run)
-        seen.add(key)
-        for path in run.read_paths:
-            if path not in refs:
-                refs.append(path)
-    state.reference_files_read = refs
 
 
 def _first_task(result: CheckResult) -> Any | None:
@@ -420,11 +339,6 @@ def _case_run_from_result(
                 u.get("tokens_total") if isinstance(u, dict) else getattr(u, "tokens_total", None)
             )
             cost = u.get("cost_usd") if isinstance(u, dict) else getattr(u, "cost_usd", None)
-    judge_blob = _judge_blob(task)
-    from skillgate_ai.optimize.confidence import key_scores_from_judge, run_score
-
-    key_scores = key_scores_from_judge(judge_blob)
-    confidence_score, confidence_source = run_score(passed, errored, key_scores)
     return CaseRun(
         case_id=case_id,
         run_index=run_index,
@@ -442,13 +356,9 @@ def _case_run_from_result(
         judge_cost_usd=None,
         latency_sec=latency,
         model=model,
-        second=None,
         read_paths=read_paths,
         judge_status=judge_status,
         gate_exit_code=gate_exit,
         unscored_reason=unscored_reason,
         extra_failures=extra_failures,
-        key_scores=key_scores,
-        confidence_score=confidence_score,
-        confidence_source=confidence_source,
     )

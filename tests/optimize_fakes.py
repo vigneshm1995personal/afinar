@@ -3,14 +3,15 @@
 from __future__ import annotations
 
 import hashlib
-from collections.abc import Mapping
+from collections.abc import Mapping, MutableMapping
 from dataclasses import dataclass, field
 from typing import Any
 
 import yaml
 
+from skillgate_ai.errors import WORKSPACE_ESCAPE_MESSAGE
 from skillgate_ai.gate import CheckResult
-from skillgate_ai.optimize.second_judge import SecondVerdict
+from skillgate_ai.optimize.clef_grade import ClefVerdict
 
 
 def jev_result(
@@ -59,6 +60,62 @@ def jev_result(
     }
 
 
+def pass_result(*, cost: float = 0.02, tokens: int = 1500) -> dict[str, Any]:
+    return {
+        "report": {
+            "tasks": [
+                {
+                    "passed": True,
+                    "judge": {"status": "completed", "passed": True, "reasons": ["r"]},
+                    "usage": {
+                        "tokens_in": tokens // 2,
+                        "tokens_out": tokens // 2,
+                        "tokens_total": tokens,
+                        "cost_usd": cost,
+                    },
+                }
+            ]
+        },
+        "exit_code": 0,
+    }
+
+
+def fail_result(*, cost: float = 0.02, tokens: int = 1500) -> dict[str, Any]:
+    return {
+        "report": {
+            "tasks": [
+                {
+                    "passed": False,
+                    "judge": {"status": "completed", "passed": False, "reasons": ["r"]},
+                    "usage": {
+                        "tokens_in": tokens // 2,
+                        "tokens_out": tokens // 2,
+                        "tokens_total": tokens,
+                        "cost_usd": cost,
+                    },
+                }
+            ]
+        },
+        "exit_code": 1,
+    }
+
+
+def escape_result() -> dict[str, Any]:
+    return {
+        "report": None,
+        "exit_code": 2,
+        "error": {
+            "escaped_paths": ["/outside"],
+            "escaped_path_count": 1,
+            "message": WORKSPACE_ESCAPE_MESSAGE,
+        },
+    }
+
+
+def skill_sha(text: str) -> str:
+    return hashlib.sha256(text.encode()).hexdigest()[:16]
+
+
 def _default_result(*, exit_code: int = 0, cost: float = 0.02) -> CheckResult:
     report: dict[str, Any] = {
         "tasks": [
@@ -77,8 +134,6 @@ def _default_result(*, exit_code: int = 0, cost: float = 0.02) -> CheckResult:
 
 @dataclass
 class FakeRunner:
-    """Scripted runner: key (candidate_sha, case_id, run_index) -> exit_code or dict."""
-
     script: dict[tuple[object, ...], int | dict[str, Any]] = field(default_factory=dict)
     model_script: dict[tuple[str, str, int | str], int | dict[str, Any]] = field(
         default_factory=dict
@@ -87,7 +142,6 @@ class FakeRunner:
     calls: int = 0
     seen: list[tuple[str, str, int]] = field(default_factory=list)
     models_seen: list[tuple[str | None, str | None]] = field(default_factory=list)
-
     run_index_by_case: dict[tuple[str, str], int] = field(default_factory=dict)
 
     def __call__(self, pack, **kwargs):
@@ -97,7 +151,7 @@ class FakeRunner:
         self.calls += 1
         skill_path = pack / "SKILL.md"
         text = skill_path.read_text(encoding="utf-8") if skill_path.is_file() else ""
-        sha = hashlib.sha256(text.encode()).hexdigest()[:16]
+        sha = skill_sha(text)
         case_id = ""
         cases_path = pack / "evals" / "cases.yaml"
         if cases_path.is_file():
@@ -110,16 +164,20 @@ class FakeRunner:
         self.run_index_by_case[ri_key] = run_index + 1
         key = (sha, case_id, run_index)
         self.seen.append(key)
-        raw = None
+        raw: int | dict[str, Any] | None = None
         if self.model_script:
             mkey = f"{harness}:{model}" if harness else str(model or "")
-            for mk in (
-                (mkey, case_id, run_index),
-                (mkey, case_id, "*"),
-                (mkey, "*", run_index),
-                (mkey, "*", "*"),
-            ):
-                raw = self.model_script.get(mk)
+            mkeys = (mkey, str(model or "")) if model and mkey != str(model) else (mkey,)
+            for mkey_try in mkeys:
+                for mk in (
+                    (mkey_try, case_id, run_index),
+                    (mkey_try, case_id, "*"),
+                    (mkey_try, "*", run_index),
+                    (mkey_try, "*", "*"),
+                ):
+                    raw = self.model_script.get(mk)
+                    if raw is not None:
+                        break
                 if raw is not None:
                     break
         if raw is None:
@@ -140,30 +198,24 @@ class FakeRunner:
 
 
 @dataclass
-class FakeSecondJudge:
-    model_id: str = "fake"
-    auth_fail: bool = False
-    fail_ids: frozenset[str] = frozenset()
-    disagree_ids: frozenset[str] = frozenset()
-    fail_pairs: frozenset[tuple[str, str | None]] = frozenset()
-    calls: int = 0
-    probe_args: list[str] = field(default_factory=list)
+class FakeClefGrader:
+    script: Mapping[tuple[str, int], bool | str] | None = None
+    usd: float = 0.0
+    tokens: int = 0
+    calls: list[tuple[str, int, str | None]] = field(default_factory=list)
 
     def probe(self) -> None:
-        if self.auth_fail:
-            from skillgate_ai.optimize.second_judge import JudgeAuthError
+        return
 
-            raise JudgeAuthError("run cursor-agent login", exit_code=2)
-
-    def verdict(self, rec, run) -> SecondVerdict:
-        self.calls += 1
-        if (rec.id, run.model) in self.fail_pairs or (rec.id, None) in self.fail_pairs:
-            return SecondVerdict(False, "fail", False, 0.02, 100, False)
-        if rec.id in self.disagree_ids:
-            return SecondVerdict(False, "disagree", False, 0.02, 100, False)
-        if rec.id in self.fail_ids:
-            return SecondVerdict(False, "fail", False, 0.02, 100, False)
-        return SecondVerdict(True, "ok", False, 0.02, 100, False)
+    def grade(self, rec, run) -> ClefVerdict:
+        self.calls.append((rec.id, run.run_index, run.model))
+        script: MutableMapping[tuple[str, int], bool | str] = dict(self.script or {})
+        outcome = script.get((rec.id, run.run_index), True)
+        if outcome is True:
+            return ClefVerdict(True, False, "ok", self.usd, self.tokens)
+        if outcome is False:
+            return ClefVerdict(False, False, "clef says no", self.usd, self.tokens)
+        return ClefVerdict(False, True, "boom", self.usd, self.tokens)
 
 
 class FakeOptimizerAgent:
@@ -175,14 +227,12 @@ class FakeOptimizerAgent:
     def turn(self, prompt: str) -> tuple[str, str]:
         self.prompts.append(prompt)
         self.calls += 1
-        text = self.script.pop(0) if self.script else '{"action":"stop","reason":"done"}'
+        text = self.script.pop(0) if self.script else "no edit"
         return text, ""
 
 
 @dataclass
 class FakeCliRunner:
-    """Capture argv for optimize / judge probes."""
-
     responses: dict[str, tuple[int, str, str]] = field(default_factory=dict)
     calls: list[list[str]] = field(default_factory=list)
 

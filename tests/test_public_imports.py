@@ -794,7 +794,7 @@ SUB_COMMANDS: dict[str, tuple[str, ...]] = {
     "history": ("show",),
     "compare": ("models", "versions", "show", "cancel", "list"),
 }
-CLI_SURFACE_SHA256 = "47b8f30b67329e5d2919b3f68c0e31897135799afb6846e947afafd70ced0239"
+CLI_SURFACE_SHA256 = "4bb6afc4bcbd698f2c80ba5ae0902bddf201491c11ccf5e82f45bab5aee52379"
 
 _ALL = [(m, n) for m, names in REGISTRY.items() for n in names]
 _ALL += [(m, n) for m, names in PASS_THROUGH.items() for n in names]

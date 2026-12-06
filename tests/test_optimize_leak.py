@@ -1,107 +1,83 @@
 from __future__ import annotations
 
+import dataclasses
 from pathlib import Path
 
-import pytest
 from optimize_fixtures_util import _expanded_sidecar
 
-from skillgate_ai.optimize.agent_protocol import (
-    TrainView,
-    assert_no_vault_text,
-    build_vault_index,
-    write_agent_workspace,
-)
+from skillgate_ai.optimize.cases import records_from_pack, split_cases
+from skillgate_ai.optimize.editable import load_editable_set
+from skillgate_ai.optimize.fixture_text import scan_leakage
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "optimize"
 EXPANDED = FIXTURES / "expanded" / "payroll-prep"
-UPSTREAM = FIXTURES / "upstream" / "payroll-prep"
 HUMAN = FIXTURES / "human-fix"
 
 
-def test_vault_text_guard_raises_on_injected_leak() -> None:
-    idx = ("case-secret",)
-    with pytest.raises(RuntimeError):
-        assert_no_vault_text("case-secret", idx)
-
-
-def test_agent_workspace_contains_no_heldout_strings_in_reference_copies(tmp_path) -> None:
-    ws = tmp_path / "ws"
-    files = {"SKILL.md": "hello"}
-    write_agent_workspace(ws, TrainView("s", (), ()), files=files, extra_pack_files={})
-    assert (ws / "SKILL.md").read_text() == "hello"
-
-
-def test_agent_prompts_contain_no_heldout_strings() -> None:
-    assert build_vault_index([], []) == ()
-
-
-def test_tool_responses_contain_no_heldout_strings() -> None:
-    from skillgate_ai.optimize.agent_protocol import LoopContext, build_agent_prompt
-
-    class _St:
-        cfg = type(
-            "C",
-            (),
-            {
-                "goal": "performance",
-                "pack": type("P", (), {"name": "pay"})(),
-                "budget_usd": 5.0,
-                "budget_tokens": None,
-            },
-        )()
-        ledger = type("L", (), {"spent_usd": 0.0, "spent_tokens": 0})()
-        vault_index = ("held-secret",)
-
-    ctx = LoopContext(
-        state=_St(), scorer=None, judge2=None, base_files={}, candidates={}, train_index=None
-    )
-    p = build_agent_prompt(ctx, round_no=1, system="sys")
-    assert "held-secret" not in p
-
-
-def test_heldout_judge_questions_never_in_agent_workspace(tmp_path) -> None:
-    from skillgate_ai.case_pack.models import PackCase
-    from skillgate_ai.optimize.cases import CaseRecord
-
-    held = CaseRecord(
-        "held-case",
-        "payroll-prep",
-        "trap",
-        "authored",
-        "held-case",
-        "held_out",
-        PackCase(id="held-case", status="pinned", prompt="secret prompt", should_trigger=True),
-        {},
-    )
-    ws = tmp_path / "ws"
-    write_agent_workspace(
-        ws, TrainView("payroll-prep", (), ()), files={"SKILL.md": "ok"}, extra_pack_files={}
-    )
-    text = (ws / "SKILL.md").read_text()
-    assert held.case.prompt not in text
-
-
-def test_agent_workspace_contains_no_heldout_strings_in_reference_copies_expanded() -> None:
-    from skillgate_ai.optimize.cases import records_from_pack, split_cases
-
-    exp, pack, role_map, kinds = _expanded_sidecar()
-    recs = records_from_pack(exp, pack, role_map, kinds=kinds)
+def _records():
+    exp, pack, roles, kinds = _expanded_sidecar()
+    recs = records_from_pack(exp, pack, roles, kinds=kinds, origin="authored")
     split = split_cases(recs, holdout=0.3, seed=0)
-    held_prompts = {r.case.prompt for r in split.held_out}
-    ws = EXPANDED.parent / "_ws_leak_check"
-    ws.mkdir(exist_ok=True)
-    try:
-        write_agent_workspace(
-            ws,
-            TrainView(pack.skill, split.train, ()),
-            files={"SKILL.md": (EXPANDED / "SKILL.md").read_text(encoding="utf-8")},
-            extra_pack_files={},
-        )
-        train_json = (ws / "train" / "cases.json").read_text()
-        for prompt in held_prompts:
-            if prompt:
-                assert prompt not in train_json
-    finally:
-        import shutil
+    return list(split.train) + list(split.held_out)
 
-        shutil.rmtree(ws, ignore_errors=True)
+
+def test_scan_leakage_flags_train_case_value() -> None:
+    editable = load_editable_set(EXPANDED)
+    records = _records()
+    train = next(r for r in records if r.split == "train")
+    files = dict(editable.files)
+    files["SKILL.md"] = files["SKILL.md"] + "\n" + train.id + "\n"
+    assert scan_leakage(files, editable, records)
+
+
+def test_scan_leakage_flags_rubric_phrase() -> None:
+    editable = load_editable_set(EXPANDED)
+    records = _records()
+    rec = next(r for r in records if r.case.pass_rubric)
+    phrase = "zebra overtime leak metric totals"
+    new_case = rec.case.model_copy(
+        update={"pass_rubric": phrase + " " + (rec.case.pass_rubric or "")}
+    )
+    new_rec = dataclasses.replace(rec, case=new_case)
+    files = {**editable.files, "SKILL.md": editable.files["SKILL.md"] + f"\n{phrase}\n"}
+    hits = scan_leakage(files, editable, [new_rec])
+    assert any(h.kind == "rubric" for h in hits)
+
+
+def test_human_fix_rubric_copy_is_flagged() -> None:
+    from skillgate_ai.optimize.editable import load_candidate
+
+    editable = load_editable_set(EXPANDED)
+    records = _records()
+    cand = load_candidate(HUMAN, editable, pack=EXPANDED)
+    hits = scan_leakage(cand, editable, records)
+    rubric_hits = [h for h in hits if h.kind == "rubric"]
+    assert rubric_hits, "human-fix should flag rubric 5-grams copied into SKILL.md"
+    assert any("over 8 in a" in h.literal for h in rubric_hits), (
+        f"expected CA daily-OT rubric n-gram; got {[h.literal for h in rubric_hits]}"
+    )
+
+
+def test_benign_edit_has_no_leakage() -> None:
+    editable = load_editable_set(EXPANDED)
+    records = _records()
+    files = {
+        **editable.files,
+        "SKILL.md": editable.files["SKILL.md"]
+        + "\n\nAlways double-check the pay date against the calendar before staging.\n",
+    }
+    assert scan_leakage(files, editable, records) == []
+
+
+def test_scan_leakage_rubric_rule_is_original() -> None:
+    editable = load_editable_set(EXPANDED)
+    records = _records()
+    train = next(r for r in records if r.split == "train")
+    phrase = "report net pay per pay"
+    new_case = train.case.model_copy(update={"pass_rubric": "Report net pay per pay period."})
+    new_rec = dataclasses.replace(train, case=new_case)
+    files = {"SKILL.md": editable.files["SKILL.md"] + f"\n{phrase}\n"}
+    orig = editable.files["SKILL.md"].lower()
+    assert phrase not in orig
+    hits = scan_leakage(files, editable, [new_rec])
+    assert any(h.kind == "rubric" for h in hits)

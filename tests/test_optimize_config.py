@@ -10,10 +10,7 @@ from skillgate_ai.errors import SkillGateError
 from skillgate_ai.optimize.config import (
     RoleSpec,
     build_config,
-    held_out_judge_confidence,
     load_optimize_yaml,
-    parse_held_out_judge,
-    parse_role_spec,
     resolve_roles,
 )
 
@@ -64,13 +61,6 @@ def test_runs_zero_refused_runs_one_allowed(tmp_path) -> None:
         EXPANDED, {"runs": 1, "out": str(tmp_path / "o2"), "dry_run": True, "budget_usd": 50}
     )
     assert cfg.runs == 1
-
-
-def test_runs_explicit_flag_recorded(tmp_path) -> None:
-    cfg = build_cfg(
-        EXPANDED, {"runs": 2, "out": str(tmp_path / "o"), "dry_run": True, "budget_usd": 50}
-    )
-    assert cfg.runs_explicit is True
 
 
 def test_default_out_under_project_skillgate_optimize() -> None:
@@ -209,7 +199,6 @@ def test_agent_run_usd_flag_and_validation(tmp_path) -> None:
 
 
 def test_default_optimizer_is_sonnet(tmp_path) -> None:
-    from skillgate_ai.optimize.config import RoleSpec
 
     cfg = build_cfg(EXPANDED, {"dry_run": True, "budget_usd": 50, "out": str(tmp_path / "opt-def")})
     assert cfg.optimizer == RoleSpec("claude", "claude-sonnet-5-5")
@@ -228,158 +217,6 @@ def test_optimizer_model_flag_selects_opus(tmp_path) -> None:
     )
     assert cfg.optimizer.model == "claude-opus-5-5"
     assert cfg.optimizer_source == "flag"
-
-
-def test_goal_ladder_requires_ladder_and_agent_model(tmp_path) -> None:
-    base = {
-        "dry_run": True,
-        "budget_usd": 50,
-        "out": str(tmp_path / "lad"),
-        "goal": "ladder",
-        "harness": "claude",
-        "agent_model": "claude-opus-5-5",
-    }
-    with pytest.raises(SkillGateError, match="requires --model-ladder") as exc:
-        build_config(EXPANDED, base)
-    assert exc.value.exit_code == 2
-    with pytest.raises(SkillGateError, match="needs --agent-model") as exc2:
-        build_config(
-            EXPANDED,
-            {**base, "model_ladder": "claude:haiku", "agent_model": None},
-        )
-    assert exc2.value.exit_code == 2
-
-
-def test_goal_model_ladder_parsing_unchanged(tmp_path) -> None:
-    ladder = "haiku,opus,qwen"
-    cfg = build_cfg(
-        EXPANDED,
-        {
-            "dry_run": True,
-            "budget_usd": 50,
-            "out": str(tmp_path / "mgoal"),
-            "goal": "model",
-            "model_ladder": ladder,
-        },
-    )
-    assert cfg.model_ladder == ("haiku", "opus", "qwen")
-
-
-def test_default_held_out_judge_is_clef_decision_model(tmp_path) -> None:
-    cfg = build_cfg(
-        EXPANDED,
-        {"dry_run": True, "budget_usd": 50, "out": str(tmp_path / "o")},
-    )
-    assert cfg.held_out_judge == RoleSpec(cli=None, model="cloudflare/clef", provider="openrouter")
-    assert "grok" not in cfg.held_out_judge.model
-
-
-@pytest.mark.parametrize(
-    ("raw", "expected_model"),
-    [
-        ("clef", "clef"),
-        ("clef:clef", "clef"),
-        ("clef-flash", "clef-flash"),
-        ("clef:clef-flash", "clef-flash"),
-        (" CLEF-Flash ", "clef-flash"),
-    ],
-)
-def test_parse_held_out_judge_bank_ids(raw: str, expected_model: str) -> None:
-    spec = parse_held_out_judge(raw)
-    assert spec.provider == "clef"
-    assert spec.cli is None
-    assert spec.model == expected_model
-
-
-@pytest.mark.parametrize(
-    ("raw", "expected_model"),
-    [
-        ("openrouter:cloudflare/clef", "cloudflare/clef"),
-        ("openrouter:cloudflare/clef-flash", "cloudflare/clef-flash"),
-        (" OpenRouter:Cloudflare/Clef ", "cloudflare/clef"),
-    ],
-)
-def test_parse_held_out_judge_openrouter_routes(raw: str, expected_model: str) -> None:
-    spec = parse_held_out_judge(raw)
-    assert spec.provider == "openrouter"
-    assert spec.cli is None
-    assert spec.model == expected_model
-
-
-def test_held_out_judge_confidence_by_route() -> None:
-    or_spec = parse_held_out_judge("openrouter:cloudflare/clef")
-    assert held_out_judge_confidence(or_spec) == "decision"
-    assert held_out_judge_confidence(parse_held_out_judge("clef")) == "binary"
-    assert held_out_judge_confidence(parse_role_spec("cursor-agent:x")) == "binary"
-
-
-def test_parse_held_out_judge_legacy_cli_specs() -> None:
-    ca = parse_held_out_judge("cursor-agent:grok-4.7-high")
-    assert ca.cli == "cursor-agent"
-    assert ca.provider is None
-    cl = parse_held_out_judge("claude:claude-haiku-5-5")
-    assert cl.cli == "claude"
-    assert cl.provider is None
-
-
-@pytest.mark.parametrize(
-    "raw",
-    [
-        "jev",
-        "pplx",
-        "grok-4.7-high",
-        "clef:gpt-6",
-        "",
-        "openrouter:deepinfra/clef",
-        "openrouter:clef",
-    ],
-)
-def test_parse_held_out_judge_rejects_unknown(raw: str) -> None:
-    with pytest.raises(SkillGateError) as exc:
-        parse_held_out_judge(raw)
-    assert exc.value.exit_code == 2
-    assert "clef" in exc.value.hint
-
-
-def test_held_out_judge_from_optimize_yaml(tmp_path: Path) -> None:
-    src = EXPANDED / "evals" / "optimize.yaml"
-    dest = tmp_path / "optimize.yaml"
-    shutil.copy(src, dest)
-    text = dest.read_text(encoding="utf-8")
-    dest.write_text(
-        text + "\nmodels:\n  held_out_judge: clef-flash\n",
-        encoding="utf-8",
-    )
-    cfg = build_cfg(
-        EXPANDED,
-        {
-            "dry_run": True,
-            "budget_usd": 50,
-            "out": str(tmp_path / "o"),
-            "config_file": str(dest),
-        },
-    )
-    assert cfg.held_out_judge.model == "clef-flash"
-
-
-@pytest.mark.parametrize("goal", ["performance", "cost", "model", "ladder"])
-def test_build_config_missing_agent_model_exits_2_for_every_goal(tmp_path: Path, goal: str) -> None:
-    cli: dict = {
-        "dry_run": True,
-        "budget_usd": 50,
-        "out": str(tmp_path / "o"),
-        "goal": goal,
-        "harness": "claude",
-    }
-    if goal in {"model", "ladder"}:
-        cli["model_ladder"] = "claude:claude-haiku-5-5"
-    with pytest.raises(SkillGateError) as exc:
-        build_config(EXPANDED, cli)
-    assert exc.value.exit_code == 2
-    assert "--agent-model" in exc.value.message
-    assert "claude-haiku-5-5" in exc.value.message
-    assert "composer-2.5" not in exc.value.message
-    assert f"--goal {goal}" in exc.value.message
 
 
 def test_build_config_agent_model_from_yaml_models_agent(tmp_path: Path) -> None:
@@ -502,38 +339,55 @@ def test_missing_model_lists_all_harnesses_when_auto(tmp_path: Path, harness: st
         assert needle in msg
 
 
-def test_variant_source_default_config_flag(tmp_path: Path) -> None:
-    cfg_default = build_cfg(
-        EXPANDED,
-        {"dry_run": True, "budget_usd": 50, "out": str(tmp_path / "d")},
-    )
-    assert cfg_default.variant_source == "default"
-
-    src = EXPANDED / "evals" / "optimize.yaml"
-    dest = tmp_path / "optimize.yaml"
-    shutil.copy(src, dest)
-    dest.write_text(
-        dest.read_text(encoding="utf-8") + "\nmodels:\n  variant_model: claude:claude-haiku-5-5\n",
-        encoding="utf-8",
-    )
-    cfg_config = build_cfg(
+def test_model_ladder_parses_harness_prefixed_models(tmp_path: Path) -> None:
+    cfg = build_cfg(
         EXPANDED,
         {
             "dry_run": True,
             "budget_usd": 50,
-            "out": str(tmp_path / "c"),
-            "config_file": str(dest),
+            "out": str(tmp_path / "lad"),
+            "model_ladder": "claude:claude-haiku-5-5,sonnet",
         },
     )
-    assert cfg_config.variant_source == "config"
+    assert cfg.model_list[0].model == "claude-haiku-5-5"
+    assert cfg.model_list[1].model == "sonnet"
 
-    cfg_flag = build_cfg(
+
+def test_duplicate_model_in_ladder_refused(tmp_path: Path) -> None:
+    with pytest.raises(SkillGateError, match="Duplicate model") as exc:
+        build_cfg(
+            EXPANDED,
+            {
+                "dry_run": True,
+                "budget_usd": 50,
+                "out": str(tmp_path / "dup"),
+                "model_ladder": "haiku,haiku",
+            },
+        )
+    assert exc.value.exit_code == 2
+
+
+def test_budget_must_be_positive(tmp_path: Path) -> None:
+    with pytest.raises(SkillGateError, match="greater than 0") as exc:
+        build_cfg(
+            EXPANDED,
+            {"dry_run": True, "budget_usd": 0, "out": str(tmp_path / "b")},
+        )
+    assert exc.value.exit_code == 2
+
+
+def test_max_rounds_range(tmp_path: Path) -> None:
+    with pytest.raises(SkillGateError, match="max-rounds") as exc:
+        build_cfg(
+            EXPANDED,
+            {"dry_run": True, "budget_usd": 50, "out": str(tmp_path / "mr"), "max_rounds": 21},
+        )
+    assert exc.value.exit_code == 2
+
+
+def test_legacy_variants_key_accepted(tmp_path: Path) -> None:
+    cfg = build_cfg(
         EXPANDED,
-        {
-            "dry_run": True,
-            "budget_usd": 50,
-            "out": str(tmp_path / "f"),
-            "variant_model": "claude:claude-haiku-5-5",
-        },
+        {"dry_run": True, "budget_usd": 50, "out": str(tmp_path / "v")},
     )
-    assert cfg_flag.variant_source == "flag"
+    assert cfg.pack.name == "payroll-prep"

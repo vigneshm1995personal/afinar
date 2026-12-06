@@ -10,12 +10,19 @@ import uuid
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
+from enum import StrEnum
 from pathlib import Path
 
 from skillgate_ai.errors import IngestError
 from skillgate_ai.ingest import ingest_skill
 from skillgate_ai.optimize.editable import EditableSet
-from skillgate_ai.optimize.gates import ReasonCode
+
+
+class ReasonCode(StrEnum):
+    INVALID_SKILL = "INVALID_SKILL"
+    DIFF_TOO_LARGE = "DIFF_TOO_LARGE"
+    LEAKAGE = "LEAKAGE"
+    OK = "OK"
 
 
 @dataclass(frozen=True)
@@ -127,8 +134,8 @@ def check_candidate_shape(
     editable: EditableSet,
     candidate: Mapping[str, str],
     *,
-    max_lines: int,
-    max_ratio: float,
+    max_lines: int | None = None,
+    max_ratio: float | None = None,
     skill_name: str,
     skillgate_root: Path | None = None,
 ) -> ReasonCode | None:
@@ -141,9 +148,12 @@ def check_candidate_shape(
     cand_name = _skill_name(candidate.get("SKILL.md", ""))
     if orig_name and cand_name and orig_name != cand_name:
         return ReasonCode.INVALID_SKILL
-    stats = combined_diff(editable.files, candidate)
-    if stats.changed_lines > max_lines or stats.ratio > max_ratio:
-        return ReasonCode.DIFF_TOO_LARGE
+    if max_lines is not None or max_ratio is not None:
+        stats = combined_diff(editable.files, candidate)
+        if max_lines is not None and stats.changed_lines > max_lines:
+            return ReasonCode.DIFF_TOO_LARGE
+        if max_ratio is not None and stats.ratio > max_ratio:
+            return ReasonCode.DIFF_TOO_LARGE
     tmp_holder: tempfile.TemporaryDirectory[str] | None = None
     if skillgate_root is not None:
         gate = skillgate_root

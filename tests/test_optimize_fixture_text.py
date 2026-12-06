@@ -11,7 +11,6 @@ from skillgate_ai.optimize.editable import apply_edits, load_candidate, load_edi
 from skillgate_ai.optimize.fixture_text import (
     build_fixture_index,
     check_fixture_text,
-    train_only_index,
 )
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "optimize"
@@ -97,15 +96,3 @@ def test_two_digit_amount_not_literal() -> None:
     )
     hits, _ = check_fixture_text(cand, index, original=editable, base=editable.files)
     assert "$18" not in {h.literal for h in hits}
-
-
-def test_train_only_index_hides_vault_literals() -> None:
-    editable, index, recs = _corpus_and_index()
-    held = [r for r in recs if r.split == "held_out"]
-    train_ix = train_only_index(index)
-    assert held
-    held_id = held[0].id
-    case_ids = {k for k, v in index.literals.items() if v[0] == "case_id"}
-    train_case_ids = {k for k, v in train_ix.literals.items() if v[0] == "case_id"}
-    assert held_id in case_ids
-    assert held_id not in train_case_ids

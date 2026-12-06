@@ -10,7 +10,7 @@ _EXCEPT_LINE = re.compile(r"except Exception\b")
 _NOQA_BLE = re.compile(r"# noqa: BLE001")
 
 
-_LINE_LIMIT_OVERRIDES: dict[str, int] = {"skillgate_ai/optimize/config.py": 632}
+_LINE_LIMIT_OVERRIDES: dict[str, int] = {}
 
 
 def test_no_source_module_over_600_lines() -> None:

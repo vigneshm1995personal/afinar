@@ -3,17 +3,18 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Literal
+from typing import Literal, cast
 
-from skillgate_ai.config import LLMConfig
+from skillgate_ai.config import LLMConfig, get_llm_config
 from skillgate_ai.errors import HarnessError, SkillGateError
 from skillgate_ai.harness.agents import codex_auth_key
 from skillgate_ai.optimize.agent_model import (  # noqa: F401 — re-exported for callers/tests
     AGENT_HARNESS_NAMES,
     AgentModelSource,
+    ModelChoice,
     supported_models_for_harness,
 )
-from skillgate_ai.optimize.config import OptimizeConfig, RoleSpec
+from skillgate_ai.optimize.config import OptimizeConfig
 from skillgate_ai.optimize.models import normalize_model_id
 from skillgate_ai.usage.cost import _normalize_model_id as usage_norm
 from skillgate_ai.usage.model import _MODEL_USD_PER_MILLION, Usage
@@ -23,44 +24,15 @@ ModelSource = AgentModelSource
 
 OPTIMIZE_USD_PER_MILLION: dict[str, tuple[float, float]] = {"grok-4.7": (2.00, 6.00)}
 
-# Cloudflare Workers AI, checked 2026-11/12:
-# https://developers.cloudflare.com/workers-ai/platform/pricing/
-# https://developers.cloudflare.com/workers-ai/models/clef/  (Zero data retention: Yes)
-# clef-flash was $0.09/M input before 2026-10-19. Output tokens are free.
-DECISION_JUDGE_USD_PER_MILLION: dict[str, tuple[float, float]] = {
-    "clef": (0.24, 0.0),
-    "clef-flash": (0.038, 0.0),
-    # OpenRouter, provider pinned to Cloudflare (ZDR), checked 2026-12-05:
-    # https://openrouter.ai/cloudflare/clef  https://openrouter.ai/api/v1/endpoints/zdr
-    # usage.cost is charged when the response reports it.
-    "cloudflare/clef": (0.24, 0.0),
-    "cloudflare/clef-flash": (0.038, 0.0),
-}
-JUDGE1_CALL_USD = 0.002
-LEGACY_JUDGE2_CALL_USD = 0.027
-# Typical judge2 input. Builtin question bank (~1.5k tokens) + task/rubric (~0.3k)
-# + golden text sent twice (state.golden.body and expected_outcome; ~2k each for a
-# typical golden, capped at 20,000 chars) + outputs (~0.5k). Real usage is charged
-# when the backend reports it.
-JUDGE2_INPUT_TOKENS_PER_CALL = 6_000
-
-
-def second_judge_call_usd(spec: RoleSpec) -> float:
-    if spec.provider is None:
-        return LEGACY_JUDGE2_CALL_USD
-    price_in, _ = DECISION_JUDGE_USD_PER_MILLION[spec.model]
-    return JUDGE2_INPUT_TOKENS_PER_CALL * price_in / 1_000_000
-
-
-def second_judge_usage_usd(spec: RoleSpec, tokens_in: int, tokens_out: int) -> float:
-    if spec.provider is None:
-        return LEGACY_JUDGE2_CALL_USD
-    price_in, price_out = DECISION_JUDGE_USD_PER_MILLION[spec.model]
-    return (tokens_in * price_in + tokens_out * price_out) / 1_000_000
-
-
 DEFAULT_RUN_PROFILE = Usage(tokens_in=200_000, tokens_out=12_000)
 UNKNOWN_RUN_USD = 0.50
+
+SUGGESTED_MODELS: dict[str, tuple[str, ...]] = {
+    "claude": ("claude-haiku-5-5", "claude-sonnet-5-5"),
+    "cursor-agent": ("composer-2.5-fast",),
+    "codex": ("gpt-5.6-luna",),
+    "ollama": (),
+}
 
 
 @dataclass(frozen=True)
@@ -116,10 +88,12 @@ def resolve_agent_pricing(
     cfg: OptimizeConfig,
     llm: LLMConfig,
     *,
-    history_usd: float | None,
+    history_usd: float | None = None,
+    harness: str | None = None,
+    model: str | None = None,
 ) -> AgentPricing:
-    harness = resolve_harness_name(cfg.harness, llm)
-    model = (cfg.agent_model or "").strip()
+    harness = resolve_harness_name(harness or cfg.harness, llm)
+    effective_model = (model if model is not None else (cfg.agent_model or "")).strip()
     model_source: ModelSource = cfg.agent_model_source
 
     local = harness == "ollama"
@@ -133,7 +107,7 @@ def resolve_agent_pricing(
 
     per_run = 0.0
     source: PricingSource = "fallback"
-    if cfg.agent_run_usd is not None:
+    if cfg.agent_run_usd is not None and model is None:
         per_run, source = float(cfg.agent_run_usd), "override"
     elif local:
         per_run, source = 0.0, "local"
@@ -142,15 +116,71 @@ def resolve_agent_pricing(
     elif history_usd is not None:
         per_run, source = history_usd, "history"
     else:
-        usd, est = usage_cost_usd(model or None, DEFAULT_RUN_PROFILE)
+        usd, est = usage_cost_usd(effective_model or None, DEFAULT_RUN_PROFILE)
         per_run = usd
         source = "fallback" if est else "price_table"
 
     return AgentPricing(
         harness=harness,
-        model=model,
+        model=effective_model,
         model_source=model_source,
         subscription=subscription,
         per_run_usd=per_run,
         source=source,
     )
+
+
+CostLabel = Literal["metered", "override", "subscription", "local", "estimated", "unknown"]
+
+
+def run_cost_usd(
+    *,
+    observed_usd: float | None,
+    tokens_in: int | None,
+    tokens_out: int | None,
+    model: str,
+    pricing: AgentPricing,
+) -> tuple[float | None, CostLabel]:
+    if pricing.source == "override":
+        return pricing.per_run_usd, "override"
+    if observed_usd is not None:
+        return float(observed_usd), "metered"
+    if pricing.source in {"local", "subscription"}:
+        return 0.0, cast(CostLabel, pricing.source)
+    tin = int(tokens_in or 0)
+    tout = int(tokens_out or 0)
+    if tin + tout > 0:
+        prices = price_per_million(model)
+        if prices is not None:
+            usd = (tin * prices[0] + tout * prices[1]) / 1_000_000
+            return usd, "estimated"
+    return None, "unknown"
+
+
+OPTIMIZER_TURN_USD: dict[str, float] = {
+    "fable": 1.30,
+    "opus": 0.52,
+    "sonnet": 0.26,
+    "haiku": 0.013,
+}
+UNKNOWN_TURN_USD = 0.52
+
+
+def optimizer_turn_usd(model: str | None) -> float:
+    name = normalize_model_id(model or "")
+    for family, usd in OPTIMIZER_TURN_USD.items():
+        if family in name:
+            return usd
+    return UNKNOWN_TURN_USD
+
+
+def suggest_cheaper_models(harness: str, picked: str) -> tuple[ModelChoice, ...]:
+    key = resolve_harness_name(harness, get_llm_config())
+    names = SUGGESTED_MODELS.get(key, ())
+    picked_norm = normalize_model_id(picked)
+    out: list[ModelChoice] = []
+    for name in names:
+        if normalize_model_id(name) == picked_norm:
+            continue
+        out.append(ModelChoice(harness=None, model=name, raw=name))
+    return tuple(out)

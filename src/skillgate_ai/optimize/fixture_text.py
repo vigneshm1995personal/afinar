@@ -51,6 +51,26 @@ class FixtureIndex:
     exempt: frozenset[str]
 
 
+def golden_text(rec: CaseRecord) -> str:
+    golden_rel: str | None = None
+    if rec.case.golden is not None:
+        golden_rel = rec.case.golden.path.replace("\\", "/")
+    if golden_rel:
+        blob = rec.files.get(golden_rel)
+        if blob is None:
+            for path, data in rec.files.items():
+                if path.replace("\\", "/") == golden_rel:
+                    blob = data
+                    break
+        if blob is not None:
+            return blob.decode("utf-8")
+    for path, blob in rec.files.items():
+        norm = path.replace("\\", "/")
+        if "/evals/goldens/" in norm or norm.startswith("evals/goldens/"):
+            return blob.decode("utf-8")
+    return ""
+
+
 def _record_text(rec: CaseRecord) -> str:
     parts = [rec.case.prompt, rec.case.pass_rubric or ""]
     for blob in rec.files.values():
@@ -215,34 +235,6 @@ def build_fixture_index(
     )
 
 
-def extend_fixture_index(
-    index: FixtureIndex,
-    records: Sequence[CaseRecord],
-    *,
-    original_skill: str,
-) -> FixtureIndex:
-    extra = build_fixture_index(records, original_skill=original_skill, name_pool=())
-    merged = dict(index.literals)
-    merged.update(extra.literals)
-    ng = dict(index.ngrams)
-    ng.update(extra.ngrams)
-    return FixtureIndex(
-        literals=merged,
-        ngrams=ng,
-        soft=index.soft | extra.soft,
-        exempt=index.exempt,
-    )
-
-
-def train_only_index(index: FixtureIndex) -> FixtureIndex:
-    return FixtureIndex(
-        literals={k: v for k, v in index.literals.items() if v[1] == "train"},
-        ngrams={k: v for k, v in index.ngrams.items() if v == "train"},
-        soft=index.soft,
-        exempt=index.exempt,
-    )
-
-
 def _line_has_number(line: str, lit: str) -> bool:
     if lit.startswith("$"):
         return lit in line
@@ -390,7 +382,6 @@ def scan_leakage(
     original: EditableSet,
     records: Sequence[CaseRecord],
 ) -> list[FixtureHit]:
-    from skillgate_ai.optimize.second_judge import golden_text
 
     index = build_leakage_index(records, original_files=original.files)
     hits, _ = check_fixture_text(

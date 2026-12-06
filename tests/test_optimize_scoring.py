@@ -8,7 +8,6 @@ from optimize_fakes import FakeRunner
 from optimize_fixtures_util import _expanded_sidecar
 
 from skillgate_ai.errors import SkillGateError
-from skillgate_ai.optimize.budget import SpendLedger
 from skillgate_ai.optimize.cases import records_from_pack, split_cases
 from skillgate_ai.optimize.config import (
     default_project_for_pack,
@@ -16,6 +15,7 @@ from skillgate_ai.optimize.config import (
 from skillgate_ai.optimize.editable import load_editable_set
 from skillgate_ai.optimize.layout import create_layout
 from skillgate_ai.optimize.scoring import Scorer
+from skillgate_ai.optimize.spend import Spend
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "optimize"
 EXPANDED = FIXTURES / "expanded" / "payroll-prep"
@@ -31,15 +31,10 @@ def _state_parts(tmp_path, monkeypatch):
         EXPANDED, {"dry_run": True, "budget_usd": 50, "out": str(tmp_path / "out"), "runs": 1}
     )
     layout = create_layout(cfg.pack, default_project_for_pack(cfg.pack), cfg.out)
-    from skillgate_ai.optimize.budget import fit_runs, per_run_price, plan_counts
-
+    spend = Spend(cap_usd=cfg.budget_usd)
     exp, pack, role_map, kinds = _expanded_sidecar()
     split = split_cases(records_from_pack(exp, pack, role_map, kinds=kinds), holdout=0.3, seed=0)
-    counts = plan_counts(split, goal=cfg.goal, n_sibling_guards=0, agent_mode=False)
-    per, src = per_run_price(cfg.agent_model)
-    plan, est = fit_runs(cfg, counts, per_run_usd=per, per_run_source=src, agent_mode=False)
-    ledger = SpendLedger(cap_usd=cfg.budget_usd, cap_tokens=None, plan=est)
-    return cfg, layout, ledger, plan, split
+    return cfg, layout, spend, split
 
 
 def _train_batch(split, n: int = 4) -> list:
@@ -61,19 +56,17 @@ def _runner_escape_once(escape_fn, ok_fn):
 
 
 def test_one_run_check_per_case_per_run_with_latency(tmp_path, monkeypatch) -> None:
-    cfg, layout, ledger, plan, split = _state_parts(tmp_path, monkeypatch)
+    cfg, layout, spend, split = _state_parts(tmp_path, monkeypatch)
     runner = FakeRunner()
     t = [0.0]
-    scorer = Scorer(
-        layout, cfg, ledger, plan.effective, cfg.pack, runner=runner, clock=lambda: t[0]
-    )
+    scorer = Scorer(layout, cfg, spend, cfg.runs, cfg.pack, runner=runner, clock=lambda: t[0])
     recs = list(split.train)[:1]
     scorer.score(load_editable_set(EXPANDED).files, recs)
     assert runner.calls >= 1
 
 
 def test_run_check_targets_sandbox_eval_root_not_source(tmp_path, monkeypatch) -> None:
-    cfg, layout, ledger, plan, split = _state_parts(tmp_path, monkeypatch)
+    cfg, layout, spend, split = _state_parts(tmp_path, monkeypatch)
     seen = []
 
     def cap_runner(pack, **kw):
@@ -83,7 +76,7 @@ def test_run_check_targets_sandbox_eval_root_not_source(tmp_path, monkeypatch) -
         return _default_result()
 
     monkeypatch.setattr("skillgate_ai.optimize.scoring.run_check", cap_runner)
-    scorer = Scorer(layout, cfg, ledger, 1, cfg.pack, runner=cap_runner)
+    scorer = Scorer(layout, cfg, spend, 1, cfg.pack, runner=cap_runner)
     recs = list(split.train)[:1]
     files = load_editable_set(EXPANDED).files
     scorer.score(files, recs)
@@ -93,15 +86,15 @@ def test_run_check_targets_sandbox_eval_root_not_source(tmp_path, monkeypatch) -
 def test_judge_file_written_to_eval_root_only(tmp_path, monkeypatch) -> None:
     from skillgate_ai.optimize.layout import write_eval_judge
 
-    cfg, layout, ledger, plan, split = _state_parts(tmp_path, monkeypatch)
+    cfg, layout, spend, split = _state_parts(tmp_path, monkeypatch)
     write_eval_judge(layout, "jev")
     assert (layout.eval_root / ".skillgate" / "judge").exists() or layout.eval_root.is_dir()
 
 
 def test_result_cache_reused_for_identical_candidate(tmp_path, monkeypatch) -> None:
-    cfg, layout, ledger, plan, split = _state_parts(tmp_path, monkeypatch)
+    cfg, layout, spend, split = _state_parts(tmp_path, monkeypatch)
     runner = FakeRunner()
-    scorer = Scorer(layout, cfg, ledger, 1, cfg.pack, runner=runner)
+    scorer = Scorer(layout, cfg, spend, 1, cfg.pack, runner=runner)
     files = load_editable_set(EXPANDED).files
     recs = list(split.train)[:1]
     scorer.score(files, recs)
@@ -114,7 +107,7 @@ def test_workspace_escape_marks_run_unscored_not_raise(tmp_path, monkeypatch) ->
     from skillgate_ai.optimize.scoring import WORKSPACE_ESCAPE_REASON
     from skillgate_ai.workspace_guard import WorkspaceEscapeError
 
-    cfg, layout, ledger, plan, split = _state_parts(tmp_path, monkeypatch)
+    cfg, layout, spend, split = _state_parts(tmp_path, monkeypatch)
     files = load_editable_set(EXPANDED).files
 
     def escape_once(pack, **kwargs):
@@ -146,7 +139,7 @@ def test_workspace_escape_marks_run_unscored_not_raise(tmp_path, monkeypatch) ->
     scorer = Scorer(
         layout,
         cfg,
-        ledger,
+        spend,
         1,
         cfg.pack,
         runner=_runner_escape_once(escape_once, ok_run),
@@ -157,8 +150,7 @@ def test_workspace_escape_marks_run_unscored_not_raise(tmp_path, monkeypatch) ->
     assert run.passed is False
     assert run.unscored_reason == WORKSPACE_ESCAPE_REASON
     assert run.agent_cost_usd == 0.2
-    assert run.confidence_score == 0.0
-    assert ledger.spent_usd == 0.2
+    assert spend.spent_usd == 0.2
 
     def gate_escape(pack, **kwargs):
         del pack, kwargs
@@ -175,7 +167,7 @@ def test_workspace_escape_marks_run_unscored_not_raise(tmp_path, monkeypatch) ->
     scorer2 = Scorer(
         layout,
         cfg,
-        ledger,
+        spend,
         1,
         cfg.pack,
         runner=_runner_escape_once(gate_escape, ok_run),
@@ -195,7 +187,7 @@ def test_escaped_run_not_cached(tmp_path, monkeypatch) -> None:
     from skillgate_ai.optimize.editable import candidate_sha
     from skillgate_ai.optimize.scoring import WORKSPACE_ESCAPE_REASON
 
-    cfg, layout, ledger, plan, split = _state_parts(tmp_path, monkeypatch)
+    cfg, layout, spend, split = _state_parts(tmp_path, monkeypatch)
     files = load_editable_set(EXPANDED).files
     calls = {"n": 0}
     from optimize_fakes import _default_result
@@ -218,7 +210,7 @@ def test_escaped_run_not_cached(tmp_path, monkeypatch) -> None:
     scorer = Scorer(
         layout,
         cfg,
-        ledger,
+        spend,
         1,
         cfg.pack,
         runner=_runner_escape_once(escape_once, ok_run),
@@ -237,7 +229,7 @@ def test_escaped_run_not_cached(tmp_path, monkeypatch) -> None:
 def test_many_escapes_trip_abort_if_unreliable(tmp_path, monkeypatch) -> None:
     from skillgate_ai.gate import CheckResult
 
-    cfg, layout, ledger, plan, split = _state_parts(tmp_path, monkeypatch)
+    cfg, layout, spend, split = _state_parts(tmp_path, monkeypatch)
 
     def escape_runner(pack, **kwargs):
         del pack, kwargs
@@ -247,7 +239,7 @@ def test_many_escapes_trip_abort_if_unreliable(tmp_path, monkeypatch) -> None:
             error={"escaped_paths": ["/outside"], "escaped_path_count": 1},
         )
 
-    scorer = Scorer(layout, cfg, ledger, 1, cfg.pack, runner=escape_runner)
+    scorer = Scorer(layout, cfg, spend, 1, cfg.pack, runner=escape_runner)
     with pytest.raises(SkillGateError) as exc:
         scorer.score(load_editable_set(EXPANDED).files, list(split.train)[:2])
     assert type(exc.value) is SkillGateError
@@ -256,9 +248,9 @@ def test_many_escapes_trip_abort_if_unreliable(tmp_path, monkeypatch) -> None:
 
 
 def test_too_many_errored_runs_abort_exit_2(tmp_path, monkeypatch) -> None:
-    cfg, layout, ledger, plan, split = _state_parts(tmp_path, monkeypatch)
+    cfg, layout, spend, split = _state_parts(tmp_path, monkeypatch)
     runner = FakeRunner(default_exit=2)
-    scorer = Scorer(layout, cfg, ledger, 1, cfg.pack, runner=runner)
+    scorer = Scorer(layout, cfg, spend, 1, cfg.pack, runner=runner)
 
     with pytest.raises(SkillGateError):
         scorer.score(load_editable_set(EXPANDED).files, list(split.train)[:2])
@@ -267,7 +259,7 @@ def test_too_many_errored_runs_abort_exit_2(tmp_path, monkeypatch) -> None:
 def test_skillgate_root_env_restored(tmp_path, monkeypatch) -> None:
     import os
 
-    cfg, layout, ledger, plan, split = _state_parts(tmp_path, monkeypatch)
+    cfg, layout, spend, split = _state_parts(tmp_path, monkeypatch)
     prev = os.environ.get("SKILLGATE_ROOT")
     from skillgate_ai.optimize.layout import eval_env
 
@@ -307,28 +299,13 @@ def test_case_run_from_result_extracts_failures_and_judge() -> None:
 
 
 def test_write_eval_pack_unmocked_reaches_runner(tmp_path) -> None:
-    from skillgate_ai.optimize.budget import SpendLedger, fit_runs, per_run_price, plan_counts
-    from skillgate_ai.optimize.cases import records_from_pack
-    from skillgate_ai.optimize.config import (
-        default_project_for_pack,
-    )
-    from skillgate_ai.optimize.editable import load_editable_set
-    from skillgate_ai.optimize.layout import create_layout
-
     cfg = build_cfg(
-        EXPANDED,
-        {"dry_run": True, "budget_usd": 50, "out": str(tmp_path / "out"), "runs": 1},
+        EXPANDED, {"dry_run": True, "budget_usd": 50, "out": str(tmp_path / "out"), "runs": 1}
     )
     layout = create_layout(cfg.pack, default_project_for_pack(cfg.pack), cfg.out)
+    spend = Spend(cap_usd=cfg.budget_usd)
     exp, pack, role_map, kinds = _expanded_sidecar()
-    recs = records_from_pack(exp, pack, role_map, kinds=kinds)
-    from skillgate_ai.optimize.cases import split_cases
-
-    split = split_cases(recs, holdout=0.3, seed=0)
-    counts = plan_counts(split, goal=cfg.goal, n_sibling_guards=0, agent_mode=False)
-    per, src = per_run_price(cfg.agent_model)
-    plan, est = fit_runs(cfg, counts, per_run_usd=per, per_run_source=src, agent_mode=False)
-    ledger = SpendLedger(cap_usd=cfg.budget_usd, cap_tokens=None, plan=est)
+    split = split_cases(records_from_pack(exp, pack, role_map, kinds=kinds), holdout=0.3, seed=0)
     seen = []
 
     def cap_runner(pack, **kw):
@@ -337,7 +314,7 @@ def test_write_eval_pack_unmocked_reaches_runner(tmp_path) -> None:
 
         return _default_result()
 
-    scorer = Scorer(layout, cfg, ledger, 1, cfg.pack, runner=cap_runner)
+    scorer = Scorer(layout, cfg, spend, 1, cfg.pack, runner=cap_runner)
     scorer.score(load_editable_set(EXPANDED).files, list(split.train)[:1])
     assert seen
     pack_path = seen[0]

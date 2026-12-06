@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from dataclasses import dataclass
 from typing import Any, Literal
 
 from skillgate_ai.errors import SkillGateError
@@ -11,12 +12,15 @@ from skillgate_ai.harness.agents import (
     CodexCliHarness,
     CursorAgentHarness,
 )
+from skillgate_ai.harness.base import LIVE_HARNESS_NAMES
 from skillgate_ai.harness.local import OllamaHarness
 
 AgentModelSource = Literal["flag", "config"]
 RoleModelSource = Literal["default", "config", "flag"]
 
 AGENT_HARNESS_NAMES: tuple[str, ...] = ("claude", "cursor-agent", "codex", "ollama")
+
+RUNG_HARNESSES = frozenset(LIVE_HARNESS_NAMES) | {"local"}
 
 _HARNESS_MODELS: dict[str, tuple[str, ...]] = {
     "claude": ClaudeCodeHarness.supported_models,
@@ -29,11 +33,60 @@ _HARNESS_MODELS: dict[str, tuple[str, ...]] = {
 }
 
 
+@dataclass(frozen=True)
+class ModelChoice:
+    harness: str | None
+    model: str
+    raw: str
+
+    @property
+    def label(self) -> str:
+        return f"{self.harness}:{self.model}" if self.harness else self.model
+
+
+def parse_model_choice(raw: str) -> ModelChoice:
+    text = (raw or "").strip()
+    if not text:
+        raise SkillGateError("Empty ladder rung.", exit_code=2)
+    if ":" in text:
+        harness_s, model = text.split(":", 1)
+        harness_key = harness_s.strip().lower()
+        if harness_key in RUNG_HARNESSES:
+            harness = harness_key
+            if harness == "claude-code":
+                harness = "claude"
+            elif harness == "local":
+                harness = "ollama"
+            return ModelChoice(harness=harness, model=model.strip(), raw=text)
+    return ModelChoice(harness=None, model=text, raw=text)
+
+
+def parse_model_list(raw: object) -> tuple[ModelChoice, ...]:
+    entries: list[str]
+    if isinstance(raw, str):
+        entries = [p.strip() for p in raw.split(",")]
+    elif isinstance(raw, list):
+        entries = [str(x).strip() for x in raw]
+    else:
+        entries = []
+    seen: set[str] = set()
+    out: list[ModelChoice] = []
+    for entry in entries:
+        if not entry:
+            continue
+        choice = parse_model_choice(entry)
+        if choice.label in seen:
+            raise SkillGateError(f"Duplicate model in --model-ladder: {choice.label}", exit_code=2)
+        seen.add(choice.label)
+        out.append(choice)
+    return tuple(out)
+
+
 def supported_models_for_harness(name: str | None) -> tuple[str, ...]:
     return _HARNESS_MODELS.get((name or "").strip().lower(), ())
 
 
-def missing_agent_model_error(goal: str, harness: str | None) -> SkillGateError:
+def missing_agent_model_error(harness: str | None) -> SkillGateError:
     from skillgate_ai.config import get_llm_config
     from skillgate_ai.optimize.prices import resolve_harness_name
 
@@ -51,7 +104,7 @@ def missing_agent_model_error(goal: str, harness: str | None) -> SkillGateError:
             + "."
         )
     return SkillGateError(
-        f"--goal {goal} needs --agent-model (the reference/agent-under-test model) "
+        "skillgate optimize needs --agent-model (the agent-under-test model) "
         f"or models.agent in evals/optimize.yaml. {listing}",
         hint=(
             "ANTHROPIC_MODEL, CURSOR_MODEL, CODEX_MODEL, SKILLGATE_LOCAL_MODEL and the "
@@ -65,7 +118,6 @@ def resolve_agent_model(
     cli: Mapping[str, Any],
     models: Mapping[str, object],
     *,
-    goal: str,
     harness: object,
 ) -> tuple[str, AgentModelSource]:
     agent_model = str(cli.get("agent_model") or "").strip()
@@ -76,7 +128,7 @@ def resolve_agent_model(
         agent_model_source = "config"
     if not agent_model:
         h = harness if isinstance(harness, str) else None
-        raise missing_agent_model_error(goal, h)
+        raise missing_agent_model_error(h)
     return agent_model, agent_model_source
 
 
@@ -84,7 +136,7 @@ def merge_yaml_models_with_cli(
     cli: Mapping[str, Any],
     sidecar_models: Mapping[str, object],
     file_models: Mapping[str, object],
-) -> tuple[dict[str, object], RoleModelSource, RoleModelSource]:
+) -> tuple[dict[str, object], RoleModelSource]:
     models = dict(sidecar_models)
     models.update(file_models)
     optimizer_source: RoleModelSource = "default"
@@ -93,35 +145,13 @@ def merge_yaml_models_with_cli(
     if cli.get("optimizer_model"):
         models["optimizer"] = cli["optimizer_model"]
         optimizer_source = "flag"
-    variant_source: RoleModelSource = "default"
-    if "variant_model" in file_models or "variant_model" in sidecar_models:
-        variant_source = "config"
-    if cli.get("held_out_judge"):
-        models["held_out_judge"] = cli["held_out_judge"]
-    if cli.get("variant_model"):
-        models["variant_model"] = cli["variant_model"]
-        variant_source = "flag"
-    return models, optimizer_source, variant_source
+    return models, optimizer_source
 
 
 def _coerce_float(val: Any, default: float) -> float:
     if val is None:
         return default
     return float(val)
-
-
-def parse_place_equivalents(
-    sidecar: Mapping[str, object],
-    file_cfg: Mapping[str, object],
-) -> tuple[tuple[str, ...], ...]:
-    def variants_blob(root: Mapping[str, object]) -> Mapping[str, object]:
-        raw = root.get("variants")
-        return raw if isinstance(raw, dict) else {}
-
-    variants_cfg = variants_blob(sidecar) or variants_blob(file_cfg)
-    eq_raw = variants_cfg.get("equivalents")
-    eq: list[object] = eq_raw if isinstance(eq_raw, list) else []
-    return tuple(tuple(str(x) for x in row) for row in eq if isinstance(row, list))
 
 
 def resolve_agent_run_usd(
