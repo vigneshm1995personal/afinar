@@ -18,6 +18,7 @@ from skillgate_ai.judge_spec import builtin_spec, spec_decisions_questions
 from skillgate_ai.openai_http import PostFn, post_openai_json
 
 DISPLAY_NAME = "the judge"
+PROVIDER_MISMATCH = "The judge was not served by the pinned provider."
 OPENROUTER_DECISIONS_URL = "https://openrouter.ai/api/alpha/decisions"
 
 
@@ -33,11 +34,15 @@ class JevBackend:
         base_url: str,
         post: PostFn | None = None,
         model: str = "jev",
+        extra_body: Mapping[str, Any] | None = None,
+        require_provider: str | None = None,
     ) -> None:
         self.api_key = api_key
         self.base_url = base_url.rstrip("/")
         self.model = model
         self._post = post
+        self.extra_body = dict(extra_body or {})
+        self.require_provider = (require_provider or "").strip() or None
 
     def evaluate(
         self,
@@ -50,10 +55,8 @@ class JevBackend:
         del images
         include_path = _path_is_recorded(state.get("path"))
         resolved = spec if spec is not None else builtin_spec()
-        result = post_openai_json(
-            _score_url(self.base_url),
-            api_key=self.api_key,
-            payload=_request_body(
+        payload = {
+            **_request_body(
                 self.base_url,
                 model=self.model,
                 text=_state_text(state),
@@ -65,6 +68,12 @@ class JevBackend:
                     state,
                 ),
             ),
+            **self.extra_body,
+        }
+        result = post_openai_json(
+            _score_url(self.base_url),
+            api_key=self.api_key,
+            payload=payload,
             timeout_sec=timeout_sec,
             model=self.model,
             post=self._post,
@@ -74,6 +83,15 @@ class JevBackend:
             return {**result, "reason": _public_failure(result)}
         data = result["data"]
         usage = data.get("usage") if isinstance(data.get("usage"), dict) else None
+        if self.require_provider and (
+            str(data.get("provider") or "").strip().lower() != self.require_provider.lower()
+        ):
+            return {
+                "status": "error",
+                "reason": PROVIDER_MISMATCH,
+                "model": self.model,
+                "usage": usage,
+            }
         answers = _normalize_answers(
             _answers_from_decisions_list(data),
             include_path=include_path,

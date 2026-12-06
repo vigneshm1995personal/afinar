@@ -9,6 +9,7 @@ from optimize_fakes import FakeCliRunner
 
 from skillgate_ai.case_pack.models import PackCase
 from skillgate_ai.config import get_llm_config
+from skillgate_ai.judge_providers.jev import PROVIDER_MISMATCH, JevBackend
 from skillgate_ai.optimize.cases import CaseRecord
 from skillgate_ai.optimize.confidence import second_score
 from skillgate_ai.optimize.config import build_config, parse_held_out_judge, parse_role_spec
@@ -299,6 +300,57 @@ def _llm(tmp_path, monkeypatch, *, key, account):
     return dataclasses.replace(get_llm_config(tmp_path), clef_api_key=key, judge_account_id=account)
 
 
+_PASS_ANSWERS = {
+    "task_completion": "Fully completed",
+    "correctness": "Correct",
+    "instruction_adherence": "Fully followed",
+    "evidence_action_validity": "Fully supported",
+    "result_quality": "Clear and complete",
+    "path_efficiency": "Efficient",
+}
+
+
+def _or_llm(tmp_path, monkeypatch, *, key):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    return dataclasses.replace(
+        get_llm_config(tmp_path), jev_api_key=key, clef_api_key="cf-secret-xyz"
+    )
+
+
+def _or_bank_judge(tmp_path, monkeypatch, *, key="or-secret"):
+    spec = parse_held_out_judge("openrouter:cloudflare/clef")
+    return BankJudge(spec, _or_llm(tmp_path, monkeypatch, key=key))
+
+
+def _or_post(calls, *, provider="Cloudflare", status=200, usage=None):
+    def post(url, headers=None, json=None, timeout=None):
+        calls.append({"url": str(url), "json": json or {}})
+
+        class _R:
+            status_code = status
+            text = ""
+
+            def json(self):
+                body = {
+                    "model": "cloudflare/clef",
+                    "answers": {
+                        k: {"type": "choice", "choice": v, "confidence": 0.9}
+                        for k, v in _PASS_ANSWERS.items()
+                    },
+                    "usage": usage
+                    if usage is not None
+                    else {"input_tokens": 5000, "output_tokens": 0, "cost": 0.0012},
+                    "id": "gen-1",
+                }
+                if provider is not None:
+                    body["provider"] = provider
+                return body
+
+        return _R()
+
+    return post
+
+
 class FakeDecisionJudge:
     def __init__(self, payload: dict[str, object]) -> None:
         self.payload = dict(payload)
@@ -387,6 +439,7 @@ def test_bank_judge_verdict_pass_maps_binary_one(tmp_path, monkeypatch) -> None:
     j = BankJudge(spec, llm, judge=FakeDecisionJudge(payload))
     v = j.verdict(_rec(), _run())
     assert v.passed and not v.errored and v.reason == "passed"
+    assert v.confidence is None
     run = _run()
     run.second = v
     assert second_score(run) == 1.0
@@ -491,3 +544,127 @@ def test_bank_judge_probe_reads_account_env(tmp_path, monkeypatch) -> None:
     assert j._judge is not None
     assert isinstance(j._judge.backend, ClefBackend)
     assert j._judge.backend.model == "clef-flash"
+
+
+def test_openrouter_request_pins_cloudflare_zdr(tmp_path, monkeypatch) -> None:
+    calls: list[dict[str, object]] = []
+    j = _or_bank_judge(tmp_path, monkeypatch)
+    j.probe()
+    assert j._judge is not None
+    j._judge.backend._post = _or_post(calls)
+    j.verdict(_rec(), _run())
+    body = calls[0]["json"]
+    assert calls[0]["url"] == "https://openrouter.ai/api/alpha/decisions"
+    assert body["model"] == "cloudflare/clef"
+    assert body["provider"] == {
+        "zdr": True,
+        "only": ["Cloudflare"],
+        "allow_fallbacks": False,
+    }
+    assert isinstance(body["questions"], dict)
+    assert "state" in body
+
+
+def test_openrouter_verdict_passes_confidence(tmp_path, monkeypatch) -> None:
+    calls: list[dict[str, object]] = []
+    j = _or_bank_judge(tmp_path, monkeypatch)
+    j.probe()
+    j._judge.backend._post = _or_post(calls)
+    v = j.verdict(_rec(), _run())
+    assert v.passed and not v.errored
+    assert v.confidence == pytest.approx(0.9)
+    assert v.confidence_source == "jev"
+    assert v.usd == pytest.approx(0.0012)
+    assert v.estimated is False
+
+
+@pytest.mark.parametrize("provider", ["DeepInfra", None, "PrimeIntellect"])
+def test_openrouter_wrong_provider_fails_closed(provider, tmp_path, monkeypatch) -> None:
+    calls: list[dict[str, object]] = []
+    j = _or_bank_judge(tmp_path, monkeypatch)
+    j.probe()
+    j._judge.backend._post = _or_post(calls, provider=provider)
+    v = j.verdict(_rec(), _run())
+    assert v.errored and not v.passed
+    assert v.reason == PROVIDER_MISMATCH
+    assert v.confidence is None
+    assert len(calls) == 1
+    assert v.usd == pytest.approx(0.0012)
+
+
+def test_openrouter_provider_check_case_insensitive(tmp_path, monkeypatch) -> None:
+    calls: list[dict[str, object]] = []
+    j = _or_bank_judge(tmp_path, monkeypatch)
+    j.probe()
+    j._judge.backend._post = _or_post(calls, provider="cloudflare")
+    v = j.verdict(_rec(), _run())
+    assert not v.errored
+
+
+def test_openrouter_http_error_is_errored(tmp_path, monkeypatch) -> None:
+    calls: list[dict[str, object]] = []
+    j = _or_bank_judge(tmp_path, monkeypatch)
+    j.probe()
+    j._judge.backend._post = _or_post(calls, status=500)
+    v = j.verdict(_rec(), _run())
+    assert v.errored
+
+
+@pytest.mark.parametrize(
+    ("raw", "usd"),
+    [
+        ("openrouter:cloudflare/clef", 6000 * 0.24 / 1e6),
+        ("openrouter:cloudflare/clef-flash", 6000 * 0.038 / 1e6),
+    ],
+)
+def test_openrouter_estimates_without_usage(raw, usd, tmp_path, monkeypatch) -> None:
+    spec = parse_held_out_judge(raw)
+    llm = _or_llm(tmp_path, monkeypatch, key="or-secret")
+    done = {"status": "completed", "passed": True, "reasons": []}
+    j = BankJudge(spec, llm, judge=FakeDecisionJudge(done))
+    v = j.verdict(_rec(), _run())
+    assert v.estimated is True
+    assert v.usd == pytest.approx(usd)
+
+
+def test_openrouter_probe_missing_key_no_secret(tmp_path, monkeypatch) -> None:
+    spec = parse_held_out_judge("openrouter:cloudflare/clef")
+    j = BankJudge(spec, _or_llm(tmp_path, monkeypatch, key=None))
+    with pytest.raises(JudgeAuthError) as e:
+        j.probe()
+    assert e.value.exit_code == 2
+    assert "JEV_API_KEY" in str(e.value)
+    assert "cf-secret-xyz" not in str(e.value) + str(e.value.hint)
+
+
+def test_openrouter_probe_is_local(tmp_path, monkeypatch) -> None:
+    spec = parse_held_out_judge("openrouter:cloudflare/clef-flash")
+    j = BankJudge(spec, _or_llm(tmp_path, monkeypatch, key="or-secret"))
+    j.probe()
+    assert isinstance(j._judge.backend, JevBackend)
+    assert j._judge.backend.model == "cloudflare/clef-flash"
+
+
+def test_make_second_judge_default_is_openrouter_bank_judge(tmp_path, monkeypatch) -> None:
+    cfg = build_config(
+        EXPANDED,
+        {"dry_run": True, "budget_usd": 50, "out": str(tmp_path / "o")},
+    )
+    layout = create_layout(cfg.pack, dpp(cfg.pack), cfg.out)
+    llm = _or_llm(tmp_path, monkeypatch, key="or-secret")
+    j = make_second_judge(cfg, layout, llm=llm)
+    assert isinstance(j, BankJudge)
+    assert j.provider == "openrouter"
+
+
+def test_jev_backend_default_body_has_no_provider_block() -> None:
+    calls: list[dict[str, object]] = []
+    backend = JevBackend(
+        api_key="k",
+        base_url="https://openrouter.ai/api/v1",
+        model="typesafe/jev-1.14",
+        post=_or_post(calls, provider=None),
+    )
+    out = backend.evaluate(state={}, images=[], timeout_sec=5)
+    assert "provider" not in calls[0]["json"]
+    assert out["status"] == "completed"

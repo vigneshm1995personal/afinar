@@ -362,3 +362,27 @@ def test_store_second_dropped_when_bank_judge_model_differs(tmp_path: Path) -> N
     got = other.get(rec, 0, None)
     assert got is not None
     assert got.second is None
+
+
+def test_second_roundtrip_keeps_confidence() -> None:
+    from skillgate_ai.optimize.run_cache import _second_from_json, _second_to_json
+
+    original = SecondVerdict(True, "ok", False, 0.001, 10, False, 0.9, "jev")
+    assert _second_from_json(_second_to_json(original)) == original
+
+
+def test_second_from_json_legacy_row_defaults_binary() -> None:
+    from skillgate_ai.optimize.run_cache import _second_from_json
+
+    row = {
+        "passed": True,
+        "reason": "ok",
+        "errored": False,
+        "usd": 0.0,
+        "tokens": 0,
+        "estimated": False,
+    }
+    v = _second_from_json(row)
+    assert v is not None
+    assert v.confidence is None
+    assert v.confidence_source == "binary"

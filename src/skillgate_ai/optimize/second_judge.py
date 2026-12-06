@@ -159,6 +159,8 @@ class SecondVerdict:
     usd: float
     tokens: int
     estimated: bool
+    confidence: float | None = None
+    confidence_source: str = "binary"
 
 
 class SecondJudge(Protocol):
@@ -296,6 +298,16 @@ BANK_AUTH_HINT = (
     "Or pick another --held-out-judge."
 )
 
+OPENROUTER_PINNED_PROVIDER = "Cloudflare"
+OPENROUTER_AUTH_HINT = (
+    "Add your OpenRouter key with `skillgate keys set JEV_API_KEY`. "
+    "Or pick another --held-out-judge."
+)
+
+
+def openrouter_provider_pin() -> dict[str, object]:
+    return {"zdr": True, "only": [OPENROUTER_PINNED_PROVIDER], "allow_fallbacks": False}
+
 
 class BankJudge:
     def __init__(self, spec: RoleSpec, llm: LLMConfig, *, judge: Any | None = None) -> None:
@@ -312,6 +324,16 @@ class BankJudge:
 
     def probe(self) -> None:
         if self._judge is not None:
+            return
+        if self.provider == "openrouter":
+            if not (self.llm.jev_api_key or "").strip():
+                raise JudgeAuthError(
+                    f"The held-out judge (openrouter:{self.model_id}) needs JEV_API_KEY "
+                    "(your OpenRouter key).",
+                    hint=OPENROUTER_AUTH_HINT,
+                    exit_code=2,
+                )
+            self._judge = self._build()
             return
         missing: list[str] = []
         if not (self.llm.clef_api_key or "").strip():
@@ -330,13 +352,35 @@ class BankJudge:
     def _build(self):
         from skillgate_ai.judge_copy import DEFAULT_NAME
         from skillgate_ai.judge_openai import OutcomeJudge
+
+        if self.provider == "openrouter":
+            from skillgate_ai.judge_providers.jev import OPENROUTER_DECISIONS_URL, JevBackend
+
+            backend = JevBackend(
+                api_key=(self.llm.jev_api_key or "").strip(),
+                base_url=OPENROUTER_DECISIONS_URL,
+                model=self.spec.model,
+                extra_body={"provider": openrouter_provider_pin()},
+                require_provider=OPENROUTER_PINNED_PROVIDER,
+            )
+            return OutcomeJudge(
+                backend,
+                min_confidence=self.llm.judge_min_confidence,
+                why_enabled=False,
+                timeout_sec=self.llm.judge_timeout_sec,
+                display_name=DEFAULT_NAME,
+                provider="openrouter",
+                chosen=True,
+                supports_why=False,
+                supports_confidence=True,
+            )
         from skillgate_ai.judge_providers.clef import ClefBackend
 
         key = (self.llm.clef_api_key or "").strip()
         account = self._account_id()
-        backend = ClefBackend(api_key=key, account_id=account, model=self.spec.model)
+        clef_backend = ClefBackend(api_key=key, account_id=account, model=self.spec.model)
         return OutcomeJudge(
-            backend,
+            clef_backend,
             min_confidence=self.llm.judge_min_confidence,
             why_enabled=False,
             timeout_sec=self.llm.judge_timeout_sec,
@@ -368,6 +412,11 @@ class BankJudge:
         if status == "completed":
             passed = bool(payload.get("passed"))
             reason = "; ".join(reasons) or ("passed" if passed else "failed")
+            if self.provider == "openrouter":
+                from skillgate_ai.optimize.confidence import key_scores_from_judge, run_score
+
+                conf, src = run_score(passed, False, key_scores_from_judge(payload))
+                return SecondVerdict(passed, reason, False, usd, tokens, estimated, conf, src)
             return SecondVerdict(passed, reason, False, usd, tokens, estimated)
         reason = reasons[0] if reasons else "judge errored"
         return SecondVerdict(False, reason, True, usd, tokens, estimated)

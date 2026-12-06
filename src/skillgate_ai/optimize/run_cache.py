@@ -131,6 +131,8 @@ def _second_from_json(data: Mapping[str, Any] | None) -> SecondVerdict | None:
         usd=float(data.get("usd") or 0.0),
         tokens=int(data.get("tokens") or 0),
         estimated=bool(data.get("estimated")),
+        confidence=(float(c) if (c := data.get("confidence")) is not None else None),
+        confidence_source=str(data.get("confidence_source") or "binary"),
     )
 
 
