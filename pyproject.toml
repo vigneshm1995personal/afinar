@@ -160,6 +160,8 @@ exclude = [
 
 [[tool.mypy.overrides]]
 module = [
+  "skillgate_ai.compat_env",
+  "skillgate_ai.compat_paths",
   "skillgate_ai.paths",
   "skillgate_ai.catalog",
   "skillgate_ai.sandbox",
@@ -298,6 +300,8 @@ source_modules = [
   "skillgate_ai.path_traversal",
   "skillgate_ai.allow_root",
   "skillgate_ai.agent_roots",
+  "skillgate_ai.compat_env",
+  "skillgate_ai.compat_paths",
 ]
 forbidden_modules = [
   "skillgate_ai.fs_anchor",

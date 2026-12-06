@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import re
 
+from skillgate_ai.compat_paths import PROJECT_DIRNAMES
+
 FIXTURE_DIR = "evals/fixtures"
 GOLDEN_DIR = "evals/goldens"
 ASSET_DIR = "assets"
 DEFAULT_FIXTURE_GLOB = f"{FIXTURE_DIR}/*"
 CASE_SUFFIXES = {".md"}
-_SKIP_DIR_NAMES = {".git", "__pycache__", ".skillgate", "node_modules"}
+_SKIP_DIR_NAMES = {".git", "__pycache__", *PROJECT_DIRNAMES, "node_modules"}
 _SKIP_FILE_NAMES = {".ds_store", "thumbs.db"}
 _SAFE_NAME = re.compile(r"[^A-Za-z0-9._-]+")
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".gif", ".webp"}

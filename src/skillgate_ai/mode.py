@@ -6,8 +6,9 @@ app reads ``status.mode`` and ``status.slots``. Core never imports cloud.
 
 from __future__ import annotations
 
-import os
 from typing import Final, Literal
+
+from skillgate_ai.compat_env import env_get
 
 LOCAL: Final = "local"
 CLOUD: Final = "cloud"
@@ -32,7 +33,7 @@ CLOUD_SLOTS: dict[str, bool] = {key: True for key in LOCAL_SLOTS}
 
 
 def current_mode() -> Mode:
-    raw = os.environ.get("SKILLGATE_MODE", LOCAL).strip().lower()
+    raw = env_get("MODE", LOCAL).strip().lower()
     if raw == CLOUD:
         return CLOUD
     return LOCAL

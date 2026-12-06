@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
-import os
 import subprocess
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
 from skillgate_ai.advice import FixAdvice, advise_task
+from skillgate_ai.compat_env import env_str
+from skillgate_ai.compat_paths import WORKSPACE_STATE_DIRNAME
 from skillgate_ai.engine.adherence import stabilize_adherence_review
 from skillgate_ai.engine.models import KILL_FAILURE, SKIP_FAILURE, TaskReport
 from skillgate_ai.engine.verdict import (
@@ -58,7 +59,7 @@ def task_timeout_sec(
 
 
 def env_task_timeout_sec() -> int | None:
-    raw = os.environ.get("SKILLGATE_TASK_TIMEOUT_SEC", "").strip()
+    raw = env_str("TASK_TIMEOUT_SEC")
     if not raw:
         return None
     try:
@@ -73,7 +74,7 @@ def env_task_timeout_sec() -> int | None:
 def _seed_skill_selection(workspace: Path, expect_skill: str | None) -> None:
     """Pin a skill for trigger checks. Leave the catalog open for no-trigger."""
     if expect_skill is None:
-        target = workspace / ".skillgate" / "selected.json"
+        target = workspace / WORKSPACE_STATE_DIRNAME / "selected.json"
         if target.is_file():
             target.unlink()
         return
@@ -145,10 +146,10 @@ def _stage_workspace(
         stage_claude_native=harness.name == "claude" and claude_native_skills_enabled(),
     )
     if task.trigger_mode:
-        mode = sandbox.workspace / ".skillgate" / "mode"
+        mode = sandbox.workspace / WORKSPACE_STATE_DIRNAME / "mode"
         mode.parent.mkdir(parents=True, exist_ok=True)
         mode.write_text("trigger\n", encoding="utf-8")
-        selected = sandbox.workspace / ".skillgate" / "selected.json"
+        selected = sandbox.workspace / WORKSPACE_STATE_DIRNAME / "selected.json"
         if selected.is_file():
             selected.unlink()
     elif skill_arm == "none" and task.expect_skill is not None:

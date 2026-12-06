@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import re
 
+from skillgate_ai.compat_env import child_env
 from skillgate_ai.config import LLMConfig
 from skillgate_ai.sandbox import _sandbox_env
 
@@ -53,5 +54,5 @@ def cursor_runner_child_env(cfg: LLMConfig, *, task: str | None = None) -> dict[
     """Full env dict for `cursor-agent status` probes that must match harness runs."""
     base = _cursor_harness_extra(cfg)
     if task is not None:
-        base["SKILLGATE_TASK"] = task
+        base.update(child_env("TASK", task))
     return _sandbox_env(base)

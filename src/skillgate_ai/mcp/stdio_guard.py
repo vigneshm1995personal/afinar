@@ -7,6 +7,8 @@ import sys
 from dataclasses import dataclass
 from typing import TextIO
 
+from skillgate_ai.compat_env import env_raw
+
 
 @dataclass(frozen=True)
 class ProtocolStreams:
@@ -15,7 +17,7 @@ class ProtocolStreams:
 
 
 def install() -> ProtocolStreams:
-    if os.environ.get("SKILLGATE_MCP_NO_STDIO_GUARD") == "1":
+    if env_raw("MCP_NO_STDIO_GUARD") == "1":
         return ProtocolStreams(stdin=sys.stdin, stdout=sys.stdout)
 
     sys.stdout.flush()

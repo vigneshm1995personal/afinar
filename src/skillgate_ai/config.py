@@ -8,6 +8,7 @@ from pathlib import Path
 
 from dotenv import dotenv_values
 
+from skillgate_ai.compat_env import env_flag, env_get, env_opt, env_raw, env_str
 from skillgate_ai.errors import MissingLLMKeyError
 from skillgate_ai.judge_bank import DEFAULT_MIN_CONFIDENCE as DEFAULT_JUDGE_MIN_CONFIDENCE
 
@@ -42,6 +43,10 @@ DOTENV_BLOCKED_TRUST_KEYS = frozenset(
         "SKILLGATE_CURSOR_SKILLS",
         "SKILLGATE_CODEX_SKILLS",
         "SKILLGATE_CLAUDE_SKILLS",
+        "AFINAR_ROOT",
+        "AFINAR_CURSOR_SKILLS",
+        "AFINAR_CODEX_SKILLS",
+        "AFINAR_CLAUDE_SKILLS",
         "HOME",
         "USERPROFILE",
         "HOMEDRIVE",
@@ -98,10 +103,7 @@ def _opt(name: str) -> str | None:
 
 
 def _base_url(keys: dict[str, str] | None = None) -> str:
-    explicit = (
-        os.environ.get("AI_GATEWAY_BASE_URL", "").strip()
-        or os.environ.get("SKILLGATE_AI_GATEWAY_BASE_URL", "").strip()
-    )
+    explicit = os.environ.get("AI_GATEWAY_BASE_URL", "").strip() or env_str("AI_GATEWAY_BASE_URL")
     if explicit:
         return explicit.rstrip("/")
     if keys and keys.get("AI_GATEWAY_API_KEY"):
@@ -197,16 +199,16 @@ def get_llm_config(root: Path | None = None) -> LLMConfig:
         gateway_api_key=keys.get("AI_GATEWAY_API_KEY"),
         openai_api_key=openai_key,
         gateway_base_url=_base_url(keys),
-        gateway_model=os.environ.get("SKILLGATE_MODEL", DEFAULT_GATEWAY_MODEL),
+        gateway_model=env_get("MODEL", DEFAULT_GATEWAY_MODEL),
         anthropic_api_key=keys.get("ANTHROPIC_API_KEY"),
         anthropic_model=os.environ.get("ANTHROPIC_MODEL", ""),
         cursor_agent_bin=os.environ.get("CURSOR_AGENT_BIN", "agent"),
         claude_bin=os.environ.get("CLAUDE_BIN", "claude"),
         codex_api_key=keys.get("CODEX_API_KEY"),
         codex_bin=os.environ.get("CODEX_BIN", "codex"),
-        harness_pref=os.environ.get("SKILLGATE_HARNESS", "auto").strip().lower() or "auto",
-        sandbox_pref=os.environ.get("SKILLGATE_SANDBOX", "local").strip().lower() or "local",
-        docker_image=os.environ.get("SKILLGATE_DOCKER_IMAGE", "skillgate-sandbox:v0"),
+        harness_pref=env_get("HARNESS", "auto").strip().lower() or "auto",
+        sandbox_pref=env_get("SANDBOX", "local").strip().lower() or "local",
+        docker_image=env_get("DOCKER_IMAGE", "skillgate-sandbox:v0"),
         codex_reasoning_effort=normalize_codex_reasoning_effort(
             os.environ.get("CODEX_REASONING_EFFORT")
         ),
@@ -215,14 +217,11 @@ def get_llm_config(root: Path | None = None) -> LLMConfig:
         temperature=_env_temperature(),
         judge_pref=_judge_pref(),
         judge_backend=_judge_backend(),
-        judge_model=_opt("SKILLGATE_JUDGE_MODEL") or DEFAULT_JUDGE_MODEL,
-        judge_timeout_sec=_env_float("SKILLGATE_JUDGE_TIMEOUT_SEC", DEFAULT_JUDGE_TIMEOUT_SEC),
-        judge_min_confidence=_env_float(
-            "SKILLGATE_JUDGE_MIN_CONFIDENCE", DEFAULT_JUDGE_MIN_CONFIDENCE
-        ),
-        judge_why=_env_bool("SKILLGATE_JUDGE_WHY", True),
-        judge_reasoning_effort=_opt("SKILLGATE_JUDGE_REASONING_EFFORT")
-        or DEFAULT_JUDGE_REASONING_EFFORT,
+        judge_model=env_opt("JUDGE_MODEL") or DEFAULT_JUDGE_MODEL,
+        judge_timeout_sec=_env_float("JUDGE_TIMEOUT_SEC", DEFAULT_JUDGE_TIMEOUT_SEC),
+        judge_min_confidence=_env_float("JUDGE_MIN_CONFIDENCE", DEFAULT_JUDGE_MIN_CONFIDENCE),
+        judge_why=env_flag("JUDGE_WHY", True),
+        judge_reasoning_effort=env_opt("JUDGE_REASONING_EFFORT") or DEFAULT_JUDGE_REASONING_EFFORT,
         jev_api_key=keys.get("JEV_API_KEY"),
         clef_api_key=keys.get("CLOUDFLARE_API_TOKEN"),
         custom_api_key=keys.get("CUSTOM_DECISION_API_KEY"),
@@ -241,30 +240,19 @@ def get_llm_config(root: Path | None = None) -> LLMConfig:
 
 
 def _judge_pref() -> str:
-    raw = (os.environ.get("SKILLGATE_JUDGE") or DEFAULT_JUDGE_PREF).strip().lower()
+    raw = (env_raw("JUDGE") or DEFAULT_JUDGE_PREF).strip().lower()
     if raw in {"auto", "openai", "skip"}:
         return raw
     return DEFAULT_JUDGE_PREF
 
 
 def _judge_backend() -> str:
-    raw = (os.environ.get("SKILLGATE_JUDGE_BACKEND") or DEFAULT_JUDGE_BACKEND).strip().lower()
+    raw = (env_raw("JUDGE_BACKEND") or DEFAULT_JUDGE_BACKEND).strip().lower()
     return raw or DEFAULT_JUDGE_BACKEND
 
 
-def _env_bool(name: str, default: bool) -> bool:
-    raw = os.environ.get(name, "").strip().lower()
-    if not raw:
-        return default
-    if raw in {"0", "false", "no", "off"}:
-        return False
-    if raw in {"1", "true", "yes", "on"}:
-        return True
-    return default
-
-
 def _env_float(name: str, default: float) -> float:
-    raw = os.environ.get(name, "").strip()
+    raw = env_str(name)
     if not raw:
         return default
     try:
@@ -274,7 +262,7 @@ def _env_float(name: str, default: float) -> float:
 
 
 def _env_temperature() -> float:
-    raw = os.environ.get("SKILLGATE_TEMPERATURE", "").strip()
+    raw = env_str("TEMPERATURE")
     if not raw:
         return 0.0
     try:

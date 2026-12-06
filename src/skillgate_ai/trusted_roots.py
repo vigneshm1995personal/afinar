@@ -75,7 +75,9 @@ def pack_access_root(skill_path: str | Path) -> tuple[FsAnchor, tuple[str, ...]]
 
     target = os.path.realpath(os.fsdecode(resolved))
 
-    env_root = os.environ.get("SKILLGATE_ROOT")
+    from skillgate_ai.compat_env import env_raw
+
+    env_root = env_raw("ROOT")
     if env_root and ".." not in Path(env_root).parts:
         gate_real = os.path.realpath(env_root)
         gate = Path(gate_real)

@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+from skillgate_ai.compat_paths import state_dir_under
 from skillgate_ai.contained_fs import isdir_at, isfile_at
 from skillgate_ai.fs_anchor import FsAnchor
 
@@ -91,7 +92,7 @@ def layout_keys_file(root_real: str) -> bool:
     if base is None:
         return False
     try:
-        return (base / ".skillgate" / "keys").is_file()
+        return (state_dir_under(base) / "keys").is_file()
     except OSError:
         return False
 

@@ -16,6 +16,8 @@ from pathlib import Path
 from typing import IO, Protocol, cast
 
 from skillgate_ai.child_io import isolated_kwargs, kill_group
+from skillgate_ai.compat_env import env_str
+from skillgate_ai.compat_paths import WORKSPACE_STATE_DIRNAME, cache_dir_under
 from skillgate_ai.errors import SandboxError, agent_timeout_error
 from skillgate_ai.ingest import Skill
 from skillgate_ai.live import CheckAborted, OutputSink
@@ -51,24 +53,28 @@ def _is_within(path: str, root: str) -> bool:
         return False
 
 
-def _user_cache_tmp() -> Path:
-    """User cache dir for skillgate temp workspaces."""
+def _user_cache_base() -> Path:
     xdg = os.environ.get("XDG_CACHE_HOME", "").strip()
     if xdg:
-        return Path(xdg).expanduser() / "skillgate" / "tmp"
+        return Path(xdg).expanduser()
     if sys.platform == "darwin":
-        return Path.home() / "Library" / "Caches" / "skillgate" / "tmp"
+        return Path.home() / "Library" / "Caches"
     if os.name == "nt":
         local = os.environ.get("LOCALAPPDATA", "").strip()
         if local:
-            return Path(local) / "skillgate" / "tmp"
-        return Path.home() / "AppData" / "Local" / "skillgate" / "tmp"
-    return Path.home() / ".cache" / "skillgate" / "tmp"
+            return Path(local)
+        return Path.home() / "AppData" / "Local"
+    return Path.home() / ".cache"
+
+
+def _user_cache_tmp() -> Path:
+    """User cache dir for skillgate temp workspaces."""
+    return cache_dir_under(_user_cache_base()) / "tmp"
 
 
 def safe_workspace_parent(protected_roots: Sequence[Path]) -> Path:
     protected = [os.path.realpath(str(r)) for r in protected_roots]
-    override = os.environ.get(TMPDIR_ENV, "").strip()
+    override = env_str("TMPDIR")
     if override:
         parent = os.path.realpath(str(Path(override).expanduser()))
         Path(parent).mkdir(parents=True, exist_ok=True)
@@ -165,7 +171,7 @@ def prepare_workspace(
     stage_claude_native: bool = False,
 ) -> PreparedWorkspace:
     """Copy skills + task fixtures into an isolated workspace."""
-    skill_root = workspace / ".skillgate" / "skills"
+    skill_root = workspace / WORKSPACE_STATE_DIRNAME / "skills"
     skill_root.mkdir(parents=True, exist_ok=True)
     claude_root: Path | None = None
     if stage_claude_native:
@@ -180,7 +186,7 @@ def prepare_workspace(
         catalog_lines.append(f"## {skill.name}")
         catalog_lines.append(skill.description)
         catalog_lines.append("")
-    catalog = workspace / ".skillgate" / "catalog.md"
+    catalog = workspace / WORKSPACE_STATE_DIRNAME / "catalog.md"
     catalog.write_text("\n".join(catalog_lines), encoding="utf-8")
     (workspace / "output").mkdir(exist_ok=True)
     for src, dest_rel in files:

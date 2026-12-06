@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from skillgate_ai.compat_paths import state_dir_under
 from skillgate_ai.live import get_control
 
 _TERMINAL_COMPARE_STATUSES = frozenset({"done", "cancelled", "error"})
@@ -19,7 +20,7 @@ _CONTROLS: dict[str, CompareControl] = {}
 
 
 def _cancel_path(root: Path, compare_id: str) -> Path:
-    return root.expanduser().resolve() / ".skillgate" / "cancel" / compare_id
+    return state_dir_under(root.expanduser().resolve()) / "cancel" / compare_id
 
 
 def is_compare_id_format(compare_id: str) -> bool:

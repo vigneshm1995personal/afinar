@@ -5,6 +5,8 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+from skillgate_ai.compat_env import env_raw
+from skillgate_ai.compat_paths import PROJECT_DIRNAMES, user_state_dir
 from skillgate_ai.fs_anchor import FsAnchor
 from skillgate_ai.path_traversal import PathTraversalError
 
@@ -36,7 +38,7 @@ def contained_path(root: str | Path, *parts: str | Path) -> Path:
         if part in {".", ".."} or ".." in Path(part).parts:
             raise PathTraversalError("Path escapes the allowed root.")
     probe = os.path.realpath(os.fsdecode(normalize_pack_target(root)))
-    env = os.environ.get("SKILLGATE_ROOT")
+    env = env_raw("ROOT")
     if env and ".." not in Path(env).parts:
         gate = os.path.realpath(env)
         rel = relative_segments_under(gate, probe)
@@ -62,7 +64,7 @@ def require_under(root: str | Path, path: str | Path) -> Path:
 def _rel_under_skillgate_env(candidate: Path) -> tuple[str, ...] | None:
     from skillgate_ai.pack_layout import relative_segments_under
 
-    env = os.environ.get("SKILLGATE_ROOT")
+    env = env_raw("ROOT")
     if not env or ".." in Path(env).parts:
         return None
     gate = os.path.realpath(env)
@@ -92,7 +94,7 @@ def is_skill_pack(path: str | Path) -> bool:
     except PathTraversalError:
         pass
     target = os.path.realpath(os.fsdecode(resolved))
-    env = os.environ.get("SKILLGATE_ROOT")
+    env = env_raw("ROOT")
     if env and ".." not in Path(env).parts:
         gate = os.path.realpath(env)
         gate_parts = relative_segments_under(gate, target)
@@ -144,7 +146,7 @@ def resolve_user_path(target: str | Path, root: Path | None = None) -> Path:
 def _workspace_realpath_for_pack_check() -> str:
     from skillgate_ai.pack_layout import layout_skill_pack_at_root
 
-    env = os.environ.get("SKILLGATE_ROOT")
+    env = env_raw("ROOT")
     if env and ".." not in Path(env).parts:
         return os.path.realpath(env)
     cwd = Path.cwd()
@@ -177,7 +179,7 @@ def _has_workspace_skills(candidate: Path) -> bool:
 
 
 def project_root() -> Path:
-    env = os.environ.get("SKILLGATE_ROOT")
+    env = env_raw("ROOT")
     if env:
         return Path(env).resolve()
     cwd = Path.cwd()
@@ -212,13 +214,13 @@ def skill_pack_root(skill_path: str | Path) -> Path:
 
 def user_skillgate_dir() -> Path:
     """Per-user fallback folder `~/.skillgate` (read-only fallback; never written)."""
-    return Path.home() / ".skillgate"
+    return user_state_dir()
 
 
 def project_write_root(start: str | Path | None = None) -> Path:
     """Directory for writes (`judge provider set`, keys): cwd or pack, not walked `~`."""
     origin = Path(start).expanduser().resolve() if start is not None else Path.cwd().resolve()
-    if (origin / ".skillgate").is_dir() or (origin / "skills").is_dir():
+    if any((origin / n).is_dir() for n in PROJECT_DIRNAMES) or (origin / "skills").is_dir():
         return origin
     if (origin / "SKILL.md").is_file():
         return origin

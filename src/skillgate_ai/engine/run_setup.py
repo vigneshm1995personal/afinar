@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import logging
-import os
 from collections.abc import Callable
 from pathlib import Path
 
+from skillgate_ai.compat_env import env_str
 from skillgate_ai.engine.models import EvalProgress, TaskReport
 from skillgate_ai.engine.run_progress import _emit_progress
 from skillgate_ai.engine.task import task_timeout_sec
@@ -137,7 +137,7 @@ def _reference_twin(root: Path, skill: Skill | None) -> Skill | None:
     try:
         if not twin.is_dir() or twin.resolve() == skill.path.resolve():
             return None
-        gate_root = os.environ.get("SKILLGATE_ROOT", "").strip()
+        gate_root = env_str("ROOT")
         if gate_root:
             skill_root = Path(gate_root).resolve()
             if not twin.resolve().is_relative_to(skill_root):

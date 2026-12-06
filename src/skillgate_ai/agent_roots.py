@@ -2,26 +2,23 @@
 
 from __future__ import annotations
 
-import os
 from pathlib import Path
 
+from skillgate_ai.compat_env import env_str
 
-def _override_root(env_var: str) -> Path | None:
-    env = os.environ.get(env_var, "").strip()
+
+def _override_root(suffix: str) -> Path | None:
+    env = env_str(suffix)
     return Path(env).expanduser().resolve() if env else None
 
 
 def cursor_skills_root() -> Path:
-    return (
-        _override_root("SKILLGATE_CURSOR_SKILLS") or (Path.home() / ".cursor" / "skills").resolve()
-    )
+    return _override_root("CURSOR_SKILLS") or (Path.home() / ".cursor" / "skills").resolve()
 
 
 def codex_skills_root() -> Path:
-    return _override_root("SKILLGATE_CODEX_SKILLS") or (Path.home() / ".codex" / "skills").resolve()
+    return _override_root("CODEX_SKILLS") or (Path.home() / ".codex" / "skills").resolve()
 
 
 def claude_skills_root() -> Path:
-    return (
-        _override_root("SKILLGATE_CLAUDE_SKILLS") or (Path.home() / ".claude" / "skills").resolve()
-    )
+    return _override_root("CLAUDE_SKILLS") or (Path.home() / ".claude" / "skills").resolve()

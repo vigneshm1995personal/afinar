@@ -55,8 +55,10 @@ def _package_git_cwd() -> Path:
 
 
 def ui_build_id() -> str:
-    for key in ("SKILLGATE_BUILD", "GITHUB_SHA"):
-        value = (os.environ.get(key) or "").strip()
+    from skillgate_ai.compat_env import env_raw
+
+    for raw in (env_raw("BUILD"), os.environ.get("GITHUB_SHA")):
+        value = (raw or "").strip()
         if value:
             return value[:12]
     try:

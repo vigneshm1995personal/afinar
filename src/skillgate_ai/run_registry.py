@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from skillgate_ai.compat_env import env_raw
 from skillgate_ai.deploy_gate import local_gate
 from skillgate_ai.errors import SkillGateError, error_payload, timeout_harness_error
 from skillgate_ai.gate import run_check
@@ -139,7 +140,7 @@ class RunRegistry:
         with self.lock:
             self.runs[run_id] = seed
         persist_run_status(request.skill_path, run_id, seed)
-        if request.source == "mcp" and os.environ.get("SKILLGATE_MCP_INPROC") != "1":
+        if request.source == "mcp" and env_raw("MCP_INPROC") != "1":
             self._start_detached(run_id, request, seed)
             return {"id": run_id, "status": "running"}
         stop = threading.Event()

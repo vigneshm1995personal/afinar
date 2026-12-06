@@ -5,6 +5,8 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+from skillgate_ai.compat_env import env_str
+from skillgate_ai.compat_paths import LEGACY_PROJECT_DIRNAME, state_dir_under
 from skillgate_ai.errors import SkillGateError
 
 CUSTOMER_SETTINGS_KEYS = (
@@ -52,7 +54,7 @@ SKILLGATE_KEY_ENV = {
     "AWS_SESSION_TOKEN": "SKILLGATE_AWS_SESSION_TOKEN",
 }
 
-KEYS_DIRNAME = ".skillgate"
+KEYS_DIRNAME = LEGACY_PROJECT_DIRNAME
 KEYS_FILENAME = "keys"
 
 _bound_key_env: set[str] = set()
@@ -70,7 +72,7 @@ def bind_key_env(names: list[str] | tuple[str, ...] | None) -> None:
             _bound_key_env.add(name)
             continue
         for provider, alias in SKILLGATE_KEY_ENV.items():
-            if name == alias:
+            if name in (alias, "AFINAR_" + alias.removeprefix("SKILLGATE_")):
                 _bound_key_env.add(provider)
                 break
 
@@ -80,7 +82,7 @@ def bound_key_env_names() -> frozenset[str]:
 
 
 def keys_path(root: str | Path) -> Path:
-    return Path(root).expanduser().resolve() / KEYS_DIRNAME / KEYS_FILENAME
+    return state_dir_under(Path(root).expanduser().resolve()) / KEYS_FILENAME
 
 
 def home_keys_path() -> Path:
@@ -168,7 +170,7 @@ def clear_vault_key(root: str | Path, name: str) -> Path:
 def _env_overlay() -> dict[str, str]:
     found: dict[str, str] = {}
     for provider, alias in SKILLGATE_KEY_ENV.items():
-        overlay = os.environ.get(alias, "").strip()
+        overlay = env_str(alias.removeprefix("SKILLGATE_"))
         if overlay:
             found[provider] = overlay
     for provider in _bound_key_env:

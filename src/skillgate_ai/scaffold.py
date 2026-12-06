@@ -6,6 +6,7 @@ import shutil
 from pathlib import Path
 
 from skillgate_ai.case_pack import CasePack, PackCase, load_case_pack, save_case_pack
+from skillgate_ai.compat_paths import PROJECT_DIRNAMES
 from skillgate_ai.errors import IngestError
 from skillgate_ai.ingest import NAME_RE, ingest_skill
 from skillgate_ai.skill_md import default_body, default_description, write_skill_md
@@ -96,7 +97,7 @@ def clone_pdf_layout(dest: str | Path, *, source: str | Path) -> Path:
     shutil.copytree(
         src,
         dst,
-        ignore=shutil.ignore_patterns(".git", "__pycache__", ".skillgate", "*.jsonl"),
+        ignore=shutil.ignore_patterns(".git", "__pycache__", *PROJECT_DIRNAMES, "*.jsonl"),
     )
     write_skill_md(
         dst,
