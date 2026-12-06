@@ -15,21 +15,32 @@ UPSTREAM = FIXTURES / "upstream" / "payroll-prep"
 HUMAN = FIXTURES / "human-fix"
 
 
-def test_report_labels_held_out_judge_binary() -> None:
+def test_report_labels_held_out_judge_decision_route() -> None:
+    cfg = build_config(
+        EXPANDED,
+        {"dry_run": True, "budget_usd": 50, "out": str(EXPANDED.parent / "or-bin")},
+    )
+    st = preflight(cfg, judge2=FakeSecondJudge())
+    report = build_report(st)
+    models = report["models"]
+    assert models["held_out_judge"] == "openrouter:cloudflare/clef"
+    assert models["held_out_judge_kind"] == "decision"
+    assert models["held_out_judge_confidence"] == "decision"
+
+
+def test_report_labels_held_out_judge_clef_direct_binary() -> None:
     cfg = build_config(
         EXPANDED,
         {
             "dry_run": True,
             "budget_usd": 50,
-            "out": str(EXPANDED.parent / "or-bin"),
+            "out": str(EXPANDED.parent / "or-clef"),
             "held_out_judge": "clef",
         },
     )
     st = preflight(cfg, judge2=FakeSecondJudge())
-    report = build_report(st)
-    models = report["models"]
+    models = build_report(st)["models"]
     assert models["held_out_judge"] == "clef:clef"
-    assert models["held_out_judge_kind"] == "decision"
     assert models["held_out_judge_confidence"] == "binary"
 
 

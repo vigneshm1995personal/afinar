@@ -13,7 +13,7 @@ from typing import Any, Literal
 from skillgate_ai import __version__
 from skillgate_ai.errors import SkillGateError
 from skillgate_ai.optimize.budget import optimizer_turn_usd
-from skillgate_ai.optimize.config import held_out_judge_kind
+from skillgate_ai.optimize.config import held_out_judge_confidence, held_out_judge_kind
 from skillgate_ai.optimize.editable import EditableSet, changed_paths
 from skillgate_ai.optimize.gates import likely_overfit, rate
 from skillgate_ai.optimize.layout import eval_train_judge_display
@@ -216,7 +216,7 @@ def build_report(state: Any) -> dict[str, object]:
             "train_judge": train_j,
             "held_out_judge": held_out_judge_label(cfg),
             "held_out_judge_kind": held_out_judge_kind(cfg.held_out_judge),
-            "held_out_judge_confidence": "binary",
+            "held_out_judge_confidence": held_out_judge_confidence(cfg.held_out_judge),
             "variant": f"{cfg.variant_model.cli}:{cfg.variant_model.model}"
             if cfg.variant_model.cli
             else cfg.variant_model.model,

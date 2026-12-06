@@ -7,7 +7,7 @@ from collections.abc import Callable, Mapping
 from typing import Any, cast
 
 from skillgate_ai.optimize.budget import optimizer_turn_usd
-from skillgate_ai.optimize.config import held_out_judge_kind
+from skillgate_ai.optimize.config import held_out_judge_confidence, held_out_judge_kind
 from skillgate_ai.optimize.editable import candidate_sha
 from skillgate_ai.optimize.layout import eval_train_judge_display
 from skillgate_ai.optimize.models import default_llm_config
@@ -151,7 +151,8 @@ def build_plan(state: Any) -> dict[str, object]:
                 "provider": hj.provider or hj.cli or "",
                 "model": hj.model,
                 "kind": held_out_judge_kind(hj),
-                "confidence": "binary",
+                "confidence": held_out_judge_confidence(hj),
+                "zdr": hj.provider is not None,
                 "per_call_usd": est.judge2_call_usd,
                 "calls": est.counts.get("judge2", 0),
                 "usd": est.breakdown_usd.get("judge2", 0.0),
@@ -196,7 +197,7 @@ def print_plan(state: Any, *, echo: Callable[[str], None] = print) -> Mapping[st
         echo(
             f"Judge spend: primary {p['provider']}/{p['model']} ${p_call:.4f}/call "
             f"x {p['calls']} = ${p_usd:.4f}; second {s['provider']}:{s['model']} "
-            f"({s['kind']}, binary) ${s_call:.5f}/call x {s['calls']} = "
+            f"({s['kind']}, {s['confidence']}) ${s_call:.5f}/call x {s['calls']} = "
             f"${s_usd:.4f}; optimizer turns ${turns_usd:.4f}"
         )
     cov = cast(dict[str, object], plan["coverage"])

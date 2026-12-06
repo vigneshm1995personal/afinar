@@ -283,16 +283,16 @@ def test_dry_run_plan_has_judges_block(tmp_path) -> None:
             "budget_usd": 50,
             "out": str(tmp_path / "o"),
             "agent_model": "claude-haiku-5-5",
-            "held_out_judge": "clef",
         },
     )
     state = preflight(cfg, judge2=FakeSecondJudge())
     plan = build_plan(state)
     second = plan["judges"]["second"]
-    assert second["provider"] == "clef"
-    assert second["model"] == "clef"
+    assert second["provider"] == "openrouter"
+    assert second["model"] == "cloudflare/clef"
     assert second["kind"] == "decision"
-    assert second["confidence"] == "binary"
+    assert second["confidence"] == "decision"
+    assert second["zdr"] is True
     assert second["per_call_usd"] == pytest.approx(0.00144)
     est = plan["estimate"]
     assert second["calls"] == est["counts"]["judge2"]
@@ -301,7 +301,7 @@ def test_dry_run_plan_has_judges_block(tmp_path) -> None:
     assert primary["provider"] == "jev"
     assert primary["per_call_usd"] == 0.002
     assert primary["calls"] == est["counts"]["judge1"]
-    assert plan["models"]["held_out_judge"] == "clef:clef"
+    assert plan["models"]["held_out_judge"] == "openrouter:cloudflare/clef"
     json.dumps(plan)
 
 
@@ -312,17 +312,13 @@ def test_print_plan_shows_judge_spend_split(tmp_path) -> None:
 
     cfg = build_config(
         EXPANDED,
-        {
-            "dry_run": True,
-            "budget_usd": 50,
-            "out": str(tmp_path / "o"),
-            "held_out_judge": "clef",
-        },
+        {"dry_run": True, "budget_usd": 50, "out": str(tmp_path / "o")},
     )
     state = preflight(cfg, judge2=FakeSecondJudge())
     lines: list[str] = []
     print_plan(state, echo=lines.append)
     judge_line = next(ln for ln in lines if ln.startswith("Judge spend:"))
-    assert "second clef:clef" in judge_line
+    assert "second openrouter:cloudflare/clef" in judge_line
+    assert "(decision, decision)" in judge_line
     assert "$0.00144/call" in judge_line
     assert "optimizer turns $" in judge_line

@@ -92,7 +92,7 @@ def validate_role_models(cfg: OptimizeConfig, *, train_judge_model: str) -> list
         warnings.append(
             f"Held-out judge {cfg.held_out_judge.cli}:{cfg.held_out_judge.model} is a reasoning "
             "CLI model (opt-in). Skill Gate checks are judged by decision models; "
-            "use --held-out-judge clef or clef-flash."
+            "use --held-out-judge openrouter:cloudflare/clef (default), clef or clef-flash."
         )
     return warnings
 
