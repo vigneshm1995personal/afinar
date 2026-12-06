@@ -17,6 +17,10 @@ from skillgate_ai.optimize.confidence import (
 from skillgate_ai.usage.model import LOCAL_COST_LABEL, SUBSCRIPTION_COST_LABEL
 
 
+def _f(value: object) -> float:
+    return float(value) if isinstance(value, (int, float)) else 0.0
+
+
 def _rnd(value: float | int | None) -> float | int | None:
     if value is None:
         return None
