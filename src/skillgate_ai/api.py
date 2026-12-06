@@ -32,6 +32,7 @@ from skillgate_ai.api_shims import register_hosted_shims
 from skillgate_ai.api_skills import register_skill_routes
 from skillgate_ai.catalog import catalog_entries
 from skillgate_ai.checks_show import register_check_routes
+from skillgate_ai.compat_env import env_raw
 from skillgate_ai.config import (
     UI_NO_KEY_HINT,
     get_llm_config,
@@ -55,8 +56,6 @@ def _package_git_cwd() -> Path:
 
 
 def ui_build_id() -> str:
-    from skillgate_ai.compat_env import env_raw
-
     for raw in (env_raw("BUILD"), os.environ.get("GITHUB_SHA")):
         value = (raw or "").strip()
         if value:

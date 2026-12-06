@@ -7,6 +7,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from skillgate_ai.allow_root import allow_root_realpaths, record_matched_allow_root
+from skillgate_ai.compat_env import env_raw
 from skillgate_ai.fs_anchor import FsAnchor
 from skillgate_ai.paths import PathTraversalError, config_root_for, is_under_root
 
@@ -74,8 +75,6 @@ def pack_access_root(skill_path: str | Path) -> tuple[FsAnchor, tuple[str, ...]]
     )
 
     target = os.path.realpath(os.fsdecode(resolved))
-
-    from skillgate_ai.compat_env import env_raw
 
     env_root = env_raw("ROOT")
     if env_root and ".." not in Path(env_root).parts:

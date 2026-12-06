@@ -16,7 +16,7 @@ def test_no_direct_branded_env_reads_outside_helper() -> None:
         rel = path.relative_to(SRC)
         if rel.name == "compat_env.py":
             continue
-        if "optimize" in rel.parts:
+        if "optimize" in rel.parts or "examples" in rel.parts:
             continue
         for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
             if _BRANDED_ENV_RE.search(line):

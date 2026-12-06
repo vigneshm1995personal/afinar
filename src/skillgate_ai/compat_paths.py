@@ -8,12 +8,15 @@ from pathlib import Path
 
 LEGACY_PROJECT_DIRNAME = ".skillgate"
 NEW_PROJECT_DIRNAME = ".afinar"
-PROJECT_DIRNAMES: tuple[str, ...] = (LEGACY_PROJECT_DIRNAME, NEW_PROJECT_DIRNAME)
+PROJECT_DIRNAMES: tuple[str, str] = (LEGACY_PROJECT_DIRNAME, NEW_PROJECT_DIRNAME)
 LEGACY_PROJECT_CONFIG = "skillgate.yaml"
 NEW_PROJECT_CONFIG = "afinar.yaml"
 LEGACY_CACHE_DIRNAME = "skillgate"
 NEW_CACHE_DIRNAME = "afinar"
+# Per-run sandbox workspace state dir. Prompt text, harness/selection.py:14,144,265 and
+# scorers.py:384 hard-code ".skillgate/". Flip only together with those (PR3).
 WORKSPACE_STATE_DIRNAME = ".skillgate"
+# PR1: False (neither exists -> legacy, byte-identical to 0.7.21). PR2 flips to True.
 PREFER_NEW_WHEN_NEITHER_EXISTS = False
 
 

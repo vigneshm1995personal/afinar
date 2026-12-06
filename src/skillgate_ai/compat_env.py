@@ -122,11 +122,11 @@ def env_override(suffix: str, value: str) -> Iterator[None]:
         yield
     finally:
         if had_leg:
-            os.environ[leg] = prev_leg  # type: ignore[assignment]
+            os.environ[leg] = prev_leg  # type: ignore[assignment]  # prev is str when had_* is True
         else:
             os.environ.pop(leg, None)
         if had_new:
-            os.environ[new] = prev_new  # type: ignore[assignment]
+            os.environ[new] = prev_new  # type: ignore[assignment]  # prev is str when had_* is True
         else:
             os.environ.pop(new, None)
 
