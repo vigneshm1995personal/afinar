@@ -7,14 +7,13 @@ from typing import Literal
 
 from skillgate_ai.config import LLMConfig
 from skillgate_ai.errors import HarnessError, SkillGateError
-from skillgate_ai.harness.agents import (
-    ClaudeCodeHarness,
-    CodexCliHarness,
-    CursorAgentHarness,
-    codex_auth_key,
+from skillgate_ai.harness.agents import codex_auth_key
+from skillgate_ai.optimize.agent_model import (  # noqa: F401 — re-exported for callers/tests
+    AGENT_HARNESS_NAMES,
+    AgentModelSource,
+    supported_models_for_harness,
 )
-from skillgate_ai.harness.local import OllamaHarness
-from skillgate_ai.optimize.config import AgentModelSource, OptimizeConfig, RoleSpec
+from skillgate_ai.optimize.config import OptimizeConfig, RoleSpec
 from skillgate_ai.optimize.models import normalize_model_id
 from skillgate_ai.usage.cost import _normalize_model_id as usage_norm
 from skillgate_ai.usage.model import _MODEL_USD_PER_MILLION, Usage
@@ -62,22 +61,6 @@ def second_judge_usage_usd(spec: RoleSpec, tokens_in: int, tokens_out: int) -> f
 
 DEFAULT_RUN_PROFILE = Usage(tokens_in=200_000, tokens_out=12_000)
 UNKNOWN_RUN_USD = 0.50
-
-AGENT_HARNESS_NAMES: tuple[str, ...] = ("claude", "cursor-agent", "codex", "ollama")
-
-_HARNESS_MODELS: dict[str, tuple[str, ...]] = {
-    "claude": ClaudeCodeHarness.supported_models,
-    "claude-code": ClaudeCodeHarness.supported_models,
-    "cursor-agent": CursorAgentHarness.supported_models,
-    "cursor": CursorAgentHarness.supported_models,
-    "codex": CodexCliHarness.supported_models,
-    "ollama": OllamaHarness.supported_models,
-    "local": OllamaHarness.supported_models,
-}
-
-
-def supported_models_for_harness(name: str | None) -> tuple[str, ...]:
-    return _HARNESS_MODELS.get((name or "").strip().lower(), ())
 
 
 @dataclass(frozen=True)
