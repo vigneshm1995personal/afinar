@@ -317,18 +317,15 @@ def build_report(state: Any) -> dict[str, object]:
         },
         "source_unchanged": getattr(state, "source_unchanged", True),
     }
-    from skillgate_ai.optimize.ladder_report import (
-        apply_ladder_report_json,
-        fmt_models,
-        fmt_pct,
-        ladder_report_md_lines,
-    )
+    from skillgate_ai.optimize.ladder_report import apply_ladder_report_json
 
     apply_ladder_report_json(report, state, goal=cfg.goal)
     return report
 
 
 def render_report_md(report: Mapping[str, Any]) -> str:
+    from skillgate_ai.optimize.ladder_report import fmt_models, fmt_pct, ladder_report_md_lines
+
     label = report.get("label")
     status = report.get("status")
     why = report.get("stopped_reason") or ""
