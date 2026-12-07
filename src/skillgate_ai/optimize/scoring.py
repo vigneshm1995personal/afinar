@@ -86,6 +86,25 @@ class Scorer:
         mkey = raw_model if harness is None else f"{harness}:{raw_model}"
         idxs = list(range(self.runs))
         out: list[CaseRun] = []
+        pending: list[tuple[CaseRecord, int, tuple[str, str, str, int]]] = []
+
+        def finish_run(
+            rec: CaseRecord,
+            run_index: int,
+            run: CaseRun,
+            key: tuple[str, str, str, int],
+        ) -> None:
+            if not fresh:
+                self.cache[key] = run
+                if (
+                    harness is None
+                    and self.store is not None
+                    and sha == self.store_sha
+                    and run.unscored_reason not in {WORKSPACE_ESCAPE_REASON, CLEF_ERROR_REASON}
+                ):
+                    self.store.put(rec, run_index, model, run)
+            out.append(run)
+
         for rec in cases:
             for run_index in idxs:
                 key = (sha, rec.id, mkey, run_index)
@@ -99,26 +118,30 @@ class Scorer:
                             self.cache[key] = hit
                             out.append(hit)
                             continue
-                self.spend.check()
-                pack = self.layout.eval_root / "skills" / rec.skill
-                write_eval_pack(
-                    pack,
-                    source=self.source,
-                    files=files,
-                    cases=[rec],
-                    extra_files=dict(rec.files),
-                )
-                run = self._execute(pack, rec, run_index, model, harness=harness)
-                if not fresh:
-                    self.cache[key] = run
-                    if (
-                        harness is None
-                        and self.store is not None
-                        and sha == self.store_sha
-                        and run.unscored_reason not in {WORKSPACE_ESCAPE_REASON, CLEF_ERROR_REASON}
-                    ):
-                        self.store.put(rec, run_index, model, run)
-                out.append(run)
+                pending.append((rec, run_index, key))
+
+        def run_one(item: tuple[CaseRecord, int, tuple[str, str, str, int]]) -> CaseRun:
+            rec, run_index, _key = item
+            self.spend.check()
+            pack = self.layout.eval_root / "skills" / rec.skill
+            write_eval_pack(
+                pack,
+                source=self.source,
+                files=files,
+                cases=[rec],
+                extra_files=dict(rec.files),
+            )
+            return self._execute(pack, rec, run_index, model, harness=harness)
+
+        if pending:
+            from skillgate_ai.optimize.parallel import run_parallel
+
+            workers = self.cfg.parallel_workers
+            if fresh:
+                workers = 1
+            runs = run_parallel(pending, workers, run_one)
+            for item, run in zip(pending, runs, strict=True):
+                finish_run(item[0], item[1], run, item[2])
         self._abort_if_unreliable(out)
         return out
 
@@ -132,7 +155,7 @@ class Scorer:
         harness: str | None = None,
     ) -> CaseRun:
         started = self.clock()
-        with eval_env(self.layout):
+        with eval_env(self.layout, isolate_mcp=self.cfg.isolate_mcp):
             result = self.runner(
                 target,
                 harness=harness or self.cfg.harness,
