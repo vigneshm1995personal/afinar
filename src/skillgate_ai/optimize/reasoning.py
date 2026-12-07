@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import Any
 
 from skillgate_ai.judge_spec.model import RESERVED_IDS
 from skillgate_ai.optimize.cases import CaseRecord
@@ -68,12 +67,12 @@ def apply_reasoning_questions(records: Sequence[CaseRecord]) -> None:
         case.judge = judge.model_copy(update={"extra_questions": existing})
 
 
-def clef_reasoning_spec(rec: CaseRecord) -> list[dict[str, Any]]:
+def clef_reasoning_spec(rec: CaseRecord) -> list[dict[str, object]]:
     """Reasoning questions to pass into the second judge payload."""
     judge = getattr(rec.case, "judge", None)
     if judge is None:
         return []
-    out: list[dict[str, Any]] = []
+    out: list[dict[str, object]] = []
     for jq in getattr(judge, "extra_questions", ()) or ():
         if not is_default_reasoning_question(jq):
             continue
