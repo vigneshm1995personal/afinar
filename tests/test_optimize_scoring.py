@@ -621,6 +621,24 @@ def test_abort_rule_small_batches(tmp_path, monkeypatch) -> None:
     with pytest.raises(SkillGateError):
         scorer.score(files, list(split.train[3:6]), fresh=True)
 
+    def mixed_runner(pack, **kwargs):
+        cases_path = pack / "evals" / "cases.yaml"
+        case_id = ""
+        if cases_path.is_file():
+            import yaml
+
+            data = yaml.safe_load(cases_path.read_text(encoding="utf-8")) or {}
+            cases = data.get("cases") or []
+            if cases:
+                case_id = str(cases[0].get("id", ""))
+        if case_id == split.train[1].id:
+            return err_runner(pack, **kwargs)
+        raw = pass_result()
+        return CheckResult(report=raw.get("report"), exit_code=int(raw.get("exit_code", 0)))
+
+    mixed_scorer = Scorer(layout, cfg, spend, 1, cfg.pack, runner=mixed_runner)
+    mixed_scorer.score(files, list(split.train[1:4]), fresh=True)
+
 
 def test_latency_includes_runner_and_clef(tmp_path, monkeypatch) -> None:
     from optimize_fakes import FakeClefGrader
@@ -658,3 +676,60 @@ def test_latency_includes_runner_and_clef(tmp_path, monkeypatch) -> None:
     )
     runs = scorer.score(load_editable_set(EXPANDED).files, list(split.train)[:1], fresh=True)
     assert runs[0].latency_sec == pytest.approx(1.5)
+
+
+def test_parallel_wave_latency_per_job_not_wave_contention(tmp_path, monkeypatch) -> None:
+    import threading
+
+    from optimize_fakes import FakeClefGrader
+
+    tls = threading.local()
+
+    def clock() -> float:
+        return float(getattr(tls, "t", 0.0))
+
+    def advance(dt: float) -> None:
+        tls.t = float(getattr(tls, "t", 0.0)) + dt
+
+    def case_id_from_pack(pack: Path) -> str:
+        import yaml
+
+        cases_path = pack / "evals" / "cases.yaml"
+        if not cases_path.is_file():
+            return ""
+        data = yaml.safe_load(cases_path.read_text(encoding="utf-8")) or {}
+        cases = data.get("cases") or []
+        return str(cases[0].get("id", "")) if cases else ""
+
+    cfg, layout, spend, split, files = _scoring_fixture(tmp_path, parallel=2, slots=2)
+    recs = list(split.train)[:2]
+    runner_delays = {recs[0].id: 1.0, recs[1].id: 3.0}
+    clef_delays = {recs[0].id: 0.2, recs[1].id: 0.7}
+
+    def timed_runner(pack, **kwargs):
+        del kwargs
+        advance(runner_delays[case_id_from_pack(pack)])
+        raw = pass_result()
+        from skillgate_ai.gate import CheckResult
+
+        return CheckResult(report=raw.get("report"), exit_code=0)
+
+    class PerCaseClef(FakeClefGrader):
+        def grade(self, rec, run):
+            advance(clef_delays[rec.id])
+            return super().grade(rec, run)
+
+    scorer = Scorer(
+        layout,
+        cfg,
+        spend,
+        1,
+        cfg.pack,
+        runner=timed_runner,
+        grader=PerCaseClef(),
+        clock=clock,
+    )
+    runs = scorer.score(files, recs, parallel=2, fresh=True)
+    by_id = {r.case_id: r for r in runs}
+    assert by_id[recs[0].id].latency_sec == pytest.approx(1.2)
+    assert by_id[recs[1].id].latency_sec == pytest.approx(3.7)

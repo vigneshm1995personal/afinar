@@ -178,8 +178,9 @@ class Scorer:
             )
 
         def invoke_runner_timed(pack: Path, root: Path) -> tuple[CheckResult, float]:
-            started = self.clock()
-            return invoke_runner(pack, root), started
+            t0 = self.clock()
+            result = invoke_runner(pack, root)
+            return result, self.clock() - t0
 
         fresh_runs: list[CaseRun] = []
         if pending:
@@ -221,9 +222,9 @@ class Scorer:
 
                         timed = run_parallel(jobs, len(jobs), _run_job)
                 batch: list[CaseRun] = []
-                for job, (result, started) in zip(jobs, timed, strict=True):
+                for job, (result, runner_sec) in zip(jobs, timed, strict=True):
                     rec, run_index, key, slot_i, _pack, root = job
-                    run = self._finish_run(rec, run_index, result, started, model, root=root)
+                    run = self._finish_run(rec, run_index, result, runner_sec, model, root=root)
                     finish_run(rec, run_index, run, key, slot_i)
                     batch.append(run)
                 fresh_runs.extend(batch)
@@ -235,7 +236,7 @@ class Scorer:
         rec: CaseRecord,
         run_index: int,
         result: CheckResult,
-        started: float,
+        runner_sec: float,
         model: str | None,
         *,
         root: Any | None = None,
@@ -253,11 +254,14 @@ class Scorer:
             run.errored = True
             run.unscored_reason = WORKSPACE_ESCAPE_REASON
             run.jev_passed = False
-            run.latency_sec = self.clock() - started
+            run.latency_sec = runner_sec
             return run
         run.jev_passed = run.passed and not run.errored
+        clef_sec = 0.0
         if self.grader is not None and run.jev_passed:
+            clef_start = self.clock()
             v = self.grader.grade(rec, run)
+            clef_sec = self.clock() - clef_start
             self.spend.charge_clef(v.usd, v.tokens)
             run.clef_passed = v.passed
             run.clef_cost_usd = v.usd
@@ -278,7 +282,7 @@ class Scorer:
             if v.errored:
                 run.errored = True
                 run.unscored_reason = CLEF_ERROR_REASON
-        run.latency_sec = self.clock() - started
+        run.latency_sec = runner_sec + clef_sec
         return run
 
     def _execute(
@@ -291,8 +295,8 @@ class Scorer:
         harness: str | None = None,
         root: Any | None = None,
     ) -> CaseRun:
-        started = self.clock()
         eval_root = root or self.layout.eval_root
+        t0 = self.clock()
         with eval_env(self.layout, isolate_mcp=self.cfg.isolate_mcp):
             result = self.runner(
                 target,
@@ -303,7 +307,8 @@ class Scorer:
                 run_id=uuid.uuid4().hex[:12],
                 timeout=self.cfg.timeout,
             )
-        return self._finish_run(rec, run_index, result, started, model, root=eval_root)
+        runner_sec = self.clock() - t0
+        return self._finish_run(rec, run_index, result, runner_sec, model, root=eval_root)
 
     def _charge_run(self, run: CaseRun) -> None:
         self.spend.charge_agent(float(run.agent_cost_usd or 0.0), int(run.tokens_total or 0))

@@ -302,10 +302,14 @@ def test_report_round_failing_ids_history_final_and_judges(tmp_path) -> None:
     assert len(iters) == 2
     assert len(finals) == 1
     fail_iter = next(e for e in iters if not e["passed"])
+    pass_iter = iters[-1]
     assert fail_iter["jev_reasons"]
     assert fail_iter["round"] == 0
-    assert iters[-1]["passed"] and iters[-1]["round"] == 1
+    assert "clef_reason" in fail_iter
+    assert pass_iter["passed"] and pass_iter["round"] == 1
+    assert pass_iter["clef_reason"] == "ok"
     assert finals[0]["passed"]
+    assert finals[0]["clef_reason"] == "ok"
     rex = report["runs_executed"]
     assert rex["total"] == rex["iteration"] + rex["final"]
     assert report["final_check"] == {
