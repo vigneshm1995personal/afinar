@@ -16,6 +16,8 @@ from skillgate_ai.optimize.editable import EditableSet
 
 FIXTURE_NGRAM = 8
 GENERIC_MULTIPLIER = frozenset({"1.5", "2", "2.0", "1.50", "2.00"})
+GENERIC_TIMESTAMPS = frozenset({"0:00", "00:00", "0:00:00"})
+LEAK_PROTECTED_SPLITS: frozenset[Split] = frozenset({"held_out"})
 _STATE_TOKENS = frozenset({"California", "Colorado", "Nevada", "Alaska", "Texas"})
 
 _CAP_WORD = re.compile(r"[A-Z][a-z]+")
@@ -226,7 +228,7 @@ def build_fixture_index(
             ngrams[tuple(words[i : i + FIXTURE_NGRAM])] = sp
 
     soft = _soft_tokens(records, l1_all)
-    exempt: set[str] = set(GENERIC_MULTIPLIER)
+    exempt: set[str] = set(GENERIC_MULTIPLIER) | GENERIC_TIMESTAMPS
     exempt.update(_l2_from_text(original_skill))
     exempt.update(_l1_names(original_skill, original_skill))
     exempt.update(_DOLLAR_RE.findall(original_skill))
@@ -386,9 +388,13 @@ def scan_leakage(
     candidate: Mapping[str, str],
     original: EditableSet,
     records: Sequence[CaseRecord],
+    *,
+    protected_splits: frozenset[Split] = LEAK_PROTECTED_SPLITS,
 ) -> list[FixtureHit]:
-
-    index = build_leakage_index(records, original_files=original.files)
+    protected = [r for r in records if r.split in protected_splits]
+    if not protected:
+        return []
+    index = build_leakage_index(protected, original_files=original.files)
     hits, _ = check_fixture_text(
         candidate,
         index,
@@ -398,7 +404,7 @@ def scan_leakage(
     )
     orig_text = "\n".join(original.files.values()).lower()
     out = list(hits)
-    for rec in records:
+    for rec in protected:
         rubric = (rec.case.pass_rubric or "").lower()
         words = _WORD_RE.findall(rubric)
         for i in range(max(0, len(words) - RUBRIC_NGRAM + 1)):
@@ -417,11 +423,11 @@ def scan_leakage(
                     )
     orig_blob = "\n".join(original.files.values())
     orig_lower = orig_blob.lower()
-    for rec in records:
+    for rec in protected:
         gtext = golden_text(rec)
         if not gtext:
             continue
-        exempt = set(GENERIC_MULTIPLIER)
+        exempt = set(GENERIC_MULTIPLIER) | GENERIC_TIMESTAMPS
         exempt.update(_l2_from_text(orig_blob))
         exempt.update(_l3_from_text(orig_blob))
         literals: set[tuple[str, Literal["golden", "number"]]] = set()

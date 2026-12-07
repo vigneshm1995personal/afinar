@@ -20,12 +20,12 @@ from skillgate_ai.optimize.fixture_text import (
     build_leakage_index,
     scan_leakage,
 )
-from skillgate_ai.optimize.loop import check_candidate
 from skillgate_ai.optimize.leak_check import (
     find_held_out_hits,
     preflight_leak_check,
     protected_held_out_text,
 )
+from skillgate_ai.optimize.loop import check_candidate
 from skillgate_ai.optimize.proposer import assert_no_held_out_text, build_proposer_prompt
 from skillgate_ai.optimize.run import preflight, run_optimize
 from skillgate_ai.optimize.scoring import CaseRun
@@ -361,7 +361,8 @@ def test_scan_leakage_custom_protected_splits() -> None:
 
 def test_build_leakage_index_exempts_generic_timestamps() -> None:
     records = _records()
-    assert GENERIC_TIMESTAMPS <= build_leakage_index(records, original_files={"SKILL.md": ""}).exempt
+    exempt = build_leakage_index(records, original_files={"SKILL.md": ""}).exempt
+    assert exempt >= GENERIC_TIMESTAMPS
 
 
 def test_check_candidate_message_withholds_held_out_text(tmp_path) -> None:
