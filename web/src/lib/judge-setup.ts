@@ -113,6 +113,6 @@ export function mismatchCopy(
     switchTo: owner,
     message:
       `This looks like an ${label} key. ` +
-      `Switch to ${label} with \`skillgate judge provider set ${owner}\`.`,
+      `Switch to ${label} with \`afinar judge provider set ${owner}\`.`,
   }
 }

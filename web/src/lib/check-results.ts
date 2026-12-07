@@ -763,7 +763,7 @@ export function customerGateCopy(text: string): string {
   if (!value) {
     return ""
   }
-  value = value.replace(/\bSKILLGATE_TASK\b/g, "the task")
+  value = value.replace(/\b(?:SKILLGATE|AFINAR)_TASK\b/g, "the task")
   if (FILE_WARN.test(value)) {
     return "This skill is meant to write a file, and this run didn't record one."
   }
@@ -792,7 +792,7 @@ export function customerGateCopy(text: string): string {
   }
   if (
     /OPENAI_API_KEY or AI_GATEWAY_API_KEY/i.test(value) ||
-    (/SKILLGATE_MODEL/.test(value) && /\.env/.test(value))
+    (/(?:SKILLGATE|AFINAR)_MODEL/.test(value) && /\.env/.test(value))
   ) {
     return "Check your key in Settings."
   }
@@ -833,9 +833,9 @@ export function plainAdviceCopy(text?: string | null): string {
   )
   out = out.replace(/\bthe good pdf[- ]?twin\b/gi, "a working copy of this skill")
   out = out.replace(/\bthe a working copy\b/gi, "a working copy")
-  out = out.replace(/,?\s*then run `?skillgate check`[^.]*\.?/gi, ".")
-  out = out.replace(/\brun `?skillgate check`[^.]*\.?/gi, "")
-  out = out.replace(/\s*`?skillgate check`\s*/g, " ")
+  out = out.replace(/,?\s*then run `?(?:afinar|skillgate) check`[^.]*\.?/gi, ".")
+  out = out.replace(/\brun `?(?:afinar|skillgate) check`[^.]*\.?/gi, "")
+  out = out.replace(/\s*`?(?:afinar|skillgate) check`\s*/g, " ")
   out = out.replace(
     /Replace the `description:` in the skill/gi,
     "Replace the skill's description"

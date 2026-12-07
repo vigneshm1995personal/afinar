@@ -13,7 +13,7 @@ export function PrivacyPage() {
         <nav className={legal.nav}>
           <div className={styles.logo}>
             <SgMark className={styles.mark} />
-            Skill Gate
+            Afinar AI
           </div>
           <a className={legal.back} href="/">
             Home
@@ -25,10 +25,10 @@ export function PrivacyPage() {
 
         <div className={legal.prose}>
           <p>
-            Skill Gate is designed to run on your machine. The open-source CLI,
-            local UI, stdio MCP server, and editor MCP plugins do not require a
-            Skill Gate account and do not send your skill packs, eval data, or
-            source code to a Skill Gate-operated cloud service for checking or
+            Afinar AI is designed to run on your machine. The open-source CLI,
+            local UI, stdio MCP server, and editor MCP plugins do not require an
+            Afinar AI account and do not send your skill packs, eval data, or
+            source code to an Afinar AI-operated cloud service for checking or
             scoring.
           </p>
 
@@ -40,23 +40,23 @@ export function PrivacyPage() {
             </li>
             <li>
               The plugin starts a local MCP server on your machine. It does not
-              upload repository contents to Skill Gate.
+              upload repository contents to Afinar AI.
             </li>
             <li>
               The <code>doctor</code> tool reports only whether keys are present
               (booleans), not secret values.
             </li>
             <li>
-              If <code>skillgate</code> is not on your PATH, the plugin launcher
-              may run <code>uvx</code> to download and execute the{" "}
-              <code>skillgate-ai[mcp]</code> package from PyPI. That is a
-              package fetch to PyPI, not Skill Gate telemetry.
+              If neither <code>afinar</code> nor <code>skillgate</code> is on your
+              PATH, the plugin launcher may run <code>uvx</code> to download and
+              execute the <code>skillgate-ai[mcp]</code> package from PyPI. That
+              is a package fetch to PyPI, not Afinar AI telemetry.
             </li>
           </ul>
 
           <h2>This website</h2>
           <p>
-            The marketing and documentation pages at skill-gate-ai.app are served
+            The marketing and documentation pages at afinar-ai.app (formerly skill-gate-ai.app) are served
             like a normal website. Our hosting provider may log standard request
             metadata (for example IP address, browser user agent, and URLs
             requested) as part of operating the site. The UI sources in this
@@ -65,7 +65,7 @@ export function PrivacyPage() {
             this tree.
           </p>
           <p>
-            If you use a hosted Skill Gate web product that requires sign-in,
+            If you use a hosted Afinar AI web product that requires sign-in,
             that service may collect account and usage information needed to
             operate it. That collection is separate from the local CLI, MCP, and
             plugin.

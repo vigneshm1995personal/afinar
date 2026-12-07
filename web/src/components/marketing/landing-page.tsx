@@ -76,7 +76,7 @@ export function LandingPage({ configured }: { configured?: boolean }) {
       <nav className={styles.nav}>
         <div className={styles.logo}>
           <SgMark className={styles.mark} />
-          Skill Gate
+          Afinar AI
         </div>
         <div className={styles.navLinks}>
           {signInGhost}
@@ -98,7 +98,7 @@ export function LandingPage({ configured }: { configured?: boolean }) {
           <div className={styles.frame}>
             <img
               src="/landing/f-checks-fail-why.png"
-              alt="Skill Gate — Gate Fail with expanded WHY"
+              alt="Afinar AI — Gate Fail with expanded WHY"
               width={887}
               height={451}
             />
@@ -113,7 +113,7 @@ export function LandingPage({ configured }: { configured?: boolean }) {
           <section className={styles.band} aria-labelledby="band-cases">
             <div className={styles.bandCopy}>
               <h2 id="band-cases">Generate the Dataset</h2>
-              <p>Skill Gate proposes checks and prompts from the skill.</p>
+              <p>Afinar AI proposes checks and prompts from the skill.</p>
             </div>
             <div className={styles.bandVisual}>
               <div className={styles.frame}>

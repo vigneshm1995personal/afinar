@@ -370,7 +370,7 @@ export function ComparePage() {
                 <CardTitle className="text-base">Checks</CardTitle>
                 <CardDescription>
                   Leave all selected to run the full Dataset ({datasetChecks.length} checks).
-                  Uncheck to match `skillgate compare models --cases`.
+                  Uncheck to match `afinar compare models --cases`.
                 </CardDescription>
               </CardHeader>
               <CardContent className="max-h-56 space-y-2 overflow-y-auto">
@@ -513,7 +513,7 @@ export function ComparePage() {
                   />
                 </div>
                 <p className="col-span-full text-sm text-muted-foreground">
-                  Same as <span className="font-mono text-xs">skillgate compare versions --git</span>.
+                  Same as <span className="font-mono text-xs">afinar compare versions --git</span>.
                   Re-runs the Dataset at each ref (needs a model key).
                 </p>
               </TabsContent>
@@ -546,7 +546,7 @@ export function ComparePage() {
         <Card>
           <CardHeader>
             <CardTitle className="text-base">Recent compares</CardTitle>
-            <CardDescription>Same as `skillgate compare list`.</CardDescription>
+            <CardDescription>Same as `afinar compare list`.</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-wrap gap-2">
             {pastCompares.map((row) => (

@@ -811,11 +811,16 @@ describe("spansToTimelineSteps titles", () => {
             key: "gen_ai.tool.call.arguments",
             value: { stringValue: "SKILLGATE_TASK=merge do-the-thing" },
           },
+          {
+            key: "gen_ai.tool.call.arguments",
+            value: { stringValue: "AFINAR_TASK=merge do-the-thing" },
+          },
         ],
       },
     ])
     expect(steps[0]?.title).not.toMatch(/Harness/i)
     expect(JSON.stringify(steps)).not.toMatch(/SKILLGATE_TASK/)
+    expect(JSON.stringify(steps)).not.toMatch(/AFINAR_TASK/)
   })
 })
 

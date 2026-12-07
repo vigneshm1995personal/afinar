@@ -31,19 +31,29 @@ describe("stageTitle", () => {
 })
 
 describe("sidebar header", () => {
-  it("shows the SG mark beside the Skill Gate wordmark", () => {
+  it("shows the mark beside the Afinar AI wordmark", () => {
     const sidebar = readFileSync(join(dir, "app-sidebar.tsx"), "utf8")
     const mark = readFileSync(join(dir, "../brand/sg-mark.tsx"), "utf8")
     const svg = readFileSync(join(dir, "../../../public/sg-mark.svg"), "utf8")
-    expect(sidebar).toMatch(/Skill Gate/)
+    const aPath =
+      "M156.6 365.5V190L212.1 134.5H287.9L343.4 190V365.5H289.6V276.9H210.4V365.5Z M210.4 188.3H289.6V223.1H210.4Z"
+    const oldLetters = "M156.6 134.5H321.3V188.3H210.4V223.1H321.3V365.5H156.6V311.7H267.5V276.9H156.6Z"
+    expect(sidebar).toMatch(/Afinar AI/)
+    expect(sidebar).not.toMatch(/Skill\s*Gate/)
     expect(sidebar).toMatch(/Evaluate, Gate, Deploy/)
     expect(sidebar).toMatch(/SgMark/)
     expect(sidebar).not.toMatch(/skill-gate-mark/)
     expect(sidebar).not.toMatch(/sg-ink-bar/)
     expect(mark).toContain("M100 0")
     expect(mark).toContain('fill="currentColor"')
+    expect(mark).toContain('fillRule="evenodd"')
+    expect(mark).toContain(aPath)
+    expect(mark).not.toContain(oldLetters)
     expect(svg).toContain("M100 0")
     expect(svg).toContain("currentColor")
+    expect(svg).toContain('fill-rule="evenodd"')
+    expect(svg).toContain(aPath)
+    expect(svg).not.toContain(oldLetters)
   })
 })
 

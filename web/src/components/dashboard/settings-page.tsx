@@ -38,7 +38,7 @@ const FALLBACK_AGENTS: AgentAuthRow[] = [
     auth: "none",
     installed: false,
     install: "Install this agent's CLI, then sign in.",
-    command: "skillgate login cursor",
+    command: "afinar login cursor",
   },
   {
     name: agentLabel("codex"),
@@ -48,7 +48,7 @@ const FALLBACK_AGENTS: AgentAuthRow[] = [
     auth: "none",
     installed: false,
     install: "Install this agent's CLI, then sign in.",
-    command: "skillgate login codex",
+    command: "afinar login codex",
   },
   {
     name: agentLabel("claude"),
@@ -58,7 +58,7 @@ const FALLBACK_AGENTS: AgentAuthRow[] = [
     auth: "none",
     installed: false,
     install: "Install this agent's CLI, then sign in.",
-    command: "skillgate login claude",
+    command: "afinar login claude",
   },
 ]
 
@@ -142,7 +142,7 @@ function LocalSettings() {
           <CardTitle>Agents</CardTitle>
           <CardDescription>
             Sign in with an agent. Same as{" "}
-            <code>skillgate login</code>.
+            <code>afinar login</code>.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -200,7 +200,7 @@ function LocalSettings() {
         </CardContent>
       </Card>
       <p className="text-xs text-muted-foreground" id="settings-build">
-        Skill Gate {status?.version || "0.6.0"}
+        Afinar AI {status?.version || "0.6.0"}
         {status?.build ? ` · ${status.build}` : ""}
       </p>
     </div>

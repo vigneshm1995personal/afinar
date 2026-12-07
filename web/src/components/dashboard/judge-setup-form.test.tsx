@@ -198,7 +198,7 @@ describe("save payload", () => {
     const copy = mismatchCopy("openai", "sk-or-v1-example", judges)
     expect(copy?.switchTo).toBe("jev")
     expect(copy?.message).toContain("OpenRouter")
-    expect(copy?.message).toContain("skillgate judge provider set jev")
+    expect(copy?.message).toContain("afinar judge provider set jev")
     expect(mismatchCopy("openai", "sk-live", judges)).toBeNull()
   })
 })

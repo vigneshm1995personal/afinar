@@ -36,8 +36,8 @@ describe("matchesSkill / isSameSkill", () => {
 describe("sidebarVersionLabel", () => {
   it("renders the package version on first paint when status is known", () => {
     expect(sidebarVersionLabel({ version: "0.4.1" })).toBe("v0.4.1")
-    expect(sidebarVersionLabel(null)).toBe("Skill Gate")
-    expect(sidebarVersionLabel({})).toBe("Skill Gate")
+    expect(sidebarVersionLabel(null)).toBe("Afinar AI")
+    expect(sidebarVersionLabel({})).toBe("Afinar AI")
   })
 })
 

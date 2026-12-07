@@ -275,9 +275,9 @@ export function DeployPage() {
                     <p id="connect-command" className="text-sm text-muted-foreground">
                       On your Mac, run <code className="text-xs">pip install skillgate-ai</code>, then{" "}
                       <code className="text-xs">
-                        skillgate connect --url &lt;this site&gt; --code {pairingCode.code}
+                        afinar connect --url &lt;this site&gt; --code {pairingCode.code}
                       </code>
-                      , then <code className="text-xs">skillgate helper</code>.
+                      , then <code className="text-xs">afinar helper</code>.
                     </p>
                   </>
                 ) : (
