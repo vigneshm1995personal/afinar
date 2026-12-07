@@ -11,7 +11,6 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from skillgate_ai.errors import SkillGateError
 from skillgate_ai.optimize.cases import CaseRecord
 from skillgate_ai.optimize.editable import EditPathError, apply_edits, changed_paths
 from skillgate_ai.optimize.prices import optimizer_turn_usd
@@ -201,7 +200,7 @@ def parse_proposed_edit(reply: str) -> ProposedEdit:
 
 def write_proposer_workspace(
     ws: Path, *, files: Mapping[str, str], train: Sequence[CaseRecord]
-) -> None:
+) -> str:
     ws.mkdir(parents=True, exist_ok=True)
     for rel, text in files.items():
         dest = ws / rel
@@ -211,16 +210,29 @@ def write_proposer_workspace(
         {"id": r.id, "prompt": r.case.prompt, "pass_rubric": r.case.pass_rubric} for r in train
     ]
     (ws / "train").mkdir(exist_ok=True)
-    (ws / "train" / "cases.json").write_text(json.dumps(train_payload, indent=2), encoding="utf-8")
+    ws_text = json.dumps(train_payload, indent=2)
+    (ws / "train" / "cases.json").write_text(ws_text, encoding="utf-8")
+    return ws_text
 
 
-def assert_no_held_out_text(payload: str, held_out: Sequence[CaseRecord]) -> None:
-    for rec in held_out:
-        if rec.id and rec.id in payload:
-            raise SkillGateError("Held-out case text reached the proposer prompt.", exit_code=2)
-        prompt = (rec.case.prompt or "").strip()
-        if prompt and prompt in payload:
-            raise SkillGateError("Held-out case text reached the proposer prompt.", exit_code=2)
+def assert_no_held_out_text(
+    payload: str,
+    held_out: Sequence[CaseRecord],
+    *,
+    train: Sequence[CaseRecord] = (),
+    original_files: Mapping[str, str] | None = None,
+) -> None:
+    from skillgate_ai.optimize.leak_check import (
+        HeldOutLeakError,
+        find_held_out_hits,
+        leak_message,
+        protected_held_out_text,
+    )
+
+    protected = protected_held_out_text(held_out, train, original_files=original_files or {})
+    hits = find_held_out_hits({"proposer": payload}, protected)
+    if hits:
+        raise HeldOutLeakError(leak_message(hits, preflight=False), exit_code=2)
 
 
 def _failure_entries(
@@ -282,7 +294,9 @@ def propose(
 ) -> Proposal:
     cfg = state.cfg
     state.spend.check()
-    write_proposer_workspace(state.layout.agent_ws, files=base_files, train=state.split.train)
+    ws_text = write_proposer_workspace(
+        state.layout.agent_ws, files=base_files, train=state.split.train
+    )
     prompt = build_proposer_prompt(
         cfg=cfg,
         base_files=base_files,
@@ -291,7 +305,12 @@ def propose(
         feedback=feedback,
         round_no=round_no,
     )
-    assert_no_held_out_text(prompt, state.split.held_out)
+    assert_no_held_out_text(
+        prompt + "\n" + ws_text,
+        state.split.held_out,
+        train=state.split.train,
+        original_files=state.editable.files,
+    )
     try:
         text, raw = agent.turn(prompt)
     except (ValueError, OSError, RuntimeError) as exc:

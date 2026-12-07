@@ -147,5 +147,38 @@ def test_second_optimize_run_reuses_baseline_runs(tmp_path) -> None:
     calls_after_first = r1.calls
     r2 = FakeRunner(script=script)
     run_optimize(build_cfg(EXPANDED, {**base, "out": str(out2)}), runner=r2)
-    assert r2.calls == 0
+    n_cases = len(list(split.train) + list(split.held_out))
+    final_repeats = build_cfg(EXPANDED, {**base, "out": str(tmp_path / "o3")}).final_runs
+    # Second session re-runs strict final check (fresh); iterate may be served from disk cache.
+    assert r2.calls >= n_cases * final_repeats
     assert calls_after_first > 0
+
+
+def test_trajectory_not_written_to_run_cache() -> None:
+    from skillgate_ai.optimize.run_cache import _run_from_json, _run_to_json
+    from skillgate_ai.optimize.scoring import CaseRun
+
+    run = CaseRun(
+        case_id="c1",
+        run_index=0,
+        passed=True,
+        det_passed=True,
+        errored=False,
+        failures=(),
+        judge_reasons=(),
+        outputs=(),
+        transcript_tail="",
+        tokens_in=0,
+        tokens_out=0,
+        tokens_total=0,
+        agent_cost_usd=0.0,
+        judge_cost_usd=0.0,
+        latency_sec=0.0,
+        model=None,
+        trajectory={"commands": []},
+        reasoning=({"id": "reasoning_1", "jev_passed": True},),
+    )
+    blob = _run_to_json(run)
+    assert "trajectory" not in blob
+    roundtrip = _run_from_json(blob, from_cache=False)
+    assert roundtrip.reasoning and roundtrip.reasoning[0].get("id") == "reasoning_1"

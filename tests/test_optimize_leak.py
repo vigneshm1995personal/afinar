@@ -3,11 +3,27 @@ from __future__ import annotations
 import dataclasses
 from pathlib import Path
 
+import pytest
+from optimize_build_util import build_cfg
+from optimize_cases_util import (
+    SHARED_LP_PROMPT,
+    write_landing_pack,
+)
+from optimize_fakes import FakeOptimizerAgent, FakeRunner, jev_result
 from optimize_fixtures_util import _expanded_sidecar
 
+from skillgate_ai.errors import SkillGateError
 from skillgate_ai.optimize.cases import records_from_pack, split_cases
 from skillgate_ai.optimize.editable import load_editable_set
 from skillgate_ai.optimize.fixture_text import scan_leakage
+from skillgate_ai.optimize.leak_check import (
+    find_held_out_hits,
+    preflight_leak_check,
+    protected_held_out_text,
+)
+from skillgate_ai.optimize.proposer import assert_no_held_out_text, build_proposer_prompt
+from skillgate_ai.optimize.run import preflight, run_optimize
+from skillgate_ai.optimize.scoring import CaseRun
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "optimize"
 EXPANDED = FIXTURES / "expanded" / "payroll-prep"
@@ -81,3 +97,165 @@ def test_scan_leakage_rubric_rule_is_original() -> None:
     assert phrase not in orig
     hits = scan_leakage(files, editable, [new_rec])
     assert any(h.kind == "rubric" for h in hits)
+
+
+def _landing_split(tmp_path: Path):
+    pack = write_landing_pack(tmp_path)
+    cfg = build_cfg(pack, {"dry_run": True, "budget_usd": 50, "out": str(tmp_path / "out")})
+    state = preflight(cfg)
+    editable = load_editable_set(pack)
+    return pack, state, editable
+
+
+def test_shared_train_heldout_prompt_is_not_a_leak(tmp_path) -> None:
+    _, state, editable = _landing_split(tmp_path)
+    t = next(r for r in state.split.train if r.id == "lp-proof-given")
+    h = next(r for r in state.split.held_out if r.id == "lp-no-proof")
+    assert t.case.prompt == h.case.prompt == SHARED_LP_PROMPT
+    assert "Maria Delgado" in t.files["evals/fixtures/lp-proof-given/data/brief.md"].decode()
+    preflight_leak_check(
+        train=state.split.train,
+        held_out=state.split.held_out,
+        editable_files=editable.files,
+    )
+    fail = CaseRun(
+        case_id=t.id,
+        run_index=0,
+        passed=False,
+        det_passed=False,
+        errored=False,
+        failures=("x",),
+        judge_reasons=("miss",),
+        outputs=(),
+        transcript_tail="",
+        tokens_in=0,
+        tokens_out=0,
+        tokens_total=0,
+        agent_cost_usd=0.0,
+        judge_cost_usd=0.0,
+        latency_sec=0.0,
+        model=None,
+    )
+    p = build_proposer_prompt(
+        cfg=None,
+        base_files={"SKILL.md": "x"},
+        failures=[fail],
+        train=(t,),
+        feedback="",
+        round_no=1,
+    )
+    assert SHARED_LP_PROMPT in p
+    assert "lp-no-proof" not in p
+    held_ask = next(q.ask for q in h.case.judge.extra_questions if str(q.id) == "criterion")
+    assert held_ask not in p
+    assert "Maria Delgado" not in p
+    assert_no_held_out_text(p, (h,), train=(t,), original_files=editable.files)
+
+
+def test_identical_duplicate_case_pair_is_not_a_leak(tmp_path) -> None:
+    _, state, editable = _landing_split(tmp_path)
+    t = next(r for r in state.split.train if r.id == "pad-kind-floor")
+    h = next(r for r in state.split.held_out if r.id == "x-vague-beta-count")
+    assert t.case.prompt == h.case.prompt
+    t_ask = next(q.ask for q in t.case.judge.extra_questions if q.id == "criterion")
+    h_ask = next(q.ask for q in h.case.judge.extra_questions if q.id == "criterion")
+    assert t_ask == h_ask
+    assert (
+        t.files["evals/fixtures/pad-kind-floor/data/brief.md"]
+        == h.files["evals/fixtures/x-vague-beta-count/data/brief.md"]
+    )
+    t = dataclasses.replace(t, files={})
+    h = dataclasses.replace(h, files={})
+    protected = protected_held_out_text((h,), (t,), original_files=editable.files)
+    assert [p.field for p in protected] == ["id"]
+    preflight_leak_check(
+        train=state.split.train,
+        held_out=state.split.held_out,
+        editable_files=editable.files,
+    )
+
+
+def test_preflight_catches_heldout_fixture_text_in_train_rubric(tmp_path) -> None:
+    import yaml
+
+    pack = write_landing_pack(tmp_path)
+    held_id = "lp-no-proof"
+    train_id = "lp-proof-given"
+    unique = "4801"
+    cases_path = pack / "evals" / "cases.yaml"
+    raw = yaml.safe_load(cases_path.read_text(encoding="utf-8"))
+    for case in raw["cases"]:
+        if case["id"] == train_id:
+            case["pass_rubric"] = f"Must mention beta count {unique} from the brief."
+    cases_path.write_text(yaml.dump(raw), encoding="utf-8")
+    cfg = build_cfg(
+        pack,
+        {"out": str(tmp_path / "out"), "budget_usd": 50, "cache": False, "max_rounds": 0},
+    )
+    runner = FakeRunner()
+    agent = FakeOptimizerAgent()
+    with pytest.raises(SkillGateError) as exc:
+        run_optimize(cfg, runner=runner, agent=agent)
+    assert exc.value.exit_code == 2
+    msg = str(exc.value.message)
+    assert msg.startswith("Held-out case text would reach the proposer prompt: ")
+    assert train_id in msg
+    assert held_id in msg
+    assert "fixture:" in msg
+    assert runner.calls == 0
+    assert agent.calls == 0
+
+
+def test_runtime_backstop_aborts_with_report_when_reason_leaks(tmp_path) -> None:
+    pack = write_landing_pack(tmp_path / "rt")
+    cfg = build_cfg(
+        pack,
+        {
+            "out": str(tmp_path / "out2"),
+            "budget_usd": 50,
+            "cache": False,
+            "max_rounds": 1,
+            "harness": "claude",
+            "agent_model": "claude-opus-5-5",
+        },
+    )
+    state = preflight(cfg)
+    train_id = next(r.id for r in state.split.train if r.id == "lp-proof-given")
+    held_literal = "4801"
+    script: dict = {}
+    for rec in state.cases:
+        script[("*", rec.id, 0)] = jev_result(True, 0.9)
+    script[("*", train_id, 0)] = jev_result(False, 0.9, reason=f"saw {held_literal}")
+    agent = FakeOptimizerAgent(
+        ['```json\n{"files":{"SKILL.md":"x"},"hypothesis":"","general_rule":""}\n```'],
+    )
+    outcome = run_optimize(cfg, runner=FakeRunner(script=script), agent=agent)
+    report = outcome.report
+    assert outcome.exit_code == 2
+    assert report is not None
+    assert report["status"] == "aborted"
+    assert report["stopped_reason"] == "held_out_leak"
+    assert agent.calls == 0
+    assert (tmp_path / "out2" / "report.json").is_file()
+
+
+def test_held_out_id_token_match_not_substring() -> None:
+    from skillgate_ai.optimize.leak_check import ProtectedText
+
+    held_id = "lp-proof"
+    protected = [ProtectedText(held_id, "id", held_id, "token")]
+    assert find_held_out_hits({"proposer": "lp-proof-given"}, protected) == []
+    hits = find_held_out_hits({"proposer": "see lp-proof."}, protected)
+    assert len(hits) == 1
+    assert hits[0].field == "id"
+
+
+def test_heldout_prompt_json_escaped_is_caught() -> None:
+    import json
+
+    from skillgate_ai.optimize.leak_check import ProtectedText
+
+    prompt = 'Say "hi" to the team before noon'
+    protected = [ProtectedText("h1", "prompt", prompt, "substring")]
+    hits = find_held_out_hits({"proposer": json.dumps({"p": prompt})}, protected)
+    assert len(hits) == 1

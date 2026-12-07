@@ -60,7 +60,7 @@ class RoleSpec:
 @dataclass(frozen=True)
 class OptimizeConfig:
     pack: Path
-    runs: int
+    final_runs: int
     budget_usd: float
     holdout: float
     seed: int
@@ -90,6 +90,14 @@ class OptimizeConfig:
     cache: bool = True
     cache_ttl_days: float = 7.0
     cursor_agent_bin: str = "agent"
+    isolate_mcp: bool = True
+    parallel: int = 3
+    reasoning_questions: bool = True
+
+    @property
+    def runs(self) -> int:
+        """Deprecated alias for final_runs (strict final-phase repeats)."""
+        return self.final_runs
 
 
 def parse_role_spec(raw: str) -> RoleSpec:
@@ -274,15 +282,21 @@ def build_config(pack: Path, cli: Mapping[str, Any]) -> OptimizeConfig:
         roles_yaml_path = Path(roles_path).expanduser().resolve()
         roles_yaml = load_optimize_yaml(roles_yaml_path)
 
-    runs = _coerce_int(
-        cli.get("runs"),
-        _coerce_int(
-            _mapping(file_cfg.get("defaults")).get("runs"),
-            _coerce_int(_mapping(sidecar.get("defaults")).get("runs"), 3),
-        ),
-    )
-    if runs < 1 or runs > 10:
-        raise SkillGateError("--runs must be between 1 and 10.", exit_code=2)
+    defaults_block = _mapping(file_cfg.get("defaults")) or _mapping(sidecar.get("defaults"))
+    deprecated_defaults_runs = False
+    if cli.get("final_runs") is not None:
+        final_runs = _coerce_int(cli.get("final_runs"), 1)
+    elif cli.get("runs") is not None:
+        final_runs = _coerce_int(cli.get("runs"), 1)
+    elif defaults_block.get("final_runs") is not None:
+        final_runs = _coerce_int(defaults_block.get("final_runs"), 1)
+    elif defaults_block.get("runs") is not None:
+        final_runs = _coerce_int(defaults_block.get("runs"), 1)
+        deprecated_defaults_runs = True
+    else:
+        final_runs = 1
+    if final_runs < 1 or final_runs > 10:
+        raise SkillGateError("--final-runs must be between 1 and 10.", exit_code=2)
 
     budget_usd = _coerce_float(
         cli.get("budget_usd"),
@@ -343,6 +357,10 @@ def build_config(pack: Path, cli: Mapping[str, Any]) -> OptimizeConfig:
 
     out_is_default = cli.get("out") is None
     warnings: list[str] = []
+    if cli.get("runs") is not None:
+        warnings.append("--runs is deprecated; use --final-runs")
+    if deprecated_defaults_runs:
+        warnings.append("defaults.runs in optimize config is deprecated; use defaults.final_runs")
     project = default_project_for_pack(pack)
     if project != config_root_for(pack):
         warnings.append("Default output dir uses pack parent (pack is the config root).")
@@ -402,9 +420,23 @@ def build_config(pack: Path, cli: Mapping[str, Any]) -> OptimizeConfig:
     if not 0 < cache_ttl_days <= 365:
         raise SkillGateError("--cache-ttl-days must be between 0 and 365.", exit_code=2)
 
+    from skillgate_ai.optimize.isolation import resolve_isolate_mcp
+
+    # AFINAR_ISOLATE_MCP (then SKILLGATE_ISOLATE_MCP) when cli/yaml omit isolate_mcp.
+    isolate_mcp = resolve_isolate_mcp(cli=cli, defaults=defaults_block)
+    if "parallel" in cli and cli.get("parallel") is not None:
+        parallel = _coerce_int(cli.get("parallel"), 3)
+    else:
+        parallel = _coerce_int(defaults_block.get("parallel"), 3)
+    if parallel < 1 or parallel > 4:
+        raise SkillGateError("--parallel must be between 1 and 4.", exit_code=2)
+    reasoning_questions = bool(defaults_block.get("reasoning_questions", True))
+    if cli.get("reasoning_questions") is not None:
+        reasoning_questions = bool(cli.get("reasoning_questions"))
+
     return OptimizeConfig(
         pack=pack,
-        runs=runs,
+        final_runs=final_runs,
         budget_usd=budget_usd,
         holdout=holdout,
         seed=seed,
@@ -434,6 +466,9 @@ def build_config(pack: Path, cli: Mapping[str, Any]) -> OptimizeConfig:
         cache=cache,
         cache_ttl_days=cache_ttl_days,
         cursor_agent_bin=str(cli.get("cursor_agent_bin") or "agent"),
+        isolate_mcp=isolate_mcp,
+        parallel=parallel,
+        reasoning_questions=reasoning_questions,
     )
 
 

@@ -77,7 +77,11 @@ def _record_text(rec: CaseRecord) -> str:
         parts.append(blob.decode("utf-8", errors="ignore"))
     judge = rec.case.judge
     if judge:
+        from skillgate_ai.optimize.reasoning import is_default_reasoning_question
+
         for jq in judge.extra_questions:
+            if is_default_reasoning_question(jq):
+                continue
             parts.append(jq.ask)
     return "\n".join(parts)
 
@@ -239,9 +243,10 @@ def _line_has_number(line: str, lit: str) -> bool:
     if lit.startswith("$"):
         return lit in line
     digits = lit.replace(",", "")
+    normalized = line.replace(",", "")
     if "." in digits:
-        return digits in line.replace(",", "") or lit in line
-    return re.search(rf"(?<!\d){re.escape(digits)}(?!\d)", line.replace(",", "")) is not None
+        return re.search(rf"(?<!\d){re.escape(digits)}(?!\d)", normalized) is not None
+    return re.search(rf"(?<!\d){re.escape(digits)}(?!\d)", normalized) is not None
 
 
 def _line_has_literal(line: str, lit: str) -> bool:
