@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Internal: compat layer for the upcoming rename. `AFINAR_*` env vars are read before `SKILLGATE_*`; `.afinar/`, `afinar.yaml` and `~/.afinar` are used when present. `skillgate init` also gitignores `.afinar/`. No change for existing setups.
+- Internal: library code now lives in the `afinar` package; `skillgate_ai` imports and `skillgate` / `skillgate-ai` console scripts remain as shims for one release. New installs default to `.afinar` paths when neither layout exists. PyPI distribution name is still `skillgate-ai`.
 
 ## 0.7.21
 
