@@ -95,7 +95,7 @@ def in_scope_r1(rel: str) -> bool:
         return False
     if _glob_match(rel, R1_SKIP):
         return False
-    if rel.startswith("src/afinar/"):
+    if rel.startswith("src/afinar/") and rel.endswith(".py"):
         return True
     if rel.startswith("src/skillgate_ai/") and rel.endswith(".py"):
         return True
@@ -272,15 +272,14 @@ def _sub_key(node: ast.Subscript) -> str | None:
     if isinstance(sl, ast.Index):  # type: ignore[attr-defined]
         return _str_key(sl.value)  # type: ignore[union-attr]
     return _str_key(sl)
-def _os_sd(call: ast.Call) -> bool:
-    f = call.func
-    return bool(
-        isinstance(f, ast.Attribute)
-        and f.attr == "setdefault"
-        and isinstance(f.value, ast.Attribute)
-        and f.value.attr == "environ"
-        and isinstance(f.value.value, ast.Name)
-        and f.value.value.id == "os"
+def _os_sd(c: ast.Call) -> bool:
+    f = c.func
+    if not isinstance(f, ast.Attribute) or f.attr != "setdefault":
+        return False
+    v = f.value
+    return (
+        isinstance(v, ast.Attribute) and v.attr == "environ"
+        and isinstance(v.value, ast.Name) and v.value.id == "os"
     )
 class _EnvVisitor(ast.NodeVisitor):
     def __init__(self, rel: str, report: Report, lines: list[str], constants: dict[str, str], bare_environ: bool, bare_getenv: bool) -> None:  # noqa: E501
@@ -294,6 +293,8 @@ class _EnvVisitor(ast.NodeVisitor):
         self.report.manual.append(Finding(self.rel, ln, col, "R4", why, snip))
     def _ex(self, node: ast.AST, key: str | None) -> str | None:
         return _env_x(key, node, self.rel, self.report, self.lines)
+    def _const_arg(self, c: ast.Call) -> bool:
+        return bool(c.args and isinstance(c.args[0], ast.Name) and c.args[0].id in self.constants)
     def _rep(self, node: ast.AST, code: str) -> None:
         self.repl.append((*_span(node), code))
     def visit_Dict(self, node: ast.Dict) -> None:
@@ -303,15 +304,13 @@ class _EnvVisitor(ast.NodeVisitor):
         self.generic_visit(node)
     def visit_Expr(self, node: ast.Expr) -> None:
         v = node.value
-        if (
-            isinstance(v, ast.Call)
-            and _os_sd(v)
-            and v.args
-            and (s := self._ex(v, _str_key(v.args[0])))
-        ):
-            self._rep(v, f'env_setdefault("{s}", {ast.unparse(v.args[1])})')
-            self.imports.add("env_setdefault")
-            return
+        if isinstance(v, ast.Call) and _os_sd(v) and v.args:
+            if self._const_arg(v):
+                self._manual(v, "constant-indirection")
+            elif s := self._ex(v, _str_key(v.args[0])):
+                self._rep(v, f'env_setdefault("{s}", {ast.unparse(v.args[1])})')
+                self.imports.add("env_setdefault")
+                return
         self.generic_visit(node)
     def visit_Compare(self, node: ast.Compare) -> None:
         if (
@@ -331,20 +330,22 @@ class _EnvVisitor(ast.NodeVisitor):
         sk = _sub_key(node)
         suf = self._ex(node, sk) if sk else None
         if suf and isinstance(node.value, ast.Attribute) and node.value.attr == "environ":
-            if isinstance(node.ctx, ast.Load):
-                self._manual(node, "subscript-load")
-            elif isinstance(node.ctx, ast.Store):
-                self._manual(node, "subscript-store")
-            else:
-                self._manual(node, "subscript-del")
+            tag = "subscript-load" if isinstance(node.ctx, ast.Load) else (
+                "subscript-store" if isinstance(node.ctx, ast.Store) else "subscript-del"
+            )
+            self._manual(node, tag)
         elif suf and isinstance(node.ctx, ast.Store):
             self._manual(node, "dict-literal-key")
         self.generic_visit(node)
     def visit_Call(self, node: ast.Call) -> None:
-        if _os_sd(node) and node.args and self._ex(node, _str_key(node.args[0])):
-            par = getattr(node, "_parent", None)
-            if not (isinstance(par, ast.Expr) and par.value is node):
-                self._manual(par if isinstance(par, ast.Assign) else node, "setdefault-value-used")
+        if _os_sd(node) and node.args:
+            if self._const_arg(node):
+                self._manual(node, "constant-indirection")
+            elif self._ex(node, _str_key(node.args[0])):
+                par = getattr(node, "_parent", None)
+                if not (isinstance(par, ast.Expr) and par.value is node):
+                    tgt = par if isinstance(par, ast.Assign) else node
+                    self._manual(tgt, "setdefault-value-used")
         self._visit_get_call(node)
         self.generic_visit(node)
     def _visit_get_call(self, node: ast.Call) -> None:
@@ -352,13 +353,13 @@ class _EnvVisitor(ast.NodeVisitor):
         attr: str | None = None
         if isinstance(func, ast.Attribute):
             attr = func.attr
-            if (
-                attr in {"putenv", "unsetenv"}
-                and node.args
-                and self._ex(node, _str_key(node.args[0]))
-            ):
-                self._manual(node, "putenv-unsetenv")
-                return
+            if attr in {"putenv", "unsetenv"} and node.args:
+                if self._const_arg(node):
+                    self._manual(node, "constant-indirection")
+                    return
+                if self._ex(node, _str_key(node.args[0])):
+                    self._manual(node, "putenv-unsetenv")
+                    return
             if attr in {"get", "pop"}:
                 base = func.value
                 if (
@@ -591,9 +592,7 @@ def main(argv: list[str] | None = None) -> int:
         pl = {"version": 1, "root": str(root), "mode": mode, "rules": rp, "manual": md, "kept": kt}
         a.report.write_text(json.dumps(pl, indent=2) + "\n", encoding="utf-8")
     dirty = report.pending or report.manual
-    if (mode == "check" and (dirty or any(report.changes.get(r) for r in rules))) or (
-        mode == "lint" and dirty
-    ):
+    if (mode == "check" and (dirty or any(report.changes.get(r) for r in rules))) or (mode == "lint" and dirty):  # noqa: E501
         return 1
     return 1 if mode == "apply" and report.manual else 0
 if __name__ == "__main__":

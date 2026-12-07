@@ -610,20 +610,41 @@ def test_unsupported_shapes_are_manual(codemod, tmp_path: Path, reason: str, src
     assert reason in reasons
     assert path.read_text(encoding="utf-8") == before
     assert codemod.main(["--check", "--root", str(tmp_path), "--rules", "R4"]) == 1
-    codemod.main(["--apply", "--root", str(tmp_path), "--rules", "R4"])
+    assert codemod.main(["--apply", "--root", str(tmp_path), "--rules", "R4"]) == 1
     assert path.read_text(encoding="utf-8") == before
 
 
 def test_unseen_optimize_package_moved_and_rewritten(codemod, tmp_path: Path) -> None:
     _make_tree(tmp_path)
-    codemod.main(["--apply", "--root", str(tmp_path)])
+    bundle = (tmp_path / "src/skillgate_ai/optimize/bundle.dat").read_bytes()
+    assert bundle == b"skillgate_ai\n"
+    assert codemod.main(["--check", "--root", str(tmp_path)]) == 1
+    assert codemod.main(["--apply", "--root", str(tmp_path)]) == 0
     assert (tmp_path / "src/afinar/optimize/runner.py").is_file()
-    assert (tmp_path / "src/afinar/optimize/bundle.dat").is_file()
+    assert (tmp_path / "src/afinar/optimize/bundle.dat").read_bytes() == bundle
     assert not (tmp_path / "src/skillgate_ai/optimize/runner.py").exists()
     runner = (tmp_path / "src/afinar/optimize/runner.py").read_text(encoding="utf-8")
     assert "skillgate_ai" not in runner
     assert 'env_str("ISOLATE_MCP").lower()' in runner
-    assert (tmp_path / "src/afinar/optimize/bundle.dat").read_text(encoding="utf-8") == "afinar\n"
+    assert codemod.main(["--check", "--root", str(tmp_path)]) == 0
+
+
+@pytest.mark.parametrize(
+    "src",
+    [
+        "import os\nK = 'SKILLGATE_MODE'\nos.environ.setdefault(K, 'local')\n",
+        "import os\nK = 'SKILLGATE_ROOT'\nos.putenv(K, 'x')\n",
+        "import os\nK = 'SKILLGATE_ROOT'\nos.unsetenv(K)\n",
+    ],
+    ids=["setdefault", "putenv", "unsetenv"],
+)
+def test_constant_indirection_environ_calls(codemod, src: str) -> None:
+    rel = "src/afinar/indirect.py"
+    report = codemod.Report()
+    out, n = codemod.rewrite_r4_py(src, rel, report)
+    assert n == 0
+    assert any(f.reason == "constant-indirection" for f in report.manual)
+    assert out == src
 
 
 def test_setenv_guards(codemod, tmp_path: Path) -> None:
