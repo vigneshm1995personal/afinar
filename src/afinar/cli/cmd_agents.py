@@ -8,7 +8,7 @@ import typer
 
 import afinar.cli.base as base
 from afinar import __version__
-from afinar.errors import SkillGateError
+from afinar.errors import AfinarError
 from afinar.ingest import ingest_skill
 
 
@@ -164,7 +164,7 @@ def ingest(
     """Validate a skill folder against the agentskills spec."""
     try:
         loaded = ingest_skill(skill)
-    except SkillGateError as exc:
+    except AfinarError as exc:
         base.console.print(exc.render())
         raise typer.Exit(exc.exit_code) from None
     base.console.print(f"OK  {loaded.name}")

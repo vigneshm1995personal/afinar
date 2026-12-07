@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from typing import Any, Protocol
 
 from afinar.config import LLMConfig
-from afinar.errors import SkillGateError
+from afinar.errors import AfinarError
 
 CHAT_NOT_A_JUDGE = (
     "A decision model scores checks directly. Chat and Responses completion models are not judges."
@@ -78,9 +78,9 @@ _ENDPOINTS: dict[str, DecisionEndpoint] = {}
 def register_decision_endpoint(endpoint: DecisionEndpoint) -> None:
     token = (endpoint.id or "").strip().lower()
     if not token or token in CHAT_BACKENDS or token in {"auto", "skip"}:
-        raise SkillGateError(CHAT_NOT_A_JUDGE, exit_code=2)
+        raise AfinarError(CHAT_NOT_A_JUDGE, exit_code=2)
     if token in REMOVED_BACKENDS:
-        raise SkillGateError(REMOVED_SETUP, exit_code=2)
+        raise AfinarError(REMOVED_SETUP, exit_code=2)
     _ENDPOINTS[token] = DecisionEndpoint(token, endpoint.build)
 
 
@@ -101,8 +101,8 @@ def require_decision_model(backend: Any) -> None:
     name = str(getattr(backend, "name", "") or "").strip().lower()
     if name in COMPLETION_BACKENDS:
         message = REMOVED_SETUP if name in REMOVED_BACKENDS else CHAT_NOT_A_JUDGE
-        raise SkillGateError(message, exit_code=2)
+        raise AfinarError(message, exit_code=2)
     if not callable(getattr(backend, "evaluate", None)):
-        raise SkillGateError(CHAT_NOT_A_JUDGE, exit_code=2)
+        raise AfinarError(CHAT_NOT_A_JUDGE, exit_code=2)
     if not callable(getattr(backend, "ping", None)):
-        raise SkillGateError(CHAT_NOT_A_JUDGE, exit_code=2)
+        raise AfinarError(CHAT_NOT_A_JUDGE, exit_code=2)

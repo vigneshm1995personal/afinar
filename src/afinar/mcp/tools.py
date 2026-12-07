@@ -13,7 +13,7 @@ from afinar.case_pack import case_view, dataset_view, skill_has_dataset
 from afinar.catalog import catalog_entries
 from afinar.config import get_llm_config, load_env, missing_key_error
 from afinar.deploy_gate import run_gate_summary
-from afinar.errors import SkillGateError
+from afinar.errors import AfinarError
 from afinar.history import latest_eval, load_history
 from afinar.ingest import ingest_skill
 from afinar.keys import key_presence
@@ -79,14 +79,14 @@ def _resolve_run_record(ctx: McpContext, run_id: str) -> dict[str, Any]:
     try:
         row, pack = _history_row(ctx, run_id, None)
         return history_row_to_run(row, pack)
-    except SkillGateError:
+    except AfinarError:
         found = find_status_file(ctx.root, run_id)
         if found is None:
-            raise SkillGateError(f"No run named {run_id}.") from None
+            raise AfinarError(f"No run named {run_id}.") from None
         payload, _pack = found
         record = record_from_status(payload)
         if record is None:
-            raise SkillGateError(f"No run named {run_id}.") from None
+            raise AfinarError(f"No run named {run_id}.") from None
         return record
 
 
@@ -117,7 +117,7 @@ def _history_row(ctx: McpContext, run_id: str, skill: str | None) -> tuple[dict[
                     row = item
                     break
     if row is None or skill_path is None:
-        raise SkillGateError(f"No run named {run_id}.")
+        raise AfinarError(f"No run named {run_id}.")
     return row, skill_path
 
 
@@ -125,7 +125,7 @@ def validate_skill(ctx: McpContext, *, skill: str) -> dict[str, Any]:
     pack = resolve_pack(ctx, skill)
     try:
         parsed = ingest_skill(pack, strict=True)
-    except SkillGateError as exc:
+    except AfinarError as exc:
         return {
             "ok": False,
             "path": str(pack),
@@ -149,9 +149,9 @@ def dataset_scaffold(
     force: bool = False,
 ) -> dict[str, Any]:
     if skill and name:
-        raise SkillGateError("Pass skill or name, not both.")
+        raise AfinarError("Pass skill or name, not both.")
     if not skill and not name:
-        raise SkillGateError("Pass one of skill or name.")
+        raise AfinarError("Pass one of skill or name.")
     if name:
         path = new_skill(ctx.root, name)
         view = _compact(path)
@@ -163,7 +163,7 @@ def dataset_scaffold(
         }
     pack = resolve_pack(ctx, skill or "")
     if skill_has_dataset(pack) and not force:
-        raise SkillGateError(
+        raise AfinarError(
             "This skill already has cases.",
             hint="Pass force=true to replace them with the two starter cases.",
         )
@@ -180,7 +180,7 @@ def dataset_get(ctx: McpContext, *, skill: str, include_files: bool = False) -> 
     pack = resolve_pack(ctx, skill)
     view = dataset_view(pack, include_files=include_files)
     if view is None:
-        raise SkillGateError("Not a skill folder.")
+        raise AfinarError("Not a skill folder.")
     return {"path": str(pack), "include_files": include_files, "dataset": view}
 
 
@@ -190,7 +190,7 @@ def case_get(ctx: McpContext, *, skill: str, case_id: str) -> dict[str, Any]:
     pack = resolve_pack(ctx, skill)
     view = case_view(pack, case_id)
     if view is None:
-        raise SkillGateError(f"No check named {case_id_slug(case_id)}.")
+        raise AfinarError(f"No check named {case_id_slug(case_id)}.")
     return {"path": str(pack), **view}
 
 
@@ -243,7 +243,7 @@ def case_add(
 
         resolved_id = case_id_slug(case_id)
     if resolved_id is None:
-        raise SkillGateError("Could not determine new case id.")
+        raise AfinarError("Could not determine new case id.")
     return {"ok": True, "case_id": resolved_id, "dataset": _compact(pack)}
 
 
@@ -259,7 +259,7 @@ def case_edit(
     tool_checks: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     if all(v is None for v in (prompt, expected, output_path, output_optional, tool_checks)):
-        raise SkillGateError("Nothing to change.")
+        raise AfinarError("Nothing to change.")
     from afinar.pack_schema import case_id_slug
 
     pack = resolve_pack(ctx, skill)
@@ -297,7 +297,7 @@ def case_import(
 ) -> dict[str, Any]:
     encoded = content.encode("utf-8")
     if len(encoded) > _MAX_IMPORT_BYTES:
-        raise SkillGateError("Import is too large (max 2 MiB).")
+        raise AfinarError("Import is too large (max 2 MiB).")
     pack = resolve_pack(ctx, skill)
     plan = apply_case_import(
         pack,
@@ -346,11 +346,11 @@ def check_start(
 
         loaded = load_case_pack(pack)
         if loaded is None:
-            raise SkillGateError("This skill has no checks yet.")
+            raise AfinarError("This skill has no checks yet.")
         known = {c.id for c in loaded.cases}
         unknown = [cid for cid in requested if cid not in known]
         if unknown:
-            raise SkillGateError(f"No check named {unknown[0]}.")
+            raise AfinarError(f"No check named {unknown[0]}.")
         pinned = {c.id for c in loaded.cases if c.status == "pinned"}
         wanted = set(requested)
         if not tryout and wanted == pinned:
@@ -430,7 +430,7 @@ def check_cancel(
 ) -> dict[str, Any]:
     ok = ctx.registry.kill(run_id) if mode == "kill" else ctx.registry.skip(run_id)
     if not ok:
-        raise SkillGateError(f"Run {run_id} is not running.")
+        raise AfinarError(f"Run {run_id} is not running.")
     return {"ok": True, "id": run_id, "mode": mode, "status": "running"}
 
 
@@ -460,7 +460,7 @@ def report_get(
     try:
         row, skill_path = _history_row(ctx, run_id, skill)
         out = history_row_to_run(row, skill_path)
-    except SkillGateError as hist_exc:
+    except AfinarError as hist_exc:
         found = find_status_file(ctx.root, run_id)
         if found is None:
             raise hist_exc

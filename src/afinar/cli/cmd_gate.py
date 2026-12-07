@@ -10,7 +10,7 @@ import typer
 
 import afinar.cli.base as base
 from afinar.cli.gate_output import _exit_with_error, _finish_gate
-from afinar.errors import SkillGateError, timeout_harness_error
+from afinar.errors import AfinarError, timeout_harness_error
 from afinar.gate import run_check
 from afinar.paths import project_root, resolve_user_path
 
@@ -22,7 +22,7 @@ def _tryout_checks(target: Path, case_id: str, *, machine: bool) -> list:
     dest = resolve_user_path(target, project_root())
     if not is_skill_pack(dest):
         _exit_with_error(
-            SkillGateError(
+            AfinarError(
                 f"Not a skill pack: {dest}",
                 hint="Pass a skill folder with SKILL.md and evals/.",
                 exit_code=2,
@@ -31,7 +31,7 @@ def _tryout_checks(target: Path, case_id: str, *, machine: bool) -> list:
         )
     try:
         return tryout_checks(dest, case_id)
-    except SkillGateError as exc:
+    except AfinarError as exc:
         _exit_with_error(exc, machine=machine)
     raise AssertionError("unreachable")
 
@@ -72,7 +72,7 @@ def _run_baseline_gate(
             source="cli",
             case_id=case_id,
         )
-    except SkillGateError as exc:
+    except AfinarError as exc:
         _exit_with_error(exc, machine=machine)
     table = format_baseline_table(comp)
     if machine:

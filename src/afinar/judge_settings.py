@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any, TypeGuard
 
 from afinar.compat_paths import state_dir_under
-from afinar.errors import SkillGateError
+from afinar.errors import AfinarError
 from afinar.judge_setup import option_for, prepare_option_fields
 from afinar.paths import project_root
 
@@ -127,7 +127,7 @@ def _read_judge_file(
     decisions_path = _blank(raw.get("decisions_path"))
     try:
         account_id = _account_id(raw.get("account_id"), required=False)
-    except SkillGateError:
+    except AfinarError:
         if ignore_account_errors:
             return None
         raise
@@ -202,11 +202,11 @@ def save_judge_settings(
     if name in REMOVED_IDS:
         from afinar.judge_providers.decision import REMOVED_SETUP
 
-        raise SkillGateError(REMOVED_SETUP, exit_code=2)
+        raise AfinarError(REMOVED_SETUP, exit_code=2)
     if name != "auto" and not _is_decision_endpoint(name):
         from afinar.judge_providers.decision import NOT_A_DECISION_MODEL
 
-        raise SkillGateError(NOT_A_DECISION_MODEL, exit_code=2)
+        raise AfinarError(NOT_A_DECISION_MODEL, exit_code=2)
     region, model, base_url, account_id = prepare_option_fields(
         name,
         region=region,
@@ -243,7 +243,7 @@ def save_judge_settings(
         os.write(fd, json.dumps(payload, indent=2, sort_keys=True).encode("utf-8"))
         os.fchmod(fd, 0o600)
     except OSError as exc:
-        raise SkillGateError(
+        raise AfinarError(
             "Couldn't save scoring settings.",
             hint="Check that this project folder is writable.",
         ) from exc
@@ -256,7 +256,7 @@ def _require_key_env(value: Any) -> tuple[str, ...]:
     names = _key_env_items(value)
     for name in names:
         if not _ENV_NAME.fullmatch(name):
-            raise SkillGateError(
+            raise AfinarError(
                 "Pass the env var name, not the key.",
                 hint="Example: --key-env DECISION_MODEL_API_KEY",
                 exit_code=2,
@@ -295,7 +295,7 @@ def _account_id(value: Any, *, required: bool) -> str | None:
     if not _ACCOUNT_ID.fullmatch(text):
         from afinar.judge_providers.decision import ACCOUNT_ID_FORMAT
 
-        raise SkillGateError(ACCOUNT_ID_FORMAT, exit_code=2)
+        raise AfinarError(ACCOUNT_ID_FORMAT, exit_code=2)
     del required
     return text
 

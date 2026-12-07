@@ -185,14 +185,14 @@ def make_openai_judge(
     display_name: str = DISPLAY_NAME,
     chosen: bool = False,
 ) -> OutcomeJudge:
-    from afinar.errors import SkillGateError
+    from afinar.errors import AfinarError
 
     del why_enabled
     name = (backend or "decisions").strip().lower()
     if name in {"structured", "responses", "chat", "completions"}:
         from afinar.judge_providers.decision import CHAT_NOT_A_JUDGE
 
-        raise SkillGateError(CHAT_NOT_A_JUDGE, exit_code=2)
+        raise AfinarError(CHAT_NOT_A_JUDGE, exit_code=2)
     impl = DecisionsBackend(
         api_key=api_key,
         base_url=base_url,

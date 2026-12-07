@@ -6,7 +6,7 @@ from pathlib import Path
 
 import typer
 
-from afinar.errors import SkillGateError
+from afinar.errors import AfinarError
 
 
 def register_skill_app(app: typer.Typer) -> typer.Typer:
@@ -62,8 +62,8 @@ def register_import_command(app: typer.Typer) -> None:
             from afinar.catalog import import_from_agent_folders
 
             result = import_from_agent_folders(root, sources=source, only=only)
-        except (SkillGateError, OSError) as exc:
-            message = str(exc) if not isinstance(exc, SkillGateError) else exc.render()
+        except (AfinarError, OSError) as exc:
+            message = str(exc) if not isinstance(exc, AfinarError) else exc.render()
             _cli.console.print(message)
             raise typer.Exit(getattr(exc, "exit_code", 1) or 1) from None
         imported = result.get("imported") or []
@@ -110,10 +110,10 @@ def register_skill_write(skill_app: typer.Typer) -> None:
             elif content is not None:
                 data = content
             else:
-                raise SkillGateError("Pass --content, --file, or --generate.")
+                raise AfinarError("Pass --content, --file, or --generate.")
             written = write_pack_file(dest, rel=rel, content=data)
-        except (SkillGateError, CannotSynthesizeFixture, OSError) as exc:
-            message = str(exc) if not isinstance(exc, SkillGateError) else exc.render()
+        except (AfinarError, CannotSynthesizeFixture, OSError) as exc:
+            message = str(exc) if not isinstance(exc, AfinarError) else exc.render()
             _cli.console.print(message, markup=False)
             raise typer.Exit(getattr(exc, "exit_code", 1) or 1) from None
         _cli.console.print(written.get("path") or rel)
@@ -139,7 +139,7 @@ def register_skill_paste(skill_app: typer.Typer) -> None:
 
                 text = sys.stdin.read()
             dest = write_pasted_skill(root, text)
-        except SkillGateError as exc:
+        except AfinarError as exc:
             _cli.console.print(exc.render())
             raise typer.Exit(exc.exit_code) from None
         except OSError as exc:

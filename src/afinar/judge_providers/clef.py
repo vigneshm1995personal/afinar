@@ -6,7 +6,7 @@ import re
 from collections.abc import Mapping
 from typing import Any
 
-from afinar.errors import SkillGateError
+from afinar.errors import AfinarError
 from afinar.judge_openai import (
     DEFAULT_TIMEOUT_SEC,
     _answers_from_decisions_list,
@@ -135,9 +135,9 @@ def _require_account(account_id: str) -> str:
     from afinar.judge_providers.decision import ACCOUNT_ID_FORMAT, NEEDS_ACCOUNT
 
     if not account:
-        raise SkillGateError(NEEDS_ACCOUNT, exit_code=2)
+        raise AfinarError(NEEDS_ACCOUNT, exit_code=2)
     if not _ACCOUNT_ID.fullmatch(account):
-        raise SkillGateError(ACCOUNT_ID_FORMAT, exit_code=2)
+        raise AfinarError(ACCOUNT_ID_FORMAT, exit_code=2)
     return account
 
 

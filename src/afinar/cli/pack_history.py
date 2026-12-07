@@ -11,7 +11,7 @@ from afinar.cli.history_format import (
     _print_history_run,
     _print_skill_versions,
 )
-from afinar.errors import SkillGateError
+from afinar.errors import AfinarError
 
 
 def register_history_app(app: typer.Typer) -> typer.Typer:
@@ -40,7 +40,7 @@ def register_history_callback(history_app: typer.Typer) -> None:
         try:
             dest = _cli._resolve_pack_arg(pack, prefer_cwd_pack=True)
             rows = load_history(dest, limit=20)
-        except SkillGateError as exc:
+        except AfinarError as exc:
             _cli.console.print(exc.render())
             raise typer.Exit(exc.exit_code) from None
         if json_out:
@@ -87,7 +87,7 @@ def _find_history_row(run_id: str, pack: Path | None) -> tuple[dict, Path | None
                     row = item
                     break
     if row is None:
-        raise SkillGateError(f"No run named {run_id}.")
+        raise AfinarError(f"No run named {run_id}.")
     return row, skill_path
 
 
@@ -102,7 +102,7 @@ def register_history_show(history_app: typer.Typer) -> None:
         """Show one saved run."""
         try:
             row, skill_path = _find_history_row(run_id, pack)
-        except SkillGateError as exc:
+        except AfinarError as exc:
             _cli.console.print(exc.render())
             raise typer.Exit(exc.exit_code) from None
         if json_out:

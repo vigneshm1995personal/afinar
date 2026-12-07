@@ -12,7 +12,7 @@ from rich.console import Console
 
 from afinar import __version__
 from afinar.config import load_env
-from afinar.errors import SkillGateError
+from afinar.errors import AfinarError
 from afinar.keys import bind_key_env, reset_key_env_bindings
 from afinar.paths import is_skill_pack, project_root, resolve_user_path
 
@@ -120,17 +120,17 @@ def _resolve_pack_arg(
         if is_skill_pack(pdf):
             dest = pdf
         else:
-            raise SkillGateError(
+            raise AfinarError(
                 "Pass a skill pack (folder with SKILL.md and evals/).",
                 exit_code=2,
             )
     else:
-        raise SkillGateError(
+        raise AfinarError(
             "Pass a skill pack (folder with SKILL.md and evals/).",
             exit_code=2,
         )
     if not (dest / "SKILL.md").is_file():
-        raise SkillGateError(
+        raise AfinarError(
             f"Not a skill pack: {dest}",
             hint="Pass a skill folder with SKILL.md and evals/.",
             exit_code=2,

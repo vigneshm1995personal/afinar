@@ -10,7 +10,7 @@ import typer
 import afinar.cli.base as base
 from afinar.baseline import format_baseline_table, run_baseline_comparison
 from afinar.cli.gate_output import _exit_with_error
-from afinar.errors import SkillGateError
+from afinar.errors import AfinarError
 from afinar.paths import is_skill_pack, project_root, resolve_user_path
 
 
@@ -72,7 +72,7 @@ def try_cmd(
     machine = json_out
     if not (skill_path / "SKILL.md").is_file():
         _exit_with_error(
-            SkillGateError(
+            AfinarError(
                 f"No SKILL.md in {skill_path}",
                 hint="Point at a skill directory that contains SKILL.md.",
                 exit_code=2,

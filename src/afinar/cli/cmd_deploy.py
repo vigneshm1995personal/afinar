@@ -7,7 +7,7 @@ from pathlib import Path
 import typer
 
 import afinar.cli.base as base
-from afinar.errors import SkillGateError
+from afinar.errors import AfinarError
 from afinar.ingest import ingest_skill
 from afinar.paths import is_skill_pack, resolve_user_path
 from afinar.suite import discover_suites
@@ -58,7 +58,7 @@ def deploy(
                 file_count=result.get("file_count"),
                 mode="local",
             )
-    except SkillGateError as exc:
+    except AfinarError as exc:
         base.console.print(exc.render())
         raise typer.Exit(exc.exit_code) from None
 
@@ -96,7 +96,7 @@ def sync(
                     f"{target_key}  installed={summary['installed']} "
                     f"removed={summary['removed']} → {summary['target_root']}"
                 )
-    except SkillGateError as exc:
+    except AfinarError as exc:
         base.console.print(exc.render())
         raise typer.Exit(exc.exit_code) from exc
 
@@ -111,7 +111,7 @@ def connect(
 
     try:
         config = connect_helper(url, code, name)
-    except SkillGateError as exc:
+    except AfinarError as exc:
         base.console.print(exc.render())
         raise typer.Exit(exc.exit_code) from exc
     base.console.print(f"Connected {config['name']} ({config['device_id']}).")
@@ -138,11 +138,11 @@ def helper(
             raise typer.Exit(0)
         config = load_helper_config()
         if config is None:
-            raise SkillGateError(
+            raise AfinarError(
                 "Not connected. Run `skillgate connect --url <hosted> --code <code>` first."
             )
         run_helper(config, once=once)
-    except SkillGateError as exc:
+    except AfinarError as exc:
         base.console.print(exc.render())
         raise typer.Exit(exc.exit_code) from exc
 

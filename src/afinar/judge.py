@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from typing import Any, NotRequired, Protocol, TypedDict
 
 from afinar.config import LLMConfig
-from afinar.errors import MissingLLMKeyError, SkillGateError
+from afinar.errors import AfinarError, MissingLLMKeyError
 from afinar.harness import is_live_harness
 from afinar.judge_copy import DEFAULT_NAME
 
@@ -141,17 +141,17 @@ def resolve_judge(cfg: LLMConfig, *, harness_name: str) -> Judge:
         return SkipJudge()
     backend = (cfg.judge_backend or "").strip().lower()
     if backend in CHAT_BACKENDS:
-        raise SkillGateError(CHAT_NOT_A_JUDGE, exit_code=2)
+        raise AfinarError(CHAT_NOT_A_JUDGE, exit_code=2)
     ensure_builtin_decision_endpoints()
     pref = (cfg.judge_pref or "auto").strip().lower() or "auto"
     selected = (getattr(cfg, "judge_provider", None) or "auto").strip().lower() or "auto"
     endpoint_id = selected if pref in {"", "auto"} else pref
     if endpoint_id in CHAT_BACKENDS:
-        raise SkillGateError(CHAT_NOT_A_JUDGE, exit_code=2)
+        raise AfinarError(CHAT_NOT_A_JUDGE, exit_code=2)
     if endpoint_id in REMOVED_BACKENDS:
-        raise SkillGateError(REMOVED_SETUP, exit_code=2)
+        raise AfinarError(REMOVED_SETUP, exit_code=2)
     if endpoint_id == "skip":
-        raise SkillGateError(
+        raise AfinarError(
             NEEDS_DECISION_MODEL,
             hint=NEEDS_DECISION_MODEL_HINT,
             exit_code=2,
@@ -165,14 +165,14 @@ def resolve_judge(cfg: LLMConfig, *, harness_name: str) -> Judge:
         agent_judge = _agent_session_judge(cfg, harness_name)
         if agent_judge is not None:
             return agent_judge
-        raise SkillGateError(
+        raise AfinarError(
             NEEDS_DECISION_MODEL,
             hint=NEEDS_DECISION_MODEL_HINT,
             exit_code=2,
         )
     endpoint = decision_endpoint(endpoint_id)
     if endpoint is None:
-        raise SkillGateError(NOT_A_DECISION_MODEL, exit_code=2)
+        raise AfinarError(NOT_A_DECISION_MODEL, exit_code=2)
     return endpoint.build(cfg)
 
 
@@ -255,7 +255,7 @@ def _jev_judge(cfg: LLMConfig, *, chosen: bool) -> Judge:
         raise missing_provider_key("jev")
     base_url = resolve_base_url("jev", getattr(cfg, "judge_endpoint", None))
     if not base_url:
-        raise SkillGateError(NEEDS_BASE_URL, exit_code=2)
+        raise AfinarError(NEEDS_BASE_URL, exit_code=2)
     model = resolve_model("jev", getattr(cfg, "judge_provider_model", None))
     backend = JevBackend(api_key=key, base_url=base_url, model=model)
     return OutcomeJudge(
@@ -282,7 +282,7 @@ def _clef_judge(cfg: LLMConfig, *, chosen: bool) -> Judge:
     if not account:
         from afinar.judge_providers.decision import NEEDS_ACCOUNT
 
-        raise SkillGateError(NEEDS_ACCOUNT, exit_code=2)
+        raise AfinarError(NEEDS_ACCOUNT, exit_code=2)
     from afinar.judge_setup import resolve_model
 
     model = resolve_model("clef", getattr(cfg, "judge_provider_model", None))
@@ -311,7 +311,7 @@ def _custom_judge(cfg: LLMConfig, *, chosen: bool) -> Judge:
         raise missing_decision_key()
     base_url = resolve_base_url("custom", getattr(cfg, "judge_endpoint", None))
     if not base_url:
-        raise SkillGateError(NEEDS_BASE_URL, exit_code=2)
+        raise AfinarError(NEEDS_BASE_URL, exit_code=2)
     model = resolve_model("custom", getattr(cfg, "judge_provider_model", None))
     backend = JevBackend(api_key=key, base_url=base_url, model=model)
     return OutcomeJudge(

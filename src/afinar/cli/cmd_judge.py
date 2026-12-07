@@ -8,7 +8,7 @@ from pathlib import Path
 import typer
 
 import afinar.cli.base as base
-from afinar.errors import SkillGateError
+from afinar.errors import AfinarError
 
 
 def checks_show_cmd(
@@ -21,7 +21,7 @@ def checks_show_cmd(
     try:
         dest = base._resolve_pack_arg(pack) if pack is not None else None
         row = prompt_for_id(check_id, pack=dest)
-    except SkillGateError as exc:
+    except AfinarError as exc:
         base.console.print(exc.render(), markup=False)
         raise typer.Exit(exc.exit_code) from None
     sys.stdout.write(row["prompt"])
@@ -90,7 +90,7 @@ def judge_show(
                             case_block = case.judge.to_sparse_dict()
                         break
             if not found:
-                raise SkillGateError(f"No check named {case_id}.")
+                raise AfinarError(f"No check named {case_id}.")
         spec = resolve_judge_spec(
             project=load_project_judge(base._boot()),
             pack=pack_judge_dict(loaded),
@@ -113,7 +113,7 @@ def judge_show(
         spec = attach_wording_questions(spec, skill_text)
         wording_rules = compile_wording_rules(skill_text)
         wording_label = wording_ask(wording_rules) if wording_rules else None
-    except SkillGateError as exc:
+    except AfinarError as exc:
         base.console.print(exc.render())
         raise typer.Exit(exc.exit_code) from None
     if json_out:
@@ -183,7 +183,7 @@ def judge_reset(
     try:
         dest = base._resolve_pack_arg(pack)
         reset_pack_judge(dest)
-    except SkillGateError as exc:
+    except AfinarError as exc:
         base.console.print(exc.render())
         raise typer.Exit(exc.exit_code) from None
     base.console.print("Extra scoring questions removed. Skill Gate’s six stay.")
@@ -212,7 +212,7 @@ def judge_add_question_cmd(
             on_fail="warn" if warn_only else "block",
             choices=choices,
         )
-    except SkillGateError as exc:
+    except AfinarError as exc:
         base.console.print(exc.render())
         raise typer.Exit(exc.exit_code) from None
     base.console.print(ask)

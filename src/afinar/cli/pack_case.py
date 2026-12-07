@@ -6,7 +6,7 @@ from pathlib import Path
 
 import typer
 
-from afinar.errors import SkillGateError
+from afinar.errors import AfinarError
 
 
 def _output_optional_flag(value: str | None) -> bool | None:
@@ -25,7 +25,7 @@ def register_case_list(case_app: typer.Typer) -> None:
         try:
             dest = _cli._resolve_pack_arg(pack)
             loaded = load_case_pack(dest)
-        except SkillGateError as exc:
+        except AfinarError as exc:
             _cli.console.print(exc.render())
             raise typer.Exit(exc.exit_code) from None
         if loaded is None or not loaded.cases:
@@ -50,7 +50,7 @@ def register_case_remove(case_app: typer.Typer) -> None:
         try:
             dest = _cli._resolve_pack_arg(pack)
             remove_pack_case(dest, case_id)
-        except SkillGateError as exc:
+        except AfinarError as exc:
             _cli.console.print(exc.render())
             raise typer.Exit(exc.exit_code) from None
         _cli.console.print(f"Removed {case_id}.")
@@ -87,7 +87,7 @@ def register_case_edit(case_app: typer.Typer) -> None:
                 output_path=output_path,
                 output_optional=optional_flag,
             )
-        except SkillGateError as exc:
+        except AfinarError as exc:
             _cli.console.print(exc.render())
             raise typer.Exit(exc.exit_code) from None
         _cli.console.print(f"Updated {case_id}.")
@@ -130,7 +130,7 @@ def register_case_import(case_app: typer.Typer) -> None:
             for row in exc.rows:
                 _cli.console.print(f"  row {row.row}: {row.error}")
             raise typer.Exit(exc.exit_code) from None
-        except SkillGateError as exc:
+        except AfinarError as exc:
             _cli.console.print(exc.render())
             raise typer.Exit(exc.exit_code) from None
         for row in plan.rows:
@@ -164,7 +164,7 @@ def register_case_bind(case_app: typer.Typer) -> None:
         try:
             dest = _cli._resolve_pack_arg(pack)
             bind_case_files(dest, inherit=inherit, expand=expand)
-        except SkillGateError as exc:
+        except AfinarError as exc:
             _cli.console.print(exc.render())
             raise typer.Exit(exc.exit_code) from None
         _cli.console.print("Bound sample files to checks.")

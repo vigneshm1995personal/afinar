@@ -6,7 +6,7 @@ from pathlib import Path
 
 import typer
 
-from afinar.errors import SkillGateError
+from afinar.errors import AfinarError
 
 
 def register_judge_remove_question(judge_app: typer.Typer) -> None:
@@ -22,7 +22,7 @@ def register_judge_remove_question(judge_app: typer.Typer) -> None:
         try:
             dest = _cli._resolve_pack_arg(pack)
             remove_judge_question(dest, question_id)
-        except SkillGateError as exc:
+        except AfinarError as exc:
             _cli.console.print(exc.render())
             raise typer.Exit(exc.exit_code) from None
         _cli.console.print(f"Removed {question_id}.")
@@ -44,7 +44,7 @@ def register_judge_set_question(judge_app: typer.Typer) -> None:
         try:
             dest = _cli._resolve_pack_arg(pack)
             set_question_on_fail(dest, question_id, on_fail)
-        except SkillGateError as exc:
+        except AfinarError as exc:
             _cli.console.print(exc.render())
             raise typer.Exit(exc.exit_code) from None
         _cli.console.print(f"Updated {question_id}.")

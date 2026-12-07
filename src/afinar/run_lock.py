@@ -7,7 +7,7 @@ from types import TracebackType
 from typing import TextIO
 
 from afinar.compat_paths import state_dir_under
-from afinar.errors import SkillGateError
+from afinar.errors import AfinarError
 
 try:
     import fcntl
@@ -42,7 +42,7 @@ class project_run_lock:
             fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             handle.close()
-            raise SkillGateError(BUSY_MESSAGE, hint=BUSY_HINT, exit_code=2) from None
+            raise AfinarError(BUSY_MESSAGE, hint=BUSY_HINT, exit_code=2) from None
         except OSError:
             handle.close()
             return self

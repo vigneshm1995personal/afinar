@@ -6,7 +6,7 @@ import importlib
 from types import ModuleType
 from typing import Final
 
-from afinar.errors import SkillGateError
+from afinar.errors import AfinarError
 
 EXTRA_MESSAGE: Final = (
     "Missing optional dependency for {feature}. Install with: pip install 'skillgate-ai[{extra}]'"
@@ -25,7 +25,7 @@ EXTRA_MODULES: Final[dict[str, tuple[str, ...]]] = {
 }
 
 
-class MissingExtraError(SkillGateError, ImportError):
+class MissingExtraError(AfinarError, ImportError):
     """A feature needs an optional extra that is not installed. Cannot run, not a fail."""
 
     exit_code = 2

@@ -18,7 +18,7 @@ except ModuleNotFoundError as exc:
     raise MissingExtraError(UI_FEATURE, "ui") from exc
 
 from afinar.api import create_app
-from afinar.errors import SkillGateError
+from afinar.errors import AfinarError
 
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 8765
@@ -121,7 +121,7 @@ def _probe_bind(host: str, port: int, *, reuseaddr: bool) -> None:
 
 def _ensure_port_free(host: str, port: int) -> None:
     if _port_has_listener(host, port):
-        raise SkillGateError(
+        raise AfinarError(
             f"Port {port} is already in use.",
             hint="Stop the other process, or pass --port with a free port.",
         )
@@ -130,7 +130,7 @@ def _ensure_port_free(host: str, port: int) -> None:
         return
     except OSError as exc:
         if exc.errno not in {errno.EADDRINUSE} and getattr(exc, "winerror", None) != 10048:
-            raise SkillGateError(
+            raise AfinarError(
                 f"Could not bind {host}:{port}.",
                 hint="Try another --host or --port.",
             ) from None
@@ -140,11 +140,11 @@ def _ensure_port_free(host: str, port: int) -> None:
         return
     except OSError as exc:
         if exc.errno == errno.EADDRINUSE or getattr(exc, "winerror", None) == 10048:
-            raise SkillGateError(
+            raise AfinarError(
                 f"Port {port} is already in use.",
                 hint="Stop the other process, or pass --port with a free port.",
             ) from None
-        raise SkillGateError(
+        raise AfinarError(
             f"Could not bind {host}:{port}.",
             hint="Try another --host or --port.",
         ) from None

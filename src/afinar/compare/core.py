@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from afinar.errors import SkillGateError
+from afinar.errors import AfinarError
 
 MAX_ARMS = 4
 
@@ -18,7 +18,7 @@ DEFAULT_MAX_SPEND_USD = 5.0
 ALLOWED_COMPARE_HARNESS = frozenset({"auto", "cursor-agent", "codex", "claude"})
 
 
-class CompareError(SkillGateError):
+class CompareError(AfinarError):
     exit_code = 1
 
 

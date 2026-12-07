@@ -9,7 +9,7 @@ from typing import Any, Literal, TypeVar
 from mcp.server.fastmcp import FastMCP
 from mcp.server.fastmcp.exceptions import ToolError
 
-from afinar.errors import SkillGateError
+from afinar.errors import AfinarError
 from afinar.mcp import tools as mcp_tools
 from afinar.mcp.context import McpContext
 from afinar.mcp.stdio_guard import ProtocolStreams
@@ -25,7 +25,7 @@ SERVER_INSTRUCTIONS = (
 _F = TypeVar("_F", bound=Callable[..., dict[str, Any]])
 
 
-def _render(exc: SkillGateError) -> str:
+def _render(exc: AfinarError) -> str:
     if exc.hint:
         return f"{exc.message}\nHint: {exc.hint}"
     return exc.message
@@ -34,7 +34,7 @@ def _render(exc: SkillGateError) -> str:
 def _call(ctx: McpContext, fn: Callable[..., dict[str, Any]], **kwargs: Any) -> dict[str, Any]:
     try:
         return fn(ctx, **kwargs)
-    except SkillGateError as exc:
+    except AfinarError as exc:
         raise ToolError(_render(exc)) from exc
 
 

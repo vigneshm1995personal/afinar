@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, cast
 
-from afinar.errors import SkillGateError
+from afinar.errors import AfinarError
 from afinar.gate import CheckResult, run_check
 
 ArmId = Literal["none", "skill", "baseline"]
@@ -135,11 +135,11 @@ def run_baseline_comparison(
 
         text = case_id.strip()
         if not text:
-            raise SkillGateError("No check named .", exit_code=2)
+            raise AfinarError("No check named .", exit_code=2)
         try:
             checks = tryout_checks(pack, text)
-        except SkillGateError as exc:
-            raise SkillGateError(exc.message, hint=exc.hint, exit_code=2) from exc
+        except AfinarError as exc:
+            raise AfinarError(exc.message, hint=exc.hint, exit_code=2) from exc
         tryout = True
     arms = build_arms(
         pack,

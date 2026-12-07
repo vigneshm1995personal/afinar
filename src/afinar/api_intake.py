@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from afinar.catalog import safe_skill_folder_name, workspace_skills_root
-from afinar.errors import SkillGateError
+from afinar.errors import AfinarError
 from afinar.ingest import FRONTMATTER_RE, ingest_skill
 from afinar.pack import copy_skill_pack
 from afinar.pack_io import is_pack_file, write_pack_bytes, write_pack_text
@@ -37,7 +37,7 @@ def write_pasted_skill(root: Path, markdown: str) -> Path:
     text = markdown if markdown.endswith("\n") else markdown + "\n"
     match = FRONTMATTER_RE.match(text)
     if not match:
-        raise SkillGateError(
+        raise AfinarError(
             "Paste a SKILL.md file that starts with YAML frontmatter.",
             hint="First line should be --- then name and description, then --- again.",
         )
@@ -45,7 +45,7 @@ def write_pasted_skill(root: Path, markdown: str) -> Path:
 
     parsed = yaml.safe_load(match.group(1)) or {}
     if not isinstance(parsed, dict):
-        raise SkillGateError("SKILL.md frontmatter must be a mapping of fields.")
+        raise AfinarError("SKILL.md frontmatter must be a mapping of fields.")
     display = str(parsed.get("name") or "").strip()
     name = safe_skill_folder_name(display)
     parent = require_under(root, workspace_skills_root(root))
@@ -85,7 +85,7 @@ def extract_uploaded_skill(root: Path, data: bytes, *, filename: str) -> Path:
     try:
         archive = zipfile.ZipFile(io.BytesIO(data))
     except zipfile.BadZipFile as exc:
-        raise SkillGateError("Upload a zip of a skill folder, or a SKILL.md file.") from exc
+        raise AfinarError("Upload a zip of a skill folder, or a SKILL.md file.") from exc
     skill_md = None
     for info in archive.infolist():
         name = info.filename.replace("\\", "/")
@@ -95,7 +95,7 @@ def extract_uploaded_skill(root: Path, data: bytes, *, filename: str) -> Path:
             skill_md = name
             break
     if not skill_md:
-        raise SkillGateError("That zip has no SKILL.md.")
+        raise AfinarError("That zip has no SKILL.md.")
     parts = Path(skill_md).parts
     prefix = "/".join(parts[:-1])
     raw_folder = Path(parts[-2]).name if len(parts) >= 2 else Path(filename).stem
@@ -129,7 +129,7 @@ def import_skill_folder(root: Path, source: str | Path) -> Path:
 
     src = skill_pack_root(source)
     if not os.path.isdir(os.fsdecode(src)) or not is_pack_file(src, "SKILL.md"):
-        raise SkillGateError(
+        raise AfinarError(
             "Pass a skill folder that contains SKILL.md.",
             hint="Example: skillgate import ./my-skill",
         )
@@ -139,7 +139,7 @@ def import_skill_folder(root: Path, source: str | Path) -> Path:
     parent.mkdir(parents=True, exist_ok=True)
     dest = require_under(parent, parent / slug)
     if os.path.exists(os.fsdecode(dest)):
-        raise SkillGateError(
+        raise AfinarError(
             f"{slug} is already in this project.",
             hint="Leave that folder as it is, or import a different skill.",
             exit_code=2,
@@ -155,7 +155,7 @@ def import_skills_from_git(root: Path, repo_url: str) -> list[Path]:
 
     url = (repo_url or "").strip()
     if not looks_like_git_url(url):
-        raise SkillGateError(
+        raise AfinarError(
             "Pass a git URL to clone.",
             hint="Example: skillgate import https://github.com/org/skills.git",
         )
@@ -167,7 +167,7 @@ def import_skills_from_git(root: Path, repo_url: str) -> list[Path]:
             return [import_skill_folder(root, work)]
         names = _skill_names(work, "skills")
         if not names:
-            raise SkillGateError(
+            raise AfinarError(
                 "That repo has no SKILL.md at the root and no skills/ folder.",
                 hint="Point at a single-skill repo or a monorepo with skills/<name>/SKILL.md.",
             )
@@ -185,7 +185,7 @@ def import_path_or_git_result(root: Path, target: str) -> dict[str, Any]:
 
     text = (target or "").strip()
     if not text:
-        raise SkillGateError("Pass a skill folder or a git URL.")
+        raise AfinarError("Pass a skill folder or a git URL.")
     if looks_like_git_url(text):
         paths = import_skills_from_git(root, text)
         source = "git"

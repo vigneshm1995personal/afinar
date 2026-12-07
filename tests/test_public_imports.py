@@ -689,6 +689,7 @@ REGISTRY: dict[str, tuple[str, ...]] = {
         "score_tool_checks",
         "tool_check_failures",
     ),
+    "afinar.errors": ("AfinarError", "SkillGateError"),
 }
 
 # Names a module re-exports from elsewhere (identity is not checked against the module).

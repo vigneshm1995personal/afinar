@@ -9,7 +9,7 @@ from typing import Any
 
 import httpx
 
-from afinar.errors import OFFLINE_MESSAGE, SkillGateError
+from afinar.errors import OFFLINE_MESSAGE, AfinarError
 from afinar.http_retry import (
     RetryableStatus,
     call_with_retry,
@@ -214,7 +214,7 @@ def refuse_chat_judge_url(url: str) -> None:
     """Scoring posts go to a decision endpoint. Chat and Responses URLs fail closed."""
     for fragment in _CHAT_JUDGE_URLS:
         if fragment in url:
-            raise SkillGateError(
+            raise AfinarError(
                 "Scoring uses a decision model. Chat and Responses scoring was removed.",
                 exit_code=2,
             )

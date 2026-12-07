@@ -8,7 +8,7 @@ import typer
 
 import afinar.cli.base as base
 from afinar.config import load_env
-from afinar.errors import SkillGateError
+from afinar.errors import AfinarError
 from afinar.paths import project_root
 
 
@@ -53,7 +53,7 @@ def ui_cmd(
             pack=pack,
             open_browser=should_open,
         )
-    except SkillGateError as exc:
+    except AfinarError as exc:
         base.console.print(exc.render(), markup=False)
         raise typer.Exit(exc.exit_code) from None
     except OSError as exc:

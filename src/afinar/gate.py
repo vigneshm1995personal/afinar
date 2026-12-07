@@ -17,7 +17,7 @@ from afinar.compat_env import env_raw, env_setdefault
 from afinar.config import LLMConfig, get_llm_config, load_env
 from afinar.demo_files import ensure_demo_pdfs
 from afinar.engine import EvalProgress, SuiteReport, run_eval
-from afinar.errors import SkillGateError, error_payload, timeout_harness_error
+from afinar.errors import AfinarError, error_payload, timeout_harness_error
 from afinar.eval_config import (
     EvalRunConfig,
     apply_eval_config,
@@ -94,7 +94,7 @@ def resolve_pack_and_spec(target: Path, root: Path):
         return spec, None, None
     if is_skill_pack(path):
         return expand_from_pack(path), path, path
-    raise SkillGateError(
+    raise AfinarError(
         f"Not a skill pack or suite: {target}",
         hint="Pass a skill folder with SKILL.md, or a suite YAML.",
         exit_code=2 if not path.exists() else 1,
@@ -163,7 +163,7 @@ def run_check(
             spec, skill_from_pack, pack_root = resolve_pack_and_spec(target, project)
             if skill_from_pack is not None:
                 skill_path = skill or skill_from_pack
-    except SkillGateError as exc:
+    except AfinarError as exc:
         return CheckResult(
             report=None,
             exit_code=exc.exit_code,
@@ -175,7 +175,7 @@ def run_check(
     lock = project_run_lock(project)
     try:
         lock.__enter__()
-    except SkillGateError as exc:
+    except AfinarError as exc:
         return CheckResult(
             report=None,
             exit_code=exc.exit_code,
@@ -295,10 +295,10 @@ def _execute_check(
             config=run_cfg,
             tryout=tryout,
         )
-    except (SkillGateError, subprocess.TimeoutExpired) as exc:
+    except (AfinarError, subprocess.TimeoutExpired) as exc:
         blocked = timeout_harness_error(exc)
         if blocked is None:
-            if not isinstance(exc, SkillGateError):
+            if not isinstance(exc, AfinarError):
                 raise
             persist_root = skill_path or pack_root
             err = error_payload(exc)

@@ -9,7 +9,7 @@ import typer
 import afinar.cli.base as base
 from afinar.baseline import format_baseline_table, run_baseline_comparison
 from afinar.cli.gate_output import _exit_with_error
-from afinar.errors import SkillGateError
+from afinar.errors import AfinarError
 from afinar.paths import is_skill_pack, project_root, resolve_user_path
 
 
@@ -62,7 +62,7 @@ def delta_cmd(
     machine = json_out or summary == "json"
     if not is_skill_pack(pack):
         _exit_with_error(
-            SkillGateError(
+            AfinarError(
                 f"Not a skill pack: {pack}",
                 hint="Pass the folder that holds evals/ and SKILL.md.",
                 exit_code=2,
@@ -71,7 +71,7 @@ def delta_cmd(
         )
     if not (baseline / "SKILL.md").is_file():
         _exit_with_error(
-            SkillGateError(
+            AfinarError(
                 f"No SKILL.md in {baseline}",
                 hint="Pass a skill folder or versions/broken with a SKILL.md.",
                 exit_code=2,

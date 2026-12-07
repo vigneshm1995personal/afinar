@@ -14,7 +14,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from afinar.errors import SkillGateError
+from afinar.errors import AfinarError
 from afinar.history import history_dir
 
 RUN_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
@@ -43,7 +43,7 @@ def runs_dir(pack_root: str | Path) -> Path:
 def assert_valid_run_id(run_id: str) -> str:
     text = (run_id or "").strip()
     if not RUN_ID_RE.fullmatch(text):
-        raise SkillGateError("Invalid run id.")
+        raise AfinarError("Invalid run id.")
     return text
 
 
@@ -52,11 +52,11 @@ def status_path(pack_root: str | Path, run_id: str) -> Path:
     base = runs_dir(pack_root).resolve()
     path = (base / f"{safe}.json").resolve()
     if path.parent != base:
-        raise SkillGateError("Invalid run id.")
+        raise AfinarError("Invalid run id.")
     try:
         path.relative_to(base)
     except ValueError as exc:
-        raise SkillGateError("Invalid run id.") from exc
+        raise AfinarError("Invalid run id.") from exc
     return path
 
 
@@ -304,7 +304,7 @@ def find_status_file(root: Path, run_id: str) -> tuple[Mapping[str, Any], Path] 
 
     try:
         assert_valid_run_id(run_id)
-    except SkillGateError:
+    except AfinarError:
         return None
     candidates: list[Path] = []
     for entry in catalog_entries(root):

@@ -15,7 +15,7 @@ from afinar.config import (
     LLMConfig,
     normalize_codex_reasoning_effort,
 )
-from afinar.errors import SkillGateError
+from afinar.errors import AfinarError
 from afinar.harness import CODEX_CHATGPT_DEFAULT
 
 SCHEMA = 1
@@ -36,7 +36,7 @@ DIFF_FIELDS = (
 )
 
 
-class EvalConfigError(SkillGateError):
+class EvalConfigError(AfinarError):
     """Invalid run config from the UI or CLI."""
 
     exit_code = 2

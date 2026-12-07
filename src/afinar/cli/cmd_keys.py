@@ -5,7 +5,7 @@ from __future__ import annotations
 import typer
 
 import afinar.cli.base as base
-from afinar.errors import SkillGateError
+from afinar.errors import AfinarError
 
 
 def keys_set(
@@ -39,7 +39,7 @@ def keys_set(
         raise typer.Exit(2)
     try:
         set_vault_key(root, name, secret)
-    except SkillGateError as exc:
+    except AfinarError as exc:
         base.console.print(exc.render())
         raise typer.Exit(exc.exit_code) from None
     base.console.print(f"Saved {public_key_name(name)} in Settings (`.skillgate/keys`).")
@@ -58,7 +58,7 @@ def keys_clear(
             base.console.print(f"No {public_key_name(name)} in Settings.")
             raise typer.Exit(1)
         clear_vault_key(root, name)
-    except SkillGateError as exc:
+    except AfinarError as exc:
         base.console.print(exc.render())
         raise typer.Exit(exc.exit_code) from None
     base.console.print(f"Cleared {public_key_name(name)}.")

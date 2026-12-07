@@ -7,7 +7,7 @@ from pathlib import Path
 import typer
 
 from afinar.config import load_env
-from afinar.errors import SkillGateError
+from afinar.errors import AfinarError
 from afinar.paths import project_root
 
 
@@ -33,6 +33,6 @@ def mcp_cmd(
 
     try:
         serve(workspace)
-    except SkillGateError as exc:
+    except AfinarError as exc:
         typer.echo(exc.render(), err=True)
         raise typer.Exit(exc.exit_code) from None

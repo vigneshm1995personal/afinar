@@ -21,7 +21,7 @@ from afinar.case_pack.models import (
     _reject_missing_seed_cases,
 )
 from afinar.case_pack.store import cases_path, load_case_pack, save_case_pack
-from afinar.errors import SkillGateError
+from afinar.errors import AfinarError
 from afinar.metrics import parse_budgets
 from afinar.pack import (
     FIXTURE_DIR,
@@ -124,7 +124,7 @@ def _skill_name(root: Path) -> str:
             from afinar.ingest import ingest_skill
 
             return ingest_skill(root, strict=False).name
-        except (SkillGateError, OSError, ValueError):
+        except (AfinarError, OSError, ValueError):
             pass
     return root.name
 

@@ -7,7 +7,7 @@ from pathlib import Path
 import typer
 
 import afinar.cli.base as base
-from afinar.errors import SkillGateError
+from afinar.errors import AfinarError
 
 
 def case_add_cmd(
@@ -45,7 +45,7 @@ def case_add_cmd(
             force=force,
             output_optional=output_optional,
         )
-    except SkillGateError as exc:
+    except AfinarError as exc:
         base.console.print(exc.render())
         raise typer.Exit(exc.exit_code) from None
     except ValueError as exc:
