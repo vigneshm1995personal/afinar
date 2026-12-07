@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import IO
 
 from afinar.deploy import get_adapter
-from afinar.errors import SKILL_CHANGED_MESSAGE, AfinarError, customer_job_error
+from afinar.errors import SKILL_CHANGED_MESSAGE, AfinarError, SkillGateError, customer_job_error
 from afinar.http_retry import (
     RetryableStatus,
     call_with_retry,
