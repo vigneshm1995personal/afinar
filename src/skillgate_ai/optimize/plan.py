@@ -19,8 +19,8 @@ def build_plan(state: Any) -> dict[str, object]:
     per_run = pricing.per_run_usd
     per_source = pricing.source
     n_cases = len(state.cases)
-    agent_baseline = n_cases * cfg.runs
-    agent_max = n_cases * cfg.runs * (1 + cfg.max_rounds + len(state.models))
+    agent_baseline = n_cases * (1 + cfg.final_runs)
+    agent_max = n_cases * (1 + cfg.max_rounds + cfg.final_runs + len(state.models))
     opt_label = (
         f"{cfg.optimizer.cli}:{cfg.optimizer.model}" if cfg.optimizer.cli else cfg.optimizer.model
     )
@@ -29,7 +29,8 @@ def build_plan(state: Any) -> dict[str, object]:
         kind_cov[kind] = [block[0], block[1]]
     return {
         "skill": cfg.pack.name,
-        "runs": cfg.runs,
+        "final_runs": cfg.final_runs,
+        "parallel": cfg.parallel,
         "picked_model": picked_label(cfg),
         "harness": cfg.harness or "",
         "judge": eval_train_judge_display(state.layout),
@@ -48,7 +49,6 @@ def build_plan(state: Any) -> dict[str, object]:
         "agent_runs_max": agent_max,
         "warnings": list(state.warnings),
         "isolate_mcp": cfg.isolate_mcp,
-        "parallel_workers": cfg.parallel_workers,
     }
 
 

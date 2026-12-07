@@ -23,7 +23,11 @@ def _option_from_command_line(ctx: typer.Context, name: str) -> bool:
 def optimize_cmd(
     ctx: typer.Context,
     pack: Path = typer.Argument(..., help="Skill folder with SKILL.md and evals/cases.yaml"),
-    runs: int = typer.Option(3, "--runs", help="Repeats per case (1–10)"),
+    final_runs: int = typer.Option(1, "--final-runs", help="Final-check repeats per case (1–10)"),
+    parallel: int = typer.Option(
+        1, "--parallel", help="Case scoring parallelism (1–32, capped at 4)"
+    ),
+    runs: int | None = typer.Option(None, "--runs", hidden=True),
     budget: float = typer.Option(5.0, "--budget", help="USD spend cap (> 0)"),
     holdout: float = typer.Option(0.3, "--holdout", help="Held-out fraction per role"),
     seed: int = typer.Option(0, "--seed", help="Split and variant seed"),
@@ -74,6 +78,9 @@ def optimize_cmd(
     ),
     dry_run: bool = typer.Option(False, "--dry-run", help="Plan only; no paid calls"),
     keep_sandbox: bool = typer.Option(False, "--keep-sandbox", help="Keep run root after finish"),
+    isolate_mcp: bool = typer.Option(
+        True, "--isolate-mcp/--no-isolate-mcp", help="Empty MCP config for harness eval runs"
+    ),
     json_out: bool = typer.Option(False, "--json", help="Emit machine JSON"),
     key_env: list[str] | None = typer.Option(None, "--key-env", help=base._KEY_ENV_HELP),
 ) -> None:
@@ -88,6 +95,9 @@ def optimize_cmd(
             machine=machine,
         )
     cli_map: dict = {
+        "final_runs": final_runs,
+        "parallel": parallel,
+        "isolate_mcp": isolate_mcp,
         "runs": runs,
         "budget_usd": budget,
         "holdout": holdout,

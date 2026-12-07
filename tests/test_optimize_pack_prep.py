@@ -89,7 +89,11 @@ def test_write_eval_pack_stages_train_case_in_temp_eval_root(tmp_path) -> None:
 
     prev = os.environ.get("SKILLGATE_ROOT")
     assert prev is None or str(eval_root) not in (prev or "")
-    layout = type("L", (), {"eval_root": eval_root})()
+    layout = type(
+        "L",
+        (),
+        {"eval_root": eval_root, "mcp_slot": eval_root / ".skillgate" / "optimize-mcp"},
+    )()
     with eval_env(layout):  # type: ignore[arg-type]
         loaded = load_case_pack(dest)
     assert loaded is not None

@@ -101,8 +101,12 @@ def summarize_model(
 ) -> ModelResult:
     cfg = state.cfg
     case_ids = [r.id for r in state.cases]
-    n_runs = cfg.runs
-    passed = all_pass(runs, case_ids, n_runs)
+    final_phase = [r for r in runs if getattr(r, "phase", "") == "final"]
+    n_runs = cfg.final_runs if final_phase else 1
+    pass_runs = final_phase or [
+        r for r in runs if getattr(r, "phase", "iterate") == "iterate"
+    ]
+    passed = all_pass(pass_runs, case_ids, n_runs)
     cost_usd, cost_label = _costs_for_runs(runs, harness=harness, model=model, cfg=cfg)
     tokens = sum(int(r.tokens_total or 0) + int(r.clef_tokens) for r in runs)
     latencies = [float(r.latency_sec) for r in runs]
@@ -159,7 +163,16 @@ def evaluate_models(state: Any, scorer: Scorer, files: dict[str, str]) -> list[M
         remaining = list(state.models[i:])
         try:
             harness = choice.harness if choice.harness is not None else state.cfg.harness
-            runs = scorer.score(files, state.cases, model=choice.model, harness=harness, fresh=True)
+            runs = scorer.score(
+                files,
+                state.cases,
+                model=choice.model,
+                harness=harness,
+                fresh=True,
+                phase="final",
+                repeats=cfg.final_runs,
+                trajectory="ladder",
+            )
         except BudgetStop:
             for c in remaining:
                 out.append(skipped(c, "budget"))

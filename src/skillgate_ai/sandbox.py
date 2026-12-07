@@ -510,10 +510,6 @@ _SANDBOX_ENV_ALLOW = frozenset(
         "http_proxy",
         "https_proxy",
         "no_proxy",
-        "AFINAR_ISOLATE_MCP",
-        "SKILLGATE_ISOLATE_MCP",
-        "AFINAR_OPTIMIZE_MCP_CONFIG",
-        "SKILLGATE_OPTIMIZE_MCP_CONFIG",
     }
 )
 

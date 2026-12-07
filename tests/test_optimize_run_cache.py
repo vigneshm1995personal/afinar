@@ -147,5 +147,8 @@ def test_second_optimize_run_reuses_baseline_runs(tmp_path) -> None:
     calls_after_first = r1.calls
     r2 = FakeRunner(script=script)
     run_optimize(build_cfg(EXPANDED, {**base, "out": str(out2)}), runner=r2)
-    assert r2.calls == 0
+    n_cases = len(list(split.train) + list(split.held_out))
+    final_repeats = build_cfg(EXPANDED, {**base, "out": str(tmp_path / "o3")}).final_runs
+    # Second session re-runs strict final check (fresh); iterate may be served from disk cache.
+    assert r2.calls >= n_cases * final_repeats
     assert calls_after_first > 0

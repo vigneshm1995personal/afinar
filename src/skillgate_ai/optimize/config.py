@@ -60,7 +60,7 @@ class RoleSpec:
 @dataclass(frozen=True)
 class OptimizeConfig:
     pack: Path
-    runs: int
+    final_runs: int
     budget_usd: float
     holdout: float
     seed: int
@@ -91,7 +91,12 @@ class OptimizeConfig:
     cache_ttl_days: float = 7.0
     cursor_agent_bin: str = "agent"
     isolate_mcp: bool = True
-    parallel_workers: int = 1
+    parallel: int = 1
+
+    @property
+    def runs(self) -> int:
+        """Deprecated alias for final_runs (strict final-phase repeats)."""
+        return self.final_runs
 
 
 def parse_role_spec(raw: str) -> RoleSpec:
@@ -276,15 +281,20 @@ def build_config(pack: Path, cli: Mapping[str, Any]) -> OptimizeConfig:
         roles_yaml_path = Path(roles_path).expanduser().resolve()
         roles_yaml = load_optimize_yaml(roles_yaml_path)
 
-    runs = _coerce_int(
-        cli.get("runs"),
+    defaults_block = _mapping(file_cfg.get("defaults")) or _mapping(sidecar.get("defaults"))
+    final_runs = _coerce_int(
+        cli.get("final_runs"),
         _coerce_int(
-            _mapping(file_cfg.get("defaults")).get("runs"),
-            _coerce_int(_mapping(sidecar.get("defaults")).get("runs"), 3),
+            defaults_block.get("final_runs"),
+            _coerce_int(
+                cli.get("runs"),
+                _coerce_int(defaults_block.get("runs"), 1),
+            ),
         ),
     )
-    if runs < 1 or runs > 10:
-        raise SkillGateError("--runs must be between 1 and 10.", exit_code=2)
+    if final_runs < 1 or final_runs > 10:
+        raise SkillGateError("--final-runs must be between 1 and 10.", exit_code=2)
+    deprecated_runs = cli.get("runs") is not None and cli.get("final_runs") is None
 
     budget_usd = _coerce_float(
         cli.get("budget_usd"),
@@ -345,6 +355,8 @@ def build_config(pack: Path, cli: Mapping[str, Any]) -> OptimizeConfig:
 
     out_is_default = cli.get("out") is None
     warnings: list[str] = []
+    if deprecated_runs:
+        warnings.append("--runs is deprecated; use --final-runs")
     project = default_project_for_pack(pack)
     if project != config_root_for(pack):
         warnings.append("Default output dir uses pack parent (pack is the config root).")
@@ -406,18 +418,21 @@ def build_config(pack: Path, cli: Mapping[str, Any]) -> OptimizeConfig:
 
     from skillgate_ai.optimize.isolation import resolve_isolate_mcp
 
-    defaults_block = _mapping(file_cfg.get("defaults")) or _mapping(sidecar.get("defaults"))
+    # AFINAR_ISOLATE_MCP (then SKILLGATE_ISOLATE_MCP) when cli/yaml omit isolate_mcp.
     isolate_mcp = resolve_isolate_mcp(cli=cli, defaults=defaults_block)
-    parallel_workers = _coerce_int(
-        cli.get("parallel_workers"),
-        _coerce_int(defaults_block.get("parallel_workers"), 1),
+    parallel = _coerce_int(
+        cli.get("parallel"),
+        _coerce_int(
+            defaults_block.get("parallel"),
+            _coerce_int(defaults_block.get("parallel_workers"), 1),
+        ),
     )
-    if parallel_workers < 1 or parallel_workers > 32:
-        raise SkillGateError("--parallel-workers must be between 1 and 32.", exit_code=2)
+    if parallel < 1 or parallel > 32:
+        raise SkillGateError("--parallel must be between 1 and 32.", exit_code=2)
 
     return OptimizeConfig(
         pack=pack,
-        runs=runs,
+        final_runs=final_runs,
         budget_usd=budget_usd,
         holdout=holdout,
         seed=seed,
@@ -448,7 +463,7 @@ def build_config(pack: Path, cli: Mapping[str, Any]) -> OptimizeConfig:
         cache_ttl_days=cache_ttl_days,
         cursor_agent_bin=str(cli.get("cursor_agent_bin") or "agent"),
         isolate_mcp=isolate_mcp,
-        parallel_workers=parallel_workers,
+        parallel=parallel,
     )
 
 

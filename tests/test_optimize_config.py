@@ -52,15 +52,31 @@ def test_config_unknown_key_refused(tmp_path) -> None:
         load_optimize_yaml(p)
 
 
-def test_runs_zero_refused_runs_one_allowed(tmp_path) -> None:
+def test_final_runs_zero_refused_final_runs_one_allowed(tmp_path) -> None:
     with pytest.raises(SkillGateError):
         build_cfg(
-            EXPANDED, {"runs": 0, "out": str(tmp_path / "o"), "dry_run": True, "budget_usd": 50}
+            EXPANDED,
+            {"final_runs": 0, "out": str(tmp_path / "o"), "dry_run": True, "budget_usd": 50},
         )
     cfg = build_cfg(
-        EXPANDED, {"runs": 1, "out": str(tmp_path / "o2"), "dry_run": True, "budget_usd": 50}
+        EXPANDED,
+        {"final_runs": 1, "out": str(tmp_path / "o2"), "dry_run": True, "budget_usd": 50},
     )
-    assert cfg.runs == 1
+    assert cfg.final_runs == 1
+
+
+def test_runs_deprecated_maps_to_final_runs(tmp_path) -> None:
+    cfg = build_cfg(
+        EXPANDED,
+        {"runs": 3, "out": str(tmp_path / "o"), "dry_run": True, "budget_usd": 50},
+    )
+    assert cfg.final_runs == 3
+    assert "--runs is deprecated" in " ".join(cfg.config_warnings)
+
+
+def test_final_runs_defaults_to_one(tmp_path) -> None:
+    cfg = build_cfg(EXPANDED, {"out": str(tmp_path / "o"), "dry_run": True, "budget_usd": 50})
+    assert cfg.final_runs == 1
 
 
 def test_default_out_under_project_skillgate_optimize() -> None:

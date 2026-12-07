@@ -273,6 +273,17 @@ def _claude_sandbox_env(workspace: Path, base: dict[str, str]) -> dict[str, str]
     return env
 
 
+def _merge_optimize_mcp_env(env: dict[str, str] | None) -> dict[str, str] | None:
+    from skillgate_ai.harness.cursor_env import optimize_mcp_passthrough
+
+    overlay = optimize_mcp_passthrough()
+    if not overlay:
+        return env
+    merged = dict(env or {})
+    merged.update(overlay)
+    return merged
+
+
 def _sandbox_run(
     sandbox: Sandbox,
     command: list[str],
@@ -281,6 +292,6 @@ def _sandbox_run(
     timeout: int,
 ) -> subprocess.CompletedProcess[str]:
     try:
-        return sandbox.run(command, env=env, timeout=timeout)
+        return sandbox.run(command, env=_merge_optimize_mcp_env(env), timeout=timeout)
     except subprocess.TimeoutExpired:
         raise agent_timeout_error(timeout) from None

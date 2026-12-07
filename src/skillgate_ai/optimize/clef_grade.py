@@ -158,6 +158,7 @@ class ClefGrader:
 
     def grade(self, rec: CaseRecord, run: CaseRun) -> ClefVerdict:
         from skillgate_ai.optimize.fixture_text import golden_text
+        from skillgate_ai.optimize.reasoning import clef_reasoning_spec
 
         if self._judge is None:
             self.probe()
@@ -167,6 +168,15 @@ class ClefGrader:
             rubric = str(rec.case.pass_rubric).strip()
             if rubric:
                 golden["pass_rubric"] = rubric
+        trajectory = getattr(run, "trajectory", "") or ""
+        if trajectory:
+            golden["trajectory"] = trajectory
+        transcript = (getattr(run, "transcript_tail", "") or "").strip()
+        if transcript:
+            golden["transcript_tail"] = transcript
+        reasoning = clef_reasoning_spec(rec)
+        if reasoning:
+            golden["reasoning_questions"] = reasoning
         try:
             payload = judge.judge(rec.case.prompt, list(run.outputs), "", golden=golden)
         except (OSError, RuntimeError, ValueError) as exc:

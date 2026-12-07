@@ -181,11 +181,19 @@ class FakeRunner:
                 if raw is not None:
                     break
         if raw is None:
-            raw = self.script.get(key)
-        if raw is None:
-            raw = self.script.get(("*", case_id, run_index))
-        if raw is None:
-            raw = self.script.get((sha, case_id, "*"))
+            keys: list[tuple[object, ...]] = [
+                (sha, case_id, run_index),
+                (sha, case_id, 0),
+            ]
+            if run_index > 0:
+                keys.extend([("*", case_id, 0), ("*", case_id, run_index)])
+            else:
+                keys.append(("*", case_id, run_index))
+            keys.append((sha, case_id, "*"))
+            for k in keys:
+                raw = self.script.get(k)
+                if raw is not None:
+                    break
         if raw is None:
             return _default_result(exit_code=self.default_exit)
         if isinstance(raw, dict):

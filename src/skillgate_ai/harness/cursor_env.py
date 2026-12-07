@@ -49,9 +49,26 @@ def _cursor_harness_extra(cfg: LLMConfig) -> dict[str, str]:
     return extra
 
 
+def optimize_mcp_passthrough() -> dict[str, str]:
+    """MCP isolation vars set by optimize ``mcp_isolation_scope`` (not sandbox allowlist)."""
+    keys = (
+        "AFINAR_ISOLATE_MCP",
+        "AFINAR_OPTIMIZE_MCP_CONFIG",
+        "SKILLGATE_ISOLATE_MCP",
+        "SKILLGATE_OPTIMIZE_MCP_CONFIG",
+    )
+    out: dict[str, str] = {}
+    for key in keys:
+        val = os.environ.get(key, "").strip()
+        if val:
+            out[key] = val
+    return out
+
+
 def cursor_runner_child_env(cfg: LLMConfig, *, task: str | None = None) -> dict[str, str]:
     """Full env dict for `cursor-agent status` probes that must match harness runs."""
     base = _cursor_harness_extra(cfg)
+    base.update(optimize_mcp_passthrough())
     if task is not None:
         base["SKILLGATE_TASK"] = task
     return _sandbox_env(base)

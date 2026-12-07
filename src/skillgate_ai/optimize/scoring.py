@@ -54,6 +54,9 @@ class CaseRun:
     clef_cost_usd: float = 0.0
     clef_tokens: int = 0
     from_cache: bool = False
+    phase: str = "iterate"
+    round_no: int = 0
+    trajectory: str = ""
 
 
 @dataclass
@@ -78,13 +81,19 @@ class Scorer:
         model: str | None = None,
         harness: str | None = None,
         fresh: bool = False,
+        phase: str = "iterate",
+        round_no: int = 0,
+        trajectory: str = "",
+        repeats: int | None = None,
     ) -> list[CaseRun]:
         from skillgate_ai.optimize.editable import candidate_sha
+        from skillgate_ai.optimize.parallel import effective_parallel, run_parallel
 
         sha = candidate_sha(files)
         raw_model = model or self.cfg.agent_model or ""
         mkey = raw_model if harness is None else f"{harness}:{raw_model}"
-        idxs = list(range(self.runs))
+        n_repeats = int(repeats if repeats is not None else self.runs)
+        idxs = list(range(n_repeats))
         out: list[CaseRun] = []
         pending: list[tuple[CaseRecord, int, tuple[str, str, str, int]]] = []
 
@@ -131,17 +140,24 @@ class Scorer:
                 cases=[rec],
                 extra_files=dict(rec.files),
             )
-            return self._execute(pack, rec, run_index, model, harness=harness)
+            run = self._execute(pack, rec, run_index, model, harness=harness)
+            run.phase = phase
+            run.round_no = round_no
+            run.trajectory = trajectory
+            return run
 
         if pending:
-            from skillgate_ai.optimize.parallel import run_parallel
-
-            workers = self.cfg.parallel_workers
-            if fresh:
-                workers = 1
-            runs = run_parallel(pending, workers, run_one)
-            for item, run in zip(pending, runs, strict=True):
-                finish_run(item[0], item[1], run, item[2])
+            workers = effective_parallel(self.cfg, harness=harness, fresh=fresh)
+            slots = max(1, len(self.layout.eval_slots))
+            wave_size = max(1, workers * slots)
+            for start in range(0, len(pending), wave_size):
+                chunk = pending[start : start + wave_size]
+                batch_workers = 1 if len(chunk) < 3 and workers > 1 else workers
+                batch_runs = run_parallel(chunk, batch_workers, run_one)
+                for item, run in zip(chunk, batch_runs, strict=True):
+                    finish_run(item[0], item[1], run, item[2])
+                if len(chunk) >= 3:
+                    self._abort_if_unreliable(batch_runs)
         self._abort_if_unreliable(out)
         return out
 
@@ -201,8 +217,12 @@ class Scorer:
     def _abort_if_unreliable(self, runs: list[CaseRun]) -> None:
         if not runs:
             return
-        err = sum(1 for r in runs if r.errored)
-        if err / len(runs) > 0.25:
+        errored = [r for r in runs if r.errored]
+        if not errored:
+            return
+        if all(r.unscored_reason == CLEF_ERROR_REASON for r in errored):
+            return
+        if len(errored) / len(runs) > 0.25:
             raise SkillGateError("Too many errored runs in batch.", exit_code=2)
 
 

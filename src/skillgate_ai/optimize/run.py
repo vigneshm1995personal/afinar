@@ -27,6 +27,7 @@ from skillgate_ai.optimize.models import (
 from skillgate_ai.optimize.pack_prep import load_source_cases, snapshot_source
 from skillgate_ai.optimize.plan import build_plan, print_plan
 from skillgate_ai.optimize.prices import resolve_agent_pricing, suggest_cheaper_models
+from skillgate_ai.optimize.reasoning import apply_reasoning_questions
 from skillgate_ai.optimize.report import build_report, model_path_slug, output_files, write_outputs
 from skillgate_ai.optimize.scoring import Scorer
 from skillgate_ai.optimize.spend import BudgetStop, Spend
@@ -78,6 +79,7 @@ def preflight(cfg: OptimizeConfig) -> OptimizeState:
     authored = records_from_pack(cfg.pack, pack, cfg.roles, kinds=cfg.kinds, origin="authored")
     check_coverage(authored, min_cases=cfg.min_cases)
     split = split_cases(authored, holdout=cfg.holdout, seed=cfg.seed)
+    apply_reasoning_questions(tuple(split.train) + tuple(split.held_out))
     preflight_leak_check(
         train=split.train,
         held_out=split.held_out,
@@ -93,7 +95,13 @@ def preflight(cfg: OptimizeConfig) -> OptimizeState:
         warnings.append(
             f"held-out grew by {len(split.floor_added)} to cover every case kind: {ids}"
         )
-    layout = create_layout(cfg.pack, default_project_for_pack(cfg.pack), cfg.out)
+    from skillgate_ai.optimize.isolation import write_empty_mcp_slot
+
+    layout = create_layout(
+        cfg.pack, default_project_for_pack(cfg.pack), cfg.out, slots=cfg.parallel
+    )
+    if cfg.isolate_mcp:
+        write_empty_mcp_slot(layout.mcp_slot)
     write_eval_judge(layout, cfg.judge, source_project=default_project_for_pack(cfg.pack))
     pricing = resolve_agent_pricing(cfg, llm)
     if cfg.model_list:
@@ -196,7 +204,7 @@ def run_optimize(cfg, *, runner=run_check, agent=None, grader=None, echo=print) 
         state.layout,
         cfg,
         state.spend,
-        cfg.runs,
+        cfg.final_runs,
         cfg.pack,
         runner=runner,
         grader=grader,
@@ -224,6 +232,8 @@ def run_optimize(cfg, *, runner=run_check, agent=None, grader=None, echo=print) 
 
             agent = CliOptimizerAgent(cfg.optimizer, state.layout, bin_path=cfg.cursor_agent_bin)
         final_files = run_model_loop(state, scorer=scorer, agent=agent, echo=echo)
+        if state.result != "pass" and state.baseline:
+            state.final_runs = list(state.baseline)
         state.model_results = evaluate_models(state, scorer, final_files)
     except BudgetStop:
         state.status = "aborted"

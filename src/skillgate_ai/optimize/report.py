@@ -30,8 +30,12 @@ def _model_entry(
     cfg = state.cfg
     cases_block: list[dict[str, object]] = []
     if not mr.skipped_reason:
+        final_runs = [r for r in mr.runs if getattr(r, "phase", "") == "final"]
+        report_runs = final_runs if final_runs else [
+            r for r in mr.runs if getattr(r, "phase", "iterate") == "iterate"
+        ]
         by_case: dict[str, list[CaseRun]] = {}
-        for run in mr.runs:
+        for run in report_runs:
             by_case.setdefault(run.case_id, []).append(run)
         for cid in sorted(by_case):
             batch = sorted(by_case[cid], key=lambda r: r.run_index)
@@ -54,7 +58,8 @@ def _model_entry(
                         "latency_sec": run.latency_sec,
                     }
                 )
-            case_pass = all(r.passed and not r.errored for r in batch) and len(batch) == cfg.runs
+            want = cfg.final_runs if any(getattr(r, "phase", "") == "final" for r in mr.runs) else 1
+            case_pass = all(r.passed and not r.errored for r in batch) and len(batch) == want
             cases_block.append(
                 {
                     "case_id": cid,
@@ -126,7 +131,8 @@ def build_report(
         "edited": state.edited,
         "stopped_reason": state.stopped_reason,
         "aborted_detail": state.aborted_detail,
-        "runs": cfg.runs,
+        "final_runs": cfg.final_runs,
+        "parallel": cfg.parallel,
         "picked_model": picked_label(cfg),
         "judge": eval_train_judge_display(state.layout),
         "second_judge": cfg.second_judge.label,
@@ -180,7 +186,7 @@ def render_report_md(report: Mapping[str, Any]) -> str:
             f"{row.get('cost_usd')} | {row.get('cost_label')} | {row.get('tokens_total')} | "
             f"{row.get('latency_sec_median')} |"
         )
-    runs_n = int(report.get("runs") or 0)
+    runs_n = int(report.get("final_runs") or 0)
     for row in report.get("models") or ():
         if not isinstance(row, dict) or row.get("skipped_reason"):
             continue

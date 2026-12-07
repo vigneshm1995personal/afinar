@@ -161,8 +161,8 @@ def test_cheapest_all_pass_model_recommended_with_saving(tmp_path) -> None:
     report = outcome.report
     assert report is not None
     assert report["recommended_model"] == "claude:claude-haiku-5-5"
-    assert report["saving"]["usd"] == pytest.approx(0.09 * n_cases * 2)
-    assert report["saving"]["pct"] == pytest.approx(0.9)
+    assert report["saving"]["usd"] == pytest.approx((0.10 * 3 - 0.01 * 2) * n_cases)
+    assert report["saving"]["pct"] == pytest.approx((0.10 * 3 - 0.01 * 2) / (0.10 * 3))
 
 
 def test_model_failing_any_repeat_not_eligible(tmp_path) -> None:

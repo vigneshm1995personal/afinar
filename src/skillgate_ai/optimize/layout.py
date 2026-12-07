@@ -23,10 +23,11 @@ class OptimizeLayout:
     judge_ws: Path
     results: Path
     mcp_slot: Path
+    eval_slots: tuple[Path, ...]
     protected: tuple[Path, ...]
 
 
-def create_layout(source_pack: Path, project: Path, out: Path) -> OptimizeLayout:
+def create_layout(source_pack: Path, project: Path, out: Path, *, slots: int = 1) -> OptimizeLayout:
     source_pack = source_pack.resolve()
     project = project.resolve()
     out = out.resolve()
@@ -43,7 +44,9 @@ def create_layout(source_pack: Path, project: Path, out: Path) -> OptimizeLayout
     judge_ws = run_root / "judge-ws"
     results = run_root / "results"
     mcp_slot = eval_root / ".skillgate" / "optimize-mcp"
-    for p in (agent_ws, vault, eval_root, judge_ws, results, mcp_slot):
+    n_slots = max(1, int(slots))
+    eval_slots = tuple(eval_root / f"slot-{i}" for i in range(n_slots))
+    for p in (agent_ws, vault, eval_root, judge_ws, results, mcp_slot, *eval_slots):
         p.mkdir(parents=True, exist_ok=True)
     prot = tuple(
         dict.fromkeys(
@@ -58,6 +61,7 @@ def create_layout(source_pack: Path, project: Path, out: Path) -> OptimizeLayout
         judge_ws=judge_ws,
         results=results,
         mcp_slot=mcp_slot,
+        eval_slots=eval_slots,
         protected=prot,
     )
 
@@ -80,11 +84,11 @@ def guard_cli_turn(
 
 @contextmanager
 def eval_env(layout: OptimizeLayout, *, isolate_mcp: bool = True) -> Iterator[None]:
-    from skillgate_ai.optimize.isolation import optimize_eval_isolation
+    from skillgate_ai.optimize.isolation import mcp_isolation_scope
 
     prev = os.environ.get("SKILLGATE_ROOT")
     os.environ["SKILLGATE_ROOT"] = str(layout.eval_root)
-    with optimize_eval_isolation(layout.eval_root, enabled=isolate_mcp):
+    with mcp_isolation_scope(layout.mcp_slot, enabled=isolate_mcp):
         try:
             yield
         finally:
