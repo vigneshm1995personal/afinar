@@ -90,6 +90,8 @@ class OptimizeConfig:
     cache: bool = True
     cache_ttl_days: float = 7.0
     cursor_agent_bin: str = "agent"
+    isolate_mcp: bool = True
+    parallel_workers: int = 1
 
 
 def parse_role_spec(raw: str) -> RoleSpec:
@@ -402,6 +404,17 @@ def build_config(pack: Path, cli: Mapping[str, Any]) -> OptimizeConfig:
     if not 0 < cache_ttl_days <= 365:
         raise SkillGateError("--cache-ttl-days must be between 0 and 365.", exit_code=2)
 
+    from skillgate_ai.optimize.isolation import resolve_isolate_mcp
+
+    defaults_block = _mapping(file_cfg.get("defaults")) or _mapping(sidecar.get("defaults"))
+    isolate_mcp = resolve_isolate_mcp(cli=cli, defaults=defaults_block)
+    parallel_workers = _coerce_int(
+        cli.get("parallel_workers"),
+        _coerce_int(defaults_block.get("parallel_workers"), 1),
+    )
+    if parallel_workers < 1 or parallel_workers > 32:
+        raise SkillGateError("--parallel-workers must be between 1 and 32.", exit_code=2)
+
     return OptimizeConfig(
         pack=pack,
         runs=runs,
@@ -434,6 +447,8 @@ def build_config(pack: Path, cli: Mapping[str, Any]) -> OptimizeConfig:
         cache=cache,
         cache_ttl_days=cache_ttl_days,
         cursor_agent_bin=str(cli.get("cursor_agent_bin") or "agent"),
+        isolate_mcp=isolate_mcp,
+        parallel_workers=parallel_workers,
     )
 
 
