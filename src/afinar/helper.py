@@ -23,7 +23,12 @@ from pathlib import Path
 from typing import IO
 
 from afinar.deploy import get_adapter
-from afinar.errors import SKILL_CHANGED_MESSAGE, AfinarError, SkillGateError, customer_job_error
+from afinar.errors import (
+    SKILL_CHANGED_MESSAGE,
+    AfinarError,
+    SkillGateError,  # noqa: F401 — tests use helper_mod.SkillGateError (test_helper.py)
+    customer_job_error,
+)
 from afinar.http_retry import (
     RetryableStatus,
     call_with_retry,
