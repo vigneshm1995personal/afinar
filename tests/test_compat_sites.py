@@ -35,12 +35,14 @@ def test_dotenv_cannot_set_afinar_trust_roots(
     assert "AFINAR_ROOT" not in os.environ
 
 
-def test_keys_path_uses_afinar_when_present(tmp_path: Path) -> None:
+def test_keys_path_prefers_afinar_when_neither_present(tmp_path: Path) -> None:
     (tmp_path / ".afinar").mkdir()
     assert keys_path(tmp_path) == tmp_path / ".afinar" / "keys"
-    legacy = tmp_path / "legacy"
-    legacy.mkdir()
-    assert keys_path(legacy) == legacy / ".skillgate" / "keys"
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    assert keys_path(empty) == empty / ".afinar" / "keys"
+    (tmp_path / ".skillgate").mkdir()
+    assert keys_path(tmp_path) == tmp_path / ".afinar" / "keys"
 
 
 def test_project_config_reads_afinar_yaml_when_present(tmp_path: Path) -> None:
@@ -49,13 +51,13 @@ def test_project_config_reads_afinar_yaml_when_present(tmp_path: Path) -> None:
     assert loaded == {"provider": "openai"}
 
 
-def test_user_cache_tmp_uses_legacy_by_default(
+def test_user_cache_tmp_uses_afinar_by_default(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     cache_home = tmp_path / "cache"
     cache_home.mkdir()
     monkeypatch.setenv("XDG_CACHE_HOME", str(cache_home))
-    assert _user_cache_tmp() == cache_home / "skillgate" / "tmp"
+    assert _user_cache_tmp() == cache_home / "afinar" / "tmp"
     (cache_home / "afinar").mkdir()
     (cache_home / "afinar" / "tmp").mkdir()
     assert _user_cache_tmp() == cache_home / "afinar" / "tmp"

@@ -16,8 +16,8 @@ NEW_CACHE_DIRNAME = "afinar"
 # Per-run sandbox workspace state dir. Prompt text, harness/selection.py:14,144,265 and
 # scorers.py:384 hard-code ".skillgate/". Flip only together with those (PR3).
 WORKSPACE_STATE_DIRNAME = ".skillgate"
-# PR1: False (neither exists -> legacy, byte-identical to 0.7.21). PR2 flips to True.
-PREFER_NEW_WHEN_NEITHER_EXISTS = False
+# PR2: True (neither exists -> prefer .afinar / afinar.yaml). PR1 was False for parity.
+PREFER_NEW_WHEN_NEITHER_EXISTS = True
 
 
 def pick_dir(new: Path, old: Path) -> Path:
