@@ -1,4 +1,6 @@
-"""Install skillgate-ai and run ``skillgate check`` for the composite action.
+"""Install skillgate-ai and run ``afinar check`` for the composite action.
+
+On older pinned releases that only ship ``skillgate``, ``skillgate check`` is used instead.
 
 Exit 0 passes, 1 fails, and 2 means the check cannot run. A ``judge`` value is
 one decision model: a rejected id does not switch to another model, and the
@@ -11,6 +13,7 @@ import json
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 import urllib.request
@@ -76,6 +79,11 @@ def pip_install_args(version: str) -> list[str]:
     return [f"skillgate-ai[docs]=={version}"]
 
 
+def cli_binary() -> str:
+    """`afinar` when the installed release ships it; older pinned releases only have `skillgate`."""
+    return "afinar" if shutil.which("afinar") else "skillgate"
+
+
 def install_release(version: str) -> None:
     cmd = [sys.executable, "-m", "pip", "install", *pip_install_args(version)]
     print(f"Installing skillgate-ai=={version}", flush=True)
@@ -96,7 +104,7 @@ def reject_judge(judge: str) -> str | None:
 
 
 def judge_command(judge: str) -> list[str]:
-    cmd = ["skillgate", "judge", "provider", "set", judge]
+    cmd = [cli_binary(), "judge", "provider", "set", judge]
     model = os.environ.get("INPUT_MODEL", "").strip()
     base_url = os.environ.get("INPUT_BASE_URL", "").strip()
     account_id = os.environ.get("INPUT_ACCOUNT_ID", "").strip()
@@ -111,7 +119,7 @@ def judge_command(judge: str) -> list[str]:
 
 def check_command() -> list[str]:
     path = os.environ.get("INPUT_PATH", "").strip() or "skills"
-    cmd = ["skillgate", "check", path]
+    cmd = [cli_binary(), "check", path]
     harness = os.environ.get("INPUT_HARNESS", "").strip()
     if harness:
         cmd.extend(["--harness", harness])
@@ -146,12 +154,12 @@ def finish(code: int, detail: str = "") -> int:
 
 def status_line(code: int) -> str:
     if code == 0:
-        return "Skill Gate passed (exit 0)."
+        return "Afinar AI passed (exit 0)."
     if code == 1:
-        return "Skill Gate failed (exit 1)."
+        return "Afinar AI failed (exit 1)."
     if code == 2:
-        return "Skill Gate cannot run (exit 2)."
-    return f"Skill Gate exited {code}."
+        return "Afinar AI cannot run (exit 2)."
+    return f"Afinar AI exited {code}."
 
 
 def result_name(code: int) -> str:
@@ -163,7 +171,7 @@ def write_summary(code: int, detail: str) -> None:
     if not path:
         return
     heading = {0: "Passed", 1: "Failed", 2: "Cannot run"}.get(code, "Exited")
-    lines = ["## Skill Gate", "", f"**{heading}** (exit {code})."]
+    lines = ["## Afinar AI", "", f"**{heading}** (exit {code})."]
     public = redact(detail).strip()
     if public:
         lines.extend(["", public])
@@ -204,7 +212,9 @@ def _secret_values() -> list[tuple[str, str]]:
 
 
 def _is_secret_name(name: str) -> bool:
-    return name.startswith("SKILLGATE_") and any(marker in name for marker in _SECRET_MARKERS)
+    return name.startswith(("SKILLGATE_", "AFINAR_")) and any(
+        marker in name for marker in _SECRET_MARKERS
+    )
 
 
 def _write(stream, text: str) -> None:

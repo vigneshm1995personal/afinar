@@ -44,7 +44,7 @@ def _action() -> dict:
 
 def test_action_metadata_is_marketplace_ready() -> None:
     meta = _action()
-    assert meta["name"] == "Skill Gate"
+    assert meta["name"] == "Afinar AI"
     description = meta["description"]
     lowered = description.lower()
     assert "exit 0" in lowered
@@ -169,11 +169,12 @@ def test_latest_version_installs_that_exact_release(monkeypatch, tmp_path) -> No
         commands.append(cmd)
         return 2, "No agent is available to run checks."
 
+    monkeypatch.setattr(mod.shutil, "which", lambda name: f"/opt/bin/{name}")
     monkeypatch.setattr(mod, "install_release", install)
     monkeypatch.setattr(mod, "run_command", run)
     assert mod.main() == 2
     assert installed == ["0.7.9"]
-    assert commands == [["skillgate", "check", "skills/pdf", "--no-judge", "--summary", "github"]]
+    assert commands == [["afinar", "check", "skills/pdf", "--no-judge", "--summary", "github"]]
     summary = (tmp_path / "summary.md").read_text(encoding="utf-8")
     assert "Cannot run" in summary
     assert "exit 2" in summary
@@ -246,11 +247,12 @@ def test_rejected_decision_model_does_not_fall_back(monkeypatch, tmp_path) -> No
             raise AssertionError("check must not run after a rejected decision model")
         return 2, "This decision model needs an API key."
 
+    monkeypatch.setattr(mod.shutil, "which", lambda name: f"/opt/bin/{name}")
     monkeypatch.setattr(mod, "run_command", run)
     assert mod.main() == 2
     assert commands == [
         [
-            "skillgate",
+            "afinar",
             "judge",
             "provider",
             "set",
@@ -283,11 +285,12 @@ def test_accepted_judge_then_check(monkeypatch, tmp_path) -> None:
             return 1, "Gate is red."
         return 0, "jev"
 
+    monkeypatch.setattr(mod.shutil, "which", lambda name: f"/opt/bin/{name}")
     monkeypatch.setattr(mod, "run_command", run)
     assert mod.main() == 1
-    assert commands[0][:5] == ["skillgate", "judge", "provider", "set", "jev"]
+    assert commands[0][:5] == ["afinar", "judge", "provider", "set", "jev"]
     assert commands[1] == [
-        "skillgate",
+        "afinar",
         "check",
         "skills/pdf",
         "--harness",
@@ -317,7 +320,7 @@ def test_pass_writes_a_green_summary(monkeypatch, tmp_path, capsys) -> None:
     assert "Passed" in summary
     assert "exit 0" in summary
     assert "result=pass" in (tmp_path / "out.txt").read_text(encoding="utf-8")
-    assert "Skill Gate passed (exit 0)." in capsys.readouterr().out
+    assert "Afinar AI passed (exit 0)." in capsys.readouterr().out
 
 
 def test_secrets_are_masked_and_never_printed(monkeypatch, tmp_path, capsys) -> None:
@@ -354,10 +357,11 @@ def test_secrets_are_masked_and_never_printed(monkeypatch, tmp_path, capsys) -> 
 
 def test_user_summary_flag_is_not_duplicated(monkeypatch) -> None:
     mod = _load_action_module()
+    monkeypatch.setattr(mod.shutil, "which", lambda name: f"/opt/bin/{name}")
     monkeypatch.setenv("INPUT_PATH", "skills/pdf")
     monkeypatch.setenv("INPUT_ARGS", "--summary json --no-judge")
     assert mod.check_command() == [
-        "skillgate",
+        "afinar",
         "check",
         "skills/pdf",
         "--summary",
@@ -411,3 +415,54 @@ def test_install_release_invokes_pip(monkeypatch) -> None:
     assert seen[0][1:3] == ["-m", "pip"]
     assert seen[0][3] == "install"
     assert seen[0][4] == "skillgate-ai[docs]==0.7.9"
+
+
+def test_cli_binary_prefers_afinar(monkeypatch) -> None:
+    mod = _load_action_module()
+    monkeypatch.setattr(mod.shutil, "which", lambda name: f"/opt/bin/{name}")
+    assert mod.cli_binary() == "afinar"
+
+
+def test_cli_binary_falls_back_to_skillgate_for_old_releases(monkeypatch) -> None:
+    mod = _load_action_module()
+
+    def which(name: str) -> str | None:
+        if name == "afinar":
+            return None
+        return f"/opt/bin/{name}"
+
+    monkeypatch.setattr(mod.shutil, "which", which)
+    assert mod.cli_binary() == "skillgate"
+    assert mod.check_command()[0] == "skillgate"
+
+
+def test_afinar_prefixed_secrets_are_masked(monkeypatch, tmp_path, capsys) -> None:
+    mod = _load_action_module()
+    secret = "sk-test-secret-value"
+    commands: list[list[str]] = []
+    monkeypatch.setenv("AFINAR_OPENAI_API_KEY", secret)
+    monkeypatch.setenv("AFINAR_JEV_API_KEY", secret)
+    monkeypatch.setenv("INPUT_VERSION", "0.7.9")
+    monkeypatch.setenv("INPUT_PATH", "skills/pdf")
+    monkeypatch.setenv("INPUT_JUDGE", "jev")
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(tmp_path / "summary.md"))
+    monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "out.txt"))
+    monkeypatch.setattr(mod, "install_release", lambda version: None)
+
+    def run(cmd: list[str]) -> tuple[int, str]:
+        commands.append(cmd)
+        if "check" in cmd:
+            return 2, f"No agent is available to run checks. key={secret}"
+        return 0, "ok"
+
+    monkeypatch.setattr(mod, "run_command", run)
+    assert mod.main() == 2
+    visible = [
+        line for line in capsys.readouterr().out.splitlines() if not line.startswith("::add-mask::")
+    ]
+    assert secret not in "\n".join(visible)
+    assert "::add-mask::" not in (tmp_path / "summary.md").read_text(encoding="utf-8")
+    assert secret not in (tmp_path / "summary.md").read_text(encoding="utf-8")
+    assert secret not in (tmp_path / "out.txt").read_text(encoding="utf-8")
+    flat = " ".join(" ".join(cmd) for cmd in commands)
+    assert secret not in flat
