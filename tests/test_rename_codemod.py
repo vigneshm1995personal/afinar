@@ -664,7 +664,7 @@ def test_setdefault_literal_still_rewritten_once(codemod) -> None:
         "import os\nos.environ.setdefault('SKILLGATE_X', 'a')\n", "src/afinar/m.py", report
     )
     assert n == 1
-    assert out.count('env_setdefault("X", \'a\')') == 1
+    assert out.count("env_setdefault(\"X\", 'a')") == 1
     assert report.manual == []
 
 

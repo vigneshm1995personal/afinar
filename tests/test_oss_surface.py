@@ -14,7 +14,8 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1] / "src" / "afinar"
 REPO = ROOT.parents[1]
 
-# Afinar AI product hosts (and the legacy skillgate.* hosts) — never a default/fallback for OSS check, harness, or judge.
+# Afinar AI product hosts (and legacy skillgate.* hosts) — not a default/fallback for OSS
+# check, harness, or judge.
 # Provider URLs the user owns (OpenAI, Vercel AI Gateway, Anthropic, Cursor, AWS) are allowed.
 _URL_RE = re.compile(r"https?://[^\s\"'`<>)\]},]+")
 _HOSTED_SKILLGATE_HOSTS = (

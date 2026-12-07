@@ -27,9 +27,7 @@ NEEDS_DECISION_MODEL = "Pick a decision model before running a live check."
 NEEDS_DECISION_MODEL_HINT = (
     "Choose one on Checks or in Settings, or with `afinar judge provider set`."
 )
-NEEDS_KEY = (
-    "This decision model needs an API key. Add it in Settings, or with `afinar keys set`."
-)
+NEEDS_KEY = "This decision model needs an API key. Add it in Settings, or with `afinar keys set`."
 NEEDS_BASE_URL = "This decision model needs a base URL."
 NEEDS_ACCOUNT = (
     "This decision model needs an account id. "
