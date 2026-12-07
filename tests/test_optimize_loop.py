@@ -196,10 +196,11 @@ def test_proposer_prompt_never_contains_held_out_text(tmp_path) -> None:
 def test_leakage_scan_rejects_candidate_and_feeds_back(tmp_path) -> None:
     _, split = _split()
     train_id = split.train[0].id
+    held_id = split.held_out[0].id
     script = _pass_script(split, 2)
     script[("*", train_id, 0)] = fail_result()
     original = (EXPANDED / "SKILL.md").read_text(encoding="utf-8")
-    leaky = original + f"\n{train_id}\n"
+    leaky = original + f"\n{held_id}\n"
     clean = original + "\nGeneral rule line.\n"
     agent = FakeOptimizerAgent(
         [
@@ -212,7 +213,8 @@ def test_leakage_scan_rejects_candidate_and_feeds_back(tmp_path) -> None:
     report = outcome.report
     assert report is not None
     assert report["rounds"][0]["status"] == "rejected"
-    assert str(report["rounds"][0]["reason"]).startswith("LEAKAGE")
+    assert str(report["rounds"][0]["reason"]).startswith("LEAKAGE: copied held-out case text")
+    assert held_id not in agent.prompts[1]
     assert "LEAKAGE" in agent.prompts[1]
     leaky_sha = skill_sha(leaky)
     assert not any(s[0] == leaky_sha for s in runner.seen)
