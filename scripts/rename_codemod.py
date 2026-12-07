@@ -1,8 +1,5 @@
 #!/usr/bin/env python3
-"""CHOE-58 rename codemod (stdlib only)."""
-
-from __future__ import annotations
-
+from __future__ import annotations  # noqa: I001
 import argparse
 import ast
 import collections
@@ -13,16 +10,15 @@ import json
 import os
 import re
 import subprocess
-import sys
 import tokenize
 from pathlib import Path
-from typing import Literal
-
 ALL_RULES = frozenset({"R0", "R1", "R3", "R4"})
 APPLY_RULE_ORDER = ("R1", "R4", "R3")
+ENV_SUFFIX_OVERRIDES: dict[str, str] = {}
 ENV_EXCLUDED = frozenset({"SKILLGATE_FORCE_WEB_BUILD"})
 R1_RE = re.compile(r"\bskillgate_ai\b(?!-|\.egg-info|\.dist-info)")
 SETENV_KEY_RE = re.compile(r"^SKILLGATE_([A-Z0-9][A-Z0-9_]*)$")
+SUFFIX_OK_RE = re.compile(r"^[A-Z0-9_]+$")
 BRAND_RE = re.compile(r"(?i)skillgate")
 PRAGMA = "afinar: keep-legacy"
 SHIM_INIT = Path("src/skillgate_ai/__init__.py")
@@ -32,19 +28,11 @@ R1_SKIP = ("tests/fixtures/**", "tests/test_rename_codemod.py", "tests/test_rena
            "tests/test_rename_allowlist.py", "tests/test_legacy_cli.py", "tests/assert_wheel_ui.py")
 R1_FIXED = (".github/workflows/gate.yml", ".github/codeql/codeql-config.yml",
             ".pre-commit-config.yaml", "MANIFEST.in", ".gitignore", "AGENTS.md")
-R3_SKIP = frozenset({  # test modules excluded from setenv rewrite
-    "tests/conftest.py",
-    "tests/test_compat_env.py",
-    "tests/test_compat_paths.py",
-    "tests/test_compat_sites.py",
-    "tests/test_compat_ratchets.py",
-    "tests/test_rename_codemod.py",
-    "tests/test_rename_shim.py",
-    "tests/test_rename_allowlist.py",
-    "tests/test_legacy_cli.py",
-    "tests/test_mcp_cli.py",
-    "tests/test_mcp_tools.py",
-    "tests/test_mcp_server.py",
+R3_SKIP = frozenset({
+    "tests/conftest.py", "tests/test_compat_env.py", "tests/test_compat_paths.py",
+    "tests/test_compat_sites.py", "tests/test_compat_ratchets.py", "tests/test_rename_codemod.py",
+    "tests/test_rename_shim.py", "tests/test_rename_allowlist.py", "tests/test_legacy_cli.py",
+    "tests/test_mcp_cli.py", "tests/test_mcp_tools.py", "tests/test_mcp_server.py",
     "tests/test_action.py",
 })
 INVENTORY_SKIP_GLOBS = (
@@ -78,75 +66,63 @@ class Report:
     kept: collections.Counter[str] = dataclasses.field(default_factory=collections.Counter)
 def _glob_match(path: str, patterns: tuple[str, ...]) -> bool:
     return any(fnmatch.fnmatch(path, pat) for pat in patterns)
-
 def _has_pragma(text: str, line_no: int) -> bool:
     lines = text.splitlines()
     return 0 < line_no <= len(lines) and PRAGMA in lines[line_no - 1]
-
 def list_files(root: Path) -> list[Path]:
     if (root / ".git").is_dir():
-        # S603: fixed git argv
-        out = subprocess.run(  # noqa: S603
-            # S607: fixed git executable name
-            ["git", "-C", str(root), "ls-files", "-z"],  # noqa: S607
+        out = subprocess.run(  # noqa: S603 - fixed git argv
+            ["git", "-C", str(root), "ls-files", "-z"],  # noqa: S607 - fixed git executable name
             check=True,
             capture_output=True,
         )
-        return [
-            root / p for p in out.stdout.decode("utf-8", "surrogateescape").split("\0") if p
-        ]
+        return [root / p for p in out.stdout.decode("utf-8", "surrogateescape").split("\0") if p]
     skip = {".git", ".venv", "node_modules", "__pycache__", "dist", "build"}
     found: list[Path] = []
     for dirpath, dirnames, filenames in os.walk(root):
         dirnames[:] = [d for d in dirnames if d not in skip]
         found.extend(Path(dirpath) / n for n in filenames)
     return found
-
 def _read_utf8(path: Path) -> str | None:
     try:
         return path.read_text(encoding="utf-8")
     except UnicodeDecodeError:
         return None
-
 def _rel(root: Path, path: Path) -> str:
     return path.relative_to(root).as_posix()
-
 def in_scope_r1(rel: str) -> bool:
     if rel in (SHIM_INIT.as_posix(), CODEMOD_SELF.as_posix(), EXTRACT_SH.as_posix()):
         return False
     if _glob_match(rel, R1_SKIP):
         return False
-    if rel.startswith(("src/afinar/", "src/skillgate_ai/")) and rel.endswith(".py"):
+    if rel.startswith("src/afinar/"):
+        return True
+    if rel.startswith("src/skillgate_ai/") and rel.endswith(".py"):
         return True
     if rel == "src/skillgate_build.py":
         return True
     if rel.startswith(("tests/", "scripts/")) and rel.endswith(".py"):
         return True
     return rel in R1_FIXED
-
 def in_scope_r3(rel: str) -> bool:
     if rel in R3_SKIP or rel.startswith(("tests/integration/", "tests/fixtures/")):
         return False
     return rel.startswith("tests/") and rel.endswith(".py")
-
 def in_scope_r4(rel: str) -> bool:
     if rel.endswith("/compat_env.py") or "/examples/" in rel or not rel.endswith(".py"):
         return False
     return rel.startswith("src/afinar/") or (
         rel.startswith("src/skillgate_ai/") and rel != SHIM_INIT.as_posix()
     )
-
 def _line_starts(text: str) -> list[int]:
     starts = [0]
     for i, ch in enumerate(text):
         if ch == "\n":
             starts.append(i + 1)
     return starts
-
 def _offset(line: int, col: int, starts: list[int]) -> int:
     i = line - 1
     return starts[i] + col if 0 <= i < len(starts) else 0
-
 def rewrite_r1_py(text: str) -> tuple[str, int]:
     edits: list[tuple[int, int, str]] = []
     starts = _line_starts(text)
@@ -167,7 +143,6 @@ def rewrite_r1_py(text: str) -> tuple[str, int]:
     for o, e, new in sorted(edits, key=lambda x: x[0], reverse=True):
         text = text[:o] + new + text[e:]
     return text, len(edits)
-
 def rewrite_r1_other(text: str) -> tuple[str, int]:
     if PRAGMA not in text:
         return R1_RE.subn("afinar", text)
@@ -181,10 +156,8 @@ def rewrite_r1_other(text: str) -> tuple[str, int]:
         ch += n
         out.append(repl)
     return "".join(out), ch
-
 def _str_key(node: ast.expr) -> str | None:
     return node.value if isinstance(node, ast.Constant) and isinstance(node.value, str) else None
-
 def _value_ok(node: ast.expr) -> bool:
     if isinstance(node, ast.Constant) and isinstance(node.value, str) and node.value:
         return True
@@ -198,7 +171,6 @@ def _value_ok(node: ast.expr) -> bool:
         f = node.func
         return (f.attr, getattr(f.value, "id", None)) in {("fspath", "os"), ("dumps", "json")}
     return False
-
 def rewrite_r3_py(text: str, rel: str, report: Report) -> tuple[str, int]:
     if not in_scope_r3(rel):
         return text, 0
@@ -232,7 +204,11 @@ def rewrite_r3_py(text: str, rel: str, report: Report) -> tuple[str, int]:
         m = SETENV_KEY_RE.match(key)
         if not m:
             continue
-        new_key = f"AFINAR_{m.group(1)}"
+        part = ENV_SUFFIX_OVERRIDES.get(m.group(1), m.group(1))
+        if not SUFFIX_OK_RE.match(part) or part.startswith(("AFINAR_", "SKILLGATE_")):
+            report.kept["bad-suffix"] += len(calls)
+            continue
+        new_key = f"AFINAR_{part}"
         if key in mixed:
             report.kept["mixed-use"] += len(calls)
             continue
@@ -250,30 +226,35 @@ def rewrite_r3_py(text: str, rel: str, report: Report) -> tuple[str, int]:
                     changes += 1
                     break
     return ("".join(lines), changes) if changes else (text, 0)
-
-def _suffix(key: str | None) -> str | None:
+def _env_x(
+    key: str | None, node: ast.AST, rel: str, report: Report, lines: list[str]
+) -> str | None:
     if not key:
         return None
     m = SETENV_KEY_RE.match(key)
     if not m or key in ENV_EXCLUDED:
         return None
-    return m.group(1)
-
+    part = ENV_SUFFIX_OVERRIDES.get(m.group(1), m.group(1))
+    if SUFFIX_OK_RE.match(part) and not part.startswith(("AFINAR_", "SKILLGATE_")):
+        return part
+    ln, col, _, _ = _span(node)
+    snip = lines[ln - 1].strip() if 0 < ln <= len(lines) else ""
+    if rel.startswith("tests/"):
+        report.kept["bad-suffix"] += 1
+    else:
+        report.manual.append(Finding(rel, ln, col, "R4", "bad-suffix", snip))
+    return None
 def _span(node: ast.AST) -> tuple[int, int, int, int]:
-    if not isinstance(node, (ast.expr, ast.stmt)):
-        raise TypeError("expected expr or stmt")
     eln = getattr(node, "end_lineno", None) or node.lineno
     ecol = getattr(node, "end_col_offset", None)
     return node.lineno, node.col_offset, eln, ecol if ecol is not None else node.col_offset
-
-def _utf8_col(line: str, byte_col: int) -> int:
-    if byte_col <= 0:
-        return 0
-    data = line.encode("utf-8")
-    return len(data[:byte_col].decode("utf-8")) if byte_col < len(data) else len(line)
-
 def _splice(lines: list[str], ln: int, col: int, eln: int, ecol: int, repl: str) -> None:
-    col_c, ecol_c = _utf8_col(lines[ln - 1], col), _utf8_col(lines[eln - 1], ecol)
+    def u8(line: str, bc: int) -> int:
+        if bc <= 0:
+            return 0
+        data = line.encode("utf-8")
+        return len(data[:bc].decode("utf-8")) if bc < len(data) else len(line)
+    col_c, ecol_c = u8(lines[ln - 1], col), u8(lines[eln - 1], ecol)
     if ln == eln:
         lines[ln - 1] = lines[ln - 1][:col_c] + repl + lines[eln - 1][ecol_c:]
         return
@@ -282,69 +263,61 @@ def _splice(lines: list[str], ln: int, col: int, eln: int, ecol: int, repl: str)
         lines[mid] = ""
     if eln <= len(lines):
         lines[eln - 1] = lines[eln - 1][ecol_c:]
-
 def _parents(tree: ast.AST) -> None:
     for node in ast.walk(tree):
         for ch in ast.iter_child_nodes(node):
             ch._parent = node
-
 def _sub_key(node: ast.Subscript) -> str | None:
     sl = node.slice
     if isinstance(sl, ast.Index):  # type: ignore[attr-defined]
         return _str_key(sl.value)  # type: ignore[union-attr]
     return _str_key(sl)
-
+def _os_sd(call: ast.Call) -> bool:
+    f = call.func
+    return bool(
+        isinstance(f, ast.Attribute)
+        and f.attr == "setdefault"
+        and isinstance(f.value, ast.Attribute)
+        and f.value.attr == "environ"
+        and isinstance(f.value.value, ast.Name)
+        and f.value.value.id == "os"
+    )
 class _EnvVisitor(ast.NodeVisitor):
-    def __init__(self, rel: str, report: Report, lines: list[str]) -> None:
+    def __init__(self, rel: str, report: Report, lines: list[str], constants: dict[str, str], bare_environ: bool, bare_getenv: bool) -> None:  # noqa: E501
         self.rel, self.report, self.lines = rel, report, lines
+        self.constants, self.bare_environ, self.bare_getenv = constants, bare_environ, bare_getenv
         self.repl: list[tuple[int, int, int, int, str]] = []
         self.imports: set[str] = set()
     def _manual(self, node: ast.AST, why: str) -> None:
         ln, col, _, _ = _span(node)
         snip = self.lines[ln - 1].strip() if 0 < ln <= len(self.lines) else ""
         self.report.manual.append(Finding(self.rel, ln, col, "R4", why, snip))
+    def _ex(self, node: ast.AST, key: str | None) -> str | None:
+        return _env_x(key, node, self.rel, self.report, self.lines)
     def _rep(self, node: ast.AST, code: str) -> None:
         self.repl.append((*_span(node), code))
-    def visit_Assign(self, node: ast.Assign) -> None:
-        v = node.value
-        if (
-            isinstance(v, ast.Call)
-            and isinstance(v.func, ast.Attribute)
-            and v.func.attr == "setdefault"
-            and isinstance(v.func.value, ast.Attribute)
-            and v.func.value.attr == "environ"
-            and v.args
-            and _suffix(_str_key(v.args[0]))
-        ):
-            self._manual(node, "setdefault-value-used")
-        self.generic_visit(node)
     def visit_Dict(self, node: ast.Dict) -> None:
         for key in node.keys:
-            if key and _suffix(_str_key(key)):
+            if key and self._ex(key, _str_key(key)):
                 self._manual(key, "dict-literal-key")
         self.generic_visit(node)
     def visit_Expr(self, node: ast.Expr) -> None:
         v = node.value
-        if isinstance(v, ast.Call) and isinstance(v.func, ast.Attribute):
-            f = v.func
-            if (
-                f.attr == "setdefault"
-                and isinstance(f.value, ast.Attribute)
-                and f.value.attr == "environ"
-                and isinstance(f.value.value, ast.Name)
-                and f.value.value.id == "os"
-                and v.args
-                and (s := _suffix(_str_key(v.args[0])))
-            ):
-                self._rep(v, f'env_setdefault("{s}", {ast.unparse(v.args[1])})')
-                self.imports.add("env_setdefault")
-                return
+        if (
+            isinstance(v, ast.Call)
+            and _os_sd(v)
+            and v.args
+            and (s := self._ex(v, _str_key(v.args[0])))
+        ):
+            self._rep(v, f'env_setdefault("{s}", {ast.unparse(v.args[1])})')
+            self.imports.add("env_setdefault")
+            return
         self.generic_visit(node)
     def visit_Compare(self, node: ast.Compare) -> None:
         if (
             len(node.ops) == 1
             and isinstance(node.ops[0], (ast.In, ast.NotIn))
-            and (s := _suffix(_str_key(node.left)))
+            and (s := self._ex(node, _str_key(node.left)))
             and len(node.comparators) == 1
         ):
             c = node.comparators[0]
@@ -355,20 +328,23 @@ class _EnvVisitor(ast.NodeVisitor):
                 return
         self.generic_visit(node)
     def visit_Subscript(self, node: ast.Subscript) -> None:
-        if (
-            isinstance(node.value, ast.Attribute)
-            and node.value.attr == "environ"
-            and _suffix(_sub_key(node))
-        ):
+        sk = _sub_key(node)
+        suf = self._ex(node, sk) if sk else None
+        if suf and isinstance(node.value, ast.Attribute) and node.value.attr == "environ":
             if isinstance(node.ctx, ast.Load):
-                tag = "subscript-load"
+                self._manual(node, "subscript-load")
             elif isinstance(node.ctx, ast.Store):
-                tag = "subscript-store"
+                self._manual(node, "subscript-store")
             else:
-                tag = "subscript-del"
-            self._manual(node, tag)
+                self._manual(node, "subscript-del")
+        elif suf and isinstance(node.ctx, ast.Store):
+            self._manual(node, "dict-literal-key")
         self.generic_visit(node)
     def visit_Call(self, node: ast.Call) -> None:
+        if _os_sd(node) and node.args and self._ex(node, _str_key(node.args[0])):
+            par = getattr(node, "_parent", None)
+            if not (isinstance(par, ast.Expr) and par.value is node):
+                self._manual(par if isinstance(par, ast.Assign) else node, "setdefault-value-used")
         self._visit_get_call(node)
         self.generic_visit(node)
     def _visit_get_call(self, node: ast.Call) -> None:
@@ -376,24 +352,46 @@ class _EnvVisitor(ast.NodeVisitor):
         attr: str | None = None
         if isinstance(func, ast.Attribute):
             attr = func.attr
-            if attr in {"putenv", "unsetenv"} and node.args and _suffix(_str_key(node.args[0])):
+            if (
+                attr in {"putenv", "unsetenv"}
+                and node.args
+                and self._ex(node, _str_key(node.args[0]))
+            ):
                 self._manual(node, "putenv-unsetenv")
                 return
             if attr in {"get", "pop"}:
                 base = func.value
+                if (
+                    self.bare_environ
+                    and isinstance(base, ast.Name)
+                    and base.id == "environ"
+                    and node.args
+                    and self._ex(node, _str_key(node.args[0]))
+                ):
+                    self._manual(node, "bare-environ")
+                    return
                 if not (isinstance(base, ast.Attribute) and base.attr == "environ"):
                     return
             elif attr == "getenv" and not (
                 isinstance(func.value, ast.Name) and func.value.id == "os"
             ):
                 return
-        elif isinstance(func, ast.Name) and func.id == "getenv":
-            attr = "getenv"
+        elif isinstance(func, ast.Name):
+            bare = (func.id == "environ" and self.bare_environ) or (
+                func.id == "getenv" and self.bare_getenv
+            )
+            if bare and node.args and self._ex(node, _str_key(node.args[0])):
+                self._manual(node, "bare-environ")
+            return
         else:
             return
         if not node.args or attr not in {"get", "getenv", "pop"}:
             return
-        suf = _suffix(_str_key(node.args[0]))
+        key_node = node.args[0]
+        if isinstance(key_node, ast.Name) and key_node.id in self.constants:
+            self._manual(node, "constant-indirection")
+            return
+        suf = self._ex(node, _str_key(key_node))
         if not suf:
             return
         if attr == "pop":
@@ -402,28 +400,34 @@ class _EnvVisitor(ast.NodeVisitor):
             self._rewrite_get(node, suf)
     def _rewrite_get(self, node: ast.Call, suf: str) -> None:
         a1 = node.args[1] if len(node.args) > 1 else None
-        par = getattr(node, "_parent", None)
-        strip_call: ast.Call | None = None
+        par, strip_call = getattr(node, "_parent", None), None
         if isinstance(par, ast.Attribute) and par.attr == "strip" and par.value is node:
             outer = getattr(par, "_parent", None)
             if isinstance(outer, ast.Call) and outer.func is par and not outer.args:
                 strip_call = outer
-        if len(node.args) == 1 and not node.keywords:
+        narg, kw = len(node.args), node.keywords
+        if narg == 1 and not kw:
             self._rep(node, f'env_raw("{suf}")')
             self.imports.add("env_raw")
             return
-        if len(node.args) == 2 and not node.keywords and isinstance(a1, ast.Constant):
-            if a1.value is None:
-                self._rep(node, f'env_raw("{suf}")')
-                self.imports.add("env_raw")
-                return
-            if a1.value == "" and strip_call is not None:
-                self._rep(strip_call, f'env_str("{suf}")')
-                self.imports.add("env_str")
-                return
-        if len(node.args) == 2 and not node.keywords:
-            self._rep(node, f'env_get("{suf}", {ast.unparse(node.args[1])})')
-            self.imports.add("env_get")
+        if narg == 2 and not kw and isinstance(a1, ast.Constant) and a1.value is None:
+            self._rep(node, f'env_raw("{suf}")')
+            self.imports.add("env_raw")
+            return
+        if narg == 2 and not kw and isinstance(a1, ast.Constant) and a1.value == "" and strip_call:
+            self._rep(strip_call, f'env_str("{suf}")')
+            self.imports.add("env_str")
+            return
+        if narg == 2 and not kw:
+            d = node.args[1]
+            ok = isinstance(d, (ast.Name, ast.Attribute)) or (
+                isinstance(d, ast.Constant) and isinstance(d.value, str)
+            )
+            if ok:
+                self._rep(node, f'env_get("{suf}", {ast.unparse(d)})')
+                self.imports.add("env_get")
+            else:
+                self._manual(node, "unsupported-default")
             return
         self._manual(node, "unsupported-default")
     def finish(self) -> tuple[str, int]:
@@ -440,9 +444,9 @@ def _merge_compat_import(text: str, names: set[str]) -> str:
         return text
     existing: set[str] = set()
     at = 0
-    for i, node in enumerate(tree.body):
+    for n, node in enumerate(tree.body):
         if isinstance(node, (ast.Import, ast.ImportFrom)):
-            at = i + 1
+            at = n + 1
             if isinstance(node, ast.ImportFrom) and node.module == "afinar.compat_env":
                 existing.update(a.name for a in node.names)
     line = f"from afinar.compat_env import {', '.join(sorted(existing | names))}\n"
@@ -453,7 +457,6 @@ def _merge_compat_import(text: str, names: set[str]) -> str:
             return "".join(lines)
     lines.insert(at, line)
     return "".join(lines)
-
 def rewrite_r4_py(text: str, rel: str, report: Report) -> tuple[str, int]:
     if not in_scope_r4(rel):
         return text, 0
@@ -461,16 +464,30 @@ def rewrite_r4_py(text: str, rel: str, report: Report) -> tuple[str, int]:
         tree = ast.parse(text)
     except SyntaxError:
         return text, 0
+    consts: dict[str, str] = {}
+    bare_env, bare_get = False, False
+    for node in tree.body:
+        if isinstance(node, ast.ImportFrom) and node.module == "os":
+            bare_env |= any(a.name == "environ" for a in node.names)
+            bare_get |= any(a.name == "getenv" for a in node.names)
+        elif (
+            isinstance(node, ast.Assign)
+            and len(node.targets) == 1
+            and isinstance(node.targets[0], ast.Name)
+            and (k := _str_key(node.value))
+            and SETENV_KEY_RE.match(k)
+        ):
+            consts[node.targets[0].id] = k
     _parents(tree)
-    v = _EnvVisitor(rel, report, text.splitlines(keepends=True))
+    lines = text.splitlines(keepends=True)
+    v = _EnvVisitor(rel, report, lines, consts, bare_env, bare_get)
     v.visit(tree)
     return v.finish()
-
 def r0_stragglers(root: Path, rel_paths: list[str], apply: bool, report: Report) -> None:
     pre = "src/skillgate_ai/"
     git = (root / ".git").is_dir()
     for rel in sorted(rel_paths):
-        if not rel.startswith(pre) or rel == SHIM_INIT.as_posix() or not rel.endswith(".py"):
+        if not rel.startswith(pre) or rel == SHIM_INIT.as_posix():
             continue
         dest = "src/afinar/" + rel[len(pre) :]
         if (root / dest).exists():
@@ -483,18 +500,13 @@ def r0_stragglers(root: Path, rel_paths: list[str], apply: bool, report: Report)
             continue
         (root / dest).parent.mkdir(parents=True, exist_ok=True)
         if git:
-            # S603: fixed git argv
-            subprocess.run(  # noqa: S603
-                # S607: fixed git executable name
-                ["git", "-C", str(root), "mv", rel, dest],  # noqa: S607
+            subprocess.run(  # noqa: S603 - fixed git argv
+                ["git", "-C", str(root), "mv", rel, dest],  # noqa: S607 - fixed git executable name
                 check=True,
             )
         else:
             os.replace(root / rel, root / dest)
-
-def _process_file(
-    root: Path, path: Path, rules: frozenset[str], apply: bool, report: Report
-) -> None:
+def _process_file(root: Path, path: Path, rules: frozenset[str], apply: bool, report: Report) -> None:  # noqa: E501
     rel = _rel(root, path)
     text = _read_utf8(path)
     if text is None:
@@ -518,35 +530,23 @@ def _process_file(
                 report.pending.append(Finding(rel, 1, 0, rule, _PENDING_REASON[rule]))
     if apply and cur != text:
         path.write_text(cur, encoding="utf-8")
-
-def run(
-    root: Path, mode: Literal["check", "apply", "lint"], rules: frozenset[str] = ALL_RULES
-) -> Report:
+def run(root: Path, mode: str, rules: frozenset[str] = ALL_RULES) -> Report:
     report, paths = Report(), list_files(root)
     if "R0" in rules:
         r0_stragglers(root, [_rel(root, p) for p in paths], apply=mode == "apply", report=report)
+        paths = list_files(root)
     file_rules = frozenset(r for r in APPLY_RULE_ORDER if r in rules)
     for path in paths:
         _process_file(root, path, file_rules, mode == "apply", report)
     return report
-
-def _print_table(report: Report) -> None:
-    print("rule    changes  files")
-    for rule in ("R0", "R1", "R3", "R4"):
-        print(f"{rule:<7} {report.changes.get(rule, 0):<8} {len(report.files.get(rule, set()))}")
-    print(f"{'MANUAL':<7} {len(report.manual):<8} {len({f.path for f in report.manual})}")
-    for cat, n in sorted(report.kept.items()):
-        print(f"kept:{cat}  {n}")
-
 def _inventory(root: Path) -> list[str]:
-    out: list[str] = []
-    for path in list_files(root):
-        rel = _rel(root, path)
-        text = _read_utf8(path)
-        if not _glob_match(rel, INVENTORY_SKIP_GLOBS) and text and BRAND_RE.search(text):
-            out.append(rel)
-    return sorted(out)
-
+    return sorted(
+        _rel(root, p)
+        for p in list_files(root)
+        if (t := _read_utf8(p))
+        and not _glob_match(_rel(root, p), INVENTORY_SKIP_GLOBS)
+        and BRAND_RE.search(t)
+    )
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser()
     for flag in ("check", "apply", "lint", "inventory"):
@@ -564,9 +564,14 @@ def main(argv: list[str] | None = None) -> int:
     if a.inventory:
         print("\n".join(_inventory(root)))
         return 0
-    mode: Literal["check", "apply", "lint"] = "apply" if a.apply else "lint" if a.lint else "check"
+    mode = "apply" if a.apply else "lint" if a.lint else "check"
     report = run(root, mode, rules)
-    _print_table(report)
+    print("rule    changes  files")
+    for rule in ("R0", "R1", "R3", "R4"):
+        print(f"{rule:<7} {report.changes.get(rule, 0):<8} {len(report.files.get(rule, set()))}")
+    print(f"{'MANUAL':<7} {len(report.manual):<8} {len({f.path for f in report.manual})}")
+    for cat, n in sorted(report.kept.items()):
+        print(f"kept:{cat}  {n}")
     if mode in ("lint", "check"):
         for f in report.pending:
             msg = (
@@ -578,18 +583,13 @@ def main(argv: list[str] | None = None) -> int:
         for f in report.manual:
             print(f"{f.path}:{f.line}:{f.col}: R4 MANUAL {f.reason}: {f.snippet}")
     if a.report:
-        payload = {
-            "version": 1,
-            "root": str(root),
-            "mode": mode,
-            "rules": {
-                r: {"changes": report.changes.get(r, 0), "files": len(report.files.get(r, set()))}
-                for r in ("R0", "R1", "R3", "R4")
-            },
-            "manual": [dataclasses.asdict(f) for f in report.manual],
-            "kept": dict(report.kept),
+        rp = {
+            r: {"changes": report.changes.get(r, 0), "files": len(report.files.get(r, set()))}
+            for r in ("R0", "R1", "R3", "R4")
         }
-        a.report.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+        md, kt = [dataclasses.asdict(f) for f in report.manual], dict(report.kept)
+        pl = {"version": 1, "root": str(root), "mode": mode, "rules": rp, "manual": md, "kept": kt}
+        a.report.write_text(json.dumps(pl, indent=2) + "\n", encoding="utf-8")
     dirty = report.pending or report.manual
     if (mode == "check" and (dirty or any(report.changes.get(r) for r in rules))) or (
         mode == "lint" and dirty
@@ -597,4 +597,4 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     return 1 if mode == "apply" and report.manual else 0
 if __name__ == "__main__":
-    sys.exit(main())
+    raise SystemExit(main())
