@@ -270,7 +270,7 @@ def test_oss_never_calls_skillgate_hosted_endpoint_or_runs_without_user_key(
     assert http_calls == []
     assert get_llm_config(tmp_path).has_any_key is False
 
-    with pytest.raises(SkillGateError, match="hosted Skill Gate URL is required"):
+    with pytest.raises(SkillGateError, match="hosted Afinar AI URL is required"):
         connect_helper("", "ABC12345")
     assert http_calls == []
 

@@ -3,9 +3,13 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
+
+from afinar.compat_env import LEGACY_PREFIX
+from afinar.compat_paths import LEGACY_PROJECT_DIRNAME
 
 ROOT = Path(__file__).resolve().parents[1]
 GOLDEN = ROOT / "tests" / "golden" / "cli_help.json"
@@ -36,6 +40,19 @@ def test_cli_help_matches_golden() -> None:
         )
     finally:
         fresh.unlink(missing_ok=True)
+
+
+_LEGACY_BRAND = re.compile(r"(?i)skill ?gate")
+
+
+def test_help_has_no_legacy_brand() -> None:
+    golden = json.loads(GOLDEN.read_text(encoding="utf-8"))
+    assert len(golden) == 59
+    for key, text in golden.items():
+        assert text.lstrip().startswith("Usage: afinar"), key
+        assert not _LEGACY_BRAND.search(text), key
+        assert LEGACY_PROJECT_DIRNAME not in text, key
+        assert LEGACY_PREFIX not in text, key
 
 
 def test_golden_covers_every_command() -> None:

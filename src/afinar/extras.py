@@ -12,10 +12,10 @@ EXTRA_MESSAGE: Final = (
     "Missing optional dependency for {feature}. Install with: pip install 'skillgate-ai[{extra}]'"
 )
 
-UI_FEATURE: Final = "the local UI (skillgate ui)"
+UI_FEATURE: Final = "the local UI (afinar ui)"
 PDF_SCORING_FEATURE: Final = "PDF scoring"
 DEMO_PDF_FEATURE: Final = "demo PDF generation"
-MCP_FEATURE: Final = "the MCP server (skillgate mcp)"
+MCP_FEATURE: Final = "the MCP server (afinar mcp)"
 
 EXTRA_MODULES: Final[dict[str, tuple[str, ...]]] = {
     "ui": ("fastapi", "uvicorn"),

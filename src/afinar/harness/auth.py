@@ -243,7 +243,7 @@ def harness_auth_status(cfg: LLMConfig) -> list[dict[str, str | bool]]:
                 "auth": auth,
                 "status": _display_status(installed=installed, auth=auth),
                 "install": _AGENT_INSTALL[agent],
-                "command": f"skillgate login {agent}",
+                "command": f"afinar login {agent}",
             }
         )
     return out

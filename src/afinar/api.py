@@ -94,7 +94,7 @@ def create_app(*, root: Path | None = None, pack: Path | None = None) -> FastAPI
     else:
         workspace = (root or project_root()).expanduser().resolve()
     load_env(workspace)
-    app = FastAPI(title="Skill Gate", version=__version__)
+    app = FastAPI(title="Afinar AI", version=__version__)
     app.state.ui = AppState(root=workspace)
     app.add_middleware(LocalUIGuard)
     app.add_middleware(
@@ -214,7 +214,7 @@ def _register_core_routes(app: FastAPI) -> None:
             "agent": result.get("agent") or kind,
             "installed": installed,
             "install": str(result.get("install") or ""),
-            "command": str(result.get("command") or f"skillgate login {kind}"),
+            "command": str(result.get("command") or f"afinar login {kind}"),
             "auth": "cli_login" if result.get("ok") else "none",
             "status": result.get("status") or "none",
             "ok": bool(result.get("ok")),

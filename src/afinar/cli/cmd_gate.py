@@ -265,8 +265,8 @@ def run_suite(
     ),
     key_env: list[str] | None = typer.Option(None, "--key-env", help=base._KEY_ENV_HELP),
 ) -> None:
-    """Run an eval pack or suite YAML. Prefer `skillgate check` for CI."""
-    notice = "Prefer `skillgate check` for CI."
+    """Run an eval pack or suite YAML. Prefer `afinar check` for CI."""
+    notice = "Prefer `afinar check` for CI."
     if json_out or summary == "json":
         sys.stderr.write(notice + "\n")
     else:

@@ -4,7 +4,7 @@ A skill is a folder with SKILL.md plus optional scripts/, references/, assets/,
 evals/, and any other files. Progressive disclosure: metadata → SKILL.md body →
 resources on demand.
 
-Skill Gate does **not** invent a parallel Artifact blob store. Eval fixtures live
+Afinar AI does **not** invent a parallel Artifact blob store. Eval fixtures live
 in the skill tree (prefer ``evals/fixtures/`` or ``assets/``). Checks reference
 those files with relative paths from the skill root — the same rule as
 agentskills file refs.

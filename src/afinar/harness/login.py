@@ -90,7 +90,7 @@ def run_official_login(agent: str, cfg: LLMConfig) -> dict[str, str | bool]:
             "installed": False,
             "status": "none",
             "install": "",
-            "command": "skillgate login",
+            "command": "afinar login",
             "message": "Pass an agent id: cursor, claude, or codex.",
         }
     probe: Callable[..., bool]
@@ -107,7 +107,7 @@ def run_official_login(agent: str, cfg: LLMConfig) -> dict[str, str | bool]:
         argv = [binary, "auth", "login"] if binary else []
         probe = auth._probe_claude_login_status
     install = _AGENT_INSTALL[kind]
-    command = f"skillgate login {kind}"
+    command = f"afinar login {kind}"
     if binary is None:
         return {
             "ok": False,

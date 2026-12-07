@@ -1,4 +1,4 @@
-"""Create a Skill Gate workspace and a new skill pack."""
+"""Create an Afinar AI workspace and a new skill pack."""
 
 from __future__ import annotations
 

@@ -16,7 +16,7 @@ def register_judge_remove_question(judge_app: typer.Typer) -> None:
         pack: Path | None = typer.Argument(None, help="Skill pack"),
         question_id: str = typer.Option(..., "--id", help="Extra question id"),
     ) -> None:
-        """Remove an extra scoring question. Skill Gate’s six stay."""
+        """Remove an extra scoring question. Afinar AI’s six stay."""
         from afinar.pack_edit import remove_judge_question
 
         try:

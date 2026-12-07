@@ -13,8 +13,8 @@ LEGACY_PROJECT_CONFIG = "skillgate.yaml"
 NEW_PROJECT_CONFIG = "afinar.yaml"
 LEGACY_CACHE_DIRNAME = "skillgate"
 NEW_CACHE_DIRNAME = "afinar"
-# Per-run sandbox workspace state dir. Prompt text, harness/selection.py:14,144,265 and
-# scorers.py:384 hard-code ".skillgate/". Flip only together with those (PR3).
+# Agent-facing sandbox dir: prompts.py, selection.py:15,145,266, scorers.py:384 and seed skills
+# hard-code ".skillgate/". Flips in the sunset PR with SKILLGATE_TASK, not in the rename.
 WORKSPACE_STATE_DIRNAME = ".skillgate"
 # PR2: True (neither exists -> prefer .afinar / afinar.yaml). PR1 was False for parity.
 PREFER_NEW_WHEN_NEITHER_EXISTS = True

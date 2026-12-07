@@ -30,7 +30,7 @@ def judge_provider_set(
     global_store: bool = typer.Option(
         False,
         "--global",
-        help="Write to ~/.skillgate/judge instead of this project's .skillgate/",
+        help="Write to ~/.afinar/judge instead of this project's .afinar/",
     ),
     base_url: str | None = typer.Option(None, "--base-url"),
     region: str | None = typer.Option(None, "--region"),
@@ -41,7 +41,7 @@ def judge_provider_set(
     decisions_path: str | None = typer.Option(None, "--decisions-path", hidden=True),
     key_env: list[str] | None = typer.Option(None, "--key-env", help=base._KEY_ENV_HELP),
 ) -> None:
-    """Write `.skillgate/judge`. Stores env var names, never key values."""
+    """Write `.afinar/judge`. Stores env var names, never key values."""
     from pathlib import Path
 
     from afinar.judge_settings import save_judge_settings

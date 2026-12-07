@@ -25,7 +25,7 @@ def format_cli(report: SuiteReport) -> str:
     else:
         gate = "NOT SCORED"
     lines = [
-        f"Skill Gate  ·  {report.title}  ·  {gate}",
+        f"Afinar AI  ·  {report.title}  ·  {gate}",
         f"skill `{report.skill}`  ·  {report.passed_count}/{len(report.tasks)} tasks passed",
     ]
     who = scored_by_line(report)
@@ -107,7 +107,7 @@ def format_github(report: SuiteReport) -> str:
         gate = "NOT SCORED"
         emoji = "⚪"
     lines = [
-        f"## {emoji} Skill Gate · {gate}",
+        f"## {emoji} Afinar AI · {gate}",
         "",
         f"**{report.title}** — skill `{report.skill}` · "
         f"{report.passed_count}/{len(report.tasks)} tasks passed",

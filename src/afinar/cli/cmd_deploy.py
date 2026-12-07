@@ -31,7 +31,7 @@ def deploy(
     """Copy a skill pack into a local agent skills directory.
 
     Refuses unless this pack already has a passing check and an agent is
-    available (API key or `skillgate login`). Does not run check. Copies skill
+    available (API key or `afinar login`). Does not run check. Copies skill
     files only (not evals/). --force only overrides a red latest check; it does
     not skip a missing agent.
     """
@@ -102,11 +102,11 @@ def sync(
 
 
 def connect(
-    url: str = typer.Option(..., "--url", help="Hosted Skill Gate URL"),
+    url: str = typer.Option(..., "--url", help="Hosted Afinar AI URL"),
     code: str = typer.Option(..., "--code", help="One-time pairing code"),
     name: str | None = typer.Option(None, "--name", help="Nickname for this Mac"),
 ) -> None:
-    """Pair this Mac with a hosted Skill Gate (stores a token at 0600)."""
+    """Pair this Mac with a hosted Afinar AI (stores a token at 0600)."""
     from afinar.helper import connect as connect_helper
 
     try:
@@ -115,7 +115,7 @@ def connect(
         base.console.print(exc.render())
         raise typer.Exit(exc.exit_code) from exc
     base.console.print(f"Connected {config['name']} ({config['device_id']}).")
-    base.console.print("Run `skillgate helper` to receive deploy jobs.")
+    base.console.print("Run `afinar helper` to receive deploy jobs.")
 
 
 def helper(
@@ -124,7 +124,7 @@ def helper(
         False, "--install-launchd", help="Install a macOS LaunchAgent for the helper"
     ),
 ) -> None:
-    """Poll a hosted Skill Gate for deploy jobs and install skills (outbound only)."""
+    """Poll a hosted Afinar AI for deploy jobs and install skills (outbound only)."""
     from afinar.helper import (
         install_launchd_plist,
         load_helper_config,
@@ -139,7 +139,7 @@ def helper(
         config = load_helper_config()
         if config is None:
             raise AfinarError(
-                "Not connected. Run `skillgate connect --url <hosted> --code <code>` first."
+                "Not connected. Run `afinar connect --url <hosted> --code <code>` first."
             )
         run_helper(config, once=once)
     except AfinarError as exc:

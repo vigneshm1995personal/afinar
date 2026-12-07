@@ -1,1 +1,1 @@
-"""Stdio MCP server for local Skill Gate (optional ``skillgate-ai[mcp]`` extra)."""
+"""Stdio MCP server for local Afinar AI (optional ``skillgate-ai[mcp]`` extra)."""

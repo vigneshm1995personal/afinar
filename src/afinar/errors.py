@@ -107,11 +107,11 @@ class WorkspaceEscapeError(HarnessError):
         total = len(paths)
         self.escaped_paths = shown
         self.escaped_path_count = total
-        hint = "Skill Gate did not score this run. Paths outside the workspace:\n"
+        hint = "Afinar AI did not score this run. Paths outside the workspace:\n"
         hint += "\n".join(f"  - {p}" for p in shown)
         if total > len(shown):
             hint += f"\n  … and {total - len(shown)} more"
-        hint += "\nKeep skill packs out of the temp folder (or set SKILLGATE_TMPDIR), then retry."
+        hint += "\nKeep skill packs out of the temp folder (or set AFINAR_TMPDIR), then retry."
         super().__init__(WORKSPACE_ESCAPE_MESSAGE, hint=hint, exit_code=2)
 
 
@@ -186,11 +186,11 @@ def harness_http_error(status: int, *, openai: bool = True) -> HarnessError:
         if openai:
             return HarnessError(
                 BAD_OPENAI_KEY_MESSAGE,
-                hint="Check the key in Settings (`skillgate keys set`).",
+                hint="Check the key in Settings (`afinar keys set`).",
             )
         return HarnessError(
             "The model service did not accept this API key.",
-            hint="Check the key in Settings (`skillgate keys set`).",
+            hint="Check the key in Settings (`afinar keys set`).",
         )
     return HarnessError(friendly_http_status(status, openai=openai))
 
@@ -265,7 +265,7 @@ def _plain_pydantic_msg(msg: object) -> str:
     for prefix in ("Value error, ", "Assertion failed, "):
         text = text.removeprefix(prefix)
     if "should be 1" in text.lower() or text.lower() == "input should be 1":
-        return "Skill Gate supports schema 1"
+        return "Afinar AI supports schema 1"
     lower = text.lower()
     if "input should be" in lower and "block" in lower and "warn" in lower:
         return "on_fail must be Fail the check or Warn only"

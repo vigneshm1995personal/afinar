@@ -25,11 +25,11 @@ DEFAULT_PORT = 8765
 
 _MISSING_UI = """<!doctype html>
 <html lang="en">
-  <head><meta charset="utf-8"><title>Skill Gate</title></head>
+  <head><meta charset="utf-8"><title>Afinar AI</title></head>
   <body>
     <p>The local UI is not built yet. From the repo:</p>
     <pre>cd web &amp;&amp; pnpm install &amp;&amp; pnpm build
-skillgate ui</pre>
+afinar ui</pre>
     <p>API routes under <code>/api</code> still work. No account required.</p>
   </body>
 </html>
@@ -164,7 +164,7 @@ def serve_ui(
     app = create_app(root=root, pack=pack)
     attach_static(app)
     url = f"http://{host}:{port}/"
-    print(f"Skill Gate UI (local, no account) at {url}", flush=True)
+    print(f"Afinar AI UI (local, no account) at {url}", flush=True)
     print("Stop with Ctrl+C.", flush=True)
     if open_browser:
         webbrowser.open(url)

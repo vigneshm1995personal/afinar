@@ -315,7 +315,7 @@ def set_question_on_fail(skill_path: str | Path, question_id: str, on_fail: str)
 def remove_judge_question(skill_path: str | Path, question_id: str):
     qid = question_id.strip()
     if qid in RESERVED_IDS:
-        raise SuiteError("Skill Gate’s questions stay. Remove an extra question instead.")
+        raise SuiteError("Afinar AI’s questions stay. Remove an extra question instead.")
     pack = load_case_pack(skill_path)
     extras = list(pack.judge.extra_questions) if pack and pack.judge else []
     if qid not in {item.id for item in extras}:

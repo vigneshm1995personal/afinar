@@ -131,7 +131,7 @@ def import_skill_folder(root: Path, source: str | Path) -> Path:
     if not os.path.isdir(os.fsdecode(src)) or not is_pack_file(src, "SKILL.md"):
         raise AfinarError(
             "Pass a skill folder that contains SKILL.md.",
-            hint="Example: skillgate import ./my-skill",
+            hint="Example: afinar import ./my-skill",
         )
     loaded = ingest_skill(src, strict=False)
     slug = safe_skill_folder_name(loaded.name or src.name)
@@ -157,7 +157,7 @@ def import_skills_from_git(root: Path, repo_url: str) -> list[Path]:
     if not looks_like_git_url(url):
         raise AfinarError(
             "Pass a git URL to clone.",
-            hint="Example: skillgate import https://github.com/org/skills.git",
+            hint="Example: afinar import https://github.com/org/skills.git",
         )
     with tempfile.TemporaryDirectory(prefix="sg-import-") as td:
         work = Path(td)

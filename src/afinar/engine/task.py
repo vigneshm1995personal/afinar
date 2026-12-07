@@ -175,7 +175,7 @@ def _raise_if_run_blocked(result: HarnessResult, *, timeout: int) -> HarnessResu
         from afinar.harness.messages import auth_failure_message
 
         if auth_failure_message(stdout, stderr, transcript):
-            hint = "Run `skillgate login`."
+            hint = "Run `afinar login`."
         elif usage_limit_message(stdout, stderr, transcript):
             hint = "Wait until the agent quota resets, then retry."
         else:

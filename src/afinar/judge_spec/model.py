@@ -34,9 +34,9 @@ TYPE_ALIASES = {
 }
 
 RESERVED_ID_MESSAGE = (
-    "`{id}` is a Skill Gate question. Add a new id, or change Fail vs warn for the built-in."
+    "`{id}` is an Afinar AI question. Add a new id, or change Fail vs warn for the built-in."
 )
-CAP_MESSAGE = "A check can ask at most 20 scoring questions (Skill Gate’s 6 plus yours)."
+CAP_MESSAGE = "A check can ask at most 20 scoring questions (Afinar AI’s 6 plus yours)."
 TYPE_MESSAGE = "Question {id}: type must be Yes/No, pick one, or score."
 
 

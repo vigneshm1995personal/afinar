@@ -20,8 +20,8 @@ def load_project_judge(root: str | Path | None) -> dict[str, Any] | None:
     try:
         raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     except yaml.YAMLError as exc:
-        raise SuiteError("skillgate.yaml is not valid YAML.", exit_code=2) from exc
+        raise SuiteError(f"{path.name} is not valid YAML.", exit_code=2) from exc
     if not isinstance(raw, dict):
-        raise SuiteError("skillgate.yaml must be a mapping.", exit_code=2)
+        raise SuiteError(f"{path.name} must be a mapping.", exit_code=2)
     judge = raw.get("judge")
     return judge if isinstance(judge, dict) else None

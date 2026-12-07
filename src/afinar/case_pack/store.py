@@ -105,7 +105,7 @@ def load_case_pack(skill_path: str | Path) -> CasePack | None:
     schema = raw.get("schema")
     if schema is not None and schema != 1:
         raise SuiteError(
-            f"This case pack uses schema {schema}; Skill Gate supports schema 1.",
+            f"This case pack uses schema {schema}; Afinar AI supports schema 1.",
             hint="Set `schema: 1` in evals/cases.yaml.",
             exit_code=2,
         )

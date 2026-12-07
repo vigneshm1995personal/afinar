@@ -69,7 +69,7 @@ def main(argv: list[str] | None = None) -> int:
     golden: dict[str, str] = {}
     for path in command_paths(app):
         key = " ".join(path)
-        golden[key] = render_help(app, path, "skillgate")
+        golden[key] = render_help(app, path, "afinar")
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(

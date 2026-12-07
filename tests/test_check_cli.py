@@ -196,7 +196,7 @@ def test_run_prints_prefer_check_hint(project_root: Path) -> None:
     _prepare(project_root)
     result = runner.invoke(app, ["run", str(project_root / "skills" / "pdf")])
     combined = result.stdout + result.stderr
-    assert "Prefer `skillgate check`" in combined
+    assert "Prefer `afinar check`" in combined
     assert result.exit_code == 2, combined
 
 

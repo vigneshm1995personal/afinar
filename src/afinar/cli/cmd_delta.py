@@ -1,4 +1,4 @@
-"""CLI: skillgate delta — compare skill versions with a no-skill baseline."""
+"""CLI: afinar delta — compare skill versions with a no-skill baseline."""
 
 from __future__ import annotations
 

@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from conftest import plain_text
 from typer.testing import CliRunner
 
 from afinar.cli import app
@@ -65,6 +66,44 @@ def test_mcp_root_option_beats_skillgate_root_env(
     result = runner.invoke(app, ["mcp", "--root", str(explicit)])
     assert result.exit_code == 0
     assert seen["root"] == explicit.resolve()
+
+
+def test_mcp_root_env_afinar_wins_over_skillgate(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    old = tmp_path / "old-root"
+    new = tmp_path / "new-root"
+    old.mkdir()
+    new.mkdir()
+    monkeypatch.setenv("SKILLGATE_ROOT", str(old))
+    monkeypatch.setenv("AFINAR_ROOT", str(new))
+    seen: dict = {}
+
+    def fake_serve(root: Path) -> None:
+        seen["root"] = root
+        raise SystemExit(0)
+
+    monkeypatch.setattr("afinar.mcp.server.serve", fake_serve)
+    result = runner.invoke(app, ["mcp"])
+    assert result.exit_code == 0
+    assert seen["root"] == new.resolve()
+
+
+def test_mcp_help_names_afinar_root_only() -> None:
+    result = runner.invoke(
+        app,
+        ["mcp", "--help"],
+        env={
+            "COLUMNS": "100",
+            "NO_COLOR": "1",
+            "TERM": "dumb",
+            "_TYPER_FORCE_DISABLE_TERMINAL": "1",
+        },
+    )
+    assert result.exit_code == 0
+    text = plain_text(result.stdout)
+    assert "AFINAR_ROOT" in text
+    assert "SKILLGATE_ROOT" not in text
 
 
 def test_mcp_bad_root_exits_2(tmp_path: Path) -> None:

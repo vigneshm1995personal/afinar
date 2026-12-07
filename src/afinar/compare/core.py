@@ -170,7 +170,7 @@ def _resolve_compare_case_ids(pack: Path, case_ids: list[str] | None) -> list[st
     if missing:
         raise CompareError(
             f"Unknown case ids: {', '.join(missing)}.",
-            hint="Use `skillgate case list` to see check ids.",
+            hint="Use `afinar case list` to see check ids.",
         )
     return list(case_ids)
 

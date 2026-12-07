@@ -127,7 +127,7 @@ def nearest_skill_pack(start: str | Path | None = None) -> Path | None:
 def resolve_user_path(target: str | Path, root: Path | None = None) -> Path:
     """Resolve a CLI path against the current folder first, then the project root.
 
-    `skillgate check ./pdf` from a subfolder of a project must use cwd/pdf, not
+    `afinar check ./pdf` from a subfolder of a project must use cwd/pdf, not
     <project>/pdf. Absolute paths are unchanged.
     """
     path = Path(target).expanduser()
@@ -163,7 +163,7 @@ def _workspace_realpath_for_pack_check() -> str:
 
 
 def _has_workspace_skills(candidate: Path) -> bool:
-    """A workspace is any folder with ``skills/`` (including right after ``skillgate init``)."""
+    """A workspace is any folder with ``skills/`` (including right after ``afinar init``)."""
     from afinar.contained_fs import isdir_at
     from afinar.fs_anchor import FsAnchor
     from afinar.pack_layout import layout_has_skills_dir
@@ -230,7 +230,7 @@ def project_write_root(start: str | Path | None = None) -> Path:
 
 
 def config_root_for(path: str | Path | None = None) -> Path:
-    """Folder that holds `.skillgate/keys`, walking up from a pack if given.
+    """Folder that holds `.afinar/keys`, walking up from a pack if given.
 
     Docker ``check /pack`` has no workspace `skills/` and no keys file; the pack
     itself is the config/lock root so `.skillgate/` lands on the mount.

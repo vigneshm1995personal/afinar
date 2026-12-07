@@ -1,6 +1,6 @@
 """Fields each decision model actually scores with.
 
-The Settings form, the Checks picker, and `skillgate judge provider set`
+The Settings form, the Checks picker, and `afinar judge provider set`
 read this list. A field that is not here is rejected, not stored.
 """
 
@@ -298,7 +298,7 @@ def key_mismatch(provider: str, secret: str) -> dict[str, Any] | None:
         "ok": False,
         "message": (
             f"This looks like an {label} key. "
-            f"Switch to {label} with `skillgate judge provider set {owner}`."
+            f"Switch to {label} with `afinar judge provider set {owner}`."
         ),
         "switch_to": owner,
     }

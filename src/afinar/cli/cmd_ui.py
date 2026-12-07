@@ -20,7 +20,7 @@ def ui_cmd(
     open_browser: bool = typer.Option(False, "--open", help="Open the loopback URL in a browser"),
     no_browser: bool = typer.Option(False, "--no-browser", help="Do not open a browser"),
 ) -> None:
-    """Local React UI. No account. Run needs an agent (`skillgate login` or a key)."""
+    """Local React UI. No account. Run needs an agent (`afinar login` or a key)."""
     from afinar.extras import UI_FEATURE, MissingExtraError, require_extra
 
     try:
@@ -43,7 +43,7 @@ def ui_cmd(
     if host not in {"127.0.0.1", "localhost", "::1"}:
         base.console.print(
             "Warning: binding off loopback. This is still a local process with no auth — "
-            "not the hosted Skill Gate app."
+            "not the hosted Afinar AI app."
         )
     try:
         serve_ui(

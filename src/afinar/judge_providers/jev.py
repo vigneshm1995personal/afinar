@@ -164,7 +164,7 @@ def _request_body(
 
 
 def _openrouter_questions(questions: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
-    """Map Skill Gate's question list onto the keyed decisions schema."""
+    """Map Afinar AI's question list onto the keyed decisions schema."""
     mapped: dict[str, dict[str, Any]] = {}
     for question in questions:
         name = str(question.get("name") or "").strip()

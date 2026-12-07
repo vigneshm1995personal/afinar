@@ -12,7 +12,7 @@ HOSTED_SHIMS: frozenset[tuple[str, str]] = frozenset(
     }
 )
 
-# Every OSS write route maps to a CLI command (argv after `skillgate`).
+# Every OSS write route maps to a CLI command (argv after `afinar`).
 # In-flight HTTP skip/kill map to foreground `check` (Ctrl+C stops a CLI run).
 WRITE_ROUTE_CLI: dict[tuple[str, str], str] = {
     ("PUT", "/api/settings/keys/{name}"): "keys set",

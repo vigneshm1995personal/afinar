@@ -1,4 +1,4 @@
-"""skillgate mcp — local MCP server over stdio."""
+"""afinar mcp — local MCP server over stdio."""
 
 from __future__ import annotations
 
@@ -13,10 +13,14 @@ from afinar.paths import project_root
 
 def mcp_cmd(
     root: Path | None = typer.Option(
-        None, "--root", envvar="SKILLGATE_ROOT", help="Project root the tools act on"
+        None,
+        "--root",
+        envvar=["AFINAR_ROOT", "SKILLGATE_ROOT"],
+        show_envvar=False,
+        help="Project root the tools act on (env: AFINAR_ROOT)",
     ),
 ) -> None:
-    """Local MCP server (stdio) for agents. No account. Checks need `skillgate login` or a key."""
+    """Local MCP server (stdio) for agents. No account. Checks need `afinar login` or a key."""
     from afinar.extras import MCP_FEATURE, MissingExtraError, require_extra
 
     try:

@@ -1,4 +1,4 @@
-"""Scoring provider file: `{project}/.skillgate/judge`, falling back to `~/.skillgate/judge`."""
+"""Scoring provider file: `{project}/.skillgate/judge`, falling back to `~/.afinar/judge`."""
 
 from __future__ import annotations
 
@@ -146,7 +146,7 @@ def _read_judge_file(
 
 
 def load_project_judge_settings(root: str | Path | None = None) -> JudgeProviderSettings:
-    """Project `.skillgate/judge` only (no home fallback)."""
+    """Project `.afinar/judge` only (no home fallback)."""
     return _read_judge_file(judge_settings_path(root), migrate=True) or JudgeProviderSettings()
 
 

@@ -209,7 +209,7 @@ def test_deploy_refuses_never_checked(tmp_path: Path, monkeypatch: pytest.Monkey
     out = plain_text(result.stdout + result.stderr)
     assert result.exit_code == 1, out
     assert "Run the checks first" in out
-    assert "skillgate check" in out
+    assert "afinar check" in out
     assert not (skills_root / "pdf").exists()
     assert latest_check_passed(pack) is None
 

@@ -1,4 +1,4 @@
-"""CLI: skillgate try — draft eval cases from SKILL.md and run baseline."""
+"""CLI: afinar try — draft eval cases from SKILL.md and run baseline."""
 
 from __future__ import annotations
 
@@ -98,7 +98,7 @@ def try_cmd(
         for row in drafts:
             base.console.print(f"  {row['id']}: {row['prompt'][:80]}…")
         base.console.print(
-            "Not a full skill pack yet; use --write-cases then re-run `skillgate try`."
+            "Not a full skill pack yet; use --write-cases then re-run `afinar try`."
         )
         raise typer.Exit(0)
     comp = run_baseline_comparison(

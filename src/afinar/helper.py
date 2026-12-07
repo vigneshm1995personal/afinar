@@ -1,6 +1,6 @@
-"""Mac helper (OSS): connect a Mac to a hosted Skill Gate and run deploy jobs.
+"""Mac helper (OSS): connect a Mac to a hosted Afinar AI and run deploy jobs.
 
-Optional add-on — no Skill Gate account required for the rest of the CLI. The
+Optional add-on — no Afinar AI account required for the rest of the CLI. The
 helper only makes OUTBOUND HTTPS calls (polls an authenticated endpoint); it
 never listens on a port.
 """
@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import IO
 
 from afinar.deploy import get_adapter
-from afinar.errors import SKILL_CHANGED_MESSAGE, AfinarError, SkillGateError, customer_job_error
+from afinar.errors import SKILL_CHANGED_MESSAGE, AfinarError, customer_job_error
 from afinar.http_retry import (
     RetryableStatus,
     call_with_retry,
@@ -39,7 +39,7 @@ CONFIG_PATH = CONFIG_DIR / "helper.json"
 LAUNCH_AGENT_LABEL = "com.skillgate-ai.helper"
 _MAX_BUNDLE_BYTES = 100 * 1024 * 1024
 _MAX_BUNDLE_FILES = 2000
-_UNREACHABLE = "Couldn't reach Skill Gate. Try again."
+_UNREACHABLE = "Couldn't reach Afinar AI. Try again."
 _INSTALL_FAILED = "Couldn't install this skill."
 
 
@@ -56,7 +56,7 @@ def _http_post(
 ) -> dict:
     data = json.dumps(payload).encode("utf-8")
     hdrs = {"Content-Type": "application/json", **(headers or {})}
-    req = urllib.request.Request(url, data=data, method="POST", headers=hdrs)  # noqa: S310 - URL is the user's paired Skill Gate base (https or loopback, enforced at connect)
+    req = urllib.request.Request(url, data=data, method="POST", headers=hdrs)  # noqa: S310 - URL is the user's paired Afinar AI base (https or loopback, enforced at connect)
     return _read_json(req, timeout=60, retries=retries)
 
 
@@ -139,7 +139,7 @@ def _urlopen_bytes(req: urllib.request.Request, *, timeout: int, retries: bool =
 
 
 def _http_get(url: str, *, headers: dict | None = None) -> bytes:
-    req = urllib.request.Request(url, method="GET", headers=headers or {})  # noqa: S310 - URL is the user's paired Skill Gate base (https or loopback, enforced at connect)
+    req = urllib.request.Request(url, method="GET", headers=headers or {})  # noqa: S310 - URL is the user's paired Afinar AI base (https or loopback, enforced at connect)
     return _urlopen_bytes(req, timeout=120)
 
 
@@ -173,7 +173,7 @@ def _require_secure_url(base: str) -> None:
         return
     if parsed.scheme == "http" and parsed.hostname in {"127.0.0.1", "localhost", "::1"}:
         return
-    raise AfinarError("Use an https:// URL for the hosted Skill Gate (the device token is secret).")
+    raise AfinarError("Use an https:// URL for the hosted Afinar AI (the device token is secret).")
 
 
 def _write_helper_config(path: Path, config: dict) -> None:
@@ -201,7 +201,7 @@ def connect(url: str, code: str, name: str | None = None) -> dict:
     """Exchange a one-time pairing code for a device token (stored 0600)."""
     base = (url or "").rstrip("/")
     if not base:
-        raise AfinarError("A hosted Skill Gate URL is required.")
+        raise AfinarError("A hosted Afinar AI URL is required.")
     _require_secure_url(base)
     payload = {"code": code}
     if name:
@@ -374,7 +374,7 @@ def run_helper(config: dict, *, once: bool = False, sleep_sec: int = 5) -> None:
 
 
 def install_launchd_plist() -> Path:
-    """Write a macOS LaunchAgent that runs ``skillgate helper`` hands-off."""
+    """Write a macOS LaunchAgent that runs ``afinar helper`` hands-off."""
     if sys.platform != "darwin":
         raise AfinarError("LaunchAgent autostart is macOS-only.")
     return write_launch_agent(

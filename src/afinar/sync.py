@@ -1,6 +1,6 @@
 """Sync skills from a git repo into local agent skills directories.
 
-Optional add-on for the OSS CLI (no Skill Gate account). Clones a repo, copies
+Optional add-on for the OSS CLI (no Afinar AI account). Clones a repo, copies
 its ``skills/<name>/`` folders into the Cursor / Codex / Claude skills roots
 (only the skill dirs it manages — unmanaged skills are never deleted).
 """
@@ -251,7 +251,7 @@ def install_launchd_plist(
     targets: list[str] | tuple[str, ...] | None = None,
     interval: int = 0,
 ) -> Path:
-    """Write a macOS LaunchAgent that runs ``skillgate sync`` hands-off."""
+    """Write a macOS LaunchAgent that runs ``afinar sync`` hands-off."""
     if sys.platform != "darwin":
         raise AfinarError("LaunchAgent autostart is macOS-only.")
     selected = normalize_targets(list(targets) if targets else default_targets())

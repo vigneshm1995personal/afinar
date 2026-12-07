@@ -328,7 +328,7 @@ def test_run_helper_reports_network_error_after_claim(
     blob = json.dumps(reported[0])
     assert "timed out" not in blob
     assert "URLError" not in blob
-    assert "Couldn't reach Skill Gate" in reported[0]["error"]
+    assert "Couldn't reach Afinar AI" in reported[0]["error"]
 
 
 def test_run_helper_reports_incomplete_read_after_claim(
@@ -366,7 +366,7 @@ def test_run_helper_reports_incomplete_read_after_claim(
     assert reported[0]["status"] == "failed"
     blob = json.dumps(reported[0])
     assert "IncompleteRead" not in blob
-    assert "Couldn't reach Skill Gate" in reported[0]["error"]
+    assert "Couldn't reach Afinar AI" in reported[0]["error"]
 
 
 def test_connect_config_dir_is_0700(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

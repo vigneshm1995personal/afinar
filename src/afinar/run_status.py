@@ -25,7 +25,7 @@ HEARTBEAT_INTERVAL_SEC = 10.0
 ORPHAN_HEARTBEAT_SEC = 60.0
 
 ORPHAN_MESSAGE = (
-    "This check stopped when the Skill Gate process running it exited "
+    "This check stopped when the Afinar AI process running it exited "
     "(pid {pid} on {host}). No result was saved."
 )
 

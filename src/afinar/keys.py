@@ -1,4 +1,4 @@
-"""Explicit Skill Gate keys. Ambient provider env names are never used unless opted in."""
+"""Explicit Afinar AI keys. Ambient provider env names are never used unless opted in."""
 
 from __future__ import annotations
 

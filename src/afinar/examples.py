@@ -1,4 +1,4 @@
-"""Packaged example skills for `skillgate example` and `skillgate examples`."""
+"""Packaged example skills for `afinar example` and `afinar examples`."""
 
 from __future__ import annotations
 
@@ -63,7 +63,7 @@ def bundled_example(name: str) -> Path:
     if slug not in BUNDLED_EXAMPLES:
         raise AfinarError(
             f"Unknown example {slug!r}.",
-            hint="Try `skillgate examples list` or `skillgate example pdf`.",
+            hint="Try `afinar examples list` or `afinar example pdf`.",
         )
     try:
         packaged = files("afinar").joinpath("examples").joinpath(slug)
@@ -120,13 +120,13 @@ def install_examples(
     if not chosen:
         raise AfinarError(
             "Name an example to install.",
-            hint="Run `skillgate examples list`.",
+            hint="Run `afinar examples list`.",
         )
     unknown = [item for item in chosen if item not in DATASET_EXAMPLES]
     if unknown:
         raise AfinarError(
             f"Unknown example {unknown[0]!r}.",
-            hint="Run `skillgate examples list`.",
+            hint="Run `afinar examples list`.",
         )
     root = Path(dest_root).expanduser().resolve()
     root.mkdir(parents=True, exist_ok=True)
@@ -153,7 +153,7 @@ def copy_example(name: str, dest: str | Path) -> Path:
     if slug not in EXAMPLE_NAMES:
         raise AfinarError(
             f"Unknown example {slug!r}.",
-            hint="Try `skillgate example pdf` or `skillgate example pdf-sabotaged`.",
+            hint="Try `afinar example pdf` or `afinar example pdf-sabotaged`.",
         )
     src = bundled_example(slug)
     target = Path(dest).expanduser().resolve()

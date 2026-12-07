@@ -149,7 +149,7 @@ def judge_show(
             payload["text_checks"] = [{"id": "wording", "ask": wording_label, "source": "text"}]
         base._emit_json(payload)
         return
-    base.console.print("Skill Gate questions (always asked)")
+    base.console.print("Afinar AI questions (always asked)")
     for question in spec.builtins:
         severity = "Warn only" if question.on_fail == "warn" else "Fail the check"
         base.console.print(f"  {question.label}  {severity}")
@@ -186,7 +186,7 @@ def judge_reset(
     except AfinarError as exc:
         base.console.print(exc.render())
         raise typer.Exit(exc.exit_code) from None
-    base.console.print("Extra scoring questions removed. Skill Gate’s six stay.")
+    base.console.print("Extra scoring questions removed. Afinar AI’s six stay.")
 
 
 def judge_add_question_cmd(

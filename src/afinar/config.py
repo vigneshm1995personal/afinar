@@ -1,4 +1,4 @@
-"""Model-key configuration from the Skill Gate key store and SKILLGATE_* env."""
+"""Model-key configuration from the Afinar AI key store and SKILLGATE_* env."""
 
 from __future__ import annotations
 
@@ -276,8 +276,8 @@ def _env_temperature() -> float:
 
 NO_KEY_MESSAGE = "No agent is available to run checks."
 NO_KEY_HINT = (
-    "Install an agent CLI, then run `skillgate login` "
-    "or add a matching key with `skillgate keys set` "
+    "Install an agent CLI, then run `afinar login` "
+    "or add a matching key with `afinar keys set` "
     "(CURSOR_API_KEY, CODEX_API_KEY, or ANTHROPIC_API_KEY)."
 )
 
@@ -309,19 +309,19 @@ def missing_key_error(
     del live
     if for_codex:
         hint = (
-            "Terminal agent needs a key in Settings (`skillgate keys set`) "
-            "or a CLI login (`skillgate login codex`)."
+            "Terminal agent needs a key in Settings (`afinar keys set`) "
+            "or a CLI login (`afinar login codex`)."
         )
     elif for_cursor:
         hint = (
-            "Editor agent needs `agent login` (`skillgate login cursor`) "
-            "or CURSOR_API_KEY in Settings (`skillgate keys set`), and the "
+            "Editor agent needs `agent login` (`afinar login cursor`) "
+            "or CURSOR_API_KEY in Settings (`afinar keys set`), and the "
             "`agent` CLI on your PATH (or set CURSOR_AGENT_BIN)."
         )
     elif for_claude:
         hint = (
-            "Code agent needs ANTHROPIC_API_KEY in Settings (`skillgate keys set`) "
-            "or a CLI login (`skillgate login claude`), and the "
+            "Code agent needs ANTHROPIC_API_KEY in Settings (`afinar keys set`) "
+            "or a CLI login (`afinar login claude`), and the "
             "`claude` CLI on your PATH (or set CLAUDE_BIN)."
         )
     else:

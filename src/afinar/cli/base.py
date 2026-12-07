@@ -21,7 +21,7 @@ app = typer.Typer(
     no_args_is_help=True,
     pretty_exceptions_enable=False,
     pretty_exceptions_show_locals=False,
-    help="Skill Gate — evaluate agent skills. Pack on disk + `skillgate check` (exit 0/1).",
+    help="Afinar AI — evaluate agent skills. Pack on disk + `afinar check` (exit 0/1).",
 )
 
 console = Console(stderr=False)
@@ -55,7 +55,7 @@ def _main(
         help="Print the CLI version.",
     ),
 ) -> None:
-    """Skill Gate."""
+    """Afinar AI."""
     del version
 
 
@@ -64,8 +64,8 @@ _HARNESS_HELP = "auto | cursor | cursor-agent | codex | claude"
 _SANDBOX_HELP = "local (default)"
 
 _KEY_ENV_HELP = (
-    "Use this process env name as a Skill Gate key (repeatable). "
-    "CI: set SKILLGATE_OPENAI_API_KEY, or pass --key-env OPENAI_API_KEY."
+    "Use this process env name as an Afinar AI key (repeatable). "
+    "CI: set AFINAR_OPENAI_API_KEY, or pass --key-env OPENAI_API_KEY."
 )
 
 _VERBOSE_HELP = "Print the sanitized upstream scoring reason when the test fails."

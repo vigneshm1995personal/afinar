@@ -1,6 +1,6 @@
 """Spawn flags for external CLI children: no inherited stdin, own session.
 
-Under `skillgate mcp`, fd 0/1 are the JSON-RPC pipes. A child that inherits
+Under `afinar mcp`, fd 0/1 are the JSON-RPC pipes. A child that inherits
 fd 0 can steal requests or flip O_NONBLOCK on the shared pipe; a child in our
 process group can signal the server. Every harness / probe spawn uses these.
 """

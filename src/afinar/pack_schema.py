@@ -49,7 +49,7 @@ CASES_RELS = frozenset({"evals/cases.yaml", "evals/cases.yml"})
 SEED_LOCK_MESSAGE = "This pack's original checks stay. Add a new check instead of deleting them."
 SEED_LOCK_HINT = "Add a new check instead of deleting the original ones."
 SEED_EDIT_MESSAGE = "This pack's original checks stay. Add a new check instead of editing them."
-SEED_EDIT_HINT = "Use `skillgate case add` to add your own check."
+SEED_EDIT_HINT = "Use `afinar case add` to add your own check."
 
 # Trigger scaffold ids; overlap with the pdf demo must not imply a seed pack.
 _SCAFFOLD_CASE_IDS = frozenset({"should-trigger-1", "no-trigger-unrelated"})

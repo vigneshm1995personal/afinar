@@ -13,7 +13,7 @@ from afinar.errors import AfinarError
 def init_cmd(
     dest: Path | None = typer.Argument(None, help="Workspace folder (default: current directory)"),
 ) -> None:
-    """Create a Skill Gate workspace (`skills/` and ignore `.skillgate/`)."""
+    """Create an Afinar AI workspace (`skills/` and ignore `.afinar/`)."""
     from afinar.workspace import init_workspace
 
     root = (dest or Path.cwd()).expanduser().resolve()
