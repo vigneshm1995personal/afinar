@@ -82,8 +82,10 @@ Issues = "https://github.com/vigneshm1995personal/skillgate/issues"
 Changelog = "https://github.com/vigneshm1995personal/skillgate/blob/main/CHANGELOG.md"
 
 [project.scripts]
-skillgate-ai = "afinar._legacy_cli:app"
-skillgate = "afinar._legacy_cli:app"
+afinar = "afinar.cli:app"
+# TEMP (CHOE-58 PR4 moves these two to the skillgate-ai shim dist).
+skillgate-ai = "afinar._legacy_cli:main"
+skillgate = "afinar._legacy_cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -177,6 +179,7 @@ module = [
   "afinar.path_traversal",
   "afinar.agent_roots",
   "afinar.scrub",
+  "afinar._legacy_cli",
 ]
 disallow_any_generics = true
 disallow_untyped_defs = true

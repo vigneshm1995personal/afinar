@@ -12,9 +12,11 @@ from afinar.cli import app
 from afinar.compat_env import env_override
 from afinar.config import load_env
 from afinar.harness.cursor_env import cursor_runner_child_env
+from afinar.judge_settings import judge_settings_path
 from afinar.keys import keys_path
 from afinar.paths import project_root
 from afinar.project_config import load_project_judge
+from afinar.run_lock import project_run_lock
 from afinar.sandbox import _user_cache_tmp
 from afinar.workspace import init_workspace
 
@@ -42,7 +44,9 @@ def test_keys_path_prefers_afinar_when_neither_present(tmp_path: Path) -> None:
     empty.mkdir()
     assert keys_path(empty) == empty / ".afinar" / "keys"
     (tmp_path / ".skillgate").mkdir()
-    assert keys_path(tmp_path) == tmp_path / ".afinar" / "keys"
+    fresh = tmp_path / "fresh"
+    fresh.mkdir()
+    assert keys_path(fresh) == fresh / ".afinar" / "keys"
 
 
 def test_project_config_reads_afinar_yaml_when_present(tmp_path: Path) -> None:
@@ -51,7 +55,7 @@ def test_project_config_reads_afinar_yaml_when_present(tmp_path: Path) -> None:
     assert loaded == {"provider": "openai"}
 
 
-def test_user_cache_tmp_uses_afinar_by_default(
+def test_user_cache_tmp_prefers_afinar_when_fresh(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     cache_home = tmp_path / "cache"
@@ -61,6 +65,12 @@ def test_user_cache_tmp_uses_afinar_by_default(
     (cache_home / "afinar").mkdir()
     (cache_home / "afinar" / "tmp").mkdir()
     assert _user_cache_tmp() == cache_home / "afinar" / "tmp"
+    legacy_cache = tmp_path / "legacy-cache"
+    legacy_cache.mkdir()
+    (legacy_cache / "skillgate").mkdir()
+    (legacy_cache / "skillgate" / "tmp").mkdir()
+    monkeypatch.setenv("XDG_CACHE_HOME", str(legacy_cache))
+    assert _user_cache_tmp() == legacy_cache / "skillgate" / "tmp"
 
 
 def test_cursor_child_env_sets_both_task_names() -> None:
@@ -93,6 +103,32 @@ def test_init_gitignores_both_dirs(tmp_path: Path) -> None:
     init_workspace(partial)
     text = (partial / ".gitignore").read_text(encoding="utf-8")
     assert ".afinar/" in text.splitlines()
+
+
+def test_existing_legacy_project_keeps_legacy_paths(tmp_path: Path) -> None:
+    (tmp_path / ".skillgate").mkdir()
+    assert keys_path(tmp_path).parent == tmp_path / ".skillgate"
+    assert project_run_lock(tmp_path).path.parent == tmp_path / ".skillgate"
+    assert judge_settings_path(tmp_path).parent == tmp_path / ".skillgate"
+
+
+def test_fresh_project_uses_afinar_paths(tmp_path: Path) -> None:
+    assert keys_path(tmp_path).parent == tmp_path / ".afinar"
+    assert project_run_lock(tmp_path).path.parent == tmp_path / ".afinar"
+    assert judge_settings_path(tmp_path).parent == tmp_path / ".afinar"
+
+
+def test_legacy_home_with_fresh_project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    home = tmp_path / "home"
+    home.mkdir()
+    (home / ".skillgate").mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    from afinar.compat_paths import user_state_dir
+
+    assert user_state_dir() == home / ".skillgate"
+    fresh = tmp_path / "project"
+    fresh.mkdir()
+    assert keys_path(fresh) == fresh / ".afinar" / "keys"
 
 
 def test_cli_json_not_polluted_by_legacy_warning(

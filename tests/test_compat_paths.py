@@ -108,6 +108,11 @@ def test_workspace_state_dirname_is_legacy() -> None:
     assert WORKSPACE_STATE_DIRNAME == ".skillgate"
 
 
+def test_workspace_state_dirname_ignores_prefer_new() -> None:
+    assert PREFER_NEW_WHEN_NEITHER_EXISTS is True
+    assert WORKSPACE_STATE_DIRNAME == LEGACY_PROJECT_DIRNAME == ".skillgate"
+
+
 def test_migrate_copies_tree_and_keeps_legacy(tmp_path: Path) -> None:
     old = tmp_path / LEGACY_PROJECT_DIRNAME
     new = tmp_path / NEW_PROJECT_DIRNAME

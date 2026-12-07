@@ -1,3 +1,4 @@
+# Shrinking allowlist: PR3/PR4 remove entries; never add.
 .claude-plugin/marketplace.json
 .cursor-plugin/marketplace.json
 .dockerignore

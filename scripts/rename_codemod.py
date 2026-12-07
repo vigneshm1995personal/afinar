@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Re-runnable skillgate_ai -> afinar rename codemod (CHOE-58 PR2). Stdlib only."""
+"""CHOE-58 rename codemod (stdlib only)."""
 
 from __future__ import annotations
 
@@ -18,9 +18,8 @@ import tokenize
 from pathlib import Path
 from typing import Literal
 
-ALL_RULES = frozenset({"R0", "R1", "R2", "R3"})
-APPLY_RULE_ORDER = ("R1", "R3", "R2")
-ENV_SUFFIX_OVERRIDES: dict[str, str] = {}
+ALL_RULES = frozenset({"R0", "R1", "R3", "R4"})
+APPLY_RULE_ORDER = ("R1", "R4", "R3")
 ENV_EXCLUDED = frozenset({"SKILLGATE_FORCE_WEB_BUILD"})
 R1_RE = re.compile(r"\bskillgate_ai\b(?!-|\.egg-info|\.dist-info)")
 SETENV_KEY_RE = re.compile(r"^SKILLGATE_([A-Z0-9][A-Z0-9_]*)$")
@@ -30,10 +29,10 @@ SHIM_INIT = Path("src/skillgate_ai/__init__.py")
 CODEMOD_SELF = Path("scripts/rename_codemod.py")
 EXTRACT_SH = Path("scripts/extract-from-skillgate-ai.sh")
 R1_SKIP = ("tests/fixtures/**", "tests/test_rename_codemod.py", "tests/test_rename_shim.py",
-           "tests/test_rename_allowlist.py", "tests/test_legacy_cli.py")
+           "tests/test_rename_allowlist.py", "tests/test_legacy_cli.py", "tests/assert_wheel_ui.py")
 R1_FIXED = (".github/workflows/gate.yml", ".github/codeql/codeql-config.yml",
             ".pre-commit-config.yaml", "MANIFEST.in", ".gitignore", "AGENTS.md")
-R2_SKIP = frozenset({  # test modules excluded from setenv rewrite
+R3_SKIP = frozenset({  # test modules excluded from setenv rewrite
     "tests/conftest.py",
     "tests/test_compat_env.py",
     "tests/test_compat_paths.py",
@@ -50,16 +49,14 @@ R2_SKIP = frozenset({  # test modules excluded from setenv rewrite
 })
 INVENTORY_SKIP_GLOBS = (
     "src/skillgate_ai/**", "scripts/rename_codemod.py", "scripts/extract-from-skillgate-ai.sh",
-    "tests/test_rename_*.py", "tests/test_legacy_cli.py", "tests/rename_allowlist.txt",
-    "pyproject.toml", "CHANGELOG.md",
+    "tests/test_rename_*.py", "tests/test_legacy_cli.py", "pyproject.toml", "CHANGELOG.md",
     "docs/proof/**", "docs/plans/**", "docs/specs/**", "src/afinar/compat_env.py",
     "src/afinar/compat_paths.py", "src/afinar/_legacy_cli.py", "tests/test_compat_*.py",
     "tests/fixtures/**",
 )
 _PENDING_REASON = dict(
-    R0="move-straggler", R1="pkg-ident", R2="env-test-setenv", R3="env-direct-read"
+    R0="move-straggler", R1="pkg-ident", R3="env-test-setenv", R4="env-direct-read"
 )
-
 @dataclasses.dataclass
 class Finding:
     path: str
@@ -79,9 +76,6 @@ class Report:
     manual: list[Finding] = dataclasses.field(default_factory=list)
     pending: list[Finding] = dataclasses.field(default_factory=list)
     kept: collections.Counter[str] = dataclasses.field(default_factory=collections.Counter)
-def _repo_root() -> Path:
-    return Path(__file__).resolve().parents[1]
-
 def _glob_match(path: str, patterns: tuple[str, ...]) -> bool:
     return any(fnmatch.fnmatch(path, pat) for pat in patterns)
 
@@ -115,10 +109,7 @@ def _read_utf8(path: Path) -> str | None:
         return None
 
 def _rel(root: Path, path: Path) -> str:
-    try:
-        return path.relative_to(root).as_posix()
-    except ValueError:
-        return path.as_posix()
+    return path.relative_to(root).as_posix()
 
 def in_scope_r1(rel: str) -> bool:
     if rel in (SHIM_INIT.as_posix(), CODEMOD_SELF.as_posix(), EXTRACT_SH.as_posix()):
@@ -133,12 +124,12 @@ def in_scope_r1(rel: str) -> bool:
         return True
     return rel in R1_FIXED
 
-def in_scope_r2(rel: str) -> bool:
-    if rel in R2_SKIP or rel.startswith(("tests/integration/", "tests/fixtures/")):
+def in_scope_r3(rel: str) -> bool:
+    if rel in R3_SKIP or rel.startswith(("tests/integration/", "tests/fixtures/")):
         return False
     return rel.startswith("tests/") and rel.endswith(".py")
 
-def in_scope_r3(rel: str) -> bool:
+def in_scope_r4(rel: str) -> bool:
     if rel.endswith("/compat_env.py") or "/examples/" in rel or not rel.endswith(".py"):
         return False
     return rel.startswith("src/afinar/") or (
@@ -208,8 +199,8 @@ def _value_ok(node: ast.expr) -> bool:
         return (f.attr, getattr(f.value, "id", None)) in {("fspath", "os"), ("dumps", "json")}
     return False
 
-def rewrite_r2_py(text: str, rel: str, report: Report) -> tuple[str, int]:
-    if not in_scope_r2(rel):
+def rewrite_r3_py(text: str, rel: str, report: Report) -> tuple[str, int]:
+    if not in_scope_r3(rel):
         return text, 0
     try:
         tree = ast.parse(text)
@@ -241,7 +232,7 @@ def rewrite_r2_py(text: str, rel: str, report: Report) -> tuple[str, int]:
         m = SETENV_KEY_RE.match(key)
         if not m:
             continue
-        new_key = f"AFINAR_{ENV_SUFFIX_OVERRIDES.get(m.group(1), m.group(1))}"
+        new_key = f"AFINAR_{m.group(1)}"
         if key in mixed:
             report.kept["mixed-use"] += len(calls)
             continue
@@ -266,7 +257,7 @@ def _suffix(key: str | None) -> str | None:
     m = SETENV_KEY_RE.match(key)
     if not m or key in ENV_EXCLUDED:
         return None
-    return ENV_SUFFIX_OVERRIDES.get(m.group(1), m.group(1))
+    return m.group(1)
 
 def _span(node: ast.AST) -> tuple[int, int, int, int]:
     if not isinstance(node, (ast.expr, ast.stmt)):
@@ -275,15 +266,22 @@ def _span(node: ast.AST) -> tuple[int, int, int, int]:
     ecol = getattr(node, "end_col_offset", None)
     return node.lineno, node.col_offset, eln, ecol if ecol is not None else node.col_offset
 
+def _utf8_col(line: str, byte_col: int) -> int:
+    if byte_col <= 0:
+        return 0
+    data = line.encode("utf-8")
+    return len(data[:byte_col].decode("utf-8")) if byte_col < len(data) else len(line)
+
 def _splice(lines: list[str], ln: int, col: int, eln: int, ecol: int, repl: str) -> None:
+    col_c, ecol_c = _utf8_col(lines[ln - 1], col), _utf8_col(lines[eln - 1], ecol)
     if ln == eln:
-        lines[ln - 1] = lines[ln - 1][:col] + repl + lines[ln - 1][ecol:]
+        lines[ln - 1] = lines[ln - 1][:col_c] + repl + lines[eln - 1][ecol_c:]
         return
-    lines[ln - 1] = lines[ln - 1][:col] + repl
+    lines[ln - 1] = lines[ln - 1][:col_c] + repl
     for mid in range(ln, eln - 1):
         lines[mid] = ""
     if eln <= len(lines):
-        lines[eln - 1] = lines[eln - 1][ecol:]
+        lines[eln - 1] = lines[eln - 1][ecol_c:]
 
 def _parents(tree: ast.AST) -> None:
     for node in ast.walk(tree):
@@ -304,9 +302,27 @@ class _EnvVisitor(ast.NodeVisitor):
     def _manual(self, node: ast.AST, why: str) -> None:
         ln, col, _, _ = _span(node)
         snip = self.lines[ln - 1].strip() if 0 < ln <= len(self.lines) else ""
-        self.report.manual.append(Finding(self.rel, ln, col, "R3", why, snip))
+        self.report.manual.append(Finding(self.rel, ln, col, "R4", why, snip))
     def _rep(self, node: ast.AST, code: str) -> None:
         self.repl.append((*_span(node), code))
+    def visit_Assign(self, node: ast.Assign) -> None:
+        v = node.value
+        if (
+            isinstance(v, ast.Call)
+            and isinstance(v.func, ast.Attribute)
+            and v.func.attr == "setdefault"
+            and isinstance(v.func.value, ast.Attribute)
+            and v.func.value.attr == "environ"
+            and v.args
+            and _suffix(_str_key(v.args[0]))
+        ):
+            self._manual(node, "setdefault-value-used")
+        self.generic_visit(node)
+    def visit_Dict(self, node: ast.Dict) -> None:
+        for key in node.keys:
+            if key and _suffix(_str_key(key)):
+                self._manual(key, "dict-literal-key")
+        self.generic_visit(node)
     def visit_Expr(self, node: ast.Expr) -> None:
         v = node.value
         if isinstance(v, ast.Call) and isinstance(v.func, ast.Attribute):
@@ -438,8 +454,8 @@ def _merge_compat_import(text: str, names: set[str]) -> str:
     lines.insert(at, line)
     return "".join(lines)
 
-def rewrite_r3_py(text: str, rel: str, report: Report) -> tuple[str, int]:
-    if not in_scope_r3(rel):
+def rewrite_r4_py(text: str, rel: str, report: Report) -> tuple[str, int]:
+    if not in_scope_r4(rel):
         return text, 0
     try:
         tree = ast.parse(text)
@@ -489,10 +505,10 @@ def _process_file(
             continue
         if rule == "R1" and in_scope_r1(rel):
             cur, n = (rewrite_r1_py(cur) if rel.endswith(".py") else rewrite_r1_other(cur))
+        elif rule == "R4" and in_scope_r4(rel) and rel.endswith(".py"):
+            cur, n = rewrite_r4_py(cur, rel, report)
         elif rule == "R3" and in_scope_r3(rel) and rel.endswith(".py"):
             cur, n = rewrite_r3_py(cur, rel, report)
-        elif rule == "R2" and in_scope_r2(rel) and rel.endswith(".py"):
-            cur, n = rewrite_r2_py(cur, rel, report)
         else:
             n = 0
         if n:
@@ -516,7 +532,7 @@ def run(
 
 def _print_table(report: Report) -> None:
     print("rule    changes  files")
-    for rule in ("R0", "R1", "R2", "R3"):
+    for rule in ("R0", "R1", "R3", "R4"):
         print(f"{rule:<7} {report.changes.get(rule, 0):<8} {len(report.files.get(rule, set()))}")
     print(f"{'MANUAL':<7} {len(report.manual):<8} {len({f.path for f in report.manual})}")
     for cat, n in sorted(report.kept.items()):
@@ -541,7 +557,7 @@ def main(argv: list[str] | None = None) -> int:
     a = p.parse_args(argv)
     if sum([a.check, a.apply, a.lint, a.inventory]) != 1:
         return 2
-    root = a.root or _repo_root()
+    root = a.root or Path(__file__).resolve().parents[1]
     if not root.is_dir():
         return 2
     rules = frozenset(x.strip() for x in a.rules.split(",") if x.strip())
@@ -555,12 +571,12 @@ def main(argv: list[str] | None = None) -> int:
         for f in report.pending:
             msg = (
                 'use AFINAR_<X> or add "# afinar: keep-legacy"'
-                if mode == "lint" and f.rule == "R2"
+                if mode == "lint" and f.rule == "R3"
                 else f.reason
             )
             print(f"{f.path}:{f.line}:{f.col}: {f.rule} {msg}")
         for f in report.manual:
-            print(f"{f.path}:{f.line}:{f.col}: R3 MANUAL {f.reason}: {f.snippet}")
+            print(f"{f.path}:{f.line}:{f.col}: R4 MANUAL {f.reason}: {f.snippet}")
     if a.report:
         payload = {
             "version": 1,
@@ -568,19 +584,17 @@ def main(argv: list[str] | None = None) -> int:
             "mode": mode,
             "rules": {
                 r: {"changes": report.changes.get(r, 0), "files": len(report.files.get(r, set()))}
-                for r in ("R0", "R1", "R2", "R3")
+                for r in ("R0", "R1", "R3", "R4")
             },
             "manual": [dataclasses.asdict(f) for f in report.manual],
             "kept": dict(report.kept),
         }
         a.report.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
-    if mode == "check" and (
-        report.pending or report.manual or any(report.changes.get(r) for r in rules)
+    dirty = report.pending or report.manual
+    if (mode == "check" and (dirty or any(report.changes.get(r) for r in rules))) or (
+        mode == "lint" and dirty
     ):
         return 1
-    if mode == "lint" and (report.pending or report.manual):
-        return 1
     return 1 if mode == "apply" and report.manual else 0
-
 if __name__ == "__main__":
     sys.exit(main())

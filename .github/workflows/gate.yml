@@ -229,6 +229,7 @@ jobs:
           sys.exit(f"core install pulled extras: {pulled}" if pulled else 0)
           EOF
       - run: skillgate --help
+      - run: afinar --help
       - run: skillgate checks show path_efficiency
       # Dest folder must match SKILL.md `name:` (pdf), not example-pdf.
       # This repo has no live secrets, so check stays keyless and must exit 2.
@@ -290,6 +291,9 @@ jobs:
           /tmp/wheelenv/bin/pip install "$(ls dist/skillgate_ai-*.whl)"[ui]
           mkdir -p /tmp/emptyws
           /tmp/wheelenv/bin/python -c "from importlib.resources import files; p=files('afinar').joinpath('web_static/index.html'); assert p.is_file(), p"
+          /tmp/wheelenv/bin/python -W error::DeprecationWarning -c "import afinar, afinar.cli"
+          /tmp/wheelenv/bin/python -c "import warnings; warnings.simplefilter('ignore'); import skillgate_ai, afinar; assert skillgate_ai is afinar"  # afinar: keep-legacy
+          /tmp/wheelenv/bin/afinar --help > /dev/null
           /tmp/wheelenv/bin/skillgate ui --root /tmp/emptyws --no-browser &
           pid=$!
           for i in 1 2 3 4 5 6 7 8 9 10; do
