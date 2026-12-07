@@ -1,14 +1,14 @@
 {
-  "name": "skillgate-ai",
-  "description": "Skill Gate plugins for Claude Code",
+  "name": "afinar",
+  "description": "Afinar AI plugins for Claude Code",
   "owner": {
-    "name": "Skill Gate AI contributors"
+    "name": "Afinar AI contributors"
   },
   "plugins": [
     {
-      "name": "skillgate-ai",
+      "name": "afinar",
       "source": "./plugin",
-      "description": "Validate skill packs, manage eval datasets, run checks, and read reports via the skillgate MCP server."
+      "description": "Validate skill packs, manage eval datasets, run checks, and read reports via the afinar MCP server."
     }
   ]
 }

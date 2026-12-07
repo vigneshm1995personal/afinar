@@ -1,13 +1,13 @@
 ---
-name: skillgate-setup
-description: Use when setting up Skill Gate in a project — check MCP health with doctor, validate SKILL.md packs, or scaffold a new skill or starter eval cases. Requires pip install "skillgate-ai[mcp]".
+name: afinar-setup
+description: Use when setting up Afinar AI in a project — check MCP health with doctor, validate SKILL.md packs, or scaffold a new skill or starter eval cases. Requires pip install "skillgate-ai[mcp]".
 license: Apache-2.0
 metadata:
-  author: skillgate-ai
+  author: afinar
   version: "1.0"
 ---
 
-# Skill Gate setup (MCP)
+# Afinar AI setup (MCP)
 
 Install the MCP extra once per machine:
 
@@ -15,7 +15,7 @@ Install the MCP extra once per machine:
 pip install "skillgate-ai[mcp]"
 ```
 
-The **skillgate** MCP server runs `skillgate mcp --root .` against the **workspace root** (where `skills/` lives). Override with client env `SKILLGATE_ROOT` if needed.
+The **afinar** MCP server runs `afinar mcp --root .` against the **workspace root** (where `skills/` lives). Override with client env `AFINAR_ROOT` if needed.
 
 ## Primary tools
 
@@ -57,4 +57,4 @@ Arguments: `skill` (existing) or `name` (new skill under `skills/`), optional `f
 | `report_get` | One history run (`history show --json` shape) |
 | `doctor` | Agents, key presence (booleans), version |
 
-Headless Claude Code: `claude -p "..." --allowedTools mcp__skillgate` (or per-tool `mcp__skillgate__doctor`).
+Headless Claude Code: `claude -p "..." --allowedTools mcp__afinar` (or per-tool `mcp__afinar__doctor`).

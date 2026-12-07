@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Launch skillgate MCP when the CLI is not on Claude/Cursor's minimal PATH.
+# Launch the Afinar AI MCP server when the CLI is not on Claude/Cursor's minimal PATH.
+# Order: `afinar` builds, then a legacy `skillgate` build, then uvx (PyPI dist is still skillgate-ai).
 set -euo pipefail
 
 supports_mcp() {
@@ -11,9 +12,20 @@ supports_mcp() {
 candidates=()
 plugin_root="${CLAUDE_PLUGIN_ROOT:-${CURSOR_PLUGIN_ROOT:-}}"
 if [[ -n "$plugin_root" ]]; then
+  candidates+=("${plugin_root}/../.venv/bin/afinar")
+fi
+[[ -n "${AFINAR_BIN:-}" ]] && candidates+=("${AFINAR_BIN}")
+[[ -n "${SKILLGATE_BIN:-}" ]] && candidates+=("${SKILLGATE_BIN}")
+candidates+=(
+  "${HOME}/.local/bin/afinar"
+  "/opt/homebrew/bin/afinar"
+  "/usr/local/bin/afinar"
+)
+found="$(command -v afinar 2>/dev/null || true)"
+[[ -n "$found" ]] && candidates+=("$found")
+if [[ -n "$plugin_root" ]]; then
   candidates+=("${plugin_root}/../.venv/bin/skillgate")
 fi
-[[ -n "${SKILLGATE_BIN:-}" ]] && candidates+=("${SKILLGATE_BIN}")
 candidates+=(
   "${HOME}/.local/bin/skillgate"
   "/opt/homebrew/bin/skillgate"
@@ -40,8 +52,8 @@ for uvx_candidate in \
   fi
 done
 if [[ -n "$uvx_bin" ]]; then
-  exec "$uvx_bin" --from "skillgate-ai[mcp]" skillgate mcp "$@"
+  exec "$uvx_bin" --from "skillgate-ai[mcp]" afinar mcp "$@"
 fi
 
-echo 'No skillgate with MCP support found. Install: pip install "skillgate-ai[mcp]"' >&2
+echo 'No afinar with MCP support found. Install: pip install "skillgate-ai[mcp]"' >&2
 exit 127

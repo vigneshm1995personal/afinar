@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Legacy launcher path for hand-written MCP configs; forwards to afinar-mcp.
+exec "$(dirname "$0")/afinar-mcp" "$@"

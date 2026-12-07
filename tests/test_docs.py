@@ -430,7 +430,7 @@ def test_mcp_docs_explain_ui_extra() -> None:
     text = (ROOT / "docs" / "mcp.md").read_text(encoding="utf-8")
     assert "skillgate-ai[mcp,ui]" in text
     assert "skillgate-ai[all]" in text
-    assert "skillgate ui" in text
+    assert "afinar ui" in text
     assert "[mcp]" in text
 
 
@@ -477,3 +477,16 @@ def test_mcp_docs_explain_tryout_vs_official() -> None:
     assert "## Official runs vs tryouts" in text
     assert "run_gate" in text
     assert "tryout_reason" in text
+
+
+def test_mcp_and_plugin_docs_have_migration_note() -> None:
+    paths = (
+        ROOT / "docs" / "mcp.md",
+        ROOT / "docs" / "plugin.md",
+        ROOT / "plugin" / "README.md",
+    )
+    for path in paths:
+        text = path.read_text(encoding="utf-8")
+        assert "mcp__afinar__" in text
+        assert "mcp__skillgate__" in text
+        assert "`afinar` (was `skillgate`)" in text

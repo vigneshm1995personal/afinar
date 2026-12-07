@@ -1,16 +1,17 @@
 {
-  "name": "skillgate-ai",
-  "displayName": "Skill Gate",
+  "name": "afinar",
+  "displayName": "Afinar AI",
   "version": "0.7.21",
-  "description": "Evaluate agent skills locally via MCP: validate packs, edit datasets, run checks, and read reports.",
+  "description": "Afinar AI evaluates agent skills locally via MCP: validate packs, edit datasets, run checks, and read reports.",
   "author": {
-    "name": "Skill Gate AI contributors"
+    "name": "Afinar AI contributors"
   },
-  "homepage": "https://www.skill-gate-ai.app/",
+  "homepage": "https://www.afinar-ai.app/",
   "repository": "https://github.com/vigneshm1995personal/skillgate",
   "license": "Apache-2.0",
   "logo": "assets/logo.svg",
   "keywords": [
+    "afinar",
     "skillgate-ai",
     "agent-skills",
     "evals",

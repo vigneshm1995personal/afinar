@@ -1,10 +1,15 @@
-# Skill Gate MCP server
+# Afinar AI MCP server
 
-Skill Gate ships a **local Model Context Protocol (MCP) server** over **stdio**. It exposes the same project-root operations agents use from the CLI—validate packs, edit checks, start eval runs, read reports—without a Skill Gate account. The server never returns API key values.
+> **Renamed from Skill Gate.** The MCP server key is now `afinar` (was `skillgate`) and the plugin id is `afinar` (was `skillgate-ai`).
+> Headless permissions `mcp__skillgate__*` must become `mcp__afinar__*` (plugin tools: `mcp__plugin_afinar_afinar__*`).
+> Configs that still use the `skillgate` key and command keep working while the `skillgate` command exists.
 
-Use **`skillgate mcp`** when an IDE or headless agent needs programmatic access (Cursor, Claude Code, Codex, custom MCP clients). Use the **CLI** for scripts and CI (`skillgate check`, `skillgate deploy`). Use **`skillgate ui`** when you want the browser UI.
 
-Seventeen tools are registered (see [Tools](#tools)). Checks need `skillgate login` or a configured provider key.
+Afinar AI ships a **local Model Context Protocol (MCP) server** over **stdio**. It exposes the same project-root operations agents use from the CLI—validate packs, edit checks, start eval runs, read reports—without an Afinar AI account. The server never returns API key values.
+
+Use **`afinar mcp`** when an IDE or headless agent needs programmatic access (Cursor, Claude Code, Codex, custom MCP clients). Use the **CLI** for scripts and CI (`afinar check`, `afinar deploy`). Use **`afinar ui`** when you want the browser UI.
+
+Seventeen tools are registered (see [Tools](#tools)). Checks need `afinar login` or a configured provider key.
 
 ## Install
 
@@ -14,42 +19,42 @@ pip install "skillgate-ai[mcp]"
 
 | Extra | Adds | Needed for |
 | --- | --- | --- |
-| `pip install "skillgate-ai[mcp]"` | `mcp` | `skillgate mcp` |
-| `pip install "skillgate-ai[ui]"` | FastAPI, uvicorn | `skillgate ui` |
+| `pip install "skillgate-ai[mcp]"` | `mcp` | `afinar mcp` |
+| `pip install "skillgate-ai[ui]"` | FastAPI, uvicorn | `afinar ui` |
 | `pip install "skillgate-ai[mcp,ui]"` | mcp + ui | MCP and local UI together |
 | `pip install "skillgate-ai[all]"` | ui, docs, mcp | everything |
 
-Without the `mcp` extra, `skillgate mcp` prints an install hint for `skillgate-ai[mcp]` and exits with code 2 (message on stderr).
+Without the `mcp` extra, `afinar mcp` prints an install hint for `skillgate-ai[mcp]` and exits with code 2 (message on stderr).
 
 **pipx / uvx** (no global venv):
 
 ```bash
 pipx install "skillgate-ai[mcp]"
 # or:
-uvx --from "skillgate-ai[mcp]" skillgate mcp --root /path/to/project
+uvx --from "skillgate-ai[mcp]" afinar mcp --root /path/to/project
 ```
 
-The [plugin](../plugin/) launcher `bin/skillgate-mcp` falls back to `uvx --from "skillgate-ai[mcp]" skillgate mcp` when no local `skillgate` binary supports `mcp`.
+The [plugin](../plugin/) launcher `bin/afinar-mcp` falls back to `uvx --from "skillgate-ai[mcp]" afinar mcp` when no local `skillgate` binary supports `mcp`.
 
 ## Start the server
 
 From your **project root** (the directory that contains `skills/` or a skill pack):
 
 ```bash
-skillgate mcp --root .
+afinar mcp --root .
 ```
 
 **Root resolution** (first match wins):
 
 1. `--root` on the command line
-2. `SKILLGATE_ROOT` in the environment (also bound to `--root` via Typer)
+2. `AFINAR_ROOT` (or legacy `SKILLGATE_ROOT`) in the environment (also bound to `--root` via Typer; `AFINAR_ROOT` wins)
 3. Auto-detected project root (`project_root()` from the current working directory)
 
 Paths are expanded (`~`) and resolved. If the root is not a directory, stderr shows `Root <path> is not a folder.` and the process exits **2**.
 
 At startup the server calls `load_env(workspace)` so `.env` and keys under that root are visible to checks.
 
-**Transport:** stdio only. JSON-RPC uses the dedicated protocol fds. By default a **stdio guard** redirects stray harness writes away from stdout (debug only: `SKILLGATE_MCP_NO_STDIO_GUARD=1`).
+**Transport:** stdio only. JSON-RPC uses the dedicated protocol fds. By default a **stdio guard** redirects stray harness writes away from stdout (debug only: `AFINAR_MCP_NO_STDIO_GUARD=1`).
 
 **Skill argument:** tools accept a pack directory, catalog name/slug, absolute path under the root, or a path ending in `SKILL.md` (its parent pack is used). Resolution errors include `A skill name is required.`, `Skill '…' was not found.` (hint: connect an agent or paste a SKILL.md), and `That path is outside this project.`
 
@@ -64,59 +69,59 @@ Prefer an **absolute** project root so the server does not depend on the client'
 ```json
 {
   "mcpServers": {
-    "skillgate": {
-      "command": "skillgate",
+    "afinar": {
+      "command": "afinar",
       "args": ["mcp", "--root", "/absolute/path/to/your/project"]
     }
   }
 }
 ```
 
-Alternatively, set only `SKILLGATE_ROOT` and omit `--root`:
+Alternatively, set only `AFINAR_ROOT` (or legacy `SKILLGATE_ROOT`) and omit `--root`:
 
 ```json
 {
   "mcpServers": {
-    "skillgate": {
-      "command": "skillgate",
+    "afinar": {
+      "command": "afinar",
       "args": ["mcp"],
       "env": {
-        "SKILLGATE_ROOT": "/absolute/path/to/your/project"
+        "AFINAR_ROOT": "/absolute/path/to/your/project"
       }
     }
   }
 }
 ```
 
-If both are set, **`--root` wins** over `SKILLGATE_ROOT`.
+If both are set, **`--root` wins** over `AFINAR_ROOT`/`SKILLGATE_ROOT`.
 
-**Cursor plugin:** install the repo plugin (see [plugin.md](plugin.md)). The plugin ships [`plugin/mcp.json`](../plugin/mcp.json) with `"command": "${CURSOR_PLUGIN_ROOT}/bin/skillgate-mcp"` and `"args": ["--root", "."]` (workspace root = project with `skills/`). The wrapper [`plugin/bin/skillgate-mcp`](../plugin/bin/skillgate-mcp) resolves `skillgate` on PATH, optional `SKILLGATE_BIN`, repo `../.venv/bin`, or `uvx --from "skillgate-ai[mcp]"`. Override the binary with `SKILLGATE_BIN` if needed.
+**Cursor plugin:** install the repo plugin (see [plugin.md](plugin.md)). The plugin ships [`plugin/mcp.json`](../plugin/mcp.json) with `"command": "${CURSOR_PLUGIN_ROOT}/bin/afinar-mcp"` and `"args": ["--root", "."]` (workspace root = project with `skills/`). The wrapper [`plugin/bin/afinar-mcp`](../plugin/bin/afinar-mcp) resolves `skillgate` on PATH, optional `AFINAR_BIN` (legacy `SKILLGATE_BIN` still read), repo `../.venv/bin`, or `uvx --from "skillgate-ai[mcp]"`. Override the binary with `AFINAR_BIN` if needed.
 
 ### Claude Code
 
 ```bash
-claude mcp add skillgate -- skillgate mcp --root /absolute/path/to/your/project
+claude mcp add afinar -- afinar mcp --root /absolute/path/to/your/project
 ```
 
 **Marketplace / plugin** (from a clone of this repo, matching [plugin.md](plugin.md)):
 
 ```bash
 claude plugin marketplace add /path/to/skillgate
-claude plugin install skillgate-ai@skillgate-ai
+claude plugin install afinar@afinar
 ```
 
-That loads [`plugin/.mcp.json`](../plugin/.mcp.json) (`${CLAUDE_PLUGIN_ROOT}/bin/skillgate-mcp`, `args: ["--root", "."]`).
+That loads [`plugin/.mcp.json`](../plugin/.mcp.json) (`${CLAUDE_PLUGIN_ROOT}/bin/afinar-mcp`, `args: ["--root", "."]`).
 
 #### Headless (`claude -p`)
 
 Non-interactive runs cannot answer permission prompts, so allow tools up front:
 
 ```bash
-claude -p "Run skillgate check_start on skills/pdf, poll until done, summarize" \
-  --allowedTools "mcp__skillgate"
+claude -p "Run afinar check_start on skills/pdf, poll until done, summarize" \
+  --allowedTools "mcp__afinar"
 ```
 
-`mcp__skillgate` allows every tool from the server named `skillgate`. Allow a single tool with names like `mcp__skillgate__check_start`. With an installed **plugin**, tool names may be prefixed differently (for example `mcp__plugin_skillgate_skillgate__*`); run `/mcp` after install and match the listed prefix. Use `--mcp-config <file>` (and `--strict-mcp-config` to ignore other servers) when the server is not registered via `claude mcp add`. The CLI also accepts `--allowed-tools` as an alias for `--allowedTools`.
+`mcp__afinar` allows every tool from the server named `afinar`. Allow a single tool with names like `mcp__afinar__check_start`. With an installed **plugin**, tool names may be prefixed differently (for example `mcp__plugin_afinar_afinar__*`); run `/mcp` after install and match the listed prefix. Use `--mcp-config <file>` (and `--strict-mcp-config` to ignore other servers) when the server is not registered via `claude mcp add`. The CLI also accepts `--allowed-tools` as an alias for `--allowedTools`.
 
 ### Claude Desktop
 
@@ -125,8 +130,8 @@ Add a stdio server in Claude Desktop's config file (`claude_desktop_config.json`
 ```json
 {
   "mcpServers": {
-    "skillgate": {
-      "command": "skillgate",
+    "afinar": {
+      "command": "afinar",
       "args": ["mcp", "--root", "/absolute/path/to/your/project"]
     }
   }
@@ -135,14 +140,14 @@ Add a stdio server in Claude Desktop's config file (`claude_desktop_config.json`
 
 ### Codex
 
-Point Codex at the same command and args as Cursor: `skillgate mcp --root <project>`.
+Point Codex at the same command and args as Cursor: `afinar mcp --root <project>`.
 
 ### Generic MCP client
 
 Spawn:
 
 ```text
-skillgate mcp --root /absolute/path/to/project
+afinar mcp --root /absolute/path/to/project
 ```
 
 Transport: stdio. Initialize the session, then `tools/list` and `tools/call`. Tool errors return MCP `isError` content: `message` plus optional `Hint: …` line.
@@ -334,13 +339,13 @@ When `include_report` is false and the run is finished, the response sets `repor
 
 Async: returns `{ok: true, id, mode, status: "running"}`; keep polling. Error: `Run … is not running.`
 
-Detached workers (MCP client exited, check still running in `skillgate_ai.run_worker`): `kill`/`skip` queue a `control_request` on the pack’s run status file and signal the worker `pid` when known, so `check_cancel` works from a **new** MCP process the same as in-process runs.
+Detached workers (MCP client exited, check still running in `afinar.run_worker`): `kill`/`skip` queue a `control_request` on the pack’s run status file and signal the worker `pid` when known, so `check_cancel` works from a **new** MCP process the same as in-process runs.
 
 ### Baseline and version compare
 
 #### `baseline_compare`
 
-Runs with/without-skill arms on the pack (same semantics as `skillgate check PACK --baseline`). Supports `case_ids` tryout filtering, `no_judge`, harness/model overrides.
+Runs with/without-skill arms on the pack (same semantics as `afinar check PACK --baseline`). Supports `case_ids` tryout filtering, `no_judge`, harness/model overrides.
 
 #### `version_compare`
 
@@ -369,7 +374,7 @@ Compares the pack against a `baseline_skill` folder (or alternate version path).
 | `skill` | string \| null | null | Narrow search to one pack |
 | `include_report` | boolean | true | `false` compacts like `check_poll` |
 
-Matches `skillgate history show --json` when `include_report` is true. Falls back to on-disk run status for in-flight runs (same snapshot as **`check_poll`**). Error: `No run named <id>.`
+Matches `afinar history show --json` when `include_report` is true. Falls back to on-disk run status for in-flight runs (same snapshot as **`check_poll`**). Error: `No run named <id>.`
 
 ### Diagnostics
 
@@ -425,7 +430,7 @@ Partial `case_ids` runs are always tryouts and never move the deploy gate.
 - **Live run status on disk** is written under each pack at  
   **`<pack>/evals/history/runs/<run_id>.json`** (`history_dir` → `evals/history`, then `runs/`; see `run_status.status_path`). This is **not** under `.skillgate/`.
 - After an MCP **server restart**, **`check_poll`** can still resolve an in-flight run via that file (and then history if the run finished). **`report_get`** and **`report_latest`** read **history only** — they do **not** read `evals/history/runs/*.json`. For a restarted server watching a still-running check, keep calling **`check_poll`**, not `report_get`.
-- **Orphan detection:** while status is `running` or `started`, a disk snapshot is treated as **orphaned** when, on the **same host** as the recorded owner, the owner **pid is dead**, **or** `heartbeat_at` is older than **60 seconds** (`ORPHAN_HEARTBEAT_SEC`). The owning process refreshes the heartbeat every **10 seconds** (`HEARTBEAT_INTERVAL_SEC`). Orphaned runs get `status: "orphaned"` and an error message that the Skill Gate process exited without saving a result.
+- **Orphan detection:** while status is `running` or `started`, a disk snapshot is treated as **orphaned** when, on the **same host** as the recorded owner, the owner **pid is dead**, **or** `heartbeat_at` is older than **60 seconds** (`ORPHAN_HEARTBEAT_SEC`). The owning process refreshes the heartbeat every **10 seconds** (`HEARTBEAT_INTERVAL_SEC`). Orphaned runs get `status: "orphaned"` and an error message that the Afinar AI process exited without saving a result.
 - `run_id` must match `^[A-Za-z0-9_-]{1,128}$`.
 
 ## Security
@@ -438,8 +443,8 @@ Do not commit API keys into MCP `env` blocks. The server and `doctor` report key
 | --- | --- |
 | Server missing in client | Command on PATH; install `skillgate-ai[mcp]`; restart client after config change |
 | Immediate exit 2, stderr mentions `[mcp]` | Reinstall with the mcp extra |
-| `Root … is not a folder` | Fix `--root` / `SKILLGATE_ROOT` |
-| `can_check: false` in `doctor` | `skillgate login` or set provider keys under the project root |
+| `Root … is not a folder` | Fix `--root` / `AFINAR_ROOT` |
+| `can_check: false` in `doctor` | `afinar login` or set provider keys under the project root |
 | Harness errors / logged out | `doctor.agents`; sign in to Cursor, Claude, or Codex as needed |
 | Tool calls denied in `claude -p` | `--allowedTools` / plugin-specific tool prefix |
 | Broken MCP stream / garbled JSON | Harness wrote to stdout; ensure stdio guard is on (default); do not wrap server with tools that print to stdout |

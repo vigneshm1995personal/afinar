@@ -1,15 +1,15 @@
 ---
-name: skillgate-dataset
-description: Use when reading or editing Skill Gate eval datasets — list cases, add or edit checks, remove rows, or bulk import CSV, JSONL, or YAML into a skill pack. Requires the skillgate MCP server.
+name: afinar-dataset
+description: Use when reading or editing Afinar AI eval datasets — list cases, add or edit checks, remove rows, or bulk import CSV, JSONL, or YAML into a skill pack. Requires the afinar MCP server.
 license: Apache-2.0
 metadata:
-  author: skillgate-ai
+  author: afinar
   version: "1.0"
 ---
 
-# Skill Gate datasets (MCP)
+# Afinar AI datasets (MCP)
 
-Work against skill packs under the workspace `skills/` tree (or `SKILLGATE_ROOT`). Prefer MCP tools over hand-editing `evals/` when an agent is driving changes.
+Work against skill packs under the workspace `skills/` tree (or `AFINAR_ROOT`). Prefer MCP tools over hand-editing `evals/` when an agent is driving changes.
 
 ## Primary tools
 
@@ -47,7 +47,7 @@ Bulk import: `skill`, `content`, optional `format` (`csv` | `jsonl` | `yaml`), `
 2. Use `case_add` / `case_edit` / `case_remove` for incremental edits.
 3. Use `case_import` for spreadsheets or generated fixtures; run with `dry_run: true` first when unsure.
 
-Validate after large edits with `validate_skill` (skillgate-setup skill).
+Validate after large edits with `validate_skill` (afinar-setup skill).
 
 ## All fifteen MCP tools
 

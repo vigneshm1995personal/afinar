@@ -15,7 +15,7 @@ from afinar.mcp.context import McpContext
 from afinar.mcp.stdio_guard import ProtocolStreams
 
 SERVER_INSTRUCTIONS = (
-    "Local Skill Gate. Tools act on skill packs under the project root. "
+    "Local Afinar AI. Tools act on skill packs under the project root. "
     "dataset_get is compact; use case_get for one case in full. "
     "Start a check with check_start, then poll check_poll until status is not 'running'. "
     "Then use report_get for the full report. One check at a time. "
@@ -39,7 +39,7 @@ def _call(ctx: McpContext, fn: Callable[..., dict[str, Any]], **kwargs: Any) -> 
 
 
 def build_server(ctx: McpContext) -> FastMCP:
-    server = FastMCP("skillgate", instructions=SERVER_INSTRUCTIONS)
+    server = FastMCP("afinar", instructions=SERVER_INSTRUCTIONS)
 
     @server.tool()
     def validate_skill(skill: str) -> dict[str, Any]:
@@ -226,7 +226,7 @@ def build_server(ctx: McpContext) -> FastMCP:
         baseline_skill: str | None = None,
         no_judge: bool = False,
     ) -> dict[str, Any]:
-        """With/without skill baseline table (same as skillgate check --baseline)."""
+        """With/without skill baseline table (same as afinar check --baseline)."""
         return _call(
             ctx,
             mcp_tools.baseline_compare,
