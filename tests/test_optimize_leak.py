@@ -15,12 +15,17 @@ from optimize_fixtures_util import _expanded_sidecar
 from skillgate_ai.errors import SkillGateError
 from skillgate_ai.optimize.cases import records_from_pack, split_cases
 from skillgate_ai.optimize.editable import load_editable_set
-from skillgate_ai.optimize.fixture_text import scan_leakage
+from skillgate_ai.optimize.fixture_text import (
+    GENERIC_TIMESTAMPS,
+    build_leakage_index,
+    scan_leakage,
+)
 from skillgate_ai.optimize.leak_check import (
     find_held_out_hits,
     preflight_leak_check,
     protected_held_out_text,
 )
+from skillgate_ai.optimize.loop import check_candidate
 from skillgate_ai.optimize.proposer import assert_no_held_out_text, build_proposer_prompt
 from skillgate_ai.optimize.run import preflight, run_optimize
 from skillgate_ai.optimize.scoring import CaseRun
@@ -37,13 +42,30 @@ def _records():
     return list(split.train) + list(split.held_out)
 
 
-def test_scan_leakage_flags_train_case_value() -> None:
+UNRELATED_RUBRIC = "Summarise the weekly totals in one short table."
+
+
+def _train_held_pair(*, train_rubric: str, held_rubric: str) -> list:
+    records = _records()
+    train = next(r for r in records if r.split == "train")
+    held = next(r for r in records if r.split == "held_out")
+    return [
+        dataclasses.replace(
+            train, case=train.case.model_copy(update={"pass_rubric": train_rubric}), files={}
+        ),
+        dataclasses.replace(
+            held, case=held.case.model_copy(update={"pass_rubric": held_rubric}), files={}
+        ),
+    ]
+
+
+def test_scan_leakage_ignores_train_case_value() -> None:
     editable = load_editable_set(EXPANDED)
     records = _records()
     train = next(r for r in records if r.split == "train")
     files = dict(editable.files)
     files["SKILL.md"] = files["SKILL.md"] + "\n" + train.id + "\n"
-    assert scan_leakage(files, editable, records)
+    assert scan_leakage(files, editable, records) == []
 
 
 def test_scan_leakage_flags_rubric_phrase() -> None:
@@ -54,7 +76,7 @@ def test_scan_leakage_flags_rubric_phrase() -> None:
     new_case = rec.case.model_copy(
         update={"pass_rubric": phrase + " " + (rec.case.pass_rubric or "")}
     )
-    new_rec = dataclasses.replace(rec, case=new_case)
+    new_rec = dataclasses.replace(rec, case=new_case, split="held_out")
     files = {**editable.files, "SKILL.md": editable.files["SKILL.md"] + f"\n{phrase}\n"}
     hits = scan_leakage(files, editable, [new_rec])
     assert any(h.kind == "rubric" for h in hits)
@@ -91,7 +113,7 @@ def test_scan_leakage_rubric_rule_is_original() -> None:
     train = next(r for r in records if r.split == "train")
     phrase = "report net pay per pay"
     new_case = train.case.model_copy(update={"pass_rubric": "Report net pay per pay period."})
-    new_rec = dataclasses.replace(train, case=new_case)
+    new_rec = dataclasses.replace(train, case=new_case, split="held_out")
     files = {"SKILL.md": editable.files["SKILL.md"] + f"\n{phrase}\n"}
     orig = editable.files["SKILL.md"].lower()
     assert phrase not in orig
@@ -248,6 +270,115 @@ def test_held_out_id_token_match_not_substring() -> None:
     hits = find_held_out_hits({"proposer": "see lp-proof."}, protected)
     assert len(hits) == 1
     assert hits[0].field == "id"
+
+
+def test_scan_leakage_train_time_literal_not_flagged() -> None:
+    editable = load_editable_set(EXPANDED)
+    records = _train_held_pair(
+        train_rubric="Estimate chapter times, e.g. 3:40 for the push segment.",
+        held_rubric=UNRELATED_RUBRIC,
+    )
+    files = {
+        **editable.files,
+        "SKILL.md": editable.files["SKILL.md"] + "\nUse chapter 3:40 Push estimate.\n",
+    }
+    assert scan_leakage(files, editable, records) == []
+
+
+def test_scan_leakage_held_out_time_literal_flagged() -> None:
+    editable = load_editable_set(EXPANDED)
+    records = _train_held_pair(
+        train_rubric=UNRELATED_RUBRIC,
+        held_rubric="Estimate chapter times, e.g. 3:40 for the push segment.",
+    )
+    files = {
+        **editable.files,
+        "SKILL.md": editable.files["SKILL.md"] + "\nUse chapter 3:40 Push estimate.\n",
+    }
+    hits = scan_leakage(files, editable, records)
+    assert any(h.literal == "3:40" and h.kind == "number" and h.split == "held_out" for h in hits)
+
+
+def test_scan_leakage_flags_linkedin_style_held_out_phrase() -> None:
+    editable = load_editable_set(EXPANDED)
+    phrase = "in the accounts I work with we saw this last quarter"
+    records = _train_held_pair(
+        train_rubric=UNRELATED_RUBRIC,
+        held_rubric=f"The comment must not claim: {phrase}.",
+    )
+    files = {
+        **editable.files,
+        "SKILL.md": editable.files["SKILL.md"] + f"\nOpen with: {phrase}.\n",
+    }
+    hits = scan_leakage(files, editable, records)
+    assert any(h.kind == "rubric" and h.split == "held_out" for h in hits)
+    assert not any(h.split == "train" for h in hits)
+
+
+def test_scan_leakage_train_phrase_not_flagged_when_only_in_train() -> None:
+    editable = load_editable_set(EXPANDED)
+    phrase = "in the accounts I work with we saw this last quarter"
+    records = _train_held_pair(
+        train_rubric=f"The comment must not claim: {phrase}.",
+        held_rubric=UNRELATED_RUBRIC,
+    )
+    files = {
+        **editable.files,
+        "SKILL.md": editable.files["SKILL.md"] + f"\nOpen with: {phrase}.\n",
+    }
+    assert scan_leakage(files, editable, records) == []
+
+
+def test_scan_leakage_generic_chapter_zero_not_flagged() -> None:
+    editable = load_editable_set(EXPANDED)
+    records = _train_held_pair(
+        train_rubric=UNRELATED_RUBRIC,
+        held_rubric="First chapter must start at 0:00.",
+    )
+    files = {**editable.files, "SKILL.md": editable.files["SKILL.md"] + "\n0:00 Intro\n"}
+    assert scan_leakage(files, editable, records) == []
+
+
+def test_scan_leakage_no_held_out_records_returns_empty() -> None:
+    editable = load_editable_set(EXPANDED)
+    records = [r for r in _records() if r.split == "train"]
+    files = {
+        **editable.files,
+        "SKILL.md": editable.files["SKILL.md"] + "\n" + records[0].id + "\n",
+    }
+    assert scan_leakage(files, editable, records) == []
+
+
+def test_scan_leakage_custom_protected_splits() -> None:
+    editable = load_editable_set(EXPANDED)
+    records = _records()
+    train = next(r for r in records if r.split == "train")
+    files = dict(editable.files)
+    files["SKILL.md"] = files["SKILL.md"] + "\n" + train.id + "\n"
+    hits = scan_leakage(files, editable, records, protected_splits=frozenset({"train"}))
+    assert any(h.kind == "case_id" and h.literal == train.id for h in hits)
+
+
+def test_build_leakage_index_exempts_generic_timestamps() -> None:
+    records = _records()
+    exempt = build_leakage_index(records, original_files={"SKILL.md": ""}).exempt
+    assert exempt >= GENERIC_TIMESTAMPS
+
+
+def test_check_candidate_message_withholds_held_out_text(tmp_path) -> None:
+    _, state, editable = _landing_split(tmp_path)
+    held_files = {
+        **editable.files,
+        "SKILL.md": editable.files["SKILL.md"] + "\nlp-no-proof\n",
+    }
+    train_files = {
+        **editable.files,
+        "SKILL.md": editable.files["SKILL.md"] + "\nlp-proof-given\n",
+    }
+    msg = check_candidate(state, held_files)
+    assert msg.startswith("LEAKAGE: copied held-out case text")
+    assert "lp-no-proof" not in msg
+    assert check_candidate(state, train_files) == ""
 
 
 def test_heldout_prompt_json_escaped_is_caught() -> None:

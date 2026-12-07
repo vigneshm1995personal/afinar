@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
@@ -90,12 +91,13 @@ def check_candidate(state: Any, files: Mapping[str, str]) -> str:
     hits = scan_leakage(files, state.editable, list(state.cases))
     if not hits:
         return ""
-    train_literals = sorted({h.literal for h in hits if h.split == "train"})
-    held_n = sum(1 for h in hits if h.split == "held_out")
-    msg = "LEAKAGE: copied case text: " + ", ".join(train_literals)[:500]
-    if held_n:
-        msg += f" (+{held_n} held-out hits not shown)"
-    return msg
+    kinds = Counter(h.kind for h in hits)
+    counts = ", ".join(f"{k}={n}" for k, n in sorted(kinds.items()))
+    return (
+        f"LEAKAGE: copied held-out case text ({len(hits)} hit(s): {counts}). "
+        "Held-out text is withheld. Rewrite the edit as a general rule; "
+        "do not reuse case-specific wording, numbers, names or ids."
+    )
 
 
 def _iterate_runs(runs: Sequence[CaseRun]) -> list[CaseRun]:
