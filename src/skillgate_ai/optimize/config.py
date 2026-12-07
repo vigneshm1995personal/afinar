@@ -283,16 +283,16 @@ def build_config(pack: Path, cli: Mapping[str, Any]) -> OptimizeConfig:
         roles_yaml = load_optimize_yaml(roles_yaml_path)
 
     defaults_block = _mapping(file_cfg.get("defaults")) or _mapping(sidecar.get("defaults"))
-    final_runs = _coerce_int(
-        cli.get("final_runs"),
-        _coerce_int(
-            defaults_block.get("final_runs"),
-            _coerce_int(
-                cli.get("runs"),
-                _coerce_int(defaults_block.get("runs"), 1),
-            ),
-        ),
-    )
+    if cli.get("final_runs") is not None:
+        final_runs = _coerce_int(cli.get("final_runs"), 1)
+    elif cli.get("runs") is not None:
+        final_runs = _coerce_int(cli.get("runs"), 1)
+    elif defaults_block.get("final_runs") is not None:
+        final_runs = _coerce_int(defaults_block.get("final_runs"), 1)
+    elif defaults_block.get("runs") is not None:
+        final_runs = _coerce_int(defaults_block.get("runs"), 1)
+    else:
+        final_runs = 1
     if final_runs < 1 or final_runs > 10:
         raise SkillGateError("--final-runs must be between 1 and 10.", exit_code=2)
 
@@ -420,13 +420,10 @@ def build_config(pack: Path, cli: Mapping[str, Any]) -> OptimizeConfig:
 
     # AFINAR_ISOLATE_MCP (then SKILLGATE_ISOLATE_MCP) when cli/yaml omit isolate_mcp.
     isolate_mcp = resolve_isolate_mcp(cli=cli, defaults=defaults_block)
-    parallel = _coerce_int(
-        cli.get("parallel"),
-        _coerce_int(
-            defaults_block.get("parallel"),
-            _coerce_int(defaults_block.get("parallel_workers"), 1),
-        ),
-    )
+    if "parallel" in cli and cli.get("parallel") is not None:
+        parallel = _coerce_int(cli.get("parallel"), 3)
+    else:
+        parallel = _coerce_int(defaults_block.get("parallel"), 3)
     if parallel < 1 or parallel > 4:
         raise SkillGateError("--parallel must be between 1 and 4.", exit_code=2)
     reasoning_questions = bool(defaults_block.get("reasoning_questions", True))

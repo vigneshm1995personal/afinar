@@ -6,6 +6,7 @@ import time
 import uuid
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from skillgate_ai.errors import SkillGateError
@@ -165,62 +166,78 @@ class Scorer:
 
         slots = self.layout.eval_slots or (self.layout.eval_root,)
 
-        def run_one(
-            item: tuple[CaseRecord, int, tuple[str, str, str, str, int], int],
-        ) -> CaseRun:
-            rec, run_index, _key, slot_i = item
-            root = slots[slot_i % len(slots)]
-            pack = root / "skills" / rec.skill
-            write_eval_pack(
+        def invoke_runner(pack: Path, root: Path) -> CheckResult:
+            return self.runner(
                 pack,
-                source=self.source,
-                files=files,
-                cases=[rec],
-                extra_files=dict(rec.files),
+                harness=harness or self.cfg.harness,
+                model=model or self.cfg.agent_model,
+                root=root,
+                source="cli",
+                run_id=uuid.uuid4().hex[:12],
+                timeout=self.cfg.timeout,
             )
-            return self._execute(pack, rec, run_index, model, harness=harness, root=root)
 
         fresh_runs: list[CaseRun] = []
         if pending:
             for start in range(0, len(pending), workers):
                 wave = pending[start : start + workers]
                 self.spend.check()
-                staged: list[tuple[CaseRecord, int, tuple[str, str, str, str, int], int]] = []
+                jobs: list[
+                    tuple[CaseRecord, int, tuple[str, str, str, str, int], int, Path, Path]
+                ] = []
                 for i, item in enumerate(wave):
                     rec, run_index, key, _ = item
-                    staged.append((rec, run_index, key, i))
-                if workers == 1:
-                    batch = [run_one(item) for item in staged]
-                else:
-                    batch = run_parallel(staged, len(staged), run_one)
-                for item, run in zip(staged, batch, strict=True):
-                    finish_run(item[0], item[1], run, item[2], item[3])
+                    root = slots[i % len(slots)]
+                    pack = root / "skills" / rec.skill
+                    write_eval_pack(
+                        pack,
+                        source=self.source,
+                        files=files,
+                        cases=[rec],
+                        extra_files=dict(rec.files),
+                    )
+                    jobs.append((rec, run_index, key, i, pack, root))
+                with eval_env(self.layout, isolate_mcp=self.cfg.isolate_mcp):
+                    if workers == 1:
+                        results = [invoke_runner(pack, root) for *_, pack, root in jobs]
+                    else:
+
+                        def _run_job(
+                            job: tuple[
+                                CaseRecord,
+                                int,
+                                tuple[str, str, str, str, int],
+                                int,
+                                Path,
+                                Path,
+                            ],
+                        ) -> CheckResult:
+                            *_, pack, root = job
+                            return invoke_runner(pack, root)
+
+                        results = run_parallel(jobs, len(jobs), _run_job)
+                batch: list[CaseRun] = []
+                for job, result in zip(jobs, results, strict=True):
+                    rec, run_index, key, slot_i, _pack, root = job
+                    started = self.clock()
+                    run = self._finish_run(rec, run_index, result, started, model, root=root)
+                    finish_run(rec, run_index, run, key, slot_i)
+                    batch.append(run)
                 fresh_runs.extend(batch)
             self._abort_if_unreliable(fresh_runs)
         return out
 
-    def _execute(
+    def _finish_run(
         self,
-        target: Any,
         rec: CaseRecord,
         run_index: int,
+        result: CheckResult,
+        started: float,
         model: str | None,
         *,
-        harness: str | None = None,
         root: Any | None = None,
     ) -> CaseRun:
-        started = self.clock()
-        eval_root = root or self.layout.eval_root
-        with eval_env(self.layout, isolate_mcp=self.cfg.isolate_mcp):
-            result = self.runner(
-                target,
-                harness=harness or self.cfg.harness,
-                model=model or self.cfg.agent_model,
-                root=eval_root,
-                source="cli",
-                run_id=uuid.uuid4().hex[:12],
-                timeout=self.cfg.timeout,
-            )
+        del root
         run = _case_run_from_result(rec.id, run_index, result, 0.0, model)
         self._charge_run(run)
         escaped = None
@@ -260,6 +277,30 @@ class Scorer:
                 run.unscored_reason = CLEF_ERROR_REASON
         run.latency_sec = self.clock() - started
         return run
+
+    def _execute(
+        self,
+        target: Any,
+        rec: CaseRecord,
+        run_index: int,
+        model: str | None,
+        *,
+        harness: str | None = None,
+        root: Any | None = None,
+    ) -> CaseRun:
+        started = self.clock()
+        eval_root = root or self.layout.eval_root
+        with eval_env(self.layout, isolate_mcp=self.cfg.isolate_mcp):
+            result = self.runner(
+                target,
+                harness=harness or self.cfg.harness,
+                model=model or self.cfg.agent_model,
+                root=eval_root,
+                source="cli",
+                run_id=uuid.uuid4().hex[:12],
+                timeout=self.cfg.timeout,
+            )
+        return self._finish_run(rec, run_index, result, started, model, root=eval_root)
 
     def _charge_run(self, run: CaseRun) -> None:
         self.spend.charge_agent(float(run.agent_cost_usd or 0.0), int(run.tokens_total or 0))

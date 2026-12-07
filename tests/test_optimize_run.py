@@ -139,12 +139,34 @@ def test_optimize_sets_isolation_env_only_during_run(tmp_path, monkeypatch) -> N
         runner=off_runner,
         agent=FakeOptimizerAgent(),
     )
-    assert off_runner.iso_seen and all(v is None for v in off_runner.iso_seen)
+    assert off_runner.iso_seen and all(v == "0" for v in off_runner.iso_seen)
 
 
-@pytest.mark.skip(reason="cursor MCP API-key preflight not wired on this branch yet")
 def test_cursor_isolation_requires_api_key_preflight(tmp_path, monkeypatch) -> None:
-    del tmp_path, monkeypatch
+    from skillgate_ai.config import LLMConfig
+    from skillgate_ai.optimize import models as models_mod
+
+    monkeypatch.setattr(
+        models_mod,
+        "default_llm_config",
+        lambda: LLMConfig(cursor_api_key=""),
+    )
+    cfg = build_cfg(
+        EXPANDED,
+        {
+            "out": str(tmp_path / "k"),
+            "dry_run": False,
+            "budget_usd": 50,
+            "harness": "cursor-agent",
+            "agent_model": "composer-2.5",
+        },
+    )
+    runner = FakeRunner(script=_pass_script())
+    with pytest.raises(SkillGateError) as exc:
+        run_optimize(cfg, runner=runner, agent=FakeOptimizerAgent())
+    assert exc.value.exit_code == 2
+    assert str(exc.value).startswith("MCP isolation for cursor-agent needs CURSOR_API_KEY")
+    assert runner.calls == 0
 
 
 def test_dry_run_plan_run_once_math(tmp_path) -> None:
@@ -163,18 +185,26 @@ def test_dry_run_plan_run_once_math(tmp_path) -> None:
     plan = outcome.plan
     assert plan is not None
     n = len(plan["train"]) + len(plan["held_out"])
-    assert plan["agent_runs_baseline"] == n * (1 + int(plan["final_runs"]))
+    assert plan["agent_runs_baseline"] == n
+    assert plan["agent_runs_final"] == n * int(plan["final_runs"])
 
 
 def test_dry_run_plan_shows_parallel_and_isolation(tmp_path) -> None:
     outcome = run_optimize(
         build_cfg(
             EXPANDED,
-            {"dry_run": True, "budget_usd": 50, "out": str(tmp_path / "p"), "harness": "claude"},
+            {
+                "dry_run": True,
+                "budget_usd": 50,
+                "out": str(tmp_path / "p"),
+                "harness": "claude",
+                "parallel": 3,
+            },
         ),
     )
     plan = outcome.plan
     assert plan is not None
+    assert plan["parallel"] == 3
     assert plan["isolate_mcp"] is True
     off = run_optimize(
         build_cfg(
@@ -191,3 +221,4 @@ def test_dry_run_plan_shows_parallel_and_isolation(tmp_path) -> None:
     assert plan2 is not None
     assert plan2["parallel"] == 1
     assert plan2["isolate_mcp"] is False
+    assert plan2.get("parallel_note") == "MCP isolation is off"

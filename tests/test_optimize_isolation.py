@@ -35,24 +35,20 @@ def test_write_empty_mcp_slot(tmp_path: Path) -> None:
 
 def test_mcp_isolation_scope_sets_afinar(monkeypatch, tmp_path: Path) -> None:
     monkeypatch.delenv("AFINAR_ISOLATE_MCP", raising=False)
+    monkeypatch.delenv("SKILLGATE_ISOLATE_MCP", raising=False)
     slot = tmp_path / "mcp"
-    with mcp_isolation_scope(slot, enabled=True) as overlay:
-        assert overlay["AFINAR_ISOLATE_MCP"] == "1"
+    with mcp_isolation_scope(slot, enabled=True):
         assert os.environ.get("AFINAR_ISOLATE_MCP") == "1"
+        assert os.environ.get("SKILLGATE_ISOLATE_MCP") == "1"
         assert (slot / "mcp.json").is_file()
     assert os.environ.get("AFINAR_ISOLATE_MCP") is None
+    assert os.environ.get("SKILLGATE_ISOLATE_MCP") is None
 
 
-def test_check_mcp_isolation_ready_requires_file(tmp_path: Path) -> None:
-    from skillgate_ai.errors import SkillGateError
-    from skillgate_ai.optimize.isolation import check_mcp_isolation_ready
-
-    slot = tmp_path / "slot"
-    slot.mkdir()
-    try:
-        check_mcp_isolation_ready(slot, enabled=True)
-        raise AssertionError("expected error")
-    except SkillGateError:
-        pass
-    write_empty_mcp_slot(slot)
-    check_mcp_isolation_ready(slot, enabled=True)
+def test_mcp_isolation_scope_forces_zero_when_disabled(monkeypatch, tmp_path: Path) -> None:
+    monkeypatch.setenv("AFINAR_ISOLATE_MCP", "1")
+    monkeypatch.setenv("SKILLGATE_ISOLATE_MCP", "1")
+    with mcp_isolation_scope(tmp_path / "mcp", enabled=False):
+        assert os.environ.get("AFINAR_ISOLATE_MCP") == "0"
+        assert os.environ.get("SKILLGATE_ISOLATE_MCP") == "0"
+    assert os.environ.get("AFINAR_ISOLATE_MCP") == "1"

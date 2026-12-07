@@ -14,6 +14,9 @@ from skillgate_ai.errors import SkillGateError
 from skillgate_ai.optimize.bar import ModelResult, picked_label, summarize_model
 from skillgate_ai.optimize.editable import EditableSet, changed_paths
 from skillgate_ai.optimize.layout import eval_train_judge_display
+from skillgate_ai.optimize.models import default_llm_config
+from skillgate_ai.optimize.parallel import effective_parallel
+from skillgate_ai.optimize.prices import resolve_harness_name
 from skillgate_ai.optimize.run_cache import cache_report_from_state
 from skillgate_ai.optimize.scoring import CaseRun
 
@@ -47,11 +50,15 @@ def _model_entry(
                 repeats.append(
                     {
                         "run_index": run.run_index,
+                        "phase": run.phase,
                         "passed": run.passed,
                         "errored": run.errored,
                         "unscored_reason": run.unscored_reason,
                         "jev_passed": run.jev_passed,
                         "clef_passed": run.clef_passed,
+                        "jev_reasons": list(run.judge_reasons),
+                        "clef_reason": run.clef_reason,
+                        "reasoning": [dict(x) for x in run.reasoning],
                         "clef_cost_usd": run.clef_cost_usd,
                         "cost_usd": None if agent_cost is None else agent_cost + run.clef_cost_usd,
                         "tokens_in": run.tokens_in,
@@ -84,8 +91,24 @@ def _model_entry(
         "tokens_total": mr.tokens_total,
         "latency_sec_total": mr.latency_sec_total,
         "latency_sec_median": mr.latency_sec_median,
+        "edited": mr.edited,
+        "stopped_reason": mr.stopped_reason,
+        "final_check_ran": mr.final_check_ran,
         "cases": cases_block,
     }
+
+
+def _trajectory_tool_count(traj: Mapping[str, object] | None) -> int:
+    if not traj:
+        return 0
+    cmds = traj.get("commands")
+    runs = traj.get("command_runs")
+    n = 0
+    if isinstance(cmds, (list, tuple)):
+        n += len(cmds)
+    if isinstance(runs, (list, tuple)):
+        n += len(runs)
+    return n
 
 
 def build_report(
@@ -124,6 +147,36 @@ def build_report(
     )
     kinds = {r.id: (r.kind or "") for r in state.cases}
     cache = cache_report_from_state(state)
+    llm = default_llm_config()
+    harness = resolve_harness_name(cfg.harness, llm)
+    par = effective_parallel(cfg.parallel, harness=harness, isolate_mcp=cfg.isolate_mcp)
+    warnings = list(state.warnings)
+    for mr in state.model_results:
+        if mr.skipped_reason:
+            continue
+        runs = list(mr.iteration_runs) + list(mr.runs)
+        if runs and all(_trajectory_tool_count(r.trajectory) == 0 for r in runs):
+            warnings.append(
+                f"No tool calls in any {mr.label} trace; reasoning questions fail without them."
+            )
+    final_fail: list[str] = []
+    if state.final_check_ran:
+        for run in state.final_runs:
+            if not run.passed or run.errored:
+                final_fail.append(run.case_id)
+        final_fail = sorted(set(final_fail))
+    scorer = state.scorer
+    runs_executed: dict[str, object] = {"iteration": 0, "final": 0, "total": 0, "cached": 0}
+    if scorer is not None:
+        it = int(scorer.executed.get("iter", 0))
+        fin = int(scorer.executed.get("final", 0))
+        runs_executed = {
+            "iteration": it,
+            "final": fin,
+            "total": it + fin,
+            "cached": scorer.cache_hits,
+            "old_design_estimate": 0,
+        }
     return {
         "schema": "skillgate.optimize/v2",
         "skillgate_version": __version__,
@@ -134,7 +187,8 @@ def build_report(
         "stopped_reason": state.stopped_reason,
         "aborted_detail": state.aborted_detail,
         "final_runs": cfg.final_runs,
-        "parallel": cfg.parallel,
+        "parallel": par,
+        "isolate_mcp": cfg.isolate_mcp,
         "picked_model": picked_label(cfg),
         "judge": eval_train_judge_display(state.layout),
         "second_judge": cfg.second_judge.label,
@@ -151,7 +205,15 @@ def build_report(
         "saving": dict(saving or {"vs": picked_label(cfg), "usd": None, "pct": None}),
         "spend": state.spend.to_dict(),
         "cache": cache,
-        "warnings": list(state.warnings),
+        "final_check": {
+            "ran": state.final_check_ran,
+            "runs": cfg.final_runs,
+            "passed": state.result == "pass" and state.final_check_ran,
+            "failing_case_ids": final_fail,
+        },
+        "case_history": dict(state.case_history),
+        "runs_executed": runs_executed,
+        "warnings": warnings,
     }
 
 

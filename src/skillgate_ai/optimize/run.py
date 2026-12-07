@@ -101,14 +101,11 @@ def preflight(cfg: OptimizeConfig) -> OptimizeState:
         warnings.append(
             f"held-out grew by {len(split.floor_added)} to cover every case kind: {ids}"
         )
-    from skillgate_ai.optimize.isolation import write_empty_mcp_slot
-
-    layout = create_layout(
-        cfg.pack, default_project_for_pack(cfg.pack), cfg.out, slots=cfg.parallel
+    from skillgate_ai.optimize.isolation import (
+        check_mcp_isolation_ready,
+        write_empty_mcp_slot,
     )
-    if cfg.isolate_mcp:
-        write_empty_mcp_slot(layout.mcp_slot)
-    write_eval_judge(layout, cfg.judge, source_project=default_project_for_pack(cfg.pack))
+
     pricing = resolve_agent_pricing(cfg, llm)
     if cfg.model_list:
         models = tuple(cfg.model_list)
@@ -118,6 +115,19 @@ def preflight(cfg: OptimizeConfig) -> OptimizeState:
         models_source = "suggested"
     pl = picked_label(cfg)
     models = tuple(m for m in models if m.label != pl)
+    warnings.extend(check_mcp_isolation_ready(cfg, llm, models))
+    if not cfg.isolate_mcp:
+        warnings.append(
+            "MCP isolation is off: the agent under test can load your global MCP servers; "
+            "--parallel forced to 1."
+        )
+
+    layout = create_layout(
+        cfg.pack, default_project_for_pack(cfg.pack), cfg.out, slots=cfg.parallel
+    )
+    if cfg.isolate_mcp:
+        write_empty_mcp_slot(layout.mcp_slot)
+    write_eval_judge(layout, cfg.judge, source_project=default_project_for_pack(cfg.pack))
     spend = Spend(cap_usd=cfg.budget_usd)
     snap_after = snapshot_source(cfg.pack)
     if snap_before != snap_after:

@@ -225,9 +225,12 @@ def test_parallel_flag_bounds(runner: CliRunner, tmp_path: Path) -> None:
 
 
 def test_runs_hidden_from_help(runner: CliRunner) -> None:
+    import re
+
     r = runner.invoke(app, ["optimize", "--help"])
     assert r.exit_code == 0
-    assert "--runs " not in r.stdout
-    assert "--final-runs" in r.stdout
-    assert "--parallel" in r.stdout
-    assert "--no-isolate-mcp" in r.stdout
+    plain = re.sub(r"\x1b\[[0-9;]*m", "", r.stdout or "")
+    assert "--runs " not in plain
+    assert "--final-runs" in plain
+    assert "--parallel" in plain
+    assert "--no-isolate-mcp" in plain

@@ -4,12 +4,16 @@ from __future__ import annotations
 
 import json
 import os
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
+from skillgate_ai.config import LLMConfig
 from skillgate_ai.errors import SkillGateError
+from skillgate_ai.optimize.agent_model import ModelChoice
+from skillgate_ai.optimize.config import OptimizeConfig
+from skillgate_ai.optimize.prices import resolve_harness_name
 
 
 def _tri_state_env(*keys: str) -> bool | None:
@@ -48,52 +52,53 @@ def write_empty_mcp_slot(slot: Path) -> Path:
     return cfg
 
 
-def check_mcp_isolation_ready(slot: Path, *, enabled: bool) -> None:
-    if not enabled:
-        return
-    cfg = slot / "mcp.json"
-    if not cfg.is_file():
+def check_mcp_isolation_ready(
+    cfg: OptimizeConfig,
+    llm: LLMConfig,
+    models: Sequence[ModelChoice],
+) -> list[str]:
+    """Preflight: cursor isolation needs CURSOR_API_KEY (presence only, never logged)."""
+    warnings: list[str] = []
+    if not cfg.isolate_mcp:
+        return warnings
+    harnesses: set[str] = set()
+    if cfg.harness:
+        harnesses.add(resolve_harness_name(cfg.harness, llm))
+    for m in models:
+        harnesses.add(resolve_harness_name(m.harness or cfg.harness, llm))
+    picked = resolve_harness_name(cfg.harness, llm)
+    harnesses.add(picked)
+    needs_cursor = any(h in {"cursor", "cursor-agent"} for h in harnesses)
+    if needs_cursor and os.name == "nt":
+        warnings.append("MCP isolation is not supported for cursor-agent on Windows.")
+    if needs_cursor and not (llm.cursor_api_key or "").strip():
         raise SkillGateError(
-            "MCP isolation is enabled but the eval MCP slot is missing.",
-            hint="Run optimize preflight or disable isolation with --no-isolate-mcp.",
+            "MCP isolation for cursor-agent needs CURSOR_API_KEY "
+            "(CLI login state lives in your real home).",
+            hint="Add it with `skillgate keys set CURSOR_API_KEY`, or pass --no-isolate-mcp.",
             exit_code=2,
         )
+    return warnings
 
 
 @contextmanager
-def mcp_isolation_scope(slot: Path, *, enabled: bool) -> Iterator[dict[str, str]]:
-    """Set AFINAR_ISOLATE_MCP and MCP config paths for harness children."""
-    if not enabled:
-        yield {}
-        return
-    write_empty_mcp_slot(slot)
-    config_path = str(slot / "mcp.json")
+def mcp_isolation_scope(slot: Path, *, enabled: bool) -> Iterator[None]:
+    """Set AFINAR_ISOLATE_MCP / SKILLGATE_ISOLATE_MCP for harness children."""
+    if enabled:
+        write_empty_mcp_slot(slot)
     overlay = {
-        "AFINAR_ISOLATE_MCP": "1",
-        "AFINAR_OPTIMIZE_MCP_CONFIG": config_path,
-        "SKILLGATE_ISOLATE_MCP": "1",
-        "SKILLGATE_OPTIMIZE_MCP_CONFIG": config_path,
+        "AFINAR_ISOLATE_MCP": "1" if enabled else "0",
+        "SKILLGATE_ISOLATE_MCP": "1" if enabled else "0",
     }
     prev: dict[str, str | None] = {}
     for key, val in overlay.items():
         prev[key] = os.environ.get(key)
         os.environ[key] = val
     try:
-        yield dict(overlay)
+        yield
     finally:
         for key, old in prev.items():
             if old is None:
                 os.environ.pop(key, None)
             else:
                 os.environ[key] = old
-
-
-@contextmanager
-def optimize_eval_isolation(
-    eval_root: Path,
-    *,
-    enabled: bool,
-) -> Iterator[None]:
-    slot = mcp_slot_root(eval_root)
-    with mcp_isolation_scope(slot, enabled=enabled):
-        yield

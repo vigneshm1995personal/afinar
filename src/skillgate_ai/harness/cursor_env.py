@@ -90,9 +90,7 @@ def optimize_mcp_passthrough() -> dict[str, str]:
     """MCP isolation vars set by optimize ``mcp_isolation_scope`` (not sandbox allowlist)."""
     keys = (
         "AFINAR_ISOLATE_MCP",
-        "AFINAR_OPTIMIZE_MCP_CONFIG",
         "SKILLGATE_ISOLATE_MCP",
-        "SKILLGATE_OPTIMIZE_MCP_CONFIG",
     )
     out: dict[str, str] = {}
     for key in keys:

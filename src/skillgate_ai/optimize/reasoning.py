@@ -118,7 +118,11 @@ def apply_reasoning_questions(
         new_judge = (case.judge or JudgeBlock()).model_copy(update={"extra_questions": merged})
         new_case = case.model_copy(update={"judge": new_judge})
         judge_block = new_case.judge
-        assert judge_block is not None
+        if judge_block is None:
+            raise SkillGateError(
+                f"Case {rec.id}: judge block missing after adding reasoning questions.",
+                exit_code=2,
+            )
         try:
             resolve_judge_spec(case=judge_block.to_sparse_dict())
         except (SuiteError, ValueError) as exc:

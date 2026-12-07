@@ -26,8 +26,10 @@ def optimize_cmd(
     final_runs: int | None = typer.Option(
         None, "--final-runs", help="Final-check repeats per case (1–10)"
     ),
-    parallel: int = typer.Option(
-        1, "--parallel", help="Case scoring parallelism (1–32, capped at 4)"
+    parallel: int | None = typer.Option(
+        None,
+        "--parallel",
+        help="Agent runs at once (1–4, default 3); forced to 1 for ollama or with --no-isolate-mcp",
     ),
     runs: int | None = typer.Option(None, "--runs", hidden=True),
     budget: float = typer.Option(5.0, "--budget", help="USD spend cap (> 0)"),
@@ -80,8 +82,10 @@ def optimize_cmd(
     ),
     dry_run: bool = typer.Option(False, "--dry-run", help="Plan only; no paid calls"),
     keep_sandbox: bool = typer.Option(False, "--keep-sandbox", help="Keep run root after finish"),
-    isolate_mcp: bool = typer.Option(
-        True, "--isolate-mcp/--no-isolate-mcp", help="Empty MCP config for harness eval runs"
+    no_isolate_mcp: bool = typer.Option(
+        False,
+        "--no-isolate-mcp",
+        help="Let the agent under test load your global MCP servers (also forces --parallel 1)",
     ),
     json_out: bool = typer.Option(False, "--json", help="Emit machine JSON"),
     key_env: list[str] | None = typer.Option(None, "--key-env", help=base._KEY_ENV_HELP),
@@ -98,8 +102,6 @@ def optimize_cmd(
         )
     cli_map: dict = {
         "final_runs": final_runs if _option_from_command_line(ctx, "final_runs") else None,
-        "parallel": parallel,
-        "isolate_mcp": isolate_mcp,
         "runs": runs,
         "budget_usd": budget,
         "holdout": holdout,
@@ -122,6 +124,10 @@ def optimize_cmd(
         "dry_run": dry_run,
         "keep_sandbox": keep_sandbox,
     }
+    if parallel is not None and _option_from_command_line(ctx, "parallel"):
+        cli_map["parallel"] = parallel
+    if no_isolate_mcp:
+        cli_map["isolate_mcp"] = False
     if _option_from_command_line(ctx, "no_cache"):
         cli_map["cache"] = False
     if _option_from_command_line(ctx, "cache_ttl_days"):
