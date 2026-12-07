@@ -5,20 +5,20 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from skillgate_ai.api import create_app
-from skillgate_ai.history import append_eval
+from afinar.api import create_app
+from afinar.history import append_eval
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_api_compare_cancel_endpoint(tmp_path: Path, monkeypatch) -> None:
-    monkeypatch.setenv("SKILLGATE_MODE", "local")
+    monkeypatch.setenv("AFINAR_MODE", "local")
     root = tmp_path / "ws"
     skills = root / "skills"
     skills.mkdir(parents=True)
     pack = skills / "pdf"
     shutil.copytree(ROOT / "skills" / "pdf", pack)
-    monkeypatch.setenv("SKILLGATE_ROOT", str(root))
+    monkeypatch.setenv("AFINAR_ROOT", str(root))
     app = create_app(root=root)
     client = TestClient(app, base_url="http://127.0.0.1:8765")
     fp = "fp"
@@ -56,13 +56,13 @@ def test_api_compare_cancel_endpoint(tmp_path: Path, monkeypatch) -> None:
 def test_api_versions_compare_keeps_posted_compare_id(tmp_path: Path, monkeypatch) -> None:
     import time
 
-    monkeypatch.setenv("SKILLGATE_MODE", "local")
+    monkeypatch.setenv("AFINAR_MODE", "local")
     root = tmp_path / "ws"
     skills = root / "skills"
     skills.mkdir(parents=True)
     pack = skills / "pdf"
     shutil.copytree(ROOT / "skills" / "pdf", pack)
-    monkeypatch.setenv("SKILLGATE_ROOT", str(root))
+    monkeypatch.setenv("AFINAR_ROOT", str(root))
     app = create_app(root=root)
     client = TestClient(app, base_url="http://127.0.0.1:8765")
     fp = "fp"
@@ -102,8 +102,8 @@ def test_api_versions_compare_keeps_posted_compare_id(tmp_path: Path, monkeypatc
 
 
 def test_find_compare_anywhere_scans_catalog(tmp_path: Path) -> None:
-    from skillgate_ai.compare import find_compare_anywhere
-    from skillgate_ai.history import append_compare
+    from afinar.compare import find_compare_anywhere
+    from afinar.history import append_compare
 
     root = tmp_path / "ws"
     skills = root / "skills"

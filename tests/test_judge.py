@@ -2,19 +2,19 @@ from __future__ import annotations
 
 import pytest
 
-from skillgate_ai.config import (
+from afinar.config import (
     DEFAULT_GATEWAY_MODEL,
     DEFAULT_JUDGE_BACKEND,
     DEFAULT_JUDGE_MODEL,
     LLMConfig,
 )
-from skillgate_ai.engine import _live_verdict, _maybe_explain_fail
-from skillgate_ai.errors import MissingLLMKeyError, SkillGateError
-from skillgate_ai.judge import SkipJudge, judge_stamp, resolve_judge
-from skillgate_ai.judge_bank import LOW_CONFIDENCE_WARNING, NO_JUDGE_EXPLANATION, criteria_text
-from skillgate_ai.judge_openai import OutcomeJudge, make_openai_judge
-from skillgate_ai.judge_spec import resolve_judge_spec
-from skillgate_ai.output_match import REASON_MISSING_OUTPUT
+from afinar.engine import _live_verdict, _maybe_explain_fail
+from afinar.errors import MissingLLMKeyError, SkillGateError
+from afinar.judge import SkipJudge, judge_stamp, resolve_judge
+from afinar.judge_bank import LOW_CONFIDENCE_WARNING, NO_JUDGE_EXPLANATION, criteria_text
+from afinar.judge_openai import OutcomeJudge, make_openai_judge
+from afinar.judge_spec import resolve_judge_spec
+from afinar.output_match import REASON_MISSING_OUTPUT
 
 
 def _cfg(**overrides: object) -> LLMConfig:
@@ -56,7 +56,7 @@ def test_resolve_judge_auto_asks_for_a_decision_model() -> None:
 
 
 def test_resolve_judge_uses_openai_when_provider_chosen() -> None:
-    from skillgate_ai.judge_openai import OutcomeJudge
+    from afinar.judge_openai import OutcomeJudge
 
     judge = resolve_judge(
         _cfg(openai_api_key="sk-test", judge_provider="openai", judge_chosen=True),
@@ -66,11 +66,11 @@ def test_resolve_judge_uses_openai_when_provider_chosen() -> None:
 
 
 def test_resolve_judge_agent_session_when_cli_logged_in(monkeypatch: pytest.MonkeyPatch) -> None:
-    from skillgate_ai.agent_session_judge import AgentSessionJudge
-    from skillgate_ai.harness.auth import AUTH_CLI_LOGIN
+    from afinar.agent_session_judge import AgentSessionJudge
+    from afinar.harness.auth import AUTH_CLI_LOGIN
 
     monkeypatch.setattr(
-        "skillgate_ai.harness.auth.harness_auth_status",
+        "afinar.harness.auth.harness_auth_status",
         lambda _c: [{"kind": "cursor-agent", "auth": AUTH_CLI_LOGIN}],
     )
     judge = resolve_judge(_cfg(), harness_name="cursor-agent")
@@ -100,7 +100,7 @@ def test_resolve_judge_openai_without_key() -> None:
 
 
 def test_missing_provider_key_uses_add_your() -> None:
-    from skillgate_ai.judge import missing_provider_key
+    from afinar.judge import missing_provider_key
 
     aws = missing_provider_key("aws")
     assert "API key" in aws.message

@@ -4,15 +4,15 @@ from pathlib import Path
 
 from reportlab.pdfgen import canvas
 
-from skillgate_ai.document_text import extract_document_text
-from skillgate_ai.judge_context import (
+from afinar.document_text import extract_document_text
+from afinar.judge_context import (
     build_agent_trajectory,
     enrich_output_row,
     workspace_files_for_judge,
 )
-from skillgate_ai.judge_openai import _artifacts_without_bodies, _state_text
-from skillgate_ai.scorers import Score
-from skillgate_ai.spans import make_span
+from afinar.judge_openai import _artifacts_without_bodies, _state_text
+from afinar.scorers import Score
+from afinar.spans import make_span
 
 
 def test_extract_pdf_text(tmp_path: Path) -> None:

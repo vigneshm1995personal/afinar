@@ -5,7 +5,7 @@ from pathlib import Path
 from conftest import plain_text
 from typer.testing import CliRunner
 
-from skillgate_ai.case_pack import (
+from afinar.case_pack import (
     CasePack,
     ExtraQuestion,
     JudgeBlock,
@@ -13,8 +13,8 @@ from skillgate_ai.case_pack import (
     load_case_pack,
     save_case_pack,
 )
-from skillgate_ai.cli import app
-from skillgate_ai.judge_settings import load_judge_settings
+from afinar.cli import app
+from afinar.judge_settings import load_judge_settings
 
 runner = CliRunner()
 
@@ -51,7 +51,7 @@ def _skill(tmp_path: Path) -> Path:
 
 def test_judge_show_lists_builtins_then_extras(tmp_path: Path, monkeypatch) -> None:
     dest = _skill(tmp_path)
-    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
     monkeypatch.chdir(tmp_path)
     result = runner.invoke(app, ["judge", "show", str(dest)])
     out = plain_text(result.stdout + result.stderr)
@@ -69,7 +69,7 @@ def test_judge_show_lists_builtins_then_extras(tmp_path: Path, monkeypatch) -> N
 
 def test_judge_reset_drops_extras(tmp_path: Path, monkeypatch) -> None:
     dest = _skill(tmp_path)
-    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
     monkeypatch.chdir(tmp_path)
     result = runner.invoke(app, ["judge", "reset", str(dest)])
     assert result.exit_code == 0, result.stdout
@@ -79,7 +79,7 @@ def test_judge_reset_drops_extras(tmp_path: Path, monkeypatch) -> None:
 
 
 def test_judge_provider_set_and_show(tmp_path: Path, monkeypatch) -> None:
-    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
     monkeypatch.chdir(tmp_path)
     saved = runner.invoke(
         app, ["judge", "provider", "set", "jev", "--base-url", "https://jev.example"]
@@ -96,7 +96,7 @@ def test_judge_provider_set_and_show(tmp_path: Path, monkeypatch) -> None:
 
 def test_judge_add_question_writes_extra(tmp_path: Path, monkeypatch) -> None:
     dest = _skill(tmp_path)
-    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
     monkeypatch.chdir(tmp_path)
     result = runner.invoke(
         app,
@@ -120,7 +120,7 @@ def test_judge_add_question_writes_extra(tmp_path: Path, monkeypatch) -> None:
 
 
 def test_judge_provider_set_help_is_neutral(tmp_path: Path, monkeypatch) -> None:
-    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
     result = runner.invoke(app, ["judge", "provider", "set", "--help"])
     out = plain_text(result.stdout + result.stderr)
     assert result.exit_code == 0, out
@@ -142,7 +142,7 @@ def test_judge_provider_set_help_is_neutral(tmp_path: Path, monkeypatch) -> None
 
 def test_case_add_expected_without_output_pins_text_check(tmp_path: Path, monkeypatch) -> None:
     dest = _skill(tmp_path)
-    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
     monkeypatch.chdir(tmp_path)
     result = runner.invoke(
         app,
@@ -166,7 +166,7 @@ def test_case_add_short_slug_and_input_file(tmp_path: Path, monkeypatch) -> None
     dest = _skill(tmp_path)
     fixture = dest / "sample-note.txt"
     fixture.write_text("hello note\n", encoding="utf-8")
-    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
     monkeypatch.chdir(tmp_path)
     prompt = "Extract the invoice totals from this very long prompt that must not become the id"
     result = runner.invoke(
@@ -210,7 +210,7 @@ def test_case_add_short_slug_and_input_file(tmp_path: Path, monkeypatch) -> None
 
 def test_pin_does_not_truncate_existing_case_ids(tmp_path: Path) -> None:
     dest = _skill(tmp_path)
-    from skillgate_ai.case_pack import load_case_pack, pin_checks, save_case_pack
+    from afinar.case_pack import load_case_pack, pin_checks, save_case_pack
 
     pack = load_case_pack(dest)
     assert pack is not None
@@ -236,9 +236,9 @@ def test_pin_does_not_truncate_existing_case_ids(tmp_path: Path) -> None:
 
 
 def test_keys_list_labels_ai_gateway_key(tmp_path: Path, monkeypatch) -> None:
-    from skillgate_ai.keys import set_vault_key
+    from afinar.keys import set_vault_key
 
-    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
     monkeypatch.chdir(tmp_path)
     set_vault_key(tmp_path, "AI_GATEWAY_API_KEY", "gw-from-vault")
     result = runner.invoke(app, ["keys", "list"])
@@ -251,7 +251,7 @@ def test_keys_list_labels_ai_gateway_key(tmp_path: Path, monkeypatch) -> None:
 
 
 def _skill_with_case_extras(tmp_path: Path) -> Path:
-    from skillgate_ai.case_pack import CasePack, ExtraQuestion, JudgeBlock, PackCase, save_case_pack
+    from afinar.case_pack import CasePack, ExtraQuestion, JudgeBlock, PackCase, save_case_pack
 
     dest = tmp_path / "notes"
     dest.mkdir()
@@ -290,7 +290,7 @@ def _skill_with_case_extras(tmp_path: Path) -> Path:
 
 def test_judge_show_lists_case_level_extras(tmp_path: Path, monkeypatch) -> None:
     dest = _skill_with_case_extras(tmp_path)
-    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
     monkeypatch.chdir(tmp_path)
     result = runner.invoke(app, ["judge", "show", str(dest)])
     out = plain_text(result.stdout + result.stderr)
@@ -305,7 +305,7 @@ def test_judge_show_json_includes_case_questions(tmp_path: Path, monkeypatch) ->
     import json
 
     dest = _skill_with_case_extras(tmp_path)
-    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
     monkeypatch.chdir(tmp_path)
     result = runner.invoke(app, ["judge", "show", str(dest), "--json"])
     assert result.exit_code == 0, result.stdout
@@ -328,7 +328,7 @@ def test_judge_show_json_includes_case_questions(tmp_path: Path, monkeypatch) ->
 
 def test_judge_show_case_flag_no_duplicate(tmp_path: Path, monkeypatch) -> None:
     dest = _skill_with_case_extras(tmp_path)
-    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
     monkeypatch.chdir(tmp_path)
     result = runner.invoke(app, ["judge", "show", str(dest), "--case", "extract-hello"])
     out = plain_text(result.stdout + result.stderr)
@@ -349,7 +349,7 @@ def test_judge_show_no_extras_anywhere_prints_none(tmp_path: Path, monkeypatch) 
             cases=[PackCase(id="only", status="pinned", prompt="hi")],
         ),
     )
-    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
     monkeypatch.chdir(tmp_path)
     result = runner.invoke(app, ["judge", "show", str(dest)])
     out = plain_text(result.stdout + result.stderr)

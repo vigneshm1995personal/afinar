@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from skillgate_ai.cli.gate_output import _print_auth_diagnostics, _verbose_scoring_lines
+from afinar.cli.gate_output import _print_auth_diagnostics, _verbose_scoring_lines
 
 
 def test_verbose_scoring_lines_includes_upstream_notes() -> None:

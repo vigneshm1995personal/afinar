@@ -9,9 +9,9 @@ import pytest
 from conftest import enable_cursor_agent, plain_text
 from typer.testing import CliRunner
 
-from skillgate_ai.cli import app
-from skillgate_ai.harness import HarnessResult
-from skillgate_ai.scorers import TriggerEvidence
+from afinar.cli import app
+from afinar.harness import HarnessResult
+from afinar.scorers import TriggerEvidence
 
 FAKE_KEY = "sk-test-integration-not-real"
 NO_TRIGGER_MARKER = "FastAPI"
@@ -121,7 +121,7 @@ class FakeHarness:
 
 
 def install_harness(monkeypatch: pytest.MonkeyPatch, harness: FakeHarness) -> None:
-    monkeypatch.setattr("skillgate_ai.gate.live_harness_or_error", lambda *_a, **_k: harness)
+    monkeypatch.setattr("afinar.gate.live_harness_or_error", lambda *_a, **_k: harness)
 
 
 class FakeResponse:
@@ -180,7 +180,7 @@ class DecisionAPI:
 
 
 def install_decision_api(monkeypatch: pytest.MonkeyPatch, api: DecisionAPI) -> DecisionAPI:
-    monkeypatch.setattr("skillgate_ai.openai_http.httpx.post", api)
+    monkeypatch.setattr("afinar.openai_http.httpx.post", api)
     return api
 
 

@@ -7,22 +7,22 @@ from pathlib import Path
 
 import pytest
 
-from skillgate_ai.config import LLMConfig
-from skillgate_ai.errors import MissingLLMKeyError, SkillGateError
-from skillgate_ai.judge import resolve_judge
-from skillgate_ai.judge_openai import OutcomeJudge, make_openai_judge
-from skillgate_ai.judge_settings import load_judge_settings, save_judge_settings
-from skillgate_ai.openai_http import post_openai_json
-from skillgate_ai.suite import FileExpect, ScorerSpec, TaskSpec
-from skillgate_ai.workspace_outputs import collect_workspace_outputs
+from afinar.config import LLMConfig
+from afinar.errors import MissingLLMKeyError, SkillGateError
+from afinar.judge import resolve_judge
+from afinar.judge_openai import OutcomeJudge, make_openai_judge
+from afinar.judge_settings import load_judge_settings, save_judge_settings
+from afinar.openai_http import post_openai_json
+from afinar.suite import FileExpect, ScorerSpec, TaskSpec
+from afinar.workspace_outputs import collect_workspace_outputs
 
 ROOT = Path(__file__).resolve().parents[1]
 _JUDGE_SOURCES = (
-    ROOT / "src" / "skillgate_ai" / "judge.py",
-    *sorted((ROOT / "src" / "skillgate_ai" / "judge_openai").glob("*.py")),
-    ROOT / "src" / "skillgate_ai" / "judge_providers" / "jev.py",
-    ROOT / "src" / "skillgate_ai" / "judge_providers" / "clef.py",
-    ROOT / "src" / "skillgate_ai" / "openai_http.py",
+    ROOT / "src" / "afinar" / "judge.py",
+    *sorted((ROOT / "src" / "afinar" / "judge_openai").glob("*.py")),
+    ROOT / "src" / "afinar" / "judge_providers" / "jev.py",
+    ROOT / "src" / "afinar" / "judge_providers" / "clef.py",
+    ROOT / "src" / "afinar" / "openai_http.py",
 )
 _BANNED_FRAGMENTS = ("/responses", "/chat/completions", "/v1/chat")
 _PASS = {
@@ -92,7 +92,7 @@ def test_unconfigured_live_check_fails_and_names_no_fallback(
 ) -> None:
     """A live check with no decision model fails. It does not skip or call a chat model."""
     recorder = _Recorder()
-    monkeypatch.setattr("skillgate_ai.openai_http.httpx.post", recorder)
+    monkeypatch.setattr("afinar.openai_http.httpx.post", recorder)
     for overrides in (
         {},
         {"judge_pref": "auto"},
@@ -110,7 +110,7 @@ def test_unconfigured_live_check_fails_and_names_no_fallback(
 
 def test_openai_responses_backend_does_not_post(monkeypatch: pytest.MonkeyPatch) -> None:
     recorder = _Recorder()
-    monkeypatch.setattr("skillgate_ai.openai_http.httpx.post", recorder)
+    monkeypatch.setattr("afinar.openai_http.httpx.post", recorder)
     with pytest.raises(SkillGateError) as caught:
         make_openai_judge(api_key="sk-test", backend="responses", post=recorder)
     assert "decision model" in caught.value.message.lower()
@@ -126,7 +126,7 @@ def test_openai_responses_backend_does_not_post(monkeypatch: pytest.MonkeyPatch)
 
 def test_removed_providers_do_not_post(monkeypatch: pytest.MonkeyPatch) -> None:
     recorder = _Recorder()
-    monkeypatch.setattr("skillgate_ai.openai_http.httpx.post", recorder)
+    monkeypatch.setattr("afinar.openai_http.httpx.post", recorder)
     for provider in ("other", "compatible", "aws"):
         with pytest.raises(SkillGateError) as caught:
             resolve_judge(
@@ -221,9 +221,9 @@ def test_post_openai_json_refuses_chat_and_responses() -> None:
 
 
 def test_judge_sources_do_not_call_chat_or_responses() -> None:
-    assert not (ROOT / "src" / "skillgate_ai" / "judge_providers" / "compatible.py").exists()
-    assert not (ROOT / "src" / "skillgate_ai" / "judge_providers" / "aws.py").exists()
-    guard = (ROOT / "src" / "skillgate_ai" / "openai_http.py").read_text(encoding="utf-8")
+    assert not (ROOT / "src" / "afinar" / "judge_providers" / "compatible.py").exists()
+    assert not (ROOT / "src" / "afinar" / "judge_providers" / "aws.py").exists()
+    guard = (ROOT / "src" / "afinar" / "openai_http.py").read_text(encoding="utf-8")
     for fragment in _BANNED_FRAGMENTS:
         assert guard.count(fragment) == 1
     for path in _JUDGE_SOURCES:
@@ -237,8 +237,8 @@ def test_judge_sources_do_not_call_chat_or_responses() -> None:
 
 
 def test_clef_posts_workers_ai_decision_endpoint() -> None:
-    from skillgate_ai.judge_providers.clef import ClefBackend
-    from skillgate_ai.judge_spec import resolve_judge_spec
+    from afinar.judge_providers.clef import ClefBackend
+    from afinar.judge_spec import resolve_judge_spec
 
     calls: list[dict] = []
 
@@ -296,7 +296,7 @@ def test_clef_posts_workers_ai_decision_endpoint() -> None:
 
 
 def test_clef_flash_uses_flash_slug() -> None:
-    from skillgate_ai.judge_providers.clef import ClefBackend
+    from afinar.judge_providers.clef import ClefBackend
 
     calls: list[str] = []
 
@@ -349,7 +349,7 @@ def test_clef_missing_token_or_account_fails_clearly() -> None:
 
 
 def test_clef_rejects_chat_base_url() -> None:
-    from skillgate_ai.judge_providers.clef import ClefBackend
+    from afinar.judge_providers.clef import ClefBackend
 
     backend = ClefBackend(
         api_key="cf-token",
@@ -362,7 +362,7 @@ def test_clef_rejects_chat_base_url() -> None:
 
 
 def test_a_new_decision_endpoint_plugs_in_and_chat_ids_do_not(tmp_path: Path) -> None:
-    from skillgate_ai.judge_providers.decision import (
+    from afinar.judge_providers.decision import (
         DecisionEndpoint,
         register_decision_endpoint,
         unregister_decision_endpoint,
@@ -439,13 +439,13 @@ def test_save_rejects_removed_providers_and_keeps_clef_account(tmp_path: Path) -
     )
     assert saved.provider == "clef"
     assert saved.account_id == "abc123"
-    raw = (tmp_path / ".skillgate" / "judge").read_text(encoding="utf-8")
+    raw = (tmp_path / ".afinar" / "judge").read_text(encoding="utf-8")
     assert "abc123" in raw
     loaded = load_judge_settings(tmp_path)
     assert loaded.provider == "clef"
     assert loaded.account_id == "abc123"
     stale = tmp_path / "stale"
-    dest = stale / ".skillgate"
+    dest = stale / ".afinar"
     dest.mkdir(parents=True)
     (dest / "judge").write_text(json.dumps({"provider": "compatible"}), encoding="utf-8")
     assert load_judge_settings(stale).provider == "compatible"

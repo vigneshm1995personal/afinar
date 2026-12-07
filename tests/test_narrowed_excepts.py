@@ -10,15 +10,15 @@ import types
 import pytest
 import yaml
 
-from skillgate_ai.case_pack.models import CasePack, PackCase
-from skillgate_ai.case_pack.pins import _skill_name
-from skillgate_ai.case_pack.store import cases_path, load_case_pack, save_case_pack
-from skillgate_ai.cli.base import _stdin_is_tty
-from skillgate_ai.document_text import extract_document_text
-from skillgate_ai.errors import IngestError, SuiteError
-from skillgate_ai.metrics import CaseBudgets, _as_budgets, merge_budgets
-from skillgate_ai.scorers import _pdf_pages, _pdf_text
-from skillgate_ai.suite import load_suite
+from afinar.case_pack.models import CasePack, PackCase
+from afinar.case_pack.pins import _skill_name
+from afinar.case_pack.store import cases_path, load_case_pack, save_case_pack
+from afinar.cli.base import _stdin_is_tty
+from afinar.document_text import extract_document_text
+from afinar.errors import IngestError, SuiteError
+from afinar.metrics import CaseBudgets, _as_budgets, merge_budgets
+from afinar.scorers import _pdf_pages, _pdf_text
+from afinar.suite import load_suite
 
 
 def test_as_budgets_invalid_values_fall_back_to_empty():
@@ -92,13 +92,13 @@ def test_skill_name_tolerates_ingest_errors(skill_root, monkeypatch, exc):
     def fail(*args, **kwargs):
         raise exc
 
-    monkeypatch.setattr("skillgate_ai.ingest.ingest_skill", fail)
+    monkeypatch.setattr("afinar.ingest.ingest_skill", fail)
     assert _skill_name(skill_root) == "demo"
 
 
 def test_skill_name_propagates_unexpected(skill_root, monkeypatch):
     monkeypatch.setattr(
-        "skillgate_ai.ingest.ingest_skill",
+        "afinar.ingest.ingest_skill",
         lambda *a, **k: (_ for _ in ()).throw(RuntimeError("boom")),
     )
     with pytest.raises(RuntimeError, match="boom"):
@@ -114,7 +114,7 @@ def test_skill_name_without_skill_md_uses_folder(tmp_path, monkeypatch):
 
     root = tmp_path / "demo"
     root.mkdir()
-    monkeypatch.setattr("skillgate_ai.ingest.ingest_skill", fail_ingest)
+    monkeypatch.setattr("afinar.ingest.ingest_skill", fail_ingest)
     assert _skill_name(root) == "demo"
     assert called["n"] == 0
 
@@ -196,7 +196,7 @@ def test_load_suite_schema_error_is_friendly(tmp_path):
 def test_load_suite_unexpected_error_propagates(tmp_path, monkeypatch):
     path = tmp_path / "suite.yaml"
     path.write_text("suite: demo\nskill: ../demo\ntasks: []\n", encoding="utf-8")
-    from skillgate_ai.suite import SuiteSpec
+    from afinar.suite import SuiteSpec
 
     def boom(cls, data):
         raise RuntimeError("bug")
@@ -219,10 +219,10 @@ def test_extract_document_text_parser_errors_return_none_and_log(
     def raiser(path):
         raise exc
 
-    monkeypatch.setattr("skillgate_ai.document_text._pdf_text", raiser)
-    with caplog.at_level(logging.DEBUG, logger="skillgate_ai.document_text"):
+    monkeypatch.setattr("afinar.document_text._pdf_text", raiser)
+    with caplog.at_level(logging.DEBUG, logger="afinar.document_text"):
         assert extract_document_text(pdf) is None
-    assert any(rec.exc_info for rec in caplog.records if rec.name == "skillgate_ai.document_text")
+    assert any(rec.exc_info for rec in caplog.records if rec.name == "afinar.document_text")
 
 
 @pytest.mark.parametrize(
@@ -237,13 +237,13 @@ def test_scorers_pdf_helpers_parser_errors_return_none_and_log(tmp_path, monkeyp
         raise exc
 
     monkeypatch.setattr(
-        "skillgate_ai.scorers.import_extra",
+        "afinar.scorers.import_extra",
         lambda *a, **k: types.SimpleNamespace(PdfReader=raiser),
     )
-    with caplog.at_level(logging.DEBUG, logger="skillgate_ai.scorers"):
+    with caplog.at_level(logging.DEBUG, logger="afinar.scorers"):
         assert _pdf_pages(pdf) is None
         assert _pdf_text(pdf) is None
-    assert any(rec.exc_info for rec in caplog.records if rec.name == "skillgate_ai.scorers")
+    assert any(rec.exc_info for rec in caplog.records if rec.name == "afinar.scorers")
 
 
 def test_parser_boundary_logs_are_debug_only(tmp_path, monkeypatch, caplog):
@@ -253,27 +253,27 @@ def test_parser_boundary_logs_are_debug_only(tmp_path, monkeypatch, caplog):
     def raiser(path):
         raise ValueError("bad")
 
-    monkeypatch.setattr("skillgate_ai.document_text._pdf_text", raiser)
+    monkeypatch.setattr("afinar.document_text._pdf_text", raiser)
 
     def bad_reader(*args, **kwargs):
         raise ValueError("bad")
 
     monkeypatch.setattr(
-        "skillgate_ai.scorers.import_extra",
+        "afinar.scorers.import_extra",
         lambda *a, **k: types.SimpleNamespace(PdfReader=bad_reader),
     )
     with caplog.at_level(logging.WARNING):
         extract_document_text(pdf)
         _pdf_pages(pdf)
         _pdf_text(pdf)
-    noisy = {"skillgate_ai.document_text", "skillgate_ai.scorers"}
+    noisy = {"afinar.document_text", "afinar.scorers"}
     assert not [r for r in caplog.records if r.name in noisy]
 
 
 def test_parse_judge_block_validation_error_becomes_suite_error(monkeypatch):
     from pydantic import TypeAdapter, ValidationError
 
-    from skillgate_ai.pack_schema import JudgeBlock, parse_judge_block
+    from afinar.pack_schema import JudgeBlock, parse_judge_block
 
     with pytest.raises(ValidationError) as caught:
         TypeAdapter(int).validate_python("x")
@@ -284,7 +284,7 @@ def test_parse_judge_block_validation_error_becomes_suite_error(monkeypatch):
 
 
 def test_parse_judge_block_unexpected_error_propagates(monkeypatch):
-    from skillgate_ai.pack_schema import JudgeBlock, parse_judge_block
+    from afinar.pack_schema import JudgeBlock, parse_judge_block
 
     monkeypatch.setattr(
         JudgeBlock,
@@ -296,9 +296,9 @@ def test_parse_judge_block_unexpected_error_propagates(monkeypatch):
 
 
 def test_suite_from_pack_unexpected_error_propagates(monkeypatch, tmp_path):
-    from skillgate_ai.case_pack.models import CasePack, PackCase
-    from skillgate_ai.case_pack.suites import suite_from_pack
-    from skillgate_ai.suite import SuiteSpec
+    from afinar.case_pack.models import CasePack, PackCase
+    from afinar.case_pack.suites import suite_from_pack
+    from afinar.suite import SuiteSpec
 
     pack = CasePack(
         schema=1,
@@ -324,9 +324,9 @@ def test_suite_from_pack_unexpected_error_propagates(monkeypatch, tmp_path):
 def test_harness_result_or_skip_maps_timeout_to_harness_error(monkeypatch):
     import subprocess
 
-    from skillgate_ai.engine.task import _harness_result_or_skip
-    from skillgate_ai.errors import HarnessError
-    from skillgate_ai.suite import TaskSpec
+    from afinar.engine.task import _harness_result_or_skip
+    from afinar.errors import HarnessError
+    from afinar.suite import TaskSpec
 
     class FakeHarness:
         def run(self, *args, **kwargs):
@@ -340,8 +340,8 @@ def test_harness_result_or_skip_maps_timeout_to_harness_error(monkeypatch):
 
 
 def test_harness_result_or_skip_reraises_other_errors():
-    from skillgate_ai.engine.task import _harness_result_or_skip
-    from skillgate_ai.suite import TaskSpec
+    from afinar.engine.task import _harness_result_or_skip
+    from afinar.suite import TaskSpec
 
     class FakeHarness:
         def run(self, *args, **kwargs):
@@ -353,7 +353,7 @@ def test_harness_result_or_skip_reraises_other_errors():
 
 
 def test_run_control_terminate_swallows_oserror():
-    from skillgate_ai.live import RunControl
+    from afinar.live import RunControl
 
     class FakeProc:
         pid = None

@@ -4,14 +4,14 @@ from pathlib import Path
 
 import pytest
 
-from skillgate_ai.errors import SuiteError
-from skillgate_ai.judge_bank import (
+from afinar.errors import SuiteError
+from afinar.judge_bank import (
     CHECK_CELL_ORDER,
     SOFT_CELL_ORDER,
     decisions_questions,
     outcome_verdict,
 )
-from skillgate_ai.judge_spec import (
+from afinar.judge_spec import (
     MAX_QUESTIONS,
     builtin_spec,
     coerce_extra_answer,
@@ -278,9 +278,9 @@ def test_unknown_type_is_plain() -> None:
 
 
 def test_seed_cases_cannot_be_removed_once_saved(tmp_path: Path) -> None:
-    from skillgate_ai.case_pack import CasePack, PackCase, save_case_pack
-    from skillgate_ai.errors import SuiteError
-    from skillgate_ai.pack_schema import SEED_CASE_IDS
+    from afinar.case_pack import CasePack, PackCase, save_case_pack
+    from afinar.errors import SuiteError
+    from afinar.pack_schema import SEED_CASE_IDS
 
     dest = tmp_path / "pdf"
     dest.mkdir()
@@ -309,7 +309,7 @@ def test_seed_cases_cannot_be_removed_once_saved(tmp_path: Path) -> None:
 
 
 def test_dump_seed_pack_omits_empty_judge(tmp_path: Path) -> None:
-    from skillgate_ai.case_pack import CasePack, PackCase, save_case_pack
+    from afinar.case_pack import CasePack, PackCase, save_case_pack
 
     dest = tmp_path / "notes"
     dest.mkdir()

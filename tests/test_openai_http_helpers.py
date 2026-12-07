@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import httpx
 
-from skillgate_ai.openai_http import (
+from afinar.openai_http import (
     _status_error,
     is_quota_exhausted,
     openai_error_code,

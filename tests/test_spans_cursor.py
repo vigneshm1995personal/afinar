@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 
-from skillgate_ai.spans import attr_map, make_span, spans_from_jsonl
+from afinar.spans import attr_map, make_span, spans_from_jsonl
 
 
 def test_make_span_attr_types() -> None:

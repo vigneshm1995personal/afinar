@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from skillgate_ai.redact import redact_harness_text, tail_text
+from afinar.redact import redact_harness_text, tail_text
 
 SECRET = "sk-liveabcdefghijklmnopqrstuvwxyz123456"
 JWT = (

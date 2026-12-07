@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from skillgate_ai.compare import CompareError, run_versions_compare
-from skillgate_ai.compare_git import find_git_root
+from afinar.compare import CompareError, run_versions_compare
+from afinar.compare_git import find_git_root
 
 
 def _git_repo_with_skill(tmp_path: Path) -> Path:
@@ -57,8 +57,8 @@ def test_versions_git_two_refs_uses_runner(tmp_path: Path) -> None:
     fp = "git-fp"
 
     def fake_run_check(target, **kwargs):
-        from skillgate_ai.engine import SuiteReport, TaskReport
-        from skillgate_ai.gate import CheckResult
+        from afinar.engine import SuiteReport, TaskReport
+        from afinar.gate import CheckResult
 
         tasks = [
             TaskReport(

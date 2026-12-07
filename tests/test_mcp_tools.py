@@ -8,14 +8,14 @@ from pathlib import Path
 
 import pytest
 
-from skillgate_ai.demo_files import ensure_demo_pdfs
-from skillgate_ai.engine import SuiteReport, TaskReport
-from skillgate_ai.errors import SkillGateError
-from skillgate_ai.history import append_eval
-from skillgate_ai.live import reset_controls
-from skillgate_ai.mcp import tools as mcp_tools
-from skillgate_ai.mcp.context import McpContext, resolve_pack
-from skillgate_ai.scorers import Score
+from afinar.demo_files import ensure_demo_pdfs
+from afinar.engine import SuiteReport, TaskReport
+from afinar.errors import SkillGateError
+from afinar.history import append_eval
+from afinar.live import reset_controls
+from afinar.mcp import tools as mcp_tools
+from afinar.mcp.context import McpContext, resolve_pack
+from afinar.scorers import Score
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -47,7 +47,7 @@ def _exercise_all_tools(
     """Happy-path call for every MCP tool (used by stdout / no-secret tests)."""
     import threading
 
-    monkeypatch.setattr("skillgate_ai.gate.run_eval", lambda *_a, **_k: _fake_suite(dest))
+    monkeypatch.setattr("afinar.gate.run_eval", lambda *_a, **_k: _fake_suite(dest))
     outputs: list[object] = []
     outputs.append(mcp_tools.validate_skill(ctx, skill="pdf"))
     outputs.append(mcp_tools.dataset_scaffold(ctx, name="all-thirteen"))
@@ -84,7 +84,7 @@ def _exercise_all_tools(
         hold.wait(timeout=30.0)
         return _fake_suite(dest)
 
-    monkeypatch.setattr("skillgate_ai.gate.run_eval", slow_eval)
+    monkeypatch.setattr("afinar.gate.run_eval", slow_eval)
     started2 = mcp_tools.check_start(ctx, skill="pdf", no_judge=True)
     outputs.append(mcp_tools.check_cancel(ctx, run_id=started2["id"], mode="kill"))
     hold.set()
@@ -258,9 +258,9 @@ def test_check_start_refuses_without_key_or_login(
     class _NoKey:
         has_any_key = False
 
-    monkeypatch.setattr("skillgate_ai.mcp.tools.get_llm_config", lambda _r: _NoKey())
+    monkeypatch.setattr("afinar.mcp.tools.get_llm_config", lambda _r: _NoKey())
     ctx = McpContext.for_root(tmp_path)
-    from skillgate_ai.errors import MissingLLMKeyError
+    from afinar.errors import MissingLLMKeyError
 
     with pytest.raises(MissingLLMKeyError):
         mcp_tools.check_start(ctx, skill="pdf", no_judge=True)
@@ -275,7 +275,7 @@ def test_check_start_busy_in_process(mcp_env) -> None:
 
 
 def test_check_start_busy_when_project_lock_held(mcp_env, monkeypatch: pytest.MonkeyPatch) -> None:
-    from skillgate_ai.run_lock import project_run_lock
+    from afinar.run_lock import project_run_lock
 
     ctx, _ = mcp_env
     holder = project_run_lock(ctx.root)
@@ -288,7 +288,7 @@ def test_check_start_busy_when_project_lock_held(mcp_env, monkeypatch: pytest.Mo
 
 
 def test_check_start_case_ids_forces_tryout(mcp_env, monkeypatch: pytest.MonkeyPatch) -> None:
-    from skillgate_ai.run_registry import RunRegistry, RunRequest
+    from afinar.run_registry import RunRegistry, RunRequest
 
     ctx, dest = mcp_env
     seen: dict = {}
@@ -311,7 +311,7 @@ def test_check_start_poll_until_done_with_mocked_run_eval(
     mcp_env, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     ctx, dest = mcp_env
-    monkeypatch.setattr("skillgate_ai.gate.run_eval", lambda *_a, **_k: _fake_suite(dest))
+    monkeypatch.setattr("afinar.gate.run_eval", lambda *_a, **_k: _fake_suite(dest))
     started = mcp_tools.check_start(ctx, skill="pdf", no_judge=True)
     run_id = started["id"]
     ctx.registry.join(run_id, timeout=30.0)
@@ -323,7 +323,7 @@ def test_check_poll_omits_report_when_done_unless_requested(
     mcp_env, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     ctx, dest = mcp_env
-    monkeypatch.setattr("skillgate_ai.gate.run_eval", lambda *_a, **_k: _fake_suite(dest))
+    monkeypatch.setattr("afinar.gate.run_eval", lambda *_a, **_k: _fake_suite(dest))
     run_id = mcp_tools.check_start(ctx, skill="pdf", no_judge=True)["id"]
     ctx.registry.join(run_id, timeout=30.0)
     polled = mcp_tools.check_poll(ctx, run_id=run_id, include_report=False)
@@ -361,7 +361,7 @@ def test_check_poll_disk_fallback_fresh_registry(mcp_env, monkeypatch: pytest.Mo
         gate.wait(timeout=30.0)
         return _fake_suite(dest)
 
-    monkeypatch.setattr("skillgate_ai.gate.run_eval", slow_eval)
+    monkeypatch.setattr("afinar.gate.run_eval", slow_eval)
     started = mcp_tools.check_start(ctx, skill="pdf", no_judge=True)
     run_id = started["id"]
     fresh = McpContext.for_root(ctx.root)
@@ -421,7 +421,7 @@ def test_report_latest_none_when_never_run(mcp_env) -> None:
 def test_report_get_matches_history_show_json(mcp_env) -> None:
     from typer.testing import CliRunner
 
-    from skillgate_ai.cli import app
+    from afinar.cli import app
 
     ctx, dest = mcp_env
     append_eval(
@@ -483,7 +483,7 @@ def test_tools_write_nothing_to_stdout(mcp_env, monkeypatch: pytest.MonkeyPatch,
 
 
 def _pinned_case_ids(dest: Path) -> list[str]:
-    from skillgate_ai.case_pack import load_case_pack
+    from afinar.case_pack import load_case_pack
 
     pack = load_case_pack(dest)
     assert pack is not None
@@ -493,7 +493,7 @@ def _pinned_case_ids(dest: Path) -> list[str]:
 def test_check_start_full_pinned_set_runs_official(
     mcp_env, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from skillgate_ai.run_registry import RunRegistry, RunRequest
+    from afinar.run_registry import RunRegistry, RunRequest
 
     ctx, dest = mcp_env
     pinned = _pinned_case_ids(dest)
@@ -522,7 +522,7 @@ def test_check_start_full_pinned_set_runs_official(
 def test_check_start_subset_forces_tryout_no_gate_move(
     mcp_env, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from skillgate_ai.run_registry import RunRegistry, RunRequest
+    from afinar.run_registry import RunRegistry, RunRequest
 
     ctx, dest = mcp_env
     pinned = _pinned_case_ids(dest)
@@ -544,7 +544,7 @@ def test_check_start_subset_forces_tryout_no_gate_move(
 
 
 def test_check_start_explicit_tryout_full_pinned(mcp_env, monkeypatch: pytest.MonkeyPatch) -> None:
-    from skillgate_ai.run_registry import RunRegistry, RunRequest
+    from afinar.run_registry import RunRegistry, RunRequest
 
     ctx, dest = mcp_env
     pinned = _pinned_case_ids(dest)
@@ -564,9 +564,9 @@ def test_check_start_explicit_tryout_full_pinned(mcp_env, monkeypatch: pytest.Mo
 
 
 def test_check_start_including_draft_is_tryout(mcp_env, monkeypatch: pytest.MonkeyPatch) -> None:
-    from skillgate_ai.case_pack import load_case_pack, save_case_pack
-    from skillgate_ai.case_pack.models import PackCase
-    from skillgate_ai.run_registry import RunRegistry, RunRequest
+    from afinar.case_pack import load_case_pack, save_case_pack
+    from afinar.case_pack.models import PackCase
+    from afinar.run_registry import RunRegistry, RunRequest
 
     ctx, dest = mcp_env
     pack = load_case_pack(dest)
@@ -648,7 +648,7 @@ def test_dataset_get_default_compact_no_file_bodies(mcp_env) -> None:
 
 def test_dataset_get_include_files_has_bodies(mcp_env) -> None:
     ctx, dest = mcp_env
-    from skillgate_ai.case_pack import dataset_view
+    from afinar.case_pack import dataset_view
 
     full = mcp_tools.dataset_get(ctx, skill="pdf", include_files=True)
     assert full["include_files"] is True
@@ -708,14 +708,14 @@ def test_mcp_run_survives_registry_reconnect(
     ensure_demo_pdfs(dest / "evals" / "fixtures")
     enable_cursor_agent(monkeypatch, tmp_path)
     ctx = McpContext.for_root(tmp_path)
-    monkeypatch.setattr("skillgate_ai.gate.run_eval", lambda *_a, **_k: _fake_suite(dest))
+    monkeypatch.setattr("afinar.gate.run_eval", lambda *_a, **_k: _fake_suite(dest))
 
     def fake_popen(argv, stdout=None, stderr=None, start_new_session=None, text=None):  # noqa: ANN001
         spec_path = Path(argv[-1])
         request = json.loads(spec_path.read_text(encoding="utf-8"))
 
         def worker() -> None:
-            from skillgate_ai.run_worker import run_from_request
+            from afinar.run_worker import run_from_request
 
             run_from_request(request)
 
@@ -756,8 +756,8 @@ def test_tools_import_without_fastapi_or_mcp_sdk(tmp_path: Path) -> None:
         "            raise ModuleNotFoundError('blocked')\n"
         "        return None\n"
         "sys.meta_path.insert(0, B())\n"
-        "import skillgate_ai.mcp.tools\n"
-        "import skillgate_ai.mcp.context\n"
+        "import afinar.mcp.tools\n"
+        "import afinar.mcp.context\n"
         "print('ok')\n"
     )
     import os

@@ -9,20 +9,20 @@ from pathlib import Path
 import pytest
 from test_judge import _cfg
 
-from skillgate_ai.harness import (
+from afinar.harness import (
     ClaudeCodeHarness,
     _infer_from_skill_tool,
     _resolve_trigger_evidence,
     claude_config_isolation_enabled,
     claude_native_skills_enabled,
 )
-from skillgate_ai.ingest import Skill
-from skillgate_ai.sandbox import prepare_workspace
-from skillgate_ai.spans import spans_from_jsonl
+from afinar.ingest import Skill
+from afinar.sandbox import prepare_workspace
+from afinar.spans import spans_from_jsonl
 
 
 def test_claude_allowed_tools_include_skill() -> None:
-    from skillgate_ai.harness import _claude_code_exec_command
+    from afinar.harness import _claude_code_exec_command
 
     cmd = _claude_code_exec_command("/bin/claude", "task")
     tools = cmd[cmd.index("--allowedTools") + 1]
@@ -93,12 +93,12 @@ def test_claude_harness_preserves_host_config_by_default(
     monkeypatch.delenv("SKILLGATE_CLAUDE_ISOLATE_CONFIG", raising=False)
     assert claude_config_isolation_enabled() is False
     monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
-    monkeypatch.setattr("skillgate_ai.harness.auth._claude_ready", lambda _c: True)
-    monkeypatch.setattr("skillgate_ai.harness.bins._resolve_claude_bin", lambda _p: "/bin/claude")
+    monkeypatch.setattr("afinar.harness.auth._claude_ready", lambda _c: True)
+    monkeypatch.setattr("afinar.harness.bins._resolve_claude_bin", lambda _p: "/bin/claude")
     monkeypatch.setattr(
-        "skillgate_ai.harness.selection._resolve_trigger_evidence", lambda *a, **k: (None, [])
+        "afinar.harness.selection._resolve_trigger_evidence", lambda *a, **k: (None, [])
     )
-    monkeypatch.setattr("skillgate_ai.harness.selection._write_selection", lambda *a: None)
+    monkeypatch.setattr("afinar.harness.selection._write_selection", lambda *a: None)
     workspace = tmp_path / "ws"
     workspace.mkdir()
     ClaudeCodeHarness(_cfg(anthropic_api_key="ant-test")).run(
@@ -131,12 +131,12 @@ def test_claude_config_isolation_opt_in(tmp_path: Path, monkeypatch: pytest.Monk
 
     monkeypatch.setenv("SKILLGATE_CLAUDE_ISOLATE_CONFIG", "1")
     assert claude_config_isolation_enabled() is True
-    monkeypatch.setattr("skillgate_ai.harness.auth._claude_ready", lambda _c: True)
-    monkeypatch.setattr("skillgate_ai.harness.bins._resolve_claude_bin", lambda _p: "/bin/claude")
+    monkeypatch.setattr("afinar.harness.auth._claude_ready", lambda _c: True)
+    monkeypatch.setattr("afinar.harness.bins._resolve_claude_bin", lambda _p: "/bin/claude")
     monkeypatch.setattr(
-        "skillgate_ai.harness.selection._resolve_trigger_evidence", lambda *a, **k: (None, [])
+        "afinar.harness.selection._resolve_trigger_evidence", lambda *a, **k: (None, [])
     )
-    monkeypatch.setattr("skillgate_ai.harness.selection._write_selection", lambda *a: None)
+    monkeypatch.setattr("afinar.harness.selection._write_selection", lambda *a: None)
     workspace = tmp_path / "ws"
     workspace.mkdir()
     ClaudeCodeHarness(_cfg()).run(

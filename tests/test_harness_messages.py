@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from skillgate_ai.harness.messages import auth_failure_message, usage_limit_message
+from afinar.harness.messages import auth_failure_message, usage_limit_message
 
 CLAUDE_SESSION_BANNER = "You've hit your session limit · resets 12:40pm (America/New_York)"
 

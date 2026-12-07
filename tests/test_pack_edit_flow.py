@@ -5,9 +5,9 @@ from pathlib import Path
 
 import pytest
 
-from skillgate_ai.case_pack import load_case_pack
-from skillgate_ai.errors import SuiteError
-from skillgate_ai.pack_edit import (
+from afinar.case_pack import load_case_pack
+from afinar.errors import SuiteError
+from afinar.pack_edit import (
     add_judge_question,
     add_pack_case,
     remove_judge_question,

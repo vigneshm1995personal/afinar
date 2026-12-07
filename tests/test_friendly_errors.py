@@ -3,9 +3,9 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
-from skillgate_ai.case_pack import CasePack
-from skillgate_ai.config import LLMConfig
-from skillgate_ai.errors import friendly_validation_error
+from afinar.case_pack import CasePack
+from afinar.config import LLMConfig
+from afinar.errors import friendly_validation_error
 
 
 def _cfg(**overrides: object) -> LLMConfig:

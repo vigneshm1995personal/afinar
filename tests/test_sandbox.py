@@ -11,9 +11,9 @@ from pathlib import Path
 
 import pytest
 
-from skillgate_ai.errors import HarnessError, SandboxError
-from skillgate_ai.live import RunControl
-from skillgate_ai.sandbox import (
+from afinar.errors import HarnessError, SandboxError
+from afinar.live import RunControl
+from afinar.sandbox import (
     _LIVE,
     LocalSandbox,
     _sandbox_env,
@@ -154,9 +154,9 @@ def test_sandbox_runs_agent_entry_with_running_interpreter(tmp_path: Path) -> No
 
 
 def test_docker_sandbox_fails_before_run_when_image_missing(monkeypatch) -> None:
-    from skillgate_ai.sandbox import DockerSandbox
+    from afinar.sandbox import DockerSandbox
 
-    monkeypatch.setattr("skillgate_ai.sandbox.shutil.which", lambda _name: "/usr/bin/docker")
+    monkeypatch.setattr("afinar.sandbox.shutil.which", lambda _name: "/usr/bin/docker")
 
     def fake_run(cmd, **_kwargs):
         del _kwargs
@@ -178,7 +178,7 @@ def test_docker_sandbox_fails_before_run_when_image_missing(monkeypatch) -> None
 
         return Info()
 
-    monkeypatch.setattr("skillgate_ai.sandbox.subprocess.run", fake_run)
+    monkeypatch.setattr("afinar.sandbox.subprocess.run", fake_run)
     with pytest.raises(SandboxError, match="not installed|not found|image") as caught:
         DockerSandbox("skillgate-sandbox:v0")
     blob = f"{caught.value.message} {caught.value.hint or ''}".lower()
@@ -187,9 +187,9 @@ def test_docker_sandbox_fails_before_run_when_image_missing(monkeypatch) -> None
 
 
 def test_docker_sandbox_fails_clearly_when_daemon_down(monkeypatch) -> None:
-    from skillgate_ai.sandbox import DockerSandbox
+    from afinar.sandbox import DockerSandbox
 
-    monkeypatch.setattr("skillgate_ai.sandbox.shutil.which", lambda _name: "/usr/bin/docker")
+    monkeypatch.setattr("afinar.sandbox.shutil.which", lambda _name: "/usr/bin/docker")
 
     def fake_run(cmd, **_kwargs):
         del cmd, _kwargs
@@ -201,7 +201,7 @@ def test_docker_sandbox_fails_clearly_when_daemon_down(monkeypatch) -> None:
 
         return Proc()
 
-    monkeypatch.setattr("skillgate_ai.sandbox.subprocess.run", fake_run)
+    monkeypatch.setattr("afinar.sandbox.subprocess.run", fake_run)
     with pytest.raises(SandboxError, match="Docker") as caught:
         DockerSandbox("skillgate-sandbox:v0")
     blob = f"{caught.value.message} {caught.value.hint or ''}".lower()
@@ -271,7 +271,7 @@ def test_streaming_child_group_signal_cannot_reach_parent(tmp_path: Path) -> Non
         f"""
         import os, sys, signal
         from pathlib import Path
-        from skillgate_ai.sandbox import LocalSandbox
+        from afinar.sandbox import LocalSandbox
 
         class _Sink:
             def on_line(self, *_a): pass
@@ -473,7 +473,7 @@ def test_safe_workspace_parent_falls_back_to_user_cache(
     cache.mkdir(parents=True, exist_ok=True)
     monkeypatch.setattr(tempfile, "gettempdir", lambda: str(inner))
     monkeypatch.setattr(
-        "skillgate_ai.sandbox._user_cache_tmp",
+        "afinar.sandbox._user_cache_tmp",
         lambda: cache,
     )
     inner_real = os.path.realpath(str(inner))
@@ -491,7 +491,7 @@ def test_safe_workspace_parent_creates_user_cache_when_missing(
     cache = tmp_path / "cache" / "skillgate" / "tmp"
     assert not cache.exists()
     monkeypatch.setattr(tempfile, "gettempdir", lambda: str(inner))
-    monkeypatch.setattr("skillgate_ai.sandbox._user_cache_tmp", lambda: cache)
+    monkeypatch.setattr("afinar.sandbox._user_cache_tmp", lambda: cache)
     inner_real = os.path.realpath(str(inner))
     _block_posix_tmp_candidate(monkeypatch, inner_real)
     protected = [Path(inner_real)]
@@ -528,7 +528,7 @@ def test_safe_workspace_parent_raises_when_no_candidate(
     inner.mkdir(parents=True)
     cache = inner / "cache"
     monkeypatch.setattr(tempfile, "gettempdir", lambda: str(inner))
-    monkeypatch.setattr("skillgate_ai.sandbox._user_cache_tmp", lambda: cache)
+    monkeypatch.setattr("afinar.sandbox._user_cache_tmp", lambda: cache)
     protected = [inner.resolve(), Path("/tmp").resolve(), cache.resolve()]
     with pytest.raises(SandboxError) as err:
         safe_workspace_parent(protected)
@@ -580,10 +580,10 @@ def test_open_sandbox_passes_protected_roots(tmp_path: Path) -> None:
 
 
 def test_docker_sandbox_exposes_work_alias(monkeypatch: pytest.MonkeyPatch) -> None:
-    from skillgate_ai.sandbox import DockerSandbox
+    from afinar.sandbox import DockerSandbox
 
-    monkeypatch.setattr("skillgate_ai.sandbox.shutil.which", lambda _name: "/usr/bin/docker")
-    monkeypatch.setattr("skillgate_ai.sandbox._ensure_docker_image", lambda _img: None)
+    monkeypatch.setattr("afinar.sandbox.shutil.which", lambda _name: "/usr/bin/docker")
+    monkeypatch.setattr("afinar.sandbox._ensure_docker_image", lambda _img: None)
     box = DockerSandbox("skillgate-sandbox:v0")
     assert box.workspace_aliases == ("/work",)
     box.close()

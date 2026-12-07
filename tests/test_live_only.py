@@ -6,9 +6,9 @@ from pathlib import Path
 from conftest import plain_text
 from typer.testing import CliRunner
 
-from skillgate_ai.cli import app
-from skillgate_ai.gate import run_check
-from skillgate_ai.harness import resolve_harness
+from afinar.cli import app
+from afinar.gate import run_check
+from afinar.harness import resolve_harness
 
 runner = CliRunner()
 ROOT = Path(__file__).resolve().parents[1]
@@ -25,7 +25,7 @@ FORBIDDEN = (
 def test_check_without_key_exits_2(tmp_path: Path, monkeypatch) -> None:
     pack = tmp_path / "pdf"
     shutil.copytree(ROOT / "skills" / "pdf", pack)
-    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
     result = runner.invoke(app, ["check", str(pack)])
     out = plain_text(result.stdout + result.stderr)
     assert result.exit_code == 2, out
@@ -67,7 +67,7 @@ def test_check_help_has_no_demo_flag() -> None:
 def test_demo_flag_is_unknown(tmp_path: Path, monkeypatch) -> None:
     pack = tmp_path / "pdf"
     shutil.copytree(ROOT / "skills" / "pdf", pack)
-    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
     result = runner.invoke(app, ["check", str(pack), "--demo"])
     combined = plain_text(result.stdout + result.stderr).lower()
     assert result.exit_code != 0
@@ -89,7 +89,7 @@ def test_harness_demo_is_removed(tmp_path: Path, monkeypatch) -> None:
 def test_resolve_harness_auto_is_not_demo(tmp_path: Path, monkeypatch) -> None:
     from conftest import enable_cursor_agent
 
-    from skillgate_ai.config import get_llm_config
+    from afinar.config import get_llm_config
 
     enable_cursor_agent(monkeypatch, tmp_path)
     cfg = get_llm_config(tmp_path)
@@ -99,7 +99,7 @@ def test_resolve_harness_auto_is_not_demo(tmp_path: Path, monkeypatch) -> None:
 
 def test_customer_copy_denylist() -> None:
     roots = [
-        ROOT / "src" / "skillgate_ai",
+        ROOT / "src" / "afinar",
         ROOT / "web" / "src",
         ROOT / "README.md",
         ROOT / "docs" / "quickstart.md",

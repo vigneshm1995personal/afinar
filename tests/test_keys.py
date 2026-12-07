@@ -6,9 +6,9 @@ import pytest
 from conftest import plain_text
 from typer.testing import CliRunner
 
-from skillgate_ai.cli import app
-from skillgate_ai.config import get_llm_config
-from skillgate_ai.keys import (
+from afinar.cli import app
+from afinar.config import get_llm_config
+from afinar.keys import (
     bind_key_env,
     clear_vault_key,
     key_presence,
@@ -23,7 +23,7 @@ runner = CliRunner()
 
 
 def test_ambient_aws_key_is_ignored(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
     monkeypatch.setenv("AWS_ACCESS_KEY_ID", "AKIAAAMBIENT")
     monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "ambient-secret")
     reset_key_env_bindings()
@@ -34,7 +34,7 @@ def test_ambient_aws_key_is_ignored(tmp_path: Path, monkeypatch: pytest.MonkeyPa
 
 
 def test_ambient_openai_key_is_ignored(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
     monkeypatch.setenv("OPENAI_API_KEY", "sk-ambient-must-be-ignored")
     monkeypatch.setenv("AI_GATEWAY_API_KEY", "gw-ambient-must-be-ignored")
     reset_key_env_bindings()
@@ -46,10 +46,10 @@ def test_ambient_openai_key_is_ignored(tmp_path: Path, monkeypatch: pytest.Monke
 
 
 def test_vault_key_is_used(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
     monkeypatch.setenv("OPENAI_API_KEY", "sk-ambient-must-be-ignored")
     set_vault_key(tmp_path, "OPENAI_API_KEY", "sk-from-vault")
-    dest = tmp_path / ".skillgate" / "keys"
+    dest = tmp_path / ".afinar" / "keys"
     assert dest.is_file()
     assert oct(dest.stat().st_mode & 0o777) == "0o600"
     assert "sk-from-vault" in dest.read_text(encoding="utf-8")
@@ -61,9 +61,9 @@ def test_vault_key_is_used(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> N
 def test_skillgate_prefix_overrides_ambient(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
     monkeypatch.setenv("OPENAI_API_KEY", "sk-ambient-must-be-ignored")
-    monkeypatch.setenv("SKILLGATE_OPENAI_API_KEY", "sk-from-prefix")
+    monkeypatch.setenv("AFINAR_OPENAI_API_KEY", "sk-from-prefix")
     cfg = get_llm_config(tmp_path)
     assert cfg.openai_api_key == "sk-from-prefix"
     presence = key_presence(tmp_path)["OPENAI_API_KEY"]
@@ -73,7 +73,7 @@ def test_skillgate_prefix_overrides_ambient(
 
 
 def test_key_env_binding_reads_ambient(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
     monkeypatch.setenv("OPENAI_API_KEY", "sk-via-flag")
     reset_key_env_bindings()
     bind_key_env(["OPENAI_API_KEY"])
@@ -84,10 +84,10 @@ def test_key_env_binding_reads_ambient(tmp_path: Path, monkeypatch: pytest.Monke
 def test_project_dotenv_openai_key_is_ignored(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
     (tmp_path / ".env").write_text("OPENAI_API_KEY=sk-from-dotenv\n", encoding="utf-8")
     monkeypatch.chdir(tmp_path)
-    from skillgate_ai.config import load_env
+    from afinar.config import load_env
 
     load_env(tmp_path)
     reset_key_env_bindings()
@@ -97,7 +97,7 @@ def test_project_dotenv_openai_key_is_ignored(
 
 
 def test_keys_list_never_prints_secrets(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
     monkeypatch.chdir(tmp_path)
     set_vault_key(tmp_path, "OPENAI_API_KEY", "sk-secret-value-do-not-print")
     result = runner.invoke(app, ["keys", "list"])
@@ -111,11 +111,11 @@ def test_keys_list_never_prints_secrets(tmp_path: Path, monkeypatch: pytest.Monk
 def test_keys_set_prompts_hidden_when_value_omitted(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr("skillgate_ai.cli.base._stdin_is_tty", lambda: True)
+    monkeypatch.setattr("afinar.cli.base._stdin_is_tty", lambda: True)
     monkeypatch.setattr(
-        "skillgate_ai.cli.base.getpass.getpass",
+        "afinar.cli.base.getpass.getpass",
         lambda prompt="": "sk-hidden-prompt",
     )
     result = runner.invoke(app, ["keys", "set", "OPENAI_API_KEY"])
@@ -128,9 +128,9 @@ def test_keys_set_prompts_hidden_when_value_omitted(
 def test_keys_set_reads_stdin_when_value_omitted(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr("skillgate_ai.cli.base._stdin_is_tty", lambda: False)
+    monkeypatch.setattr("afinar.cli.base._stdin_is_tty", lambda: False)
     result = runner.invoke(app, ["keys", "set", "OPENAI_API_KEY"], input="sk-from-stdin\n")
     out = plain_text(result.stdout + result.stderr)
     assert result.exit_code == 0, out
@@ -139,7 +139,7 @@ def test_keys_set_reads_stdin_when_value_omitted(
 
 
 def test_keys_set_and_clear_cli(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
     monkeypatch.chdir(tmp_path)
     saved = runner.invoke(app, ["keys", "set", "OPENAI_API_KEY", "sk-cli-saved"])
     assert saved.exit_code == 0, saved.stdout

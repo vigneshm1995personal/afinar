@@ -10,18 +10,18 @@ from conftest import plain_text
 from fastapi.testclient import TestClient
 from typer.testing import CliRunner
 
-from skillgate_ai.api import create_app
-from skillgate_ai.cli import app
-from skillgate_ai.config import get_llm_config
-from skillgate_ai.errors import SkillGateError
-from skillgate_ai.judge import resolve_judge
-from skillgate_ai.judge_providers.decision import NEEDS_DECISION_MODEL, REMOVED_SETUP
-from skillgate_ai.judge_settings import (
+from afinar.api import create_app
+from afinar.cli import app
+from afinar.config import get_llm_config
+from afinar.errors import SkillGateError
+from afinar.judge import resolve_judge
+from afinar.judge_providers.decision import NEEDS_DECISION_MODEL, REMOVED_SETUP
+from afinar.judge_settings import (
     _read_judge_file,
     load_judge_settings,
     load_project_judge_settings,
 )
-from skillgate_ai.keys import (
+from afinar.keys import (
     bind_key_env,
     key_presence,
     read_vault,
@@ -43,12 +43,12 @@ def _layout(tmp_path: Path) -> tuple[Path, Path]:
 def _use_home_and_project(monkeypatch: pytest.MonkeyPatch, home: Path, proj: Path) -> None:
     monkeypatch.setenv("HOME", str(home))
     monkeypatch.setenv("USERPROFILE", str(home))
-    monkeypatch.setenv("SKILLGATE_ROOT", str(proj))
+    monkeypatch.setenv("AFINAR_ROOT", str(proj))
     monkeypatch.chdir(proj)
 
 
 def _write_home_judge(home: Path, payload: object, *, mode: int = 0o600) -> Path:
-    dest = home / ".skillgate" / "judge"
+    dest = home / ".afinar" / "judge"
     dest.parent.mkdir(parents=True, exist_ok=True)
     text = json.dumps(payload, indent=2) if not isinstance(payload, str) else payload
     dest.write_text(text, encoding="utf-8")
@@ -57,7 +57,7 @@ def _write_home_judge(home: Path, payload: object, *, mode: int = 0o600) -> Path
 
 
 def _write_project_judge(proj: Path, payload: object) -> Path:
-    dest = proj / ".skillgate" / "judge"
+    dest = proj / ".afinar" / "judge"
     dest.parent.mkdir(parents=True, exist_ok=True)
     text = json.dumps(payload, indent=2) if not isinstance(payload, str) else payload
     dest.write_text(text, encoding="utf-8")
@@ -66,7 +66,7 @@ def _write_project_judge(proj: Path, payload: object) -> Path:
 
 
 def _write_home_keys(home: Path, lines: str) -> Path:
-    dest = home / ".skillgate" / "keys"
+    dest = home / ".afinar" / "keys"
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_text(lines if lines.endswith("\n") else lines + "\n", encoding="utf-8")
     os.chmod(dest, 0o600)
@@ -74,7 +74,7 @@ def _write_home_keys(home: Path, lines: str) -> Path:
 
 
 def _write_project_keys(proj: Path, lines: str) -> Path:
-    dest = proj / ".skillgate" / "keys"
+    dest = proj / ".afinar" / "keys"
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_text(lines if lines.endswith("\n") else lines + "\n", encoding="utf-8")
     os.chmod(dest, 0o600)
@@ -187,11 +187,11 @@ def test_env_pref_overrides_home_judge(tmp_path: Path, monkeypatch: pytest.Monke
     home, proj = _layout(tmp_path)
     _use_home_and_project(monkeypatch, home, proj)
     _write_home_judge(home, {"provider": "jev", "base_url": "https://jev.example"})
-    monkeypatch.setenv("SKILLGATE_JUDGE", "openai")
+    monkeypatch.setenv("AFINAR_JUDGE", "openai")
     monkeypatch.setenv("SKILLGATE_OPENAI_API_KEY", "sk-x")
     judge = resolve_judge(get_llm_config(proj), harness_name="cursor-agent")
     assert judge.name == "openai"
-    monkeypatch.setenv("SKILLGATE_JUDGE", "skip")
+    monkeypatch.setenv("AFINAR_JUDGE", "skip")
     with pytest.raises(SkillGateError) as caught:
         resolve_judge(get_llm_config(proj), harness_name="cursor-agent")
     assert caught.value.message == NEEDS_DECISION_MODEL
@@ -225,7 +225,7 @@ def test_project_root_is_home_reads_once(tmp_path: Path, monkeypatch: pytest.Mon
     home, _ = _layout(tmp_path)
     monkeypatch.setenv("HOME", str(home))
     monkeypatch.setenv("USERPROFILE", str(home))
-    monkeypatch.setenv("SKILLGATE_ROOT", str(home))
+    monkeypatch.setenv("AFINAR_ROOT", str(home))
     _write_home_judge(home, {"provider": "openai"})
     calls = 0
     real = _read_judge_file
@@ -235,7 +235,7 @@ def test_project_root_is_home_reads_once(tmp_path: Path, monkeypatch: pytest.Mon
         calls += 1
         return real(path, migrate=migrate, ignore_account_errors=ignore_account_errors)
 
-    with mock.patch("skillgate_ai.judge_settings._read_judge_file", side_effect=counting):
+    with mock.patch("afinar.judge_settings._read_judge_file", side_effect=counting):
         assert load_judge_settings(home).provider == "openai"
     assert calls == 1
 
@@ -247,8 +247,8 @@ def test_set_writes_project_only(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     before = home_path.read_bytes()
     result = runner.invoke(app, ["judge", "provider", "set", "jev"])
     assert result.exit_code == 0
-    assert (proj / ".skillgate" / "judge").read_text(encoding="utf-8")
-    assert "jev" in (proj / ".skillgate" / "judge").read_text(encoding="utf-8")
+    assert (proj / ".afinar" / "judge").read_text(encoding="utf-8")
+    assert "jev" in (proj / ".afinar" / "judge").read_text(encoding="utf-8")
     assert home_path.read_bytes() == before
 
 
@@ -294,7 +294,7 @@ def test_key_presence_from_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
     meta = key_presence(proj)["OPENAI_API_KEY"]
     assert meta["from_vault"] is True
     assert meta["from_home"] is False
-    (proj / ".skillgate" / "keys").unlink(missing_ok=True)
+    (proj / ".afinar" / "keys").unlink(missing_ok=True)
     monkeypatch.setenv("SKILLGATE_OPENAI_API_KEY", "env-k")
     meta = key_presence(proj)["OPENAI_API_KEY"]
     assert meta["from_env"] is True
@@ -337,9 +337,9 @@ def test_keys_clear_home_only_name(tmp_path: Path, monkeypatch: pytest.MonkeyPat
 def test_api_get_judge_returns_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     home, proj = _layout(tmp_path)
     _use_home_and_project(monkeypatch, home, proj)
-    monkeypatch.setenv("SKILLGATE_CURSOR_SKILLS", str(proj / "cursor-skills"))
-    monkeypatch.setenv("SKILLGATE_CODEX_SKILLS", str(proj / "codex-skills"))
-    monkeypatch.setenv("SKILLGATE_CLAUDE_SKILLS", str(proj / "claude-skills"))
+    monkeypatch.setenv("AFINAR_CURSOR_SKILLS", str(proj / "cursor-skills"))
+    monkeypatch.setenv("AFINAR_CODEX_SKILLS", str(proj / "codex-skills"))
+    monkeypatch.setenv("AFINAR_CLAUDE_SKILLS", str(proj / "claude-skills"))
     home_path = _write_home_judge(home, {"provider": "openai"})
     home_before = home_path.read_bytes()
     client = TestClient(create_app(root=proj), base_url="http://127.0.0.1:8765")
@@ -347,5 +347,5 @@ def test_api_get_judge_returns_home(tmp_path: Path, monkeypatch: pytest.MonkeyPa
     assert data["provider"] == "openai"
     assert data["chosen"] is True
     client.put("/api/settings/judge", json={"provider": "jev", "base_url": "https://jev.example"})
-    assert (proj / ".skillgate" / "judge").is_file()
+    assert (proj / ".afinar" / "judge").is_file()
     assert home_path.read_bytes() == home_before

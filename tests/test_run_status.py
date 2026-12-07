@@ -8,9 +8,9 @@ from pathlib import Path
 import pytest
 from test_run_registry import UI_SEED_KEYS, _fake_suite, _pdf_pack
 
-from skillgate_ai.errors import SkillGateError
-from skillgate_ai.run_registry import RunRegistry, RunRequest
-from skillgate_ai.run_status import (
+from afinar.errors import SkillGateError
+from afinar.run_registry import RunRegistry, RunRequest
+from afinar.run_status import (
     _atomic_write_json,
     _iso_now,
     assert_valid_run_id,
@@ -29,7 +29,7 @@ def test_status_json_written_on_start_and_finish(
 
     enable_cursor_agent(monkeypatch, tmp_path)
     pack = _pdf_pack(tmp_path)
-    monkeypatch.setattr("skillgate_ai.gate.run_eval", lambda *_a, **_k: _fake_suite(pack))
+    monkeypatch.setattr("afinar.gate.run_eval", lambda *_a, **_k: _fake_suite(pack))
     reg = RunRegistry(tmp_path)
     run_id = reg.start(RunRequest(skill_path=pack, no_judge=True))["id"]
     path = status_path(pack, run_id)
@@ -60,7 +60,7 @@ def test_fresh_registry_reads_persisted_running_status(
         gate.wait(timeout=30.0)
         return _fake_suite(pack)
 
-    monkeypatch.setattr("skillgate_ai.gate.run_eval", slow_eval)
+    monkeypatch.setattr("afinar.gate.run_eval", slow_eval)
     reg = RunRegistry(tmp_path)
     run_id = reg.start(RunRequest(skill_path=pack, no_judge=True))["id"]
     reg2 = RunRegistry(tmp_path)
@@ -162,7 +162,7 @@ def test_atomic_write_keeps_old_file_on_replace_failure(
     def broken_replace(*_a, **_k) -> None:
         raise OSError("replace failed")
 
-    monkeypatch.setattr("skillgate_ai.run_status.os.replace", broken_replace)
+    monkeypatch.setattr("afinar.run_status.os.replace", broken_replace)
     with pytest.raises(OSError, match="replace failed"):
         _atomic_write_json(path, {**original, "record": {"status": "error", "id": "atomic00001"}})
     on_disk = json.loads(path.read_text(encoding="utf-8"))
@@ -176,7 +176,7 @@ def test_assert_valid_run_id_accepts_uuid_style() -> None:
 
 
 def test_queue_control_request_writes_kill(tmp_path: Path) -> None:
-    from skillgate_ai.run_status import queue_control_request, read_run_status, status_path
+    from afinar.run_status import queue_control_request, read_run_status, status_path
 
     pack = _pdf_pack(tmp_path)
     run_id = "ctlque0001"

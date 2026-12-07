@@ -5,19 +5,19 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from skillgate_ai.api import create_app
-from skillgate_ai.history import append_compare
+from afinar.api import create_app
+from afinar.history import append_compare
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def _client(tmp_path: Path, monkeypatch) -> tuple[TestClient, Path]:
-    monkeypatch.setenv("SKILLGATE_MODE", "local")
+    monkeypatch.setenv("AFINAR_MODE", "local")
     root = tmp_path / "ws"
     (root / "skills").mkdir(parents=True)
     pack = root / "skills" / "pdf"
     shutil.copytree(ROOT / "skills" / "pdf", pack)
-    monkeypatch.setenv("SKILLGATE_ROOT", str(root))
+    monkeypatch.setenv("AFINAR_ROOT", str(root))
     app = create_app(root=root)
     return TestClient(app, base_url="http://127.0.0.1:8765"), pack
 

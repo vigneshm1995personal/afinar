@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-import skillgate_ai.compat_paths as compat_paths
-from skillgate_ai.compat_paths import (
+import afinar.compat_paths as compat_paths
+from afinar.compat_paths import (
     LEGACY_CACHE_DIRNAME,
     LEGACY_PROJECT_CONFIG,
     LEGACY_PROJECT_DIRNAME,
@@ -38,8 +38,8 @@ def test_state_dir_both_resolves_new(tmp_path: Path) -> None:
     assert state_dir_under(tmp_path) == tmp_path / NEW_PROJECT_DIRNAME
 
 
-def test_state_dir_neither_resolves_legacy_by_default(tmp_path: Path) -> None:
-    assert state_dir_under(tmp_path) == tmp_path / LEGACY_PROJECT_DIRNAME
+def test_state_dir_neither_resolves_new_by_default(tmp_path: Path) -> None:
+    assert state_dir_under(tmp_path) == tmp_path / NEW_PROJECT_DIRNAME
 
 
 def _touch_config(root: Path, name: str) -> None:
@@ -100,12 +100,17 @@ def test_cache_dir_under_pick_scenarios(
     assert cache_dir_under(tmp_path) == tmp_path / expected
 
 
-def test_prefer_new_flag_defaults_false() -> None:
-    assert PREFER_NEW_WHEN_NEITHER_EXISTS is False
+def test_prefer_new_flag_defaults_true() -> None:
+    assert PREFER_NEW_WHEN_NEITHER_EXISTS is True
 
 
 def test_workspace_state_dirname_is_legacy() -> None:
     assert WORKSPACE_STATE_DIRNAME == ".skillgate"
+
+
+def test_workspace_state_dirname_ignores_prefer_new() -> None:
+    assert PREFER_NEW_WHEN_NEITHER_EXISTS is True
+    assert WORKSPACE_STATE_DIRNAME == LEGACY_PROJECT_DIRNAME == ".skillgate"
 
 
 def test_migrate_copies_tree_and_keeps_legacy(tmp_path: Path) -> None:

@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from skillgate_ai.case_pack import (
+from afinar.case_pack import (
     CaseGolden,
     CaseInput,
     CasePack,
@@ -15,23 +15,23 @@ from skillgate_ai.case_pack import (
     suite_from_pack,
     task_missing_golden,
 )
-from skillgate_ai.engine import SuiteReport, _run_task, _seed_skill_selection, _why_expected_output
-from skillgate_ai.harness import (
+from afinar.engine import SuiteReport, _run_task, _seed_skill_selection, _why_expected_output
+from afinar.harness import (
     _MISSING,
     HarnessResult,
     _read_selection,
     select_skill_from_descriptions,
 )
-from skillgate_ai.ingest import ingest_skill
-from skillgate_ai.report import report_to_dict
-from skillgate_ai.sandbox import LocalSandbox
-from skillgate_ai.scorers import (
+from afinar.ingest import ingest_skill
+from afinar.report import report_to_dict
+from afinar.sandbox import LocalSandbox
+from afinar.scorers import (
     RunArtifacts,
     TriggerEvidence,
     score_skill_trigger,
     score_task,
 )
-from skillgate_ai.suite import FileExpect, ScorerSpec, TaskSpec
+from afinar.suite import FileExpect, ScorerSpec, TaskSpec
 
 PDF_PACK = Path(__file__).resolve().parents[1] / "skills" / "pdf"
 
@@ -56,8 +56,8 @@ def test_trigger_still_pins_selected_json(tmp_path: Path) -> None:
 
 
 def test_no_trigger_cursor_prompt_reads_the_catalog() -> None:
-    from skillgate_ai.harness import _cursor_discover_prompt
-    from skillgate_ai.ingest import Skill
+    from afinar.harness import _cursor_discover_prompt
+    from afinar.ingest import Skill
 
     skill = Skill(
         path=Path("."),
@@ -350,7 +350,7 @@ def test_older_imported_no_trigger_notes_run_passes(
 
 
 def test_wrong_description_fails_trigger_even_if_selected() -> None:
-    from skillgate_ai.ingest import Skill
+    from afinar.ingest import Skill
 
     skill = Skill(
         path=Path("/tmp/x"),

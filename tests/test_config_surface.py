@@ -4,14 +4,14 @@ from pathlib import Path
 
 import pytest
 
-from skillgate_ai.config import (
+from afinar.config import (
     agent_label,
     load_env,
     merge_env_file,
     missing_key_error,
     normalize_codex_reasoning_effort,
 )
-from skillgate_ai.errors import MissingLLMKeyError
+from afinar.errors import MissingLLMKeyError
 
 
 def test_normalize_codex_reasoning_effort_defaults_invalid() -> None:
@@ -49,7 +49,7 @@ def test_load_env_never_applies_trust_anchor_keys_from_dotenv(
 ) -> None:
     import os
 
-    from skillgate_ai.config import DOTENV_BLOCKED_TRUST_KEYS
+    from afinar.config import DOTENV_BLOCKED_TRUST_KEYS
 
     lines = [f"{key}={tmp_path / key}\n" for key in DOTENV_BLOCKED_TRUST_KEYS]
     (tmp_path / ".env").write_text("".join(lines) + "SKILLGATE_TEST_MARKER=ok\n")
@@ -86,7 +86,7 @@ def test_load_env_dotenv_read_oserror_is_ignored(
     def boom(_path: Path) -> dict[str, str]:
         raise OSError("unreadable")
 
-    monkeypatch.setattr("skillgate_ai.config.dotenv_values", boom)
+    monkeypatch.setattr("afinar.config.dotenv_values", boom)
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     load_env(tmp_path)
     assert __import__("os").environ.get("OPENAI_API_KEY") is None

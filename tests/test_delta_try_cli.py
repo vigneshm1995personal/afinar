@@ -6,10 +6,10 @@ import pytest
 import typer
 from typer.testing import CliRunner
 
-from skillgate_ai.baseline import BaselineArm, BaselineComparison, CaseBaselineRow
-from skillgate_ai.cli.cmd_delta import _finish_baseline
-from skillgate_ai.cli.cmd_try import _draft_cases_from_skill
-from skillgate_ai.cli.tree import app
+from afinar.baseline import BaselineArm, BaselineComparison, CaseBaselineRow
+from afinar.cli.cmd_delta import _finish_baseline
+from afinar.cli.cmd_try import _draft_cases_from_skill
+from afinar.cli.tree import app
 
 runner = CliRunner()
 
@@ -78,7 +78,7 @@ def test_try_requires_skill_md(tmp_path: Path, monkeypatch) -> None:
 
 
 def test_try_cmd_loose_skill_dry_run(tmp_path: Path, monkeypatch) -> None:
-    from skillgate_ai.cli import cmd_try
+    from afinar.cli import cmd_try
 
     monkeypatch.setattr(cmd_try, "project_root", lambda: tmp_path)
     monkeypatch.setattr(cmd_try, "resolve_user_path", lambda path, _root: path.resolve())
@@ -102,7 +102,7 @@ def test_try_cmd_loose_skill_dry_run(tmp_path: Path, monkeypatch) -> None:
 
 
 def test_try_cmd_write_cases(tmp_path: Path, monkeypatch) -> None:
-    from skillgate_ai.cli import cmd_try
+    from afinar.cli import cmd_try
 
     monkeypatch.setattr(cmd_try, "project_root", lambda: tmp_path)
     monkeypatch.setattr(cmd_try, "resolve_user_path", lambda path, _root: path.resolve())

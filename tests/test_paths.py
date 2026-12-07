@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from skillgate_ai.paths import (
+from afinar.paths import (
     PathTraversalError,
     contained_path,
     nearest_skill_pack,
@@ -31,7 +31,7 @@ def test_nearest_skill_pack_none_outside(tmp_path: Path) -> None:
 def test_contained_path_rejects_escape(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     root = (tmp_path / "ws").resolve()
     root.mkdir()
-    monkeypatch.setenv("SKILLGATE_ROOT", str(root))
+    monkeypatch.setenv("AFINAR_ROOT", str(root))
     with pytest.raises(PathTraversalError):
         contained_path(root, "..", "etc", "passwd")
 
@@ -50,7 +50,7 @@ def test_contained_path_rejects_symlink_escape(
 ) -> None:
     root = (tmp_path / "ws").resolve()
     root.mkdir()
-    monkeypatch.setenv("SKILLGATE_ROOT", str(root))
+    monkeypatch.setenv("AFINAR_ROOT", str(root))
     outside = (tmp_path / "outside").resolve()
     outside.mkdir()
     secret = outside / "leak.txt"
@@ -68,12 +68,12 @@ def test_contained_fs_rejects_prefix_sibling_after_realpath(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """``/tmp/a`` must not absorb ``/tmp/ab`` (separator-aware containment)."""
-    from skillgate_ai.contained_fs import isfile_at
-    from skillgate_ai.fs_anchor import FsAnchor
+    from afinar.contained_fs import isfile_at
+    from afinar.fs_anchor import FsAnchor
 
     root = (tmp_path / "a").resolve()
     root.mkdir()
-    monkeypatch.setenv("SKILLGATE_ROOT", str(root))
+    monkeypatch.setenv("AFINAR_ROOT", str(root))
     sibling = (tmp_path / "ab").resolve()
     sibling.mkdir()
     leak = sibling / "leak.txt"
@@ -86,7 +86,7 @@ def test_contained_fs_rejects_prefix_sibling_after_realpath(
 
 
 def test_contained_fs_roundtrip_under_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from skillgate_ai.contained_fs import (
+    from afinar.contained_fs import (
         file_size,
         glob_files,
         isdir_at,
@@ -98,12 +98,12 @@ def test_contained_fs_roundtrip_under_root(tmp_path: Path, monkeypatch: pytest.M
         write_bytes_at,
         write_text,
     )
-    from skillgate_ai.fs_anchor import FsAnchor
-    from skillgate_ai.paths import filesystem_path_under
+    from afinar.fs_anchor import FsAnchor
+    from afinar.paths import filesystem_path_under
 
     root = (tmp_path / "pack").resolve()
     root.mkdir()
-    monkeypatch.setenv("SKILLGATE_ROOT", str(root))
+    monkeypatch.setenv("AFINAR_ROOT", str(root))
     anchor = FsAnchor.SKILLGATE_ENV
     nested = root / "nested"
     nested.mkdir()

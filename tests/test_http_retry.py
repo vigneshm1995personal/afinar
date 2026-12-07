@@ -6,7 +6,7 @@ import urllib.error
 import httpx
 import pytest
 
-from skillgate_ai.http_retry import (
+from afinar.http_retry import (
     DEFAULT_ATTEMPTS,
     RetryableStatus,
     RetryBudgetExceeded,
@@ -30,7 +30,7 @@ class _Resp:
 
 def test_retries_on_429_then_succeeds(monkeypatch: pytest.MonkeyPatch) -> None:
     delays: list[float] = []
-    monkeypatch.setattr("skillgate_ai.http_retry.sleep", delays.append)
+    monkeypatch.setattr("afinar.http_retry.sleep", delays.append)
     calls = {"n": 0}
 
     def once() -> _Resp:
@@ -46,7 +46,7 @@ def test_retries_on_429_then_succeeds(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_retries_on_503_then_succeeds(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("skillgate_ai.http_retry.sleep", lambda _s: None)
+    monkeypatch.setattr("afinar.http_retry.sleep", lambda _s: None)
     calls = {"n": 0}
 
     def once() -> str:
@@ -60,7 +60,7 @@ def test_retries_on_503_then_succeeds(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_retries_on_timeout_then_succeeds(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("skillgate_ai.http_retry.sleep", lambda _s: None)
+    monkeypatch.setattr("afinar.http_retry.sleep", lambda _s: None)
     calls = {"n": 0}
 
     def once() -> str:
@@ -99,7 +99,7 @@ def test_does_not_retry_400_exception() -> None:
 
 def test_respects_retry_after(monkeypatch: pytest.MonkeyPatch) -> None:
     delays: list[float] = []
-    monkeypatch.setattr("skillgate_ai.http_retry.sleep", delays.append)
+    monkeypatch.setattr("afinar.http_retry.sleep", delays.append)
     calls = {"n": 0}
 
     def once() -> str:
@@ -115,7 +115,7 @@ def test_respects_retry_after(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_retry_after_honored_when_within_deadline(monkeypatch: pytest.MonkeyPatch) -> None:
     delays: list[float] = []
-    monkeypatch.setattr("skillgate_ai.http_retry.sleep", delays.append)
+    monkeypatch.setattr("afinar.http_retry.sleep", delays.append)
     calls = {"n": 0}
 
     def once() -> str:
@@ -131,7 +131,7 @@ def test_retry_after_honored_when_within_deadline(monkeypatch: pytest.MonkeyPatc
 def test_retry_after_exceeds_deadline_raises_budget_exceeded(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr("skillgate_ai.http_retry.sleep", lambda _s: None)
+    monkeypatch.setattr("afinar.http_retry.sleep", lambda _s: None)
     calls = {"n": 0}
 
     def once() -> str:
@@ -181,7 +181,7 @@ def test_stop_before_delay_limits_total_time(monkeypatch: pytest.MonkeyPatch) ->
         clock["t"] += seconds
 
     monkeypatch.setattr(time, "monotonic", monotonic)
-    monkeypatch.setattr("skillgate_ai.http_retry.sleep", fake_sleep)
+    monkeypatch.setattr("afinar.http_retry.sleep", fake_sleep)
     deadline = 12.0
 
     def once() -> str:
@@ -194,7 +194,7 @@ def test_stop_before_delay_limits_total_time(monkeypatch: pytest.MonkeyPatch) ->
 
 
 def test_gives_up_after_attempt_cap(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("skillgate_ai.http_retry.sleep", lambda _s: None)
+    monkeypatch.setattr("afinar.http_retry.sleep", lambda _s: None)
     calls = {"n": 0}
 
     def once() -> str:
@@ -236,13 +236,13 @@ def test_parse_retry_after_seconds() -> None:
 def test_retry_log_has_no_secrets(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    monkeypatch.setattr("skillgate_ai.http_retry.sleep", lambda _s: None)
+    monkeypatch.setattr("afinar.http_retry.sleep", lambda _s: None)
 
     def once() -> str:
         raise RetryableStatus(503)
 
     with (
-        caplog.at_level("WARNING", logger="skillgate_ai.http_retry"),
+        caplog.at_level("WARNING", logger="afinar.http_retry"),
         pytest.raises(RetryableStatus),
     ):
         call_with_retry(once, attempts=2)

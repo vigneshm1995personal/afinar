@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKAGED_UI = ROOT / "src" / "skillgate_ai" / "web_static"
+PACKAGED_UI = ROOT / "src" / "afinar" / "web_static"
 WEB_DIR = ROOT / "web"
 
 
@@ -116,7 +116,7 @@ def test_bundle_is_optional_without_web(tmp_path: Path) -> None:
     assert module.web_tree_present(tmp_path / "missing-web") is False
 
 
-GIT_UI_PREFIX = "src/skillgate_ai/web_static/"
+GIT_UI_PREFIX = "src/afinar/web_static/"
 
 
 def _tree_bytes(root: Path) -> dict[str, bytes]:
@@ -154,31 +154,31 @@ def _web_toolchain_missing() -> str | None:
 def test_web_static_is_tracked_and_not_gitignored() -> None:
     """The wheel copies this folder; it must be in git, not a leftover local build."""
     tracked = subprocess.check_output(
-        ["git", "ls-files", "src/skillgate_ai/web_static/index.html"],
+        ["git", "ls-files", "src/afinar/web_static/index.html"],
         cwd=ROOT,
         text=True,
     ).strip()
-    assert tracked == "src/skillgate_ai/web_static/index.html"
+    assert tracked == "src/afinar/web_static/index.html"
     ignored = subprocess.run(
-        ["git", "check-ignore", "-q", "src/skillgate_ai/web_static/index.html"],
+        ["git", "check-ignore", "-q", "src/afinar/web_static/index.html"],
         cwd=ROOT,
         check=False,
     )
-    assert ignored.returncode == 1, "src/skillgate_ai/web_static/ is gitignored"
+    assert ignored.returncode == 1, "src/afinar/web_static/ is gitignored"
 
 
 def test_web_static_matches_fresh_pnpm_build(tmp_path: Path) -> None:
     """Fail when git's web_static is an older Vite bundle than `pnpm build` of web/.
 
     Reads the git index, not the working tree, so `pip install -e` rebuilding
-    src/skillgate_ai/web_static cannot hide a stale commit.
+    src/afinar/web_static cannot hide a stale commit.
     """
     git_tree = _git_indexed_web_static()
     assert "index.html" in git_tree, (
-        "src/skillgate_ai/web_static/index.html is not in git. From the repo:\n"
+        "src/afinar/web_static/index.html is not in git. From the repo:\n"
         "  cd web && pnpm install && pnpm build\n"
         "  python3 -c 'from skillgate_build import bundle_web_static; bundle_web_static()'\n"
-        "  git add src/skillgate_ai/web_static"
+        "  git add src/afinar/web_static"
     )
     missing = _web_toolchain_missing()
     if missing is not None:
@@ -213,14 +213,14 @@ def test_web_static_matches_fresh_pnpm_build(tmp_path: Path) -> None:
         )
         fresh_tree = _tree_bytes(fresh)
         assert git_tree.keys() == fresh_tree.keys(), (
-            "src/skillgate_ai/web_static file list is stale vs a fresh `pnpm build` of web/.\n"
+            "src/afinar/web_static file list is stale vs a fresh `pnpm build` of web/.\n"
             f"only in git:   {sorted(git_tree.keys() - fresh_tree.keys())}\n"
             f"only in fresh: {sorted(fresh_tree.keys() - git_tree.keys())}\n"
             "Rebuild and commit web_static."
         )
         mismatched = sorted(name for name, data in git_tree.items() if data != fresh_tree[name])
         assert not mismatched, (
-            "src/skillgate_ai/web_static is stale vs a fresh `pnpm build` of web/.\n"
+            "src/afinar/web_static is stale vs a fresh `pnpm build` of web/.\n"
             f"differ: {mismatched}\n"
             "Rebuild and commit web_static."
         )

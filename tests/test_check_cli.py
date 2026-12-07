@@ -9,10 +9,10 @@ import pytest
 from conftest import plain_text
 from typer.testing import CliRunner
 
-from skillgate_ai.cli import _emit_json, app
-from skillgate_ai.demo_files import ensure_demo_pdfs
-from skillgate_ai.deploy import latest_check_passed
-from skillgate_ai.keys import set_vault_key
+from afinar.cli import _emit_json, app
+from afinar.demo_files import ensure_demo_pdfs
+from afinar.deploy import latest_check_passed
+from afinar.keys import set_vault_key
 
 runner = CliRunner()
 
@@ -67,7 +67,7 @@ def test_live_missing_key_is_not_recorded_as_failed_check(
     assert latest_check_passed(pack) is None
     rows = list(hist.glob("*.jsonl")) if hist.exists() else []
     if rows:
-        from skillgate_ai.history import load_history
+        from afinar.history import load_history
 
         for row in load_history(pack, limit=0):
             assert row.get("gate_moved") is False
@@ -79,10 +79,10 @@ def test_unknown_harness_is_not_recorded_and_does_not_block_deploy(
 ) -> None:
     from conftest import enable_cursor_agent
 
-    from skillgate_ai.history import append_eval
+    from afinar.history import append_eval
 
     enable_cursor_agent(monkeypatch, tmp_path)
-    monkeypatch.setenv("SKILLGATE_CURSOR_SKILLS", str(tmp_path / "cursor-skills"))
+    monkeypatch.setenv("AFINAR_CURSOR_SKILLS", str(tmp_path / "cursor-skills"))
     pack = tmp_path / "pdf"
     shutil.copytree(project_root / "skills" / "pdf", pack)
     ensure_demo_pdfs(pack / "evals" / "fixtures")
@@ -108,9 +108,9 @@ def test_unknown_harness_is_not_recorded_and_does_not_block_deploy(
 def test_invalid_config_is_not_recorded_and_does_not_block_gate(
     project_root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from skillgate_ai.history import append_eval
+    from afinar.history import append_eval
 
-    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
     set_vault_key(tmp_path, "OPENAI_API_KEY", "sk-test-not-a-real-key")
     pack = tmp_path / "pdf"
     shutil.copytree(project_root / "skills" / "pdf", pack)
@@ -131,7 +131,7 @@ def test_invalid_config_is_not_recorded_and_does_not_block_gate(
 def test_check_with_key_runs_live(
     project_root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
     monkeypatch.setenv("SKILLGATE_OPENAI_API_KEY", "sk-test-not-a-real-key")
     dest = tmp_path / "pdf"
     shutil.copytree(project_root / "skills" / "pdf", dest)
@@ -141,11 +141,11 @@ def test_check_with_key_runs_live(
         name = "llm"
 
         def run(self, *args, **kwargs):
-            from skillgate_ai.errors import HarnessError
+            from afinar.errors import HarnessError
 
             raise HarnessError("live stub")
 
-    monkeypatch.setattr("skillgate_ai.gate.live_harness_or_error", lambda *a, **k: LiveStub())
+    monkeypatch.setattr("afinar.gate.live_harness_or_error", lambda *a, **k: LiveStub())
     result = runner.invoke(app, ["check", str(dest)])
     assert result.exit_code == 1, result.stdout
     assert "live stub" in result.stdout
@@ -156,7 +156,7 @@ def test_check_with_key_runs_live(
 def test_check_with_key_env_flag(
     project_root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
     monkeypatch.setenv("OPENAI_API_KEY", "sk-via-flag")
     dest = tmp_path / "pdf"
     shutil.copytree(project_root / "skills" / "pdf", dest)
@@ -166,11 +166,11 @@ def test_check_with_key_env_flag(
         name = "llm"
 
         def run(self, *args, **kwargs):
-            from skillgate_ai.errors import HarnessError
+            from afinar.errors import HarnessError
 
             raise HarnessError("live stub")
 
-    monkeypatch.setattr("skillgate_ai.gate.live_harness_or_error", lambda *a, **k: LiveStub())
+    monkeypatch.setattr("afinar.gate.live_harness_or_error", lambda *a, **k: LiveStub())
     result = runner.invoke(app, ["check", str(dest), "--key-env", "OPENAI_API_KEY"])
     assert result.exit_code == 1, result.stdout
     assert "live stub" in result.stdout
@@ -213,7 +213,7 @@ def test_no_serve_command() -> None:
 def test_reasoning_effort_silly_is_rejected(
     project_root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
     set_vault_key(tmp_path, "OPENAI_API_KEY", "sk-test")
     dest = tmp_path / "pdf"
     shutil.copytree(project_root / "skills" / "pdf", dest)
@@ -238,7 +238,7 @@ def test_check_relative_pack_from_subfolder(
     skills.mkdir()
     shutil.copytree(project_root / "skills" / "pdf", skills / "pdf")
     monkeypatch.chdir(work)
-    monkeypatch.setenv("SKILLGATE_ROOT", str(proj))
+    monkeypatch.setenv("AFINAR_ROOT", str(proj))
     result = runner.invoke(app, ["check", "./pdf"])
     assert result.exit_code == 2, result.stdout
     assert "No agent is available" in result.stdout
@@ -274,10 +274,10 @@ def _escape_check_setup(
     *,
     in_workspace: bool,
 ) -> tuple[Path, str | None]:
-    from skillgate_ai.harness import HarnessResult
-    from skillgate_ai.scorers import TriggerEvidence
+    from afinar.harness import HarnessResult
+    from afinar.scorers import TriggerEvidence
 
-    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
     dest = tmp_path / "pdf"
     shutil.copytree(project_root / "skills" / "pdf", dest)
     ensure_demo_pdfs(dest / "evals" / "fixtures")
@@ -304,7 +304,7 @@ def _escape_check_setup(
                 returncode=0,
             )
 
-    monkeypatch.setattr("skillgate_ai.gate.live_harness_or_error", lambda *_a, **_k: CursorStub())
+    monkeypatch.setattr("afinar.gate.live_harness_or_error", lambda *_a, **_k: CursorStub())
     return dest, None if in_workspace else outside_real
 
 
@@ -369,7 +369,7 @@ def test_check_all_draft_pack_exits_2(tmp_path: Path, monkeypatch: pytest.Monkey
         "  - id: two\n    prompt: bye\n    status: draft\n",
         encoding="utf-8",
     )
-    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
     result = runner.invoke(app, ["check", str(pack)])
     out = result.stdout + result.stderr
     assert result.exit_code == 2, out

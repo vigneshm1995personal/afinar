@@ -3,7 +3,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-SRC = Path(__file__).resolve().parents[1] / "src" / "skillgate_ai"
+SRC = Path(__file__).resolve().parents[1] / "src" / "afinar"
 
 _BRANDED_ENV_RE = re.compile(
     r"""(os\.environ(\.get|\.setdefault|\.pop)?\s*[\[(]\s*|getenv\(\s*|["'](SKILLGATE|AFINAR)_\w*["']\s+(not\s+)?in\s+os\.environ)["']?(SKILLGATE|AFINAR)_"""

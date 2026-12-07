@@ -5,16 +5,16 @@ from pathlib import Path
 
 import pytest
 
-from skillgate_ai.catalog import catalog_entries, find_skill
-from skillgate_ai.errors import SkillGateError
-from skillgate_ai.skill_md import write_skill_md
+from afinar.catalog import catalog_entries, find_skill
+from afinar.errors import SkillGateError
+from afinar.skill_md import write_skill_md
 
 
 @pytest.fixture(autouse=True)
 def _isolate_agent_skills(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("SKILLGATE_CURSOR_SKILLS", str(tmp_path / "cursor-skills"))
-    monkeypatch.setenv("SKILLGATE_CODEX_SKILLS", str(tmp_path / "codex-skills"))
-    monkeypatch.setenv("SKILLGATE_CLAUDE_SKILLS", str(tmp_path / "claude-skills"))
+    monkeypatch.setenv("AFINAR_CURSOR_SKILLS", str(tmp_path / "cursor-skills"))
+    monkeypatch.setenv("AFINAR_CODEX_SKILLS", str(tmp_path / "codex-skills"))
+    monkeypatch.setenv("AFINAR_CLAUDE_SKILLS", str(tmp_path / "claude-skills"))
 
 
 def _symlink(src: Path, dest: Path) -> None:
@@ -143,6 +143,6 @@ def test_find_skill_absolute_agent_path(tmp_path: Path, monkeypatch: pytest.Monk
     cursor_root.mkdir(parents=True)
     agentonly = cursor_root / "agentonly"
     write_skill_md(agentonly, name="agentonly", description="Agent.", body="# Agent\n")
-    monkeypatch.setenv("SKILLGATE_CURSOR_SKILLS", str(cursor_root))
+    monkeypatch.setenv("AFINAR_CURSOR_SKILLS", str(cursor_root))
     root = _workspace(tmp_path)
     assert find_skill(root, str(agentonly.resolve())) == agentonly.resolve()

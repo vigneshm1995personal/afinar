@@ -1,11 +1,11 @@
 from __future__ import annotations
 
-from skillgate_ai.advice import FixAdvice
-from skillgate_ai.engine import SuiteReport, TaskReport
-from skillgate_ai.judge_openai import OUT_OF_CREDITS
-from skillgate_ai.report import format_cli, format_github, report_to_dict, scored_by_line
-from skillgate_ai.scorers import Score
-from skillgate_ai.usage import SUBSCRIPTION_COST_LABEL
+from afinar.advice import FixAdvice
+from afinar.engine import SuiteReport, TaskReport
+from afinar.judge_openai import OUT_OF_CREDITS
+from afinar.report import format_cli, format_github, report_to_dict, scored_by_line
+from afinar.scorers import Score
+from afinar.usage import SUBSCRIPTION_COST_LABEL
 
 
 def _task(*, judge: dict | None, passed: bool = True, task_id: str = "t1") -> TaskReport:

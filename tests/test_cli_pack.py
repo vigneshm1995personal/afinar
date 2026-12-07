@@ -8,9 +8,9 @@ from pathlib import Path
 from conftest import plain_text
 from typer.testing import CliRunner
 
-from skillgate_ai.case_pack import load_case_pack
-from skillgate_ai.cli import app
-from skillgate_ai.history import append_eval
+from afinar.case_pack import load_case_pack
+from afinar.cli import app
+from afinar.history import append_eval
 
 runner = CliRunner()
 ROOT = Path(__file__).resolve().parents[1]
@@ -28,7 +28,7 @@ def _skill(tmp_path: Path) -> Path:
 
 def test_skill_write_and_history(tmp_path: Path, monkeypatch) -> None:
     dest = _skill(tmp_path)
-    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
     monkeypatch.chdir(tmp_path)
     written = runner.invoke(
         app,
@@ -62,7 +62,7 @@ def test_skill_write_and_history(tmp_path: Path, monkeypatch) -> None:
 
 
 def test_skill_paste_and_import_md(tmp_path: Path, monkeypatch) -> None:
-    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
     monkeypatch.chdir(tmp_path)
     md = tmp_path / "notes.md"
     md.write_text(
@@ -85,7 +85,7 @@ def test_skill_paste_and_import_md(tmp_path: Path, monkeypatch) -> None:
 
 
 def test_import_md_user_pdf_name_exits_zero(tmp_path: Path, monkeypatch) -> None:
-    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
     monkeypatch.chdir(tmp_path)
     md = tmp_path / "pdf.md"
     md.write_text(
@@ -101,7 +101,7 @@ def test_import_md_user_pdf_name_exits_zero(tmp_path: Path, monkeypatch) -> None
 
 
 def test_import_local_skill_folder(tmp_path: Path, monkeypatch) -> None:
-    from skillgate_ai.allow_root import set_cli_allow_root
+    from afinar.allow_root import set_cli_allow_root
 
     src = tmp_path / "external" / "ledger"
     src.mkdir(parents=True)
@@ -112,7 +112,7 @@ def test_import_local_skill_folder(tmp_path: Path, monkeypatch) -> None:
     workspace = tmp_path / "workspace"
     workspace.mkdir()
     (workspace / "skills").mkdir(exist_ok=True)
-    monkeypatch.setenv("SKILLGATE_ROOT", str(workspace))
+    monkeypatch.setenv("AFINAR_ROOT", str(workspace))
     monkeypatch.chdir(workspace)
     set_cli_allow_root(src.parent)
     imported = runner.invoke(app, ["import", str(src)])
@@ -123,7 +123,7 @@ def test_import_local_skill_folder(tmp_path: Path, monkeypatch) -> None:
 
 def test_case_list_edit_remove(tmp_path: Path, monkeypatch) -> None:
     dest = _skill(tmp_path)
-    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
     monkeypatch.chdir(tmp_path)
     listed = runner.invoke(app, ["case", "list", str(dest)])
     listed_out = plain_text(listed.stdout)
@@ -151,7 +151,7 @@ def test_case_list_edit_remove(tmp_path: Path, monkeypatch) -> None:
 
 def test_judge_set_and_remove_question(tmp_path: Path, monkeypatch) -> None:
     dest = _skill(tmp_path)
-    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
     monkeypatch.chdir(tmp_path)
     added = runner.invoke(
         app,
@@ -191,7 +191,7 @@ def test_history_without_pack_uses_cwd_pack(tmp_path: Path, monkeypatch) -> None
     workspace, pdf, alpha = _two_pack_workspace(tmp_path)
     append_eval(alpha, run_id="alpha-run", passed=True, report={"skill": "alpha", "passed": True})
     append_eval(pdf, run_id="pdf-run", passed=True, report={"skill": "pdf", "passed": True})
-    monkeypatch.setenv("SKILLGATE_ROOT", str(workspace))
+    monkeypatch.setenv("AFINAR_ROOT", str(workspace))
     monkeypatch.chdir(alpha)
     result = runner.invoke(app, ["history", "--json"])
     assert result.exit_code == 0, result.output
@@ -206,7 +206,7 @@ def test_history_explicit_pack_wins_over_cwd(tmp_path: Path, monkeypatch) -> Non
     workspace, pdf, alpha = _two_pack_workspace(tmp_path)
     append_eval(pdf, run_id="pdf-run", passed=True, report={"skill": "pdf", "passed": True})
     append_eval(alpha, run_id="alpha-run", passed=True, report={"skill": "alpha", "passed": True})
-    monkeypatch.setenv("SKILLGATE_ROOT", str(workspace))
+    monkeypatch.setenv("AFINAR_ROOT", str(workspace))
     monkeypatch.chdir(alpha)
     result = runner.invoke(app, ["history", "--pack", str(pdf), "--json"])
     assert result.exit_code == 0, result.output

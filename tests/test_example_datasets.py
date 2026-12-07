@@ -13,18 +13,18 @@ from conftest import plain_text
 from fastapi.testclient import TestClient
 from typer.testing import CliRunner
 
-from skillgate_ai.api import create_app
-from skillgate_ai.case_pack import load_case_pack
-from skillgate_ai.cli import app
-from skillgate_ai.examples import (
+from afinar.api import create_app
+from afinar.case_pack import load_case_pack
+from afinar.cli import app
+from afinar.examples import (
     DATASET_EXAMPLES,
     bundled_example,
     install_examples,
     is_bundled_example_path,
     list_examples,
 )
-from skillgate_ai.ingest import ingest_skill
-from skillgate_ai.pack import relevant_eval_fixtures
+from afinar.ingest import ingest_skill
+from afinar.pack import relevant_eval_fixtures
 
 ROOT = Path(__file__).resolve().parents[1]
 runner = CliRunner()
@@ -48,9 +48,9 @@ def _isolate_home(monkeypatch, tmp_path: Path) -> Path:
     home.mkdir()
     monkeypatch.setenv("HOME", str(home))
     monkeypatch.setenv("USERPROFILE", str(home))
-    monkeypatch.setenv("SKILLGATE_CURSOR_SKILLS", str(tmp_path / "cursor-skills"))
-    monkeypatch.setenv("SKILLGATE_CODEX_SKILLS", str(tmp_path / "codex-skills"))
-    monkeypatch.setenv("SKILLGATE_CLAUDE_SKILLS", str(tmp_path / "claude-skills"))
+    monkeypatch.setenv("AFINAR_CURSOR_SKILLS", str(tmp_path / "cursor-skills"))
+    monkeypatch.setenv("AFINAR_CODEX_SKILLS", str(tmp_path / "codex-skills"))
+    monkeypatch.setenv("AFINAR_CLAUDE_SKILLS", str(tmp_path / "claude-skills"))
     return home
 
 
@@ -61,7 +61,7 @@ def test_wheel_example_list_matches_the_package() -> None:
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    from skillgate_ai.examples import BUNDLED_EXAMPLES
+    from afinar.examples import BUNDLED_EXAMPLES
 
     assert module.EXAMPLE_NAMES == BUNDLED_EXAMPLES
 
@@ -158,7 +158,7 @@ def test_script_matches_golden_and_sabotaged_misses_it(tmp_path: Path) -> None:
 
 def test_install_leaves_existing_files_and_avoids_home(tmp_path: Path, monkeypatch) -> None:
     home = _isolate_home(monkeypatch, tmp_path)
-    monkeypatch.setenv("SKILLGATE_OPENAI_API_KEY", "sk-test-secret-value")
+    monkeypatch.setenv("AFINAR_OPENAI_API_KEY", "sk-test-secret-value")
     dest = tmp_path / "skills"
     first = install_examples(dest)
     assert {row["name"] for row in first["installed"]} == set(DATASET_EXAMPLES)
@@ -184,8 +184,8 @@ def test_examples_cli_installs_into_dest_without_printing_keys(tmp_path: Path, m
     work = tmp_path / "work"
     work.mkdir()
     monkeypatch.chdir(work)
-    monkeypatch.setenv("SKILLGATE_ROOT", str(work))
-    monkeypatch.setenv("SKILLGATE_OPENAI_API_KEY", "sk-test-secret-value")
+    monkeypatch.setenv("AFINAR_ROOT", str(work))
+    monkeypatch.setenv("AFINAR_OPENAI_API_KEY", "sk-test-secret-value")
     dest = tmp_path / "out-skills"
     listed = runner.invoke(app, ["examples", "list"])
     text = plain_text(listed.stdout + listed.stderr)
@@ -211,8 +211,8 @@ def test_examples_cli_installs_into_dest_without_printing_keys(tmp_path: Path, m
 
 def test_examples_api_install_skips_existing_files(tmp_path: Path, monkeypatch) -> None:
     home = _isolate_home(monkeypatch, tmp_path)
-    monkeypatch.setenv("SKILLGATE_MODE", "local")
-    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.setenv("AFINAR_MODE", "local")
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
     client = TestClient(create_app(root=tmp_path), base_url="http://127.0.0.1:8765")
     catalog = client.get("/api/examples")
     assert catalog.status_code == 200

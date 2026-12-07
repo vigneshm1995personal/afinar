@@ -5,13 +5,13 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from skillgate_ai.api import create_app
+from afinar.api import create_app
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def _client(tmp: Path, monkeypatch) -> TestClient:
-    monkeypatch.setenv("SKILLGATE_MODE", "local")
+    monkeypatch.setenv("AFINAR_MODE", "local")
     app = create_app(root=tmp)
     return TestClient(app, base_url="http://127.0.0.1:8765")
 

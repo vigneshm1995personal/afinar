@@ -3,8 +3,8 @@ from __future__ import annotations
 import httpx
 import pytest
 
-from skillgate_ai.errors import SkillGateError
-from skillgate_ai.openai_http import (
+from afinar.errors import SkillGateError
+from afinar.openai_http import (
     _CHAT_JUDGE_URLS,
     openai_error_message,
     redact_secrets,

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from skillgate_ai.judge_bank import (
+from afinar.judge_bank import (
     NO_JUDGE_EXPLANATION,
     decisions_questions,
     is_restated_question,
@@ -8,9 +8,9 @@ from skillgate_ai.judge_bank import (
     outcome_verdict,
     with_explanation_rule,
 )
-from skillgate_ai.judge_spec import JudgeQuestion, JudgeSpec
-from skillgate_ai.judge_spec.builtin_advisory import answer_confidence
-from skillgate_ai.judge_spec.verdict import (
+from afinar.judge_spec import JudgeQuestion, JudgeSpec
+from afinar.judge_spec.builtin_advisory import answer_confidence
+from afinar.judge_spec.verdict import (
     coerce_extra_answer,
     extra_block_failures,
     extra_question_passed,

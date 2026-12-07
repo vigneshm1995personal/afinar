@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from skillgate_ai.compare import (
+from afinar.compare import (
     CompareError,
     arm_label_defaults,
     parse_arm_spec,
@@ -14,7 +14,7 @@ from skillgate_ai.compare import (
     scrub_compare_payload,
     scrub_customer_compare_payload,
 )
-from skillgate_ai.history import append_compare, load_compares, load_history
+from afinar.history import append_compare, load_compares, load_history
 
 
 def _mini_pack(tmp_path: Path) -> Path:
@@ -23,7 +23,7 @@ def _mini_pack(tmp_path: Path) -> Path:
     import shutil
 
     shutil.copytree(src, pack)
-    from skillgate_ai.demo_files import ensure_demo_pdfs
+    from afinar.demo_files import ensure_demo_pdfs
 
     ensure_demo_pdfs(pack / "evals" / "fixtures")
     return pack
@@ -76,8 +76,8 @@ def test_models_compare_writes_run_and_compare_rows(
     calls: list[dict[str, Any]] = []
 
     def fake_run_check(target, **kwargs):
-        from skillgate_ai.engine import SuiteReport, TaskReport
-        from skillgate_ai.gate import CheckResult
+        from afinar.engine import SuiteReport, TaskReport
+        from afinar.gate import CheckResult
 
         calls.append(
             {"target": target, "harness": kwargs.get("harness"), "run_id": kwargs.get("run_id")}
@@ -111,9 +111,9 @@ def test_models_compare_writes_run_and_compare_rows(
             report=report, exit_code=0 if report.passed else 1, run_id=kwargs.get("run_id") or "r1"
         )
 
-    monkeypatch.setattr("skillgate_ai.compare.models.run_check", fake_run_check)
-    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
-    monkeypatch.setenv("SKILLGATE_OPENAI_API_KEY", "sk-test")
+    monkeypatch.setattr("afinar.compare.models.run_check", fake_run_check)
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
+    monkeypatch.setenv("AFINAR_OPENAI_API_KEY", "sk-test")
 
     result = run_models_compare(
         pack,
@@ -140,8 +140,8 @@ def test_models_compare_fingerprint_mismatch_exits_1(
     pack = _mini_pack(tmp_path)
 
     def fake_run_check(target, **kwargs):
-        from skillgate_ai.engine import SuiteReport, TaskReport
-        from skillgate_ai.gate import CheckResult
+        from afinar.engine import SuiteReport, TaskReport
+        from afinar.gate import CheckResult
 
         fp = "fp-one" if kwargs.get("harness") == "cursor-agent" else "fp-two"
         report = SuiteReport(
@@ -169,8 +169,8 @@ def test_models_compare_fingerprint_mismatch_exits_1(
         )
         return CheckResult(report=report, exit_code=0, run_id="x")
 
-    monkeypatch.setattr("skillgate_ai.compare.models.run_check", fake_run_check)
-    monkeypatch.setenv("SKILLGATE_OPENAI_API_KEY", "sk-test")
+    monkeypatch.setattr("afinar.compare.models.run_check", fake_run_check)
+    monkeypatch.setenv("AFINAR_OPENAI_API_KEY", "sk-test")
 
     with pytest.raises(CompareError) as exc:
         run_models_compare(
@@ -273,8 +273,8 @@ def test_spend_cap_stops_without_exit_1(tmp_path: Path, monkeypatch: pytest.Monk
     pack = _mini_pack(tmp_path)
 
     def fake_run_check(target, **kwargs):
-        from skillgate_ai.engine import SuiteReport, TaskReport
-        from skillgate_ai.gate import CheckResult
+        from afinar.engine import SuiteReport, TaskReport
+        from afinar.gate import CheckResult
 
         report = SuiteReport(
             suite="pdf",
@@ -303,8 +303,8 @@ def test_spend_cap_stops_without_exit_1(tmp_path: Path, monkeypatch: pytest.Monk
         report.tasks[0].usage = {"tokens_total": 1, "cost_usd": 3.0}
         return CheckResult(report=report, exit_code=0, run_id=kwargs.get("run_id") or "r")
 
-    monkeypatch.setattr("skillgate_ai.compare.models.run_check", fake_run_check)
-    monkeypatch.setenv("SKILLGATE_OPENAI_API_KEY", "sk-test")
+    monkeypatch.setattr("afinar.compare.models.run_check", fake_run_check)
+    monkeypatch.setenv("AFINAR_OPENAI_API_KEY", "sk-test")
 
     result = run_models_compare(
         pack,

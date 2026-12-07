@@ -5,15 +5,15 @@ from pathlib import Path
 from conftest import plain_text
 from typer.testing import CliRunner
 
-from skillgate_ai.cli import app
-from skillgate_ai.examples import bundled_example, copy_example
+from afinar.cli import app
+from afinar.examples import bundled_example, copy_example
 
 runner = CliRunner()
 
 
 def test_example_pdf_writes_skill_md(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
     dest = tmp_path / "copied"
     result = runner.invoke(app, ["example", "pdf", "--dest", str(dest)])
     out = plain_text(result.stdout + result.stderr)
@@ -31,7 +31,7 @@ def test_bundled_examples_exist() -> None:
 
 
 def test_copy_example_rejects_unknown_name(tmp_path: Path) -> None:
-    from skillgate_ai.errors import SkillGateError
+    from afinar.errors import SkillGateError
 
     try:
         copy_example("not-a-skill", tmp_path / "out")
@@ -43,7 +43,7 @@ def test_copy_example_rejects_unknown_name(tmp_path: Path) -> None:
 
 def test_init_and_new_match_scaffold(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
     init = runner.invoke(app, ["init", str(tmp_path)])
     assert init.exit_code == 0, init.stdout
     assert (tmp_path / "skills").is_dir()

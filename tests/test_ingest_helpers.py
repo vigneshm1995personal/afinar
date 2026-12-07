@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from skillgate_ai.ingest import (
+from afinar.ingest import (
     IngestError,
     Skill,
     canonical_skill_name,

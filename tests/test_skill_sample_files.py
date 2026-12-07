@@ -11,10 +11,10 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from skillgate_ai.api import create_app
-from skillgate_ai.demo_files import ensure_demo_pdfs
-from skillgate_ai.gate import prepare_pack_fixtures
-from skillgate_ai.pack import relevant_eval_fixtures, resolve_input_file
+from afinar.api import create_app
+from afinar.demo_files import ensure_demo_pdfs
+from afinar.gate import prepare_pack_fixtures
+from afinar.pack import relevant_eval_fixtures, resolve_input_file
 
 ROOT = Path(__file__).resolve().parents[1]
 PDF_DEMO = ("alpha.pdf", "beta.pdf", "hello.pdf", "invoice.pdf", "notes.pdf")
@@ -57,7 +57,7 @@ def test_prepare_pack_fixtures_does_not_seed_pdf_demo_into_other_skills(tmp_path
 
 def test_csv_cleaner_sample_files_omit_pdf_demo(tmp_path: Path, monkeypatch) -> None:
     root = _workspace(tmp_path)
-    monkeypatch.setenv("SKILLGATE_MODE", "local")
+    monkeypatch.setenv("AFINAR_MODE", "local")
     names = {
         Path(item["src"]).name for item in relevant_eval_fixtures(root / "skills" / "csv-cleaner")
     }

@@ -5,7 +5,7 @@ __pycache__/
 web/node_modules/
 web/dist/
 web/*.tsbuildinfo
-src/skillgate_ai/examples/
+src/afinar/examples/
 *.py[cod]
 *.egg-info/
 .eggs/

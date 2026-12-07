@@ -4,15 +4,15 @@ from __future__ import annotations
 
 import json
 
-from skillgate_ai.gate import _quality_scoring_was_skipped
-from skillgate_ai.judge_bank import outcome_verdict
-from skillgate_ai.judge_context import (
+from afinar.gate import _quality_scoring_was_skipped
+from afinar.judge_bank import outcome_verdict
+from afinar.judge_context import (
     build_agent_trajectory,
     parse_command_runs,
     workspace_files_for_judge,
 )
-from skillgate_ai.judge_openai import _state_text
-from skillgate_ai.usage import normalize_judge_api_usage
+from afinar.judge_openai import _state_text
+from afinar.usage import normalize_judge_api_usage
 
 
 def test_instruction_minor_deviation_passes_lock() -> None:
@@ -108,7 +108,7 @@ def test_normalize_judge_api_usage_merges_top_level_tokens_and_cost() -> None:
 
 
 def test_quality_scoring_skipped_when_judge_http_error() -> None:
-    from skillgate_ai.engine import SuiteReport, TaskReport
+    from afinar.engine import SuiteReport, TaskReport
 
     report = SuiteReport(
         suite="x",

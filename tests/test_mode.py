@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from skillgate_ai.mode import CLOUD, LOCAL, current_mode, is_local, slots_for
+from afinar.mode import CLOUD, LOCAL, current_mode, is_local, slots_for
 
 
 def test_default_mode_is_local(monkeypatch) -> None:

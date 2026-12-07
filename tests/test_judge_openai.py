@@ -6,17 +6,17 @@ from pathlib import Path
 import httpx
 import pytest
 
-from skillgate_ai.config import DEFAULT_GATEWAY_MODEL
-from skillgate_ai.engine import _live_verdict, _maybe_explain_fail
-from skillgate_ai.http_retry import DEFAULT_ATTEMPTS
-from skillgate_ai.judge_bank import (
+from afinar.config import DEFAULT_GATEWAY_MODEL
+from afinar.engine import _live_verdict, _maybe_explain_fail
+from afinar.http_retry import DEFAULT_ATTEMPTS
+from afinar.judge_bank import (
     CHECK_CELL_ORDER,
     LOW_CONFIDENCE_WARNING,
     PATH_NOT_AVAILABLE,
     UNUSABLE_ANSWER,
     decisions_questions,
 )
-from skillgate_ai.judge_openai import (
+from afinar.judge_openai import (
     DEFAULT_MODEL,
     DISPLAY_NAME,
     GATEWAY_DECISIONS_MODEL,
@@ -26,7 +26,7 @@ from skillgate_ai.judge_openai import (
     make_openai_judge,
     redact_secrets,
 )
-from skillgate_ai.output_match import REASON_MISSING_OUTPUT, expected_output_mismatch_reason
+from afinar.output_match import REASON_MISSING_OUTPUT, expected_output_mismatch_reason
 
 SECRET = "sk-test-secret-do-not-log"
 
@@ -400,7 +400,7 @@ def test_credit_balance_exhausted_429_is_not_retried() -> None:
 
 
 def test_timeout_fails_closed_after_retries() -> None:
-    from skillgate_ai.http_retry import DEFAULT_ATTEMPTS
+    from afinar.http_retry import DEFAULT_ATTEMPTS
 
     post = FakePost([httpx.TimeoutException("slow")] * DEFAULT_ATTEMPTS)
     passed, failures, judged = _gated(_judge(post))
@@ -458,7 +458,7 @@ def test_why_call_skipped_on_low_confidence_pass() -> None:
 
 
 def test_responses_backend_does_not_post() -> None:
-    from skillgate_ai.errors import SkillGateError
+    from afinar.errors import SkillGateError
 
     post = FakePost([FakeResponse(200, {"output_text": "{}", "model": "gpt-6-luna"})])
     with pytest.raises(SkillGateError) as caught:
@@ -506,7 +506,7 @@ def test_openai_fail_does_not_follow_up_on_responses() -> None:
 
 
 def test_chat_backend_does_not_post() -> None:
-    from skillgate_ai.errors import SkillGateError
+    from afinar.errors import SkillGateError
 
     post = FakePost([])
     with pytest.raises(SkillGateError) as caught:
@@ -517,7 +517,7 @@ def test_chat_backend_does_not_post() -> None:
 
 
 def test_completions_backend_does_not_post() -> None:
-    from skillgate_ai.errors import SkillGateError
+    from afinar.errors import SkillGateError
 
     post = FakePost([])
     with pytest.raises(SkillGateError):
@@ -526,7 +526,7 @@ def test_completions_backend_does_not_post() -> None:
 
 
 def test_structured_backend_does_not_post() -> None:
-    from skillgate_ai.errors import SkillGateError
+    from afinar.errors import SkillGateError
 
     post = FakePost([])
     with pytest.raises(SkillGateError) as caught:
@@ -589,7 +589,7 @@ def test_images_inline_jpeg_png_only(tmp_path: Path) -> None:
 
 
 def test_oversize_image_is_omitted(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("skillgate_ai.judge_images.IMAGE_MAX_BYTES", 16)
+    monkeypatch.setattr("afinar.judge_images.IMAGE_MAX_BYTES", 16)
     workspace = tmp_path / "ws"
     workspace.mkdir()
     big = workspace / "big.png"

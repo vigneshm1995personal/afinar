@@ -6,13 +6,13 @@ from pathlib import Path
 
 import pytest
 
-from skillgate_ai.config import get_llm_config
-from skillgate_ai.demo_files import ensure_demo_pdfs
-from skillgate_ai.errors import HarnessError, error_payload
-from skillgate_ai.gate import CheckResult, CheckResultPayload, result_payload, run_check
-from skillgate_ai.harness import CursorAgentHarness, live_harness_or_error
-from skillgate_ai.keys import set_vault_key
-from skillgate_ai.paths import resolve_user_path
+from afinar.config import get_llm_config
+from afinar.demo_files import ensure_demo_pdfs
+from afinar.errors import HarnessError, error_payload
+from afinar.gate import CheckResult, CheckResultPayload, result_payload, run_check
+from afinar.harness import CursorAgentHarness, live_harness_or_error
+from afinar.keys import set_vault_key
+from afinar.paths import resolve_user_path
 
 
 def test_exit_with_error_json_includes_auth_diagnostics(
@@ -20,7 +20,7 @@ def test_exit_with_error_json_includes_auth_diagnostics(
 ) -> None:
     import typer
 
-    from skillgate_ai.cli.gate_output import _exit_with_error
+    from afinar.cli.gate_output import _exit_with_error
 
     diag = {"kind": "auth_failure", "exit_code": 2}
     exc = HarnessError(
@@ -77,8 +77,8 @@ def test_ambient_key_does_not_start_a_check(
 def test_run_check_uses_live_when_key_present(
     project_root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
-    monkeypatch.setenv("SKILLGATE_OPENAI_API_KEY", "sk-test-not-a-real-key")
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
+    monkeypatch.setenv("AFINAR_OPENAI_API_KEY", "sk-test-not-a-real-key")
     dest = tmp_path / "pdf"
     shutil.copytree(project_root / "skills" / "pdf", dest)
     ensure_demo_pdfs(dest / "evals" / "fixtures")
@@ -87,11 +87,11 @@ def test_run_check_uses_live_when_key_present(
         name = "llm"
 
         def run(self, *args, **kwargs):
-            from skillgate_ai.errors import HarnessError
+            from afinar.errors import HarnessError
 
             raise HarnessError("live stub")
 
-    monkeypatch.setattr("skillgate_ai.gate.live_harness_or_error", lambda *a, **k: LiveStub())
+    monkeypatch.setattr("afinar.gate.live_harness_or_error", lambda *a, **k: LiveStub())
     result = run_check(dest, source="test", root=tmp_path)
     assert result.exit_code == 1
     assert result.demo_notice is None
@@ -102,13 +102,11 @@ def test_run_check_uses_live_when_key_present(
 def test_live_auto_uses_cursor_when_vault_has_cursor_key(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
     set_vault_key(tmp_path, "CURSOR_API_KEY", "cur-from-vault")
-    monkeypatch.setattr("skillgate_ai.harness.bins._resolve_codex_bin", lambda _preferred: None)
-    monkeypatch.setattr("skillgate_ai.harness.bins._resolve_claude_bin", lambda _preferred: None)
-    monkeypatch.setattr(
-        "skillgate_ai.harness.bins._resolve_agent_bin", lambda _preferred: "/bin/agent"
-    )
+    monkeypatch.setattr("afinar.harness.bins._resolve_codex_bin", lambda _preferred: None)
+    monkeypatch.setattr("afinar.harness.bins._resolve_claude_bin", lambda _preferred: None)
+    monkeypatch.setattr("afinar.harness.bins._resolve_agent_bin", lambda _preferred: "/bin/agent")
     cfg = get_llm_config(tmp_path)
     harness = live_harness_or_error("auto", cfg)
     assert isinstance(harness, CursorAgentHarness)
@@ -118,11 +116,11 @@ def test_live_auto_uses_cursor_when_vault_has_cursor_key(
 def test_vault_openai_key_does_not_start_checks(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
     set_vault_key(tmp_path, "OPENAI_API_KEY", "sk-from-vault")
-    monkeypatch.setattr("skillgate_ai.harness.bins._resolve_codex_bin", lambda _preferred: None)
-    monkeypatch.setattr("skillgate_ai.harness.bins._resolve_agent_bin", lambda _preferred: None)
-    monkeypatch.setattr("skillgate_ai.harness.bins._resolve_claude_bin", lambda _preferred: None)
+    monkeypatch.setattr("afinar.harness.bins._resolve_codex_bin", lambda _preferred: None)
+    monkeypatch.setattr("afinar.harness.bins._resolve_agent_bin", lambda _preferred: None)
+    monkeypatch.setattr("afinar.harness.bins._resolve_claude_bin", lambda _preferred: None)
     cfg = get_llm_config(tmp_path)
     assert cfg.openai_api_key == "sk-from-vault"
     assert cfg.has_any_key is False
@@ -131,8 +129,8 @@ def test_vault_openai_key_does_not_start_checks(
 def test_openai_judge_without_scoring_key_exits_2(
     project_root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("SKILLGATE_JUDGE", "openai")
-    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.setenv("AFINAR_JUDGE", "openai")
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
     from conftest import enable_cursor_agent
 
     enable_cursor_agent(monkeypatch, tmp_path)
@@ -146,7 +144,7 @@ def test_openai_judge_without_scoring_key_exits_2(
         def run(self, *args, **kwargs):
             raise AssertionError("live harness should not run without a scoring key")
 
-    monkeypatch.setattr("skillgate_ai.gate.live_harness_or_error", lambda *a, **k: LiveStub())
+    monkeypatch.setattr("afinar.gate.live_harness_or_error", lambda *a, **k: LiveStub())
     result = run_check(dest, source="test", root=tmp_path)
     assert result.exit_code == 2
     assert result.report is None
@@ -163,8 +161,8 @@ def test_run_check_exit_2_without_judge_threads_no_judge_flag(
 ) -> None:
     from conftest import enable_cursor_agent
 
-    from skillgate_ai.engine import SuiteReport, TaskReport
-    from skillgate_ai.scorers import Score
+    from afinar.engine import SuiteReport, TaskReport
+    from afinar.scorers import Score
 
     enable_cursor_agent(monkeypatch, tmp_path)
     dest = tmp_path / "pdf"
@@ -207,8 +205,8 @@ def test_run_check_exit_2_without_judge_threads_no_judge_flag(
             config={"judge": {"provider": "skip", "display_name": "Checks"}},
         )
 
-    monkeypatch.setattr("skillgate_ai.gate.live_harness_or_error", lambda *_a, **_k: StubHarness())
-    monkeypatch.setattr("skillgate_ai.gate.run_eval", fake_run_eval)
+    monkeypatch.setattr("afinar.gate.live_harness_or_error", lambda *_a, **_k: StubHarness())
+    monkeypatch.setattr("afinar.gate.run_eval", fake_run_eval)
 
     result = run_check(dest, source="test", root=tmp_path)
     assert result.report is None
@@ -224,7 +222,7 @@ def test_run_check_exit_2_without_judge_threads_no_judge_flag(
 def test_live_without_key_still_errors(
     project_root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr("skillgate_ai.harness.bins._resolve_codex_bin", lambda _preferred: None)
+    monkeypatch.setattr("afinar.harness.bins._resolve_codex_bin", lambda _preferred: None)
     dest = tmp_path / "pdf"
     shutil.copytree(project_root / "skills" / "pdf", dest)
     ensure_demo_pdfs(dest / "evals" / "fixtures")

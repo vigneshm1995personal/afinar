@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from skillgate_ai.api_payloads import history_row_to_run
+from afinar.api_payloads import history_row_to_run
 
 
 def test_history_row_to_run_marks_tryout_and_gate() -> None:

@@ -14,16 +14,16 @@ from test_judge_openai import (
     decisions_payload,
 )
 
-from skillgate_ai.engine import _live_verdict, stabilize_adherence_review
-from skillgate_ai.judge_spec import (
+from afinar.engine import _live_verdict, stabilize_adherence_review
+from afinar.judge_spec import (
     JudgeQuestion,
     JudgeSpec,
     builtin_questions,
     extra_question_passed,
     spec_verdict,
 )
-from skillgate_ai.scorers import Score
-from skillgate_ai.span_facts import (
+from afinar.scorers import Score
+from afinar.span_facts import (
     apply_log_facts,
     count_tool_calls,
     log_fact_kind,

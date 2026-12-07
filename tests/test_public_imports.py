@@ -19,10 +19,10 @@ import pytest
 from typer.main import get_command
 
 ROOT = Path(__file__).resolve().parents[1]
-SRC = ROOT / "src" / "skillgate_ai"
+SRC = ROOT / "src" / "afinar"
 
 REGISTRY: dict[str, tuple[str, ...]] = {
-    "skillgate_ai.harness": (
+    "afinar.harness": (
         "AUTH_API_KEY",
         "AUTH_CLI_LOGIN",
         "AUTH_NONE",
@@ -157,7 +157,7 @@ REGISTRY: dict[str, tuple[str, ...]] = {
         "_infer_from_reads",
         "_skill_name_from_path",
     ),
-    "skillgate_ai.engine": (
+    "afinar.engine": (
         "SKIP_FAILURE",
         "KILL_FAILURE",
         "_extras_all_passed",
@@ -196,7 +196,7 @@ REGISTRY: dict[str, tuple[str, ...]] = {
         "_emit_progress",
         "_eval_progress",
     ),
-    "skillgate_ai.cli": (
+    "afinar.cli": (
         "app",
         "console",
         "_emit_json",
@@ -254,8 +254,8 @@ REGISTRY: dict[str, tuple[str, ...]] = {
         "judge_provider_test",
         "ui_cmd",
     ),
-    "skillgate_ai.cli_pack": ("_output_optional_flag", "register_pack_commands"),
-    "skillgate_ai.case_pack": (
+    "afinar.cli_pack": ("_output_optional_flag", "register_pack_commands"),
+    "afinar.case_pack": (
         "CASES_REL",
         "PIN_NEEDS_EXPECTED",
         "PIN_NEEDS_EXPECTED_HINT",
@@ -313,7 +313,7 @@ REGISTRY: dict[str, tuple[str, ...]] = {
         "_bundled_suite_trust",
         "_template_trust",
     ),
-    "skillgate_ai.judge_openai": (
+    "afinar.judge_openai": (
         "DEFAULT_MODEL",
         "GATEWAY_DECISIONS_MODEL",
         "DEFAULT_TIMEOUT_SEC",
@@ -350,7 +350,7 @@ REGISTRY: dict[str, tuple[str, ...]] = {
         "ping_openai_backend",
         "make_openai_judge",
     ),
-    "skillgate_ai.compare": (
+    "afinar.compare": (
         "MAX_ARMS",
         "MIN_ARMS",
         "DEFAULT_MAX_SPEND_USD",
@@ -399,7 +399,7 @@ REGISTRY: dict[str, tuple[str, ...]] = {
         "list_compares_merged",
         "strip_compare_list_meta",
     ),
-    "skillgate_ai.span_facts": (
+    "afinar.span_facts": (
         "_TOOL_TICK",
         "_TOOL_CALLED",
         "_SNAKE",
@@ -454,7 +454,7 @@ REGISTRY: dict[str, tuple[str, ...]] = {
         "_compute_reply_fact",
         "_wanted_status",
     ),
-    "skillgate_ai.report": (
+    "afinar.report": (
         "_report_gate",
         "format_cli",
         "_cost_line",
@@ -481,7 +481,7 @@ REGISTRY: dict[str, tuple[str, ...]] = {
         "_task_warnings",
         "_advice_to_dict",
     ),
-    "skillgate_ai.judge_spec": (
+    "afinar.judge_spec": (
         "MAX_QUESTIONS",
         "MAX_EXTRAS",
         "RESERVED_IDS",
@@ -521,7 +521,7 @@ REGISTRY: dict[str, tuple[str, ...]] = {
         "_unusable_or_fail",
         "_reason_key",
     ),
-    "skillgate_ai.pack": (
+    "afinar.pack": (
         "FIXTURE_DIR",
         "GOLDEN_DIR",
         "ASSET_DIR",
@@ -573,8 +573,8 @@ REGISTRY: dict[str, tuple[str, ...]] = {
         "_rel_to_skill",
         "_safe_filename",
     ),
-    "skillgate_ai.engine.run": ("run_eval", "_run_tasks_loop"),
-    "skillgate_ai.advice": (
+    "afinar.engine.run": ("run_eval", "_run_tasks_loop"),
+    "afinar.advice": (
         "BEHAVIOR_FAIL_LEAD",
         "TRIGGER_SECONDARY_NOTE",
         "_MEAL_NOISE",
@@ -609,7 +609,7 @@ REGISTRY: dict[str, tuple[str, ...]] = {
         "_task_output_path",
         "_suggested_steps",
     ),
-    "skillgate_ai.usage": (
+    "afinar.usage": (
         "_Num",
         "_IN_KEYS",
         "_OUT_KEYS",
@@ -647,7 +647,7 @@ REGISTRY: dict[str, tuple[str, ...]] = {
         "_render_cursor_tool_call",
         "_cursor_tool_args",
     ),
-    "skillgate_ai.tool_checks": (
+    "afinar.tool_checks": (
         "TOOL_CHECK_SCORERS",
         "_INTERPRETERS",
         "_SAFE_TOOLS",
@@ -693,14 +693,14 @@ REGISTRY: dict[str, tuple[str, ...]] = {
 
 # Names a module re-exports from elsewhere (identity is not checked against the module).
 PASS_THROUGH: dict[str, tuple[str, ...]] = {
-    "skillgate_ai.case_pack": (
+    "afinar.case_pack": (
         "GOLDEN_TAIL_CHARS",
         "ExtraQuestion",
         "JudgeBlock",
         "read_capped_text",
         "sniff_output_bytes",
     ),
-    "skillgate_ai.judge_openai": (
+    "afinar.judge_openai": (
         "DEFAULT_BASE_URL",
         "OUT_OF_CREDITS",
         "IMAGE_MAX_BYTES",
@@ -709,9 +709,9 @@ PASS_THROUGH: dict[str, tuple[str, ...]] = {
         "redact_secrets",
         "user_message_for_status",
     ),
-    "skillgate_ai.compare": ("run_check",),
-    "skillgate_ai.cli": ("register_compare_commands", "register_pack_commands"),
-    "skillgate_ai.engine.run": (
+    "afinar.compare": ("run_check",),
+    "afinar.cli": ("register_compare_commands", "register_pack_commands"),
+    "afinar.engine.run": (
         "_load_eval_inputs",
         "_fill_killed",
         "_sliced_report",
@@ -817,7 +817,7 @@ def test_defined_symbols_belong_to_their_module() -> None:
 
 
 def test_judge_openai_all_unchanged() -> None:
-    mod = importlib.import_module("skillgate_ai.judge_openai")
+    mod = importlib.import_module("afinar.judge_openai")
     assert sorted(mod.__all__) == sorted(JUDGE_OPENAI_ALL)
 
 
@@ -861,13 +861,14 @@ def test_shims_hold_no_code() -> None:
 def test_entry_points_unchanged() -> None:
     data = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     assert data["project"]["scripts"] == {
-        "skillgate-ai": "skillgate_ai.cli:app",
-        "skillgate": "skillgate_ai.cli:app",
+        "afinar": "afinar.cli:app",
+        "skillgate-ai": "afinar._legacy_cli:main",
+        "skillgate": "afinar._legacy_cli:main",
     }
 
 
 def _root() -> click.Group:
-    from skillgate_ai.cli import app
+    from afinar.cli import app
 
     cmd = get_command(app)
     assert hasattr(cmd, "commands")

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from skillgate_ai.cli.history_format import (
+from afinar.cli.history_format import (
     _print_history_rows,
     _print_history_run,
     _print_skill_versions,
@@ -23,7 +23,7 @@ def test_print_history_rows_renders_pass_and_tryout(monkeypatch) -> None:
         def print(self, text: str, **kwargs: object) -> None:
             printed.append(text)
 
-    monkeypatch.setattr("skillgate_ai.cli.console", FakeConsole())
+    monkeypatch.setattr("afinar.cli.console", FakeConsole())
     rows = [
         {
             "run_id": "r1",
@@ -53,7 +53,7 @@ def test_print_history_run_without_report(tmp_path: Path, monkeypatch) -> None:
         def print(self, text: str, **kwargs: object) -> None:
             printed.append(text)
 
-    monkeypatch.setattr("skillgate_ai.cli.console", FakeConsole())
+    monkeypatch.setattr("afinar.cli.console", FakeConsole())
     _print_history_run({"run_id": "r2", "passed": None, "error": {"message": "cannot run"}})
     assert any("r2" in line for line in printed)
 
@@ -65,7 +65,7 @@ def test_print_history_rows_marks_fail_and_review(monkeypatch) -> None:
         def print(self, text: str, **kwargs: object) -> None:
             printed.append(text)
 
-    monkeypatch.setattr("skillgate_ai.cli.console", FakeConsole())
+    monkeypatch.setattr("afinar.cli.console", FakeConsole())
     _print_history_rows(
         [
             {
@@ -98,8 +98,8 @@ def test_print_skill_versions_empty(tmp_path: Path, monkeypatch) -> None:
         def print(self, text: str, **kwargs: object) -> None:
             printed.append(text)
 
-    monkeypatch.setattr("skillgate_ai.cli.console", FakeConsole())
-    monkeypatch.setattr("skillgate_ai.compare_git.list_skill_git_versions", lambda _p: [])
+    monkeypatch.setattr("afinar.cli.console", FakeConsole())
+    monkeypatch.setattr("afinar.compare_git.list_skill_git_versions", lambda _p: [])
     _print_skill_versions(tmp_path / "pack")
     assert any("No versions" in line for line in printed)
 
@@ -111,7 +111,7 @@ def test_print_history_run_with_tasks(tmp_path: Path, monkeypatch) -> None:
         def print(self, text: str, **kwargs: object) -> None:
             printed.append(text)
 
-    monkeypatch.setattr("skillgate_ai.cli.console", FakeConsole())
+    monkeypatch.setattr("afinar.cli.console", FakeConsole())
     _print_history_run(
         {
             "run_id": "r3",

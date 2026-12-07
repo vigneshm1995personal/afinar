@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from skillgate_ai.history import append_compare, load_compares, load_history
+from afinar.history import append_compare, load_compares, load_history
 
 
 def test_append_compare_and_load_isolated_from_eval_runs(tmp_path: Path) -> None:

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from skillgate_ai.case_import import CaseImportError, detect_format, parse_import_bytes
+from afinar.case_import import CaseImportError, detect_format, parse_import_bytes
 
 
 def test_detect_format_by_extension() -> None:

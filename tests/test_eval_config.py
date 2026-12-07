@@ -4,8 +4,8 @@ from dataclasses import replace
 
 import pytest
 
-from skillgate_ai.config import LLMConfig
-from skillgate_ai.eval_config import (
+from afinar.config import LLMConfig
+from afinar.eval_config import (
     OLDER_RUN_LABEL,
     EvalConfigError,
     EvalRunConfig,
@@ -276,7 +276,7 @@ def test_harness_display_name_does_not_alias_demo_to_auto() -> None:
 
 
 def test_auto_without_a_key_does_not_claim_cursor() -> None:
-    from skillgate_ai.harness import auto_live_harness_name
+    from afinar.harness import auto_live_harness_name
 
     cfg = _llm_config()
     assert auto_live_harness_name(cfg) == "auto"
@@ -286,7 +286,7 @@ def test_auto_without_a_key_does_not_claim_cursor() -> None:
 
 
 def test_attach_stamped_config_replaces_auto_request() -> None:
-    from skillgate_ai.api_runs import attach_stamped_config
+    from afinar.api_runs import attach_stamped_config
 
     record = {"config": {"harness": "auto", "harness_pref": "auto", "model": "composer-2.5"}}
     attach_stamped_config(

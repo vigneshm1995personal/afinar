@@ -5,14 +5,14 @@ from pathlib import Path
 
 import pytest
 
-from skillgate_ai.config import LLMConfig, get_llm_config
-from skillgate_ai.errors import MissingLLMKeyError, SkillGateError
-from skillgate_ai.judge import resolve_judge
-from skillgate_ai.judge_openai import DecisionsBackend, OutcomeJudge, make_openai_judge
-from skillgate_ai.judge_providers.jev import JevBackend
-from skillgate_ai.judge_settings import save_judge_settings
-from skillgate_ai.judge_spec import resolve_judge_spec
-from skillgate_ai.keys import reset_key_env_bindings
+from afinar.config import LLMConfig, get_llm_config
+from afinar.errors import MissingLLMKeyError, SkillGateError
+from afinar.judge import resolve_judge
+from afinar.judge_openai import DecisionsBackend, OutcomeJudge, make_openai_judge
+from afinar.judge_providers.jev import JevBackend
+from afinar.judge_settings import save_judge_settings
+from afinar.judge_spec import resolve_judge_spec
+from afinar.keys import reset_key_env_bindings
 
 
 def _cfg(**overrides: object) -> LLMConfig:
@@ -79,7 +79,7 @@ def test_aws_without_region_exits_2() -> None:
 
 
 def test_aws_ignores_ambient_credentials(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
     monkeypatch.setenv("AWS_ACCESS_KEY_ID", "AKIAAAMBIENT")
     monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "ambient-secret")
     monkeypatch.setenv("AWS_SESSION_TOKEN", "ambient-token")
@@ -156,7 +156,7 @@ def test_jev_scores_extra_questions_and_a_low_answer_fails() -> None:
 
 
 def test_scoring_rejection_names_payload_size() -> None:
-    from skillgate_ai.judge_openai import _state_text
+    from afinar.judge_openai import _state_text
 
     state = {
         "check_prompt": "write the report",
@@ -197,7 +197,7 @@ def test_removed_provider_does_not_post(monkeypatch: pytest.MonkeyPatch) -> None
         calls.append(str(url))
         return FakeResponse(200, {})
 
-    monkeypatch.setattr("skillgate_ai.openai_http.httpx.post", post)
+    monkeypatch.setattr("afinar.openai_http.httpx.post", post)
     for provider in ("other", "compatible", "aws"):
         with pytest.raises(SkillGateError) as caught:
             resolve_judge(
@@ -219,7 +219,7 @@ def test_provider_test_401_omits_secret() -> None:
         return FakeResponse(401, {"error": {"message": "nope sk-secret"}})
 
     backend = make_openai_judge(api_key="sk-secret", post=post).backend
-    from skillgate_ai.judge_openai import ping_openai_backend
+    from afinar.judge_openai import ping_openai_backend
 
     result = ping_openai_backend(backend, display_name="the judge")
     assert result["ok"] is False
@@ -228,9 +228,9 @@ def test_provider_test_401_omits_secret() -> None:
 
 
 def test_jev_module_is_not_jev_qa() -> None:
-    import skillgate_ai.judge_providers.jev as jev
+    import afinar.judge_providers.jev as jev
 
-    assert jev.__name__ == "skillgate_ai.judge_providers.jev"
+    assert jev.__name__ == "afinar.judge_providers.jev"
     assert not hasattr(jev, "run_jev_outcome_judge")
 
 
@@ -243,7 +243,7 @@ def test_aws_backend_does_not_read_environ(monkeypatch: pytest.MonkeyPatch) -> N
         calls.append(str(url))
         return FakeResponse(200, {})
 
-    monkeypatch.setattr("skillgate_ai.openai_http.httpx.post", post)
+    monkeypatch.setattr("afinar.openai_http.httpx.post", post)
     with pytest.raises(SkillGateError) as caught:
         resolve_judge(
             _cfg(

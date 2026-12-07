@@ -4,9 +4,9 @@ from pathlib import Path
 
 import pytest
 
-from skillgate_ai.compare import CompareError, run_versions_compare
-from skillgate_ai.compare.versions import harness_from_history, preflight_versions_compare
-from skillgate_ai.history import append_eval
+from afinar.compare import CompareError, run_versions_compare
+from afinar.compare.versions import harness_from_history, preflight_versions_compare
+from afinar.history import append_eval
 
 
 def _pack(tmp_path: Path) -> Path:
@@ -153,7 +153,7 @@ def test_versions_history_includes_skill_pack_hash_from_skill_path(tmp_path: Pat
             "tasks": [{"id": "c1", "passed": True}],
         },
     )
-    from skillgate_ai.pack import skill_pack_hash
+    from afinar.pack import skill_pack_hash
 
     expected = skill_pack_hash(pack)
     result = run_versions_compare(pack, run_ids=["run-a", "run-b"], root=tmp_path)

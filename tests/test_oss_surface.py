@@ -11,7 +11,7 @@ from pathlib import Path
 import httpx
 import pytest
 
-ROOT = Path(__file__).resolve().parents[1] / "src" / "skillgate_ai"
+ROOT = Path(__file__).resolve().parents[1] / "src" / "afinar"
 REPO = ROOT.parents[1]
 
 # Skill Gate product hosts — never a default/fallback for OSS check, harness, or judge.
@@ -35,18 +35,18 @@ _HOSTED_SKILLGATE_PREFIXES = (
 )
 
 DENIED = {
-    "skillgate_ai.auth_siwv",
-    "skillgate_ai.vault",
-    "skillgate_ai.store",
-    "skillgate_ai.store_postgres",
-    "skillgate_ai.web",
-    "skillgate_ai.eval_slice",
-    "skillgate_ai.jev_qa",
-    "skillgate_ai.author",
-    "skillgate_ai.wizard",
-    "skillgate_ai.stage_b",
-    "skillgate_ai.deploy_git",
-    "skillgate_ai.remote_harness",
+    "afinar.auth_siwv",
+    "afinar.vault",
+    "afinar.store",
+    "afinar.store_postgres",
+    "afinar.web",
+    "afinar.eval_slice",
+    "afinar.jev_qa",
+    "afinar.author",
+    "afinar.wizard",
+    "afinar.stage_b",
+    "afinar.deploy_git",
+    "afinar.remote_harness",
 }
 
 DENIED_STEMS = {name.rsplit(".", 1)[-1] for name in DENIED}
@@ -114,8 +114,8 @@ def test_local_ui_removed_and_no_hosted_names() -> None:
     for path in sorted((ROOT / "cli").rglob("*.py")):
         tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
         imported |= _imported_names(tree)
-    assert "skillgate_ai.web" not in imported
-    assert "skillgate_ai.auth_siwv" not in imported
+    assert "afinar.web" not in imported
+    assert "afinar.auth_siwv" not in imported
 
 
 def _is_skillgate_hosted_host(host: str) -> bool:
@@ -160,7 +160,7 @@ def _scan_skillgate_hosted_urls() -> list[str]:
 
 
 def _judge_cfg(**overrides: object):
-    from skillgate_ai.config import LLMConfig
+    from afinar.config import LLMConfig
 
     fields: dict[str, object] = {
         "cursor_api_key": None,
@@ -185,18 +185,18 @@ def test_oss_never_calls_skillgate_hosted_endpoint_or_runs_without_user_key(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """OSS is BYO-key for harness and judge: no Skill Gate host, no keyless run."""
-    from skillgate_ai.config import get_llm_config
-    from skillgate_ai.errors import MissingLLMKeyError, SkillGateError
-    from skillgate_ai.gate import run_check
-    from skillgate_ai.helper import connect as connect_helper
-    from skillgate_ai.judge import resolve_judge
-    from skillgate_ai.keys import (
+    from afinar.config import get_llm_config
+    from afinar.errors import MissingLLMKeyError, SkillGateError
+    from afinar.gate import run_check
+    from afinar.helper import connect as connect_helper
+    from afinar.judge import resolve_judge
+    from afinar.keys import (
         PROVIDER_KEY_NAMES,
         SKILLGATE_KEY_ENV,
         resolve_provider_keys,
         set_vault_key,
     )
-    from skillgate_ai.mode import LOCAL_SLOTS
+    from afinar.mode import LOCAL_SLOTS
 
     hosted = _scan_skillgate_hosted_urls()
     assert hosted == [], "OSS must not hardcode Skill Gate-hosted endpoints:\n" + "\n".join(hosted)
@@ -226,8 +226,8 @@ def test_oss_never_calls_skillgate_hosted_endpoint_or_runs_without_user_key(
     for name in PROVIDER_KEY_NAMES:
         monkeypatch.setenv(name, f"ambient-{name}")
         monkeypatch.setenv(SKILLGATE_KEY_ENV[name], "")
-    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
-    monkeypatch.setenv("SKILLGATE_MODE", "local")
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
+    monkeypatch.setenv("AFINAR_MODE", "local")
 
     cfg = get_llm_config(tmp_path)
     assert resolve_provider_keys(tmp_path) == {}

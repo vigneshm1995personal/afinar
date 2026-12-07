@@ -8,7 +8,7 @@ import pytest
 
 
 def test_run_lock_unwritable_is_not_fatal(tmp_path: Path, monkeypatch) -> None:
-    from skillgate_ai.run_lock import project_run_lock
+    from afinar.run_lock import project_run_lock
 
     lock = project_run_lock(tmp_path)
 
@@ -25,14 +25,14 @@ def test_cli_one_run_at_a_time(tmp_path: Path) -> None:
     import sys
     import textwrap
 
-    from skillgate_ai.run_lock import project_run_lock
+    from afinar.run_lock import project_run_lock
 
     with project_run_lock(tmp_path):
         code = textwrap.dedent(
             f"""
             from pathlib import Path
-            from skillgate_ai.errors import SkillGateError
-            from skillgate_ai.run_lock import project_run_lock
+            from afinar.errors import SkillGateError
+            from afinar.run_lock import project_run_lock
             try:
                 with project_run_lock(Path({str(tmp_path)!r})):
                     print("GOT")
@@ -53,8 +53,8 @@ def test_cli_one_run_at_a_time(tmp_path: Path) -> None:
 
 
 def test_already_running_check_exits_2(tmp_path: Path) -> None:
-    from skillgate_ai.errors import SkillGateError
-    from skillgate_ai.run_lock import BUSY_MESSAGE, project_run_lock
+    from afinar.errors import SkillGateError
+    from afinar.run_lock import BUSY_MESSAGE, project_run_lock
 
     with (
         project_run_lock(tmp_path),

@@ -6,14 +6,14 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from skillgate_ai.case_import import (
+from afinar.case_import import (
     CaseImportError,
     apply_case_import,
     parse_import_bytes,
     plan_case_import,
 )
-from skillgate_ai.case_pack import load_case_pack
-from skillgate_ai.cli import app
+from afinar.case_pack import load_case_pack
+from afinar.cli import app
 
 runner = CliRunner()
 ROOT = Path(__file__).resolve().parents[1]

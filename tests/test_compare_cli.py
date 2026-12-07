@@ -6,10 +6,10 @@ from pathlib import Path
 
 from typer.testing import CliRunner
 
-from skillgate_ai.cli import app
-from skillgate_ai.compare import parse_arm_spec, run_models_compare
-from skillgate_ai.compare_control import request_cancel_compare
-from skillgate_ai.history import append_eval, load_compares
+from afinar.cli import app
+from afinar.compare import parse_arm_spec, run_models_compare
+from afinar.compare_control import request_cancel_compare
+from afinar.history import append_eval, load_compares
 
 runner = CliRunner()
 ROOT = Path(__file__).resolve().parents[1]
@@ -23,7 +23,7 @@ def _pack(tmp_path: Path) -> Path:
 
 def test_compare_models_dry_run(tmp_path: Path, monkeypatch) -> None:
     pack = _pack(tmp_path)
-    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
     result = runner.invoke(
         app,
         [
@@ -43,7 +43,7 @@ def test_compare_models_dry_run(tmp_path: Path, monkeypatch) -> None:
 
 def test_compare_models_arm_file_and_spend_cap(tmp_path: Path, monkeypatch) -> None:
     pack = _pack(tmp_path)
-    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
     arm_path = tmp_path / "arm.json"
     arm_path.write_text(
         json.dumps({"label": "File arm", "harness_pref": "codex", "model": ""}),
@@ -51,8 +51,8 @@ def test_compare_models_arm_file_and_spend_cap(tmp_path: Path, monkeypatch) -> N
     )
 
     def fake_run_check(target, **kwargs):
-        from skillgate_ai.engine import SuiteReport, TaskReport
-        from skillgate_ai.gate import CheckResult
+        from afinar.engine import SuiteReport, TaskReport
+        from afinar.gate import CheckResult
 
         report = SuiteReport(
             suite="pdf",
@@ -79,8 +79,8 @@ def test_compare_models_arm_file_and_spend_cap(tmp_path: Path, monkeypatch) -> N
         )
         return CheckResult(report=report, exit_code=0, run_id=kwargs.get("run_id") or "r")
 
-    monkeypatch.setattr("skillgate_ai.compare.models.run_check", fake_run_check)
-    monkeypatch.setenv("SKILLGATE_OPENAI_API_KEY", "sk-test")
+    monkeypatch.setattr("afinar.compare.models.run_check", fake_run_check)
+    monkeypatch.setenv("AFINAR_OPENAI_API_KEY", "sk-test")
 
     result = runner.invoke(
         app,
@@ -103,7 +103,7 @@ def test_compare_models_arm_file_and_spend_cap(tmp_path: Path, monkeypatch) -> N
 
 def test_compare_versions_history(tmp_path: Path, monkeypatch) -> None:
     pack = _pack(tmp_path)
-    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
     fp = "fp"
     append_eval(
         pack,
@@ -135,7 +135,7 @@ def test_compare_versions_history(tmp_path: Path, monkeypatch) -> None:
 
 def test_compare_list_and_show(tmp_path: Path, monkeypatch) -> None:
     pack = _pack(tmp_path)
-    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
     fp = "fp"
     append_eval(
         pack,
@@ -171,16 +171,16 @@ def test_compare_list_and_show(tmp_path: Path, monkeypatch) -> None:
 
 
 def test_compare_cancel_cli_writes_flag(tmp_path: Path, monkeypatch) -> None:
-    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
     compare_id = "abc123def456"
     result = runner.invoke(app, ["compare", "cancel", compare_id])
     assert result.exit_code == 0
-    flag = tmp_path / ".skillgate" / "cancel" / compare_id
+    flag = tmp_path / ".afinar" / "cancel" / compare_id
     assert flag.is_file()
 
 
 def test_compare_cancel_unknown_id(tmp_path: Path, monkeypatch) -> None:
-    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
     result = runner.invoke(app, ["compare", "cancel", "nope"])
     assert result.exit_code == 1
     assert "Unknown compare" in result.stdout
@@ -188,7 +188,7 @@ def test_compare_cancel_unknown_id(tmp_path: Path, monkeypatch) -> None:
 
 def test_compare_list_empty(tmp_path: Path, monkeypatch) -> None:
     pack = _pack(tmp_path)
-    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
     result = runner.invoke(app, ["compare", "list", str(pack)])
     assert result.exit_code == 0
     assert "No compares yet" in result.stdout
@@ -196,7 +196,7 @@ def test_compare_list_empty(tmp_path: Path, monkeypatch) -> None:
 
 def test_compare_models_arm_nocolon_no_traceback(tmp_path: Path, monkeypatch) -> None:
     pack = _pack(tmp_path)
-    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
     result = runner.invoke(
         app,
         ["compare", "models", str(pack), "--arm", "nocolon", "--arm", "B:codex", "--dry-run"],
@@ -208,12 +208,12 @@ def test_compare_models_arm_nocolon_no_traceback(tmp_path: Path, monkeypatch) ->
 
 def test_compare_models_prints_id_at_start(tmp_path: Path, monkeypatch) -> None:
     pack = _pack(tmp_path)
-    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
-    monkeypatch.setenv("SKILLGATE_OPENAI_API_KEY", "sk-test")
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
+    monkeypatch.setenv("AFINAR_OPENAI_API_KEY", "sk-test")
 
     def fake_run_check(target, **kwargs):
-        from skillgate_ai.engine import SuiteReport, TaskReport
-        from skillgate_ai.gate import CheckResult
+        from afinar.engine import SuiteReport, TaskReport
+        from afinar.gate import CheckResult
 
         report = SuiteReport(
             suite="pdf",
@@ -240,7 +240,7 @@ def test_compare_models_prints_id_at_start(tmp_path: Path, monkeypatch) -> None:
         )
         return CheckResult(report=report, exit_code=0, run_id=kwargs.get("run_id") or "r")
 
-    monkeypatch.setattr("skillgate_ai.compare.models.run_check", fake_run_check)
+    monkeypatch.setattr("afinar.compare.models.run_check", fake_run_check)
     result = runner.invoke(
         app,
         [
@@ -259,15 +259,15 @@ def test_compare_models_prints_id_at_start(tmp_path: Path, monkeypatch) -> None:
 
 def test_compare_models_cancel_stops_next_arm(tmp_path: Path, monkeypatch) -> None:
     pack = _pack(tmp_path)
-    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
-    monkeypatch.setenv("SKILLGATE_OPENAI_API_KEY", "sk-test")
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
+    monkeypatch.setenv("AFINAR_OPENAI_API_KEY", "sk-test")
     calls = {"n": 0}
     compare_id = "abcd12345678"
     cancel_outcomes: list[str] = []
 
     def fake_run_check(target, **kwargs):
-        from skillgate_ai.engine import SuiteReport, TaskReport
-        from skillgate_ai.gate import CheckResult
+        from afinar.engine import SuiteReport, TaskReport
+        from afinar.gate import CheckResult
 
         calls["n"] += 1
         if calls["n"] == 1:
@@ -297,7 +297,7 @@ def test_compare_models_cancel_stops_next_arm(tmp_path: Path, monkeypatch) -> No
         )
         return CheckResult(report=report, exit_code=0, run_id=kwargs.get("run_id") or "r")
 
-    monkeypatch.setattr("skillgate_ai.compare.models.run_check", fake_run_check)
+    monkeypatch.setattr("afinar.compare.models.run_check", fake_run_check)
 
     result = run_models_compare(
         pack,

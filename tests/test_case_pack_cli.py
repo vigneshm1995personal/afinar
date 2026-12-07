@@ -6,10 +6,10 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from skillgate_ai.case_pack import load_case_pack
-from skillgate_ai.cli import app
-from skillgate_ai.errors import SuiteError
-from skillgate_ai.gate import run_check
+from afinar.case_pack import load_case_pack
+from afinar.cli import app
+from afinar.errors import SuiteError
+from afinar.gate import run_check
 
 runner = CliRunner()
 ROOT = Path(__file__).resolve().parents[1]

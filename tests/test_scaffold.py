@@ -4,12 +4,12 @@ from pathlib import Path
 
 import pytest
 
-from skillgate_ai.case_pack import load_case_pack
-from skillgate_ai.errors import IngestError, SuiteError
-from skillgate_ai.gate import run_check
-from skillgate_ai.ingest import ingest_skill
-from skillgate_ai.scaffold import create_pack, scaffold_trigger_cases
-from skillgate_ai.skill_md import write_skill_md
+from afinar.case_pack import load_case_pack
+from afinar.errors import IngestError, SuiteError
+from afinar.gate import run_check
+from afinar.ingest import ingest_skill
+from afinar.scaffold import create_pack, scaffold_trigger_cases
+from afinar.skill_md import write_skill_md
 
 
 def test_create_pack_name_matches_folder(tmp_path: Path) -> None:

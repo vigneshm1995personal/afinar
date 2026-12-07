@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-from skillgate_ai.engine import SuiteReport, TaskReport
-from skillgate_ai.judge_copy import customer_scorer_name, scored_by_phrase
-from skillgate_ai.report import scored_by_line
+from afinar.engine import SuiteReport, TaskReport
+from afinar.judge_copy import customer_scorer_name, scored_by_phrase
+from afinar.report import scored_by_line
 
 
 def _task(*, judge: dict | None, passed: bool = True) -> TaskReport:

@@ -7,11 +7,11 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
-import skillgate_ai.engine.task as task_mod
-from skillgate_ai.harness import HarnessResult
-from skillgate_ai.scorers import TriggerEvidence
-from skillgate_ai.suite import TaskSpec
-from skillgate_ai.tool_check_schema import TaskToolChecks
+import afinar.engine.task as task_mod
+from afinar.harness import HarnessResult
+from afinar.scorers import TriggerEvidence
+from afinar.suite import TaskSpec
+from afinar.tool_check_schema import TaskToolChecks
 
 
 def _write_calls_log(ws: Path, rows: list[dict]) -> None:

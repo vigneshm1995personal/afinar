@@ -42,7 +42,7 @@ os.environ["AWS_SESSION_TOKEN"] = ""
 
 @pytest.fixture(autouse=True)
 def _tmp_allow_root_for_pack_tests(request: pytest.FixtureRequest) -> None:
-    from skillgate_ai.allow_root import set_cli_allow_root
+    from afinar.allow_root import set_cli_allow_root
 
     blocklist = {
         "test_pack_cannot_opt_in_via_repo_env",
@@ -78,7 +78,7 @@ def _no_afinar_env(monkeypatch: pytest.MonkeyPatch) -> None:
     for key in list(os.environ):
         if key.startswith("AFINAR_"):
             monkeypatch.delenv(key, raising=False)
-    from skillgate_ai.compat_env import _reset_legacy_warnings
+    from afinar.compat_env import _reset_legacy_warnings
 
     _reset_legacy_warnings()
     yield
@@ -87,17 +87,17 @@ def _no_afinar_env(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture(autouse=True)
 def _no_http_retry_sleep(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("skillgate_ai.http_retry.sleep", lambda _seconds: None)
+    monkeypatch.setattr("afinar.http_retry.sleep", lambda _seconds: None)
 
 
 @pytest.fixture(autouse=True)
 def _no_live_keys(monkeypatch: pytest.MonkeyPatch) -> None:
-    from skillgate_ai.keys import reset_key_env_bindings
+    from afinar.keys import reset_key_env_bindings
 
     reset_key_env_bindings()
-    monkeypatch.setattr("skillgate_ai.harness.auth._codex_session_ok", lambda cfg: False)
-    monkeypatch.setattr("skillgate_ai.harness.auth._cursor_session_ok", lambda cfg: False)
-    monkeypatch.setattr("skillgate_ai.harness.auth._claude_session_ok", lambda cfg: False)
+    monkeypatch.setattr("afinar.harness.auth._codex_session_ok", lambda cfg: False)
+    monkeypatch.setattr("afinar.harness.auth._cursor_session_ok", lambda cfg: False)
+    monkeypatch.setattr("afinar.harness.auth._claude_session_ok", lambda cfg: False)
     monkeypatch.setenv("AI_GATEWAY_API_KEY", "")
     monkeypatch.setenv("CURSOR_API_KEY", "")
     monkeypatch.setenv("CODEX_API_KEY", "")
@@ -151,10 +151,8 @@ def enable_cursor_agent(monkeypatch: pytest.MonkeyPatch, root: Path | None = Non
     if root is not None:
         monkeypatch.setenv("SKILLGATE_ROOT", str(root))
     monkeypatch.setenv("SKILLGATE_CURSOR_API_KEY", "cur-test")
-    monkeypatch.setattr(
-        "skillgate_ai.harness.bins._resolve_agent_bin", lambda _preferred: "/bin/agent"
-    )
-    monkeypatch.setattr("skillgate_ai.harness.bins._resolve_claude_bin", lambda _preferred: None)
+    monkeypatch.setattr("afinar.harness.bins._resolve_agent_bin", lambda _preferred: "/bin/agent")
+    monkeypatch.setattr("afinar.harness.bins._resolve_claude_bin", lambda _preferred: None)
 
 
 @pytest.fixture

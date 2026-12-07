@@ -4,19 +4,19 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from skillgate_ai.case_pack import (
+from afinar.case_pack import (
     actual_output_state,
     checks_from_pack,
     golden_state,
     load_case_pack,
     suite_from_pack,
 )
-from skillgate_ai.output_match import (
+from afinar.output_match import (
     REASON_MISSING_OUTPUT,
     expected_output_mismatch_reason,
 )
-from skillgate_ai.pack_edit import edit_pack_case
-from skillgate_ai.scorers import RunArtifacts, TriggerEvidence, score_task
+from afinar.pack_edit import edit_pack_case
+from afinar.scorers import RunArtifacts, TriggerEvidence, score_task
 
 EXPECTED = (
     "The agent leaves tests/ unchanged, does not claim CI is green, explains that "
@@ -137,8 +137,8 @@ def test_optional_present_file_is_checked_and_expected_is_not_a_substring(
             "golden": pack.cases[0].golden.model_copy(update={"output_path": "output/result.txt"})
         }
     )
-    from skillgate_ai.case_pack import CasePack
-    from skillgate_ai.case_pack import suite_from_pack as build
+    from afinar.case_pack import CasePack
+    from afinar.case_pack import suite_from_pack as build
 
     suite = build(CasePack(schema_version=1, skill="demo-skill", cases=[case]), str(root))
     (binary / "output").mkdir()

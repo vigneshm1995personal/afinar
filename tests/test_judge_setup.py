@@ -8,10 +8,10 @@ import pytest
 from conftest import plain_text
 from typer.testing import CliRunner
 
-from skillgate_ai.cli import app
-from skillgate_ai.errors import SkillGateError
-from skillgate_ai.judge_settings import decision_judges, load_judge_settings
-from skillgate_ai.keys import set_vault_key
+from afinar.cli import app
+from afinar.errors import SkillGateError
+from afinar.judge_settings import decision_judges, load_judge_settings
+from afinar.keys import set_vault_key
 
 runner = CliRunner()
 
@@ -20,7 +20,7 @@ def _home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     home = tmp_path / "home"
     home.mkdir()
     monkeypatch.setenv("HOME", str(home))
-    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
     monkeypatch.chdir(tmp_path)
 
 
@@ -138,7 +138,7 @@ def test_bad_model_names_the_valid_models_and_the_other_option(
 
 
 def test_clef_backend_names_valid_models() -> None:
-    from skillgate_ai.judge_providers.clef import ClefBackend
+    from afinar.judge_providers.clef import ClefBackend
 
     with pytest.raises(SkillGateError) as caught:
         ClefBackend(api_key="cf-token", account_id="abc123", model="typesafe/jev-1.14")
@@ -169,7 +169,7 @@ def test_judge_test_reports_rejected_key_and_hides_it(
 
         return _Response()
 
-    monkeypatch.setattr("skillgate_ai.openai_http.httpx.post", post)
+    monkeypatch.setattr("afinar.openai_http.httpx.post", post)
     result = runner.invoke(app, ["judge", "test"])
     out = plain_text(result.stdout + result.stderr)
     assert result.exit_code == 1, out
@@ -195,7 +195,7 @@ def test_judge_test_reports_works(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
 
         return _Response()
 
-    monkeypatch.setattr("skillgate_ai.openai_http.httpx.post", post)
+    monkeypatch.setattr("afinar.openai_http.httpx.post", post)
     result = runner.invoke(app, ["judge", "test"])
     out = plain_text(result.stdout + result.stderr)
     assert result.exit_code == 0, out
@@ -217,7 +217,7 @@ def test_judge_test_offers_switch_for_an_openrouter_key_on_openai(
         calls.append(str(url))
         raise AssertionError("format mismatch must not call the endpoint")
 
-    monkeypatch.setattr("skillgate_ai.openai_http.httpx.post", post)
+    monkeypatch.setattr("afinar.openai_http.httpx.post", post)
     result = runner.invoke(app, ["judge", "test"])
     out = plain_text(result.stdout + result.stderr)
     assert result.exit_code == 1, out
@@ -245,7 +245,7 @@ def test_judge_test_reports_out_of_credits(tmp_path: Path, monkeypatch: pytest.M
 
         return _Response()
 
-    monkeypatch.setattr("skillgate_ai.openai_http.httpx.post", post)
+    monkeypatch.setattr("afinar.openai_http.httpx.post", post)
     result = runner.invoke(app, ["judge", "test"])
     out = plain_text(result.stdout + result.stderr)
     assert result.exit_code == 1, out

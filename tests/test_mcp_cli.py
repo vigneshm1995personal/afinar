@@ -5,8 +5,8 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from skillgate_ai.cli import app
-from skillgate_ai.extras import MCP_FEATURE, MissingExtraError
+from afinar.cli import app
+from afinar.extras import MCP_FEATURE, MissingExtraError
 
 runner = CliRunner()
 
@@ -21,7 +21,7 @@ def test_mcp_missing_extra_exits_2_on_stderr(monkeypatch: pytest.MonkeyPatch) ->
     def boom(*_a, **_k):
         raise MissingExtraError(MCP_FEATURE, "mcp")
 
-    monkeypatch.setattr("skillgate_ai.extras.require_extra", boom)
+    monkeypatch.setattr("afinar.extras.require_extra", boom)
     result = runner.invoke(app, ["mcp"])
     assert result.exit_code == 2
     assert "skillgate-ai[mcp]" in result.output
@@ -35,7 +35,7 @@ def test_mcp_root_option_and_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
         seen["root"] = root
         raise SystemExit(0)
 
-    monkeypatch.setattr("skillgate_ai.mcp.server.serve", fake_serve)
+    monkeypatch.setattr("afinar.mcp.server.serve", fake_serve)
     explicit = runner.invoke(app, ["mcp", "--root", str(tmp_path)])
     assert explicit.exit_code == 0
     assert seen["root"] == tmp_path.resolve()
@@ -61,7 +61,7 @@ def test_mcp_root_option_beats_skillgate_root_env(
         seen["root"] = root
         raise SystemExit(0)
 
-    monkeypatch.setattr("skillgate_ai.mcp.server.serve", fake_serve)
+    monkeypatch.setattr("afinar.mcp.server.serve", fake_serve)
     result = runner.invoke(app, ["mcp", "--root", str(explicit)])
     assert result.exit_code == 0
     assert seen["root"] == explicit.resolve()

@@ -6,13 +6,13 @@ from pathlib import Path
 
 import pytest
 
-from skillgate_ai.api_intake import (
+from afinar.api_intake import (
     extract_uploaded_skill,
     import_path_or_git_result,
     looks_like_git_url,
     write_pasted_skill,
 )
-from skillgate_ai.errors import SkillGateError
+from afinar.errors import SkillGateError
 
 
 def test_looks_like_git_url() -> None:

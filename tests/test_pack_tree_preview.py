@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from skillgate_ai.pack.pathsafe import (
+from afinar.pack.pathsafe import (
     _safe_filename,
     fixture_src_for,
     implied_fixture_name,
@@ -13,7 +13,7 @@ from skillgate_ai.pack.pathsafe import (
     safe_relpath,
     try_resolve_pack_root,
 )
-from skillgate_ai.pack.tree import pack_file_path, pack_preview
+from afinar.pack.tree import pack_file_path, pack_preview
 
 ROOT = Path(__file__).resolve().parents[1]
 PDF = ROOT / "skills" / "pdf"

@@ -5,14 +5,14 @@ from pathlib import Path
 
 import pytest
 
-from skillgate_ai.allow_root import (
+from afinar.allow_root import (
     allow_root_realpaths,
     read_user_allow_root_file,
     set_cli_allow_root,
 )
-from skillgate_ai.fs_anchor import FsAnchor
-from skillgate_ai.paths import PathTraversalError
-from skillgate_ai.trusted_roots import (
+from afinar.fs_anchor import FsAnchor
+from afinar.paths import PathTraversalError
+from afinar.trusted_roots import (
     pack_access_root,
     skill_pack_root_from_access,
 )
@@ -52,7 +52,7 @@ def test_agent_skill_immediate_child(tmp_path: Path, monkeypatch: pytest.MonkeyP
     def _cursor() -> Path:
         return agent_root
 
-    monkeypatch.setattr("skillgate_ai.agent_roots.cursor_skills_root", _cursor)
+    monkeypatch.setattr("afinar.agent_roots.cursor_skills_root", _cursor)
     anchor, parts = pack_access_root(pack)
     assert anchor is FsAnchor.AGENT_CURSOR
     assert parts == ("foo",)
@@ -68,7 +68,7 @@ def test_agent_skill_without_evals_dir(tmp_path: Path, monkeypatch: pytest.Monke
     def _cursor() -> Path:
         return agent_root
 
-    monkeypatch.setattr("skillgate_ai.agent_roots.cursor_skills_root", _cursor)
+    monkeypatch.setattr("afinar.agent_roots.cursor_skills_root", _cursor)
     anchor, parts = pack_access_root(pack)
     assert anchor is FsAnchor.AGENT_CURSOR
     assert parts == ("foo",)
@@ -88,7 +88,7 @@ def test_rejects_nested_agent_path(tmp_path: Path, monkeypatch: pytest.MonkeyPat
     def _cursor() -> Path:
         return agent_root
 
-    monkeypatch.setattr("skillgate_ai.agent_roots.cursor_skills_root", _cursor)
+    monkeypatch.setattr("afinar.agent_roots.cursor_skills_root", _cursor)
     with pytest.raises(PathTraversalError):
         pack_access_root(nested)
 
@@ -96,7 +96,7 @@ def test_rejects_nested_agent_path(tmp_path: Path, monkeypatch: pytest.MonkeyPat
 def test_user_home_for_allow_root_fail_closed_without_passwd_or_env(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from skillgate_ai.allow_root import user_home_for_allow_root
+    from afinar.allow_root import user_home_for_allow_root
 
     monkeypatch.setattr("pwd.getpwuid", lambda _uid: (_ for _ in ()).throw(KeyError()))
     monkeypatch.delenv("HOME", raising=False)
@@ -111,7 +111,7 @@ def test_read_user_allow_root_file(tmp_path: Path, monkeypatch: pytest.MonkeyPat
     cfg.parent.mkdir(parents=True)
     cfg.write_text(f"{allowed}\n", encoding="utf-8")
     monkeypatch.setattr(
-        "skillgate_ai.allow_root.user_home_for_allow_root",
+        "afinar.allow_root.user_home_for_allow_root",
         lambda: tmp_path,
     )
     resolved = os.path.realpath(allowed)
@@ -158,8 +158,8 @@ def test_pack_cannot_opt_in_via_repo_env(tmp_path: Path, monkeypatch: pytest.Mon
     cwd.mkdir()
     monkeypatch.chdir(cwd)
     monkeypatch.delenv("SKILLGATE_ROOT", raising=False)
-    from skillgate_ai.config import load_env
-    from skillgate_ai.paths import config_root_for
+    from afinar.config import load_env
+    from afinar.paths import config_root_for
 
     load_env(config_root_for(pack))
     assert __import__("os").environ.get("SKILLGATE_ROOT") is None
@@ -172,9 +172,9 @@ def test_pack_dotenv_skillgate_root_does_not_unlock_run_check(
 ) -> None:
     import os
 
-    from skillgate_ai.config import load_env
-    from skillgate_ai.gate import run_check
-    from skillgate_ai.paths import config_root_for
+    from afinar.config import load_env
+    from afinar.gate import run_check
+    from afinar.paths import config_root_for
 
     ws = tmp_path / "proj"
     (ws / "skills").mkdir(parents=True)
@@ -204,10 +204,10 @@ def test_pack_dotenv_home_cannot_fake_allow_root_run_check(
     monkeypatch: pytest.MonkeyPatch,
     _isolate_user_home: Path,
 ) -> None:
-    from skillgate_ai.allow_root import read_user_allow_root_file
-    from skillgate_ai.config import load_env
-    from skillgate_ai.gate import run_check
-    from skillgate_ai.paths import config_root_for
+    from afinar.allow_root import read_user_allow_root_file
+    from afinar.config import load_env
+    from afinar.gate import run_check
+    from afinar.paths import config_root_for
 
     ws = tmp_path / "proj"
     (ws / "skills").mkdir(parents=True)

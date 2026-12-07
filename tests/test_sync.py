@@ -9,8 +9,8 @@ import pytest
 from conftest import plain_text
 from typer.testing import CliRunner
 
-from skillgate_ai.cli import app
-from skillgate_ai.sync import _redact_repo_url, _validate_repo_url, install_launchd_plist, sync_once
+from afinar.cli import app
+from afinar.sync import _redact_repo_url, _validate_repo_url, install_launchd_plist, sync_once
 
 runner = CliRunner()
 
@@ -67,10 +67,10 @@ def test_sync_copies_skills_into_targets(project_root: Path, tmp_path: Path) -> 
 def test_sync_skips_skill_whose_latest_check_failed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from skillgate_ai.history import append_eval
+    from afinar.history import append_eval
 
     repo = _init_repo(tmp_path / "repo", ["ok-skill", "red-skill"])
-    monkeypatch.setenv("SKILLGATE_ROOT", str(repo))
+    monkeypatch.setenv("AFINAR_ROOT", str(repo))
     append_eval(repo / "skills" / "red-skill", run_id="red", passed=False)
     subprocess.run(["git", "add", "-A"], cwd=repo, check=True, capture_output=True)
     subprocess.run(
@@ -97,10 +97,10 @@ def test_sync_skips_skill_whose_latest_check_failed(
 def test_sync_cli_reports_skipped_not_synced(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from skillgate_ai.history import append_eval
+    from afinar.history import append_eval
 
     repo = _init_repo(tmp_path / "repo", ["ok-skill", "red-skill"])
-    monkeypatch.setenv("SKILLGATE_ROOT", str(repo))
+    monkeypatch.setenv("AFINAR_ROOT", str(repo))
     append_eval(repo / "skills" / "red-skill", run_id="red", passed=False)
     subprocess.run(["git", "add", "-A"], cwd=repo, check=True, capture_output=True)
     subprocess.run(
@@ -139,7 +139,7 @@ def test_sync_failed_copy_leaves_existing_install(
     def boom(*_args, **_kwargs):
         raise PermissionError(13, "Permission denied")
 
-    monkeypatch.setattr("skillgate_ai.pack.tree.shutil.copytree", boom)
+    monkeypatch.setattr("afinar.pack.tree.shutil.copytree", boom)
     with pytest.raises(PermissionError):
         sync_once(str(repo), targets=["cursor"])
     assert marker.is_file()
@@ -169,8 +169,8 @@ def test_sync_never_deletes_unmanaged(project_root: Path, tmp_path: Path) -> Non
 
 
 def test_sync_rejects_nested_symlink(tmp_path: Path) -> None:
-    from skillgate_ai.errors import SkillGateError
-    from skillgate_ai.sync import _reject_symlinks
+    from afinar.errors import SkillGateError
+    from afinar.sync import _reject_symlinks
 
     skill = tmp_path / "evil"
     skill.mkdir()
@@ -188,8 +188,8 @@ def test_sync_rejects_nested_symlink(tmp_path: Path) -> None:
 
 
 def test_sync_rejects_top_level_symlink(tmp_path: Path) -> None:
-    from skillgate_ai.errors import SkillGateError
-    from skillgate_ai.sync import _reject_symlinks
+    from afinar.errors import SkillGateError
+    from afinar.sync import _reject_symlinks
 
     target = tmp_path / "real"
     target.mkdir()
@@ -206,7 +206,7 @@ def test_sync_rejects_top_level_symlink(tmp_path: Path) -> None:
 
 
 def test_sync_install_launchd_plist(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    from skillgate_ai import sync as sync_mod
+    from afinar import sync as sync_mod
 
     launch_dir = tmp_path / "LaunchAgents"
     monkeypatch.setattr(sync_mod, "launch_agents_dir", lambda: launch_dir)
@@ -224,7 +224,7 @@ def test_sync_install_launchd_plist(monkeypatch: pytest.MonkeyPatch, tmp_path: P
 def test_clone_uses_double_dash_and_timeout(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    from skillgate_ai import sync as sync_mod
+    from afinar import sync as sync_mod
 
     captured: dict[str, object] = {}
 
@@ -248,24 +248,24 @@ def test_clone_uses_double_dash_and_timeout(
 
 
 def test_clone_rejects_git_transport_syntax(tmp_path: Path) -> None:
-    from skillgate_ai import sync as sync_mod
-    from skillgate_ai.errors import SkillGateError
+    from afinar import sync as sync_mod
+    from afinar.errors import SkillGateError
 
     with pytest.raises(SkillGateError, match="Invalid git repo URL"):
         sync_mod._validate_repo_url("git::https://evil.example/repo.git")
 
 
 def test_clone_rejects_option_injection_url(tmp_path: Path) -> None:
-    from skillgate_ai import sync as sync_mod
-    from skillgate_ai.errors import SkillGateError
+    from afinar import sync as sync_mod
+    from afinar.errors import SkillGateError
 
     with pytest.raises(SkillGateError, match="Invalid git repo URL"):
         sync_mod._clone("--upload-pack=echo pwned", tmp_path / "work")
 
 
 def test_clone_error_redacts_credentials(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    from skillgate_ai import sync as sync_mod
-    from skillgate_ai.errors import SkillGateError
+    from afinar import sync as sync_mod
+    from afinar.errors import SkillGateError
 
     def fake_run(cmd, **kwargs):
         class _Proc:

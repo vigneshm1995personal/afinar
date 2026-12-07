@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from skillgate_ai.deploy import deploy_allowed, require_passing_check
-from skillgate_ai.deploy_gate import (
+from afinar.deploy import deploy_allowed, require_passing_check
+from afinar.deploy_gate import (
     GateSummary,
     infer_gate_moved,
     local_gate,
@@ -18,7 +18,7 @@ from skillgate_ai.deploy_gate import (
     run_gate_decision,
     run_gate_summary,
 )
-from skillgate_ai.history import append_eval, load_history
+from afinar.history import append_eval, load_history
 
 
 def _append(
@@ -170,7 +170,7 @@ def test_local_gate_error_does_not_move_gate() -> None:
 
 def test_pack_gate_decision_empty_history(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setattr(
-        "skillgate_ai.deploy_gate.load_history",
+        "afinar.deploy_gate.load_history",
         lambda pack, limit=0: [],
     )
     assert pack_gate_decision(tmp_path) == ("pending", "Run checks to set the gate.")
@@ -190,7 +190,7 @@ def test_pack_gate_pending_for_allow_root_even_after_green(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from skillgate_ai.allow_root import set_cli_allow_root
+    from afinar.allow_root import set_cli_allow_root
 
     parent = tmp_path / "out"
     pack = parent / "solo"
@@ -206,8 +206,8 @@ def test_pack_gate_pending_for_allow_root_even_after_green(
 def test_latest_check_skips_allow_root_pack_on_disk_reads_history(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from skillgate_ai.allow_root import set_cli_allow_root
-    from skillgate_ai.deploy import latest_check_passed, pack_on_disk_check_passed
+    from afinar.allow_root import set_cli_allow_root
+    from afinar.deploy import latest_check_passed, pack_on_disk_check_passed
 
     parent = tmp_path / "out"
     pack = parent / "solo"

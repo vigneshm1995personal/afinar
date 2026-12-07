@@ -2,9 +2,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from skillgate_ai.pack_files import GOLDEN_TAIL_CHARS, read_capped_text
-from skillgate_ai.suite import FileExpect, ScorerSpec, TaskSpec
-from skillgate_ai.workspace_outputs import (
+from afinar.pack_files import GOLDEN_TAIL_CHARS, read_capped_text
+from afinar.suite import FileExpect, ScorerSpec, TaskSpec
+from afinar.workspace_outputs import (
     collect_workspace_outputs,
     expected_output_paths,
     harness_final_answer,
@@ -88,7 +88,7 @@ def test_judge_and_golden_reads_stay_capped(tmp_path: Path) -> None:
     capped = read_capped_text(dest)
     assert capped is not None
     assert len(capped) == GOLDEN_TAIL_CHARS
-    from skillgate_ai.judge_context import workspace_files_for_judge
+    from afinar.judge_context import workspace_files_for_judge
 
     rows = workspace_files_for_judge(
         [{"path": "output/a.html", "present": True, "body": "z" * 10_000}]

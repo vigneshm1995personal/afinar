@@ -28,7 +28,7 @@ def test_live_check_pdf_single_case(tmp_path: Path) -> None:
     raw = os.environ.get("SKILLGATE_LIVE_SMOKE_ROOT", "")
     if not raw or not Path(raw).is_dir():
         pytest.skip("set SKILLGATE_LIVE_SMOKE_ROOT to a workspace with keys")
-    from skillgate_ai.config import get_llm_config
+    from afinar.config import get_llm_config
 
     if not get_llm_config(Path(raw)).has_any_key:
         pytest.skip("no agent key in SKILLGATE_LIVE_SMOKE_ROOT")

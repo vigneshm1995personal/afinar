@@ -9,20 +9,20 @@ from conftest import plain_text
 from fastapi.testclient import TestClient
 from typer.testing import CliRunner
 
-from skillgate_ai.api import create_app
-from skillgate_ai.cli import app
-from skillgate_ai.skill_md import write_skill_md
+from afinar.api import create_app
+from afinar.cli import app
+from afinar.skill_md import write_skill_md
 
 runner = CliRunner()
 
 
 def _client(root: Path, monkeypatch) -> TestClient:
-    from skillgate_ai.allow_root import set_cli_allow_root
+    from afinar.allow_root import set_cli_allow_root
 
     set_cli_allow_root(None)
     (root / "skills").mkdir(parents=True, exist_ok=True)
-    monkeypatch.setenv("SKILLGATE_ROOT", str(root))
-    monkeypatch.setenv("SKILLGATE_MODE", "local")
+    monkeypatch.setenv("AFINAR_ROOT", str(root))
+    monkeypatch.setenv("AFINAR_MODE", "local")
     app = create_app(root=root)
     return TestClient(app, base_url="http://127.0.0.1:8765")
 
@@ -70,9 +70,9 @@ def test_bad_host_is_forbidden(tmp_path: Path, monkeypatch) -> None:
 
 
 def test_pack_path_outside_project_is_rejected(tmp_path: Path, monkeypatch) -> None:
-    monkeypatch.setenv("SKILLGATE_CURSOR_SKILLS", str(tmp_path / "cursor-skills"))
-    monkeypatch.setenv("SKILLGATE_CODEX_SKILLS", str(tmp_path / "codex-skills"))
-    monkeypatch.setenv("SKILLGATE_CLAUDE_SKILLS", str(tmp_path / "claude-skills"))
+    monkeypatch.setenv("AFINAR_CURSOR_SKILLS", str(tmp_path / "cursor-skills"))
+    monkeypatch.setenv("AFINAR_CODEX_SKILLS", str(tmp_path / "codex-skills"))
+    monkeypatch.setenv("AFINAR_CLAUDE_SKILLS", str(tmp_path / "claude-skills"))
     outside = tmp_path / "outside" / "pdf"
     write_skill_md(outside, name="pdf", description="Outside.", body="# Outside\n")
     workspace = tmp_path / "project"
@@ -96,7 +96,7 @@ def test_ui_port_out_of_range_is_friendly() -> None:
 
 
 def test_ui_busy_port_is_friendly_before_url(tmp_path: Path, monkeypatch) -> None:
-    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     sock.bind(("127.0.0.1", 0))
@@ -135,9 +135,9 @@ def _symlink_or_skip(src: Path, dest: Path) -> None:
 
 
 def test_symlinked_skill_dir_outside_root_is_rejected(tmp_path: Path, monkeypatch) -> None:
-    monkeypatch.setenv("SKILLGATE_CURSOR_SKILLS", str(tmp_path / "cursor-skills"))
-    monkeypatch.setenv("SKILLGATE_CODEX_SKILLS", str(tmp_path / "codex-skills"))
-    monkeypatch.setenv("SKILLGATE_CLAUDE_SKILLS", str(tmp_path / "claude-skills"))
+    monkeypatch.setenv("AFINAR_CURSOR_SKILLS", str(tmp_path / "cursor-skills"))
+    monkeypatch.setenv("AFINAR_CODEX_SKILLS", str(tmp_path / "codex-skills"))
+    monkeypatch.setenv("AFINAR_CLAUDE_SKILLS", str(tmp_path / "claude-skills"))
     outside = tmp_path / "outside" / "evil"
     write_skill_md(outside, name="evil", description="Outside.", body="# SECRET\n")
     (outside / "secret.txt").write_text("leak", encoding="utf-8")
@@ -157,9 +157,9 @@ def test_symlinked_skill_dir_outside_root_is_rejected(tmp_path: Path, monkeypatc
 
 
 def test_symlinked_skill_md_outside_root_is_rejected(tmp_path: Path, monkeypatch) -> None:
-    monkeypatch.setenv("SKILLGATE_CURSOR_SKILLS", str(tmp_path / "cursor-skills"))
-    monkeypatch.setenv("SKILLGATE_CODEX_SKILLS", str(tmp_path / "codex-skills"))
-    monkeypatch.setenv("SKILLGATE_CLAUDE_SKILLS", str(tmp_path / "claude-skills"))
+    monkeypatch.setenv("AFINAR_CURSOR_SKILLS", str(tmp_path / "cursor-skills"))
+    monkeypatch.setenv("AFINAR_CODEX_SKILLS", str(tmp_path / "codex-skills"))
+    monkeypatch.setenv("AFINAR_CLAUDE_SKILLS", str(tmp_path / "claude-skills"))
     outside_md = tmp_path / "outside" / "SKILL.md"
     outside_md.parent.mkdir(parents=True)
     outside_md.write_text(
@@ -180,9 +180,9 @@ def test_symlinked_skill_md_outside_root_is_rejected(tmp_path: Path, monkeypatch
 
 
 def test_symlinked_skill_inside_root_is_allowed(tmp_path: Path, monkeypatch) -> None:
-    monkeypatch.setenv("SKILLGATE_CURSOR_SKILLS", str(tmp_path / "cursor-skills"))
-    monkeypatch.setenv("SKILLGATE_CODEX_SKILLS", str(tmp_path / "codex-skills"))
-    monkeypatch.setenv("SKILLGATE_CLAUDE_SKILLS", str(tmp_path / "claude-skills"))
+    monkeypatch.setenv("AFINAR_CURSOR_SKILLS", str(tmp_path / "cursor-skills"))
+    monkeypatch.setenv("AFINAR_CODEX_SKILLS", str(tmp_path / "codex-skills"))
+    monkeypatch.setenv("AFINAR_CLAUDE_SKILLS", str(tmp_path / "claude-skills"))
     workspace = tmp_path / "project"
     real = workspace / "shared" / "pdf-tools"
     write_skill_md(real, name="pdf-tools", description="Tools.", body="# PDF\n")
