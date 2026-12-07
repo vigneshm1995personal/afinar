@@ -1,4 +1,4 @@
-"""Packaged example skills for `skillgate example` and `skillgate examples`."""
+"""Packaged example skills for `afinar example` and `afinar examples`."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from afinar.compat_paths import PROJECT_DIRNAMES
-from afinar.errors import SkillGateError
+from afinar.errors import AfinarError
 
 EXAMPLE_NAMES = ("pdf", "pdf-sabotaged")
 DATASET_EXAMPLES = (
@@ -34,7 +34,7 @@ def is_bundled_example_path(folder: Path) -> bool:
         return True
     try:
         canonical = bundled_example(slug)
-    except SkillGateError:
+    except AfinarError:
         return False
     return folder == canonical
 
@@ -61,9 +61,9 @@ def bundled_example_show_path(name: str) -> Path:
 def bundled_example(name: str) -> Path:
     slug = (name or "").strip()
     if slug not in BUNDLED_EXAMPLES:
-        raise SkillGateError(
+        raise AfinarError(
             f"Unknown example {slug!r}.",
-            hint="Try `skillgate examples list` or `skillgate example pdf`.",
+            hint="Try `afinar examples list` or `afinar example pdf`.",
         )
     try:
         packaged = files("afinar").joinpath("examples").joinpath(slug)
@@ -76,7 +76,7 @@ def bundled_example(name: str) -> Path:
     repo = here.parents[2] / "skills" / slug
     if (repo / "SKILL.md").is_file():
         return repo
-    raise SkillGateError(
+    raise AfinarError(
         f"Example `{slug}` is not in this install.",
         hint="Reinstall skillgate-ai, or run from a clone of the repo.",
     )
@@ -118,15 +118,15 @@ def install_examples(
     """Copy dataset examples into a skills folder. Existing files stay as they are."""
     chosen = tuple(names) if names else DATASET_EXAMPLES
     if not chosen:
-        raise SkillGateError(
+        raise AfinarError(
             "Name an example to install.",
-            hint="Run `skillgate examples list`.",
+            hint="Run `afinar examples list`.",
         )
     unknown = [item for item in chosen if item not in DATASET_EXAMPLES]
     if unknown:
-        raise SkillGateError(
+        raise AfinarError(
             f"Unknown example {unknown[0]!r}.",
-            hint="Run `skillgate examples list`.",
+            hint="Run `afinar examples list`.",
         )
     root = Path(dest_root).expanduser().resolve()
     root.mkdir(parents=True, exist_ok=True)
@@ -151,14 +151,14 @@ def install_examples(
 def copy_example(name: str, dest: str | Path) -> Path:
     slug = (name or "").strip()
     if slug not in EXAMPLE_NAMES:
-        raise SkillGateError(
+        raise AfinarError(
             f"Unknown example {slug!r}.",
-            hint="Try `skillgate example pdf` or `skillgate example pdf-sabotaged`.",
+            hint="Try `afinar example pdf` or `afinar example pdf-sabotaged`.",
         )
     src = bundled_example(slug)
     target = Path(dest).expanduser().resolve()
     if target.exists():
-        raise SkillGateError(
+        raise AfinarError(
             f"Folder already exists: {target}",
             hint="Pick an empty destination, or remove the folder first.",
         )

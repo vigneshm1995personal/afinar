@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from afinar.catalog import find_skill
-from afinar.errors import SkillGateError
+from afinar.errors import AfinarError
 from afinar.run_registry import RunRegistry
 
 
@@ -27,13 +27,13 @@ def resolve_pack(ctx: McpContext, skill: str) -> Path:
     """Accept a pack dir, a skill name/slug, or a path to SKILL.md."""
     text = str(skill or "").strip()
     if not text:
-        raise SkillGateError("A skill name is required.")
+        raise AfinarError("A skill name is required.")
     if Path(text).name == "SKILL.md":
         text = str(Path(text).parent)
     return find_skill(ctx.root, text)
 
 
-def tool_error_payload(exc: SkillGateError) -> dict[str, Any]:
+def tool_error_payload(exc: AfinarError) -> dict[str, Any]:
     out: dict[str, Any] = {"message": exc.message}
     if exc.hint:
         out["hint"] = exc.hint

@@ -83,7 +83,7 @@ class CursorAgentHarness:
                 "Editor agent CLI was not found (`agent` / `cursor-agent`).",
                 hint=(
                     f"Install this agent's CLI with `{_AGENT_INSTALL['cursor']}`, "
-                    "or set CURSOR_AGENT_BIN, then run `skillgate login cursor`."
+                    "or set CURSOR_AGENT_BIN, then run `afinar login cursor`."
                 ),
             )
         agent_prompt = _agent_prompt(sandbox.workspace, prompt, skills)
@@ -174,7 +174,7 @@ class CodexCliHarness:
                 "Terminal agent CLI was not found (`codex`).",
                 hint=(
                     f"Install this agent's CLI with `{_AGENT_INSTALL['codex']}`, "
-                    "or set CODEX_BIN, then run `skillgate login codex`."
+                    "or set CODEX_BIN, then run `afinar login codex`."
                 ),
             )
         agent_prompt = _agent_prompt(sandbox.workspace, prompt, skills)
@@ -282,7 +282,7 @@ class ClaudeCodeHarness:
                 "Code agent CLI was not found (`claude`).",
                 hint=(
                     f"Install this agent's CLI with `{_AGENT_INSTALL['claude']}`, "
-                    "or set CLAUDE_BIN, then run `skillgate login claude`."
+                    "or set CLAUDE_BIN, then run `afinar login claude`."
                 ),
             )
         agent_prompt = _agent_prompt(sandbox.workspace, prompt, skills, native_claude=True)

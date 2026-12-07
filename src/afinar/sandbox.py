@@ -81,8 +81,8 @@ def safe_workspace_parent(protected_roots: Sequence[Path]) -> Path:
         for root in protected:
             if _is_within(parent, root):
                 raise SandboxError(
-                    "SKILLGATE_TMPDIR is inside your project or a skill pack.",
-                    hint="Point SKILLGATE_TMPDIR at a folder outside them.",
+                    "AFINAR_TMPDIR is inside your project or a skill pack.",
+                    hint="Point AFINAR_TMPDIR at a folder outside them.",
                     exit_code=2,
                 )
         return Path(parent)
@@ -110,7 +110,7 @@ def safe_workspace_parent(protected_roots: Sequence[Path]) -> Path:
         return Path(real)
     raise SandboxError(
         "Couldn't find a temp folder outside your project and skill packs.",
-        hint="Set SKILLGATE_TMPDIR to a folder outside them.",
+        hint="Set AFINAR_TMPDIR to a folder outside them.",
         exit_code=2,
     )
 
@@ -233,7 +233,7 @@ class LocalSandbox:
         sink = self.output_sink
         try:
             if sink is None:
-                # Non-streaming: CLI `skillgate check` only (no RunControl). Stay in the
+                # Non-streaming: CLI `afinar check` only (no RunControl). Stay in the
                 # caller's process group so terminal Ctrl-C still reaches the harness.
                 # Close stdin. An inherited pipe makes Codex wait on
                 # "Reading additional input from stdin..." until TimeoutExpired.
@@ -476,7 +476,7 @@ _PYTHON_NAMES = frozenset({"python", "python3", "python.exe", "python3.exe"})
 
 
 def running_python() -> str:
-    """Interpreter Skill Gate is running in — not a bare `python3` on PATH."""
+    """Interpreter Afinar AI is running in — not a bare `python3` on PATH."""
     return sys.executable
 
 

@@ -755,12 +755,12 @@ def test_login_no_arg_runs_missing(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_missing_errors_mention_cli_login() -> None:
     claude = missing_key_error(for_claude=True)
-    assert "skillgate login claude" in (claude.hint or "")
+    assert "afinar login claude" in (claude.hint or "")
     assert "ANTHROPIC_API_KEY" in (claude.hint or "")
     generic = no_agent_available_error(_cfg())
     hint = generic.hint or ""
     assert "Checked agent CLIs" in hint
-    assert "skillgate login" in hint.lower() or "not installed" in hint
+    assert "afinar login" in hint.lower() or "not installed" in hint
 
 
 def test_combine_task_usage_labels_subscription() -> None:
@@ -1098,7 +1098,7 @@ def test_codex_run_names_rejected_model_from_error(
 
 
 def test_codex_exec_skillgate_argv(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """Login stays on the ambient Codex home. Skill Gate does not read auth.json."""
+    """Login stays on the ambient Codex home. Afinar AI does not read auth.json."""
     user_home = tmp_path / "home"
     real_codex = user_home / ".codex"
     real_codex.mkdir(parents=True)
@@ -1223,7 +1223,7 @@ def test_run_official_login_times_out_returns_message(monkeypatch: pytest.Monkey
     assert result["installed"] is True
     message = str(result["message"])
     assert "timed out" in message
-    assert "skillgate login claude" in message
+    assert "afinar login claude" in message
     assert seen["argv"] == ["/bin/claude", "auth", "login"]
     assert seen["timeout"] == 600
 

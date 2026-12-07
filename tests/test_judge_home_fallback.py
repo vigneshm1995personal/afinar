@@ -308,7 +308,7 @@ def test_keys_list_labels_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
     result = runner.invoke(app, ["keys", "list"])
     out = plain_text(result.stdout)
     assert "OPENAI_API_KEY" in out
-    assert "~/.skillgate/keys" in out
+    assert "~/.afinar/keys" in out
 
 
 def test_keys_set_does_not_copy_home_keys(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

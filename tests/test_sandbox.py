@@ -534,7 +534,7 @@ def test_safe_workspace_parent_raises_when_no_candidate(
         safe_workspace_parent(protected)
     assert err.value.exit_code == 2
     blob = f"{err.value.message} {err.value.hint or ''}"
-    assert "SKILLGATE_TMPDIR" in blob
+    assert "AFINAR_TMPDIR" in blob
 
 
 def test_local_sandbox_child_tmpdir_moved_out_of_protected_tree(tmp_path: Path) -> None:

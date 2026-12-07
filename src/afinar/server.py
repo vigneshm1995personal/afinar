@@ -18,18 +18,18 @@ except ModuleNotFoundError as exc:
     raise MissingExtraError(UI_FEATURE, "ui") from exc
 
 from afinar.api import create_app
-from afinar.errors import SkillGateError
+from afinar.errors import AfinarError
 
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 8765
 
 _MISSING_UI = """<!doctype html>
 <html lang="en">
-  <head><meta charset="utf-8"><title>Skill Gate</title></head>
+  <head><meta charset="utf-8"><title>Afinar AI</title></head>
   <body>
     <p>The local UI is not built yet. From the repo:</p>
     <pre>cd web &amp;&amp; pnpm install &amp;&amp; pnpm build
-skillgate ui</pre>
+afinar ui</pre>
     <p>API routes under <code>/api</code> still work. No account required.</p>
   </body>
 </html>
@@ -121,7 +121,7 @@ def _probe_bind(host: str, port: int, *, reuseaddr: bool) -> None:
 
 def _ensure_port_free(host: str, port: int) -> None:
     if _port_has_listener(host, port):
-        raise SkillGateError(
+        raise AfinarError(
             f"Port {port} is already in use.",
             hint="Stop the other process, or pass --port with a free port.",
         )
@@ -130,7 +130,7 @@ def _ensure_port_free(host: str, port: int) -> None:
         return
     except OSError as exc:
         if exc.errno not in {errno.EADDRINUSE} and getattr(exc, "winerror", None) != 10048:
-            raise SkillGateError(
+            raise AfinarError(
                 f"Could not bind {host}:{port}.",
                 hint="Try another --host or --port.",
             ) from None
@@ -140,11 +140,11 @@ def _ensure_port_free(host: str, port: int) -> None:
         return
     except OSError as exc:
         if exc.errno == errno.EADDRINUSE or getattr(exc, "winerror", None) == 10048:
-            raise SkillGateError(
+            raise AfinarError(
                 f"Port {port} is already in use.",
                 hint="Stop the other process, or pass --port with a free port.",
             ) from None
-        raise SkillGateError(
+        raise AfinarError(
             f"Could not bind {host}:{port}.",
             hint="Try another --host or --port.",
         ) from None
@@ -164,7 +164,7 @@ def serve_ui(
     app = create_app(root=root, pack=pack)
     attach_static(app)
     url = f"http://{host}:{port}/"
-    print(f"Skill Gate UI (local, no account) at {url}", flush=True)
+    print(f"Afinar AI UI (local, no account) at {url}", flush=True)
     print("Stop with Ctrl+C.", flush=True)
     if open_browser:
         webbrowser.open(url)

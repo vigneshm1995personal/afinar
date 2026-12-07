@@ -1,7 +1,7 @@
 {
   "mcpServers": {
-    "skillgate": {
-      "command": "${CURSOR_PLUGIN_ROOT}/bin/skillgate-mcp",
+    "afinar": {
+      "command": "${CURSOR_PLUGIN_ROOT}/bin/afinar-mcp",
       "args": ["--root", "."]
     }
   }

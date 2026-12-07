@@ -192,8 +192,8 @@ def discover_skills(skills_root: str | Path) -> list[Skill]:
         raise IngestError(
             "No SKILL.md folders in skills/",
             hint=(
-                "Bundled seeds should live at $SKILLGATE_ROOT/skills, or pass a pack "
-                "to `skillgate check`."
+                "Bundled seeds should live at $AFINAR_ROOT/skills, or pass a pack "
+                "to `afinar check`."
             ),
         )
     return found

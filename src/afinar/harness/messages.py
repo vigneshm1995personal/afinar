@@ -270,7 +270,7 @@ def _raise_if_auth_failed(
             diagnostics = {"kind": "auth_failure", "diagnostics_error": True}
     raise HarnessError(
         message,
-        hint="Run `skillgate login`.",
+        hint="Run `afinar login`.",
         exit_code=2,
         diagnostics=diagnostics,
     )

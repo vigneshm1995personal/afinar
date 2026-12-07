@@ -234,7 +234,7 @@ function firstReason(
   return reasons?.find((item) => candidates.includes(item))
 }
 
-/** Budget-over / fail-closed — must match skillgate_ai.metrics.evaluate_task_metrics */
+/** Budget-over / fail-closed — must match afinar.metrics.evaluate_task_metrics */
 function pathBudgetOver(metrics?: TaskMetrics | null): boolean {
   const max = metrics?.budgets?.max_steps
   if (max == null) {
@@ -247,7 +247,7 @@ function pathBudgetOver(metrics?: TaskMetrics | null): boolean {
   return typeof path.steps === "number" && path.steps > max
 }
 
-/** Budget-over / fail-closed — must match skillgate_ai.metrics.evaluate_task_metrics */
+/** Budget-over / fail-closed — must match afinar.metrics.evaluate_task_metrics */
 function tokenBudgetOver(
   usage?: Usage | null,
   metrics?: TaskMetrics | null

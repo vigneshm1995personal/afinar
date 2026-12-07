@@ -998,7 +998,7 @@ def test_login_status_lists_agents_without_touching_home(
     for row in harnesses:
         assert row["auth"] in {"none", "cli_login", "api_key"}
         assert "status" in row
-        assert row["command"] == f"skillgate login {row['agent']}"
+        assert row["command"] == f"afinar login {row['agent']}"
     assert list(home.iterdir()) == []
 
 

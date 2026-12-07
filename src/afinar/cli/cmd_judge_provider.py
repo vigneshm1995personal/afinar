@@ -5,7 +5,7 @@ from __future__ import annotations
 import typer
 
 import afinar.cli.base as base
-from afinar.errors import SkillGateError
+from afinar.errors import AfinarError
 
 
 def judge_provider_show() -> None:
@@ -30,7 +30,7 @@ def judge_provider_set(
     global_store: bool = typer.Option(
         False,
         "--global",
-        help="Write to ~/.skillgate/judge instead of this project's .skillgate/",
+        help="Write to ~/.afinar/judge instead of this project's .afinar/",
     ),
     base_url: str | None = typer.Option(None, "--base-url"),
     region: str | None = typer.Option(None, "--region"),
@@ -41,7 +41,7 @@ def judge_provider_set(
     decisions_path: str | None = typer.Option(None, "--decisions-path", hidden=True),
     key_env: list[str] | None = typer.Option(None, "--key-env", help=base._KEY_ENV_HELP),
 ) -> None:
-    """Write `.skillgate/judge`. Stores env var names, never key values."""
+    """Write `.afinar/judge`. Stores env var names, never key values."""
     from pathlib import Path
 
     from afinar.judge_settings import save_judge_settings
@@ -60,7 +60,7 @@ def judge_provider_set(
             key_env=key_env,
             account_id=account_id,
         )
-    except SkillGateError as exc:
+    except AfinarError as exc:
         base.console.print(exc.render())
         raise typer.Exit(exc.exit_code) from None
     from afinar.judge_setup import format_provider_selection
@@ -76,7 +76,7 @@ def _run_judge_test(key_env: list[str] | None, *, verbose: bool = False) -> None
     base._bind_key_env(key_env)
     try:
         result = ping_judge(get_llm_config(root), verbose=verbose)
-    except SkillGateError as exc:
+    except AfinarError as exc:
         base.console.print(exc.render())
         raise typer.Exit(exc.exit_code) from None
     base.console.print(str(result.get("message") or ""), soft_wrap=True)

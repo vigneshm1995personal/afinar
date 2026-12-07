@@ -75,11 +75,11 @@ def _codex_exec_command(
     `--approve-for-me` already implies workspace-write sandbox. Passing
     `--sandbox` together is a clap conflict:
     "the argument '--sandbox <SANDBOX_MODE>' cannot be used with '--approve-for-me'".
-    Do not add `--dangerously-bypass-approvals-and-sandbox`; Skill Gate already
+    Do not add `--dangerously-bypass-approvals-and-sandbox`; Afinar AI already
     points `-C` at a temp workspace, so implied workspace-write is enough.
 
     Always pass `-c model_reasoning_effort=...` so Mini's ~/.codex/config.toml
-    (often `ultra`) does not make Skill Gate evals inherit that cost. ChatGPT
+    (often `ultra`) does not make Afinar AI evals inherit that cost. ChatGPT
     login always passes `-m` (default `gpt-5.6-luna`) so config.toml cannot
     inherit a rejected client model.
 
@@ -249,7 +249,7 @@ def _claude_sandbox_env(workspace: Path, base: dict[str, str]) -> dict[str, str]
 
     Default: keep the host ``HOME`` / ``CLAUDE_CONFIG_DIR`` so subscription
     CLI login and API keys work. Eval skills load from the workdir
-    ``.claude/skills/`` (project scope); Skill Gate never writes ``~/.claude/skills``.
+    ``.claude/skills/`` (project scope); Afinar AI never writes ``~/.claude/skills``.
     Set ``SKILLGATE_CLAUDE_ISOLATE_CONFIG=1`` to redirect config into the workdir.
     """
     env = dict(base)

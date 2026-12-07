@@ -307,6 +307,7 @@ class _EnvVisitor(ast.NodeVisitor):
         if isinstance(v, ast.Call) and _os_sd(v) and v.args:
             if self._const_arg(v):
                 self._manual(v, "constant-indirection")
+                return
             elif s := self._ex(v, _str_key(v.args[0])):
                 self._rep(v, f'env_setdefault("{s}", {ast.unparse(v.args[1])})')
                 self.imports.add("env_setdefault")

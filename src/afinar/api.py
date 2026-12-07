@@ -40,7 +40,7 @@ from afinar.config import (
     missing_key_error,
 )
 from afinar.deploy import deploy_status
-from afinar.errors import MissingLLMKeyError, SkillGateError
+from afinar.errors import AfinarError, MissingLLMKeyError
 from afinar.keys import clear_vault_key, set_vault_key
 from afinar.local_guard import LocalUIGuard
 from afinar.mode import current_mode, slots_for
@@ -94,7 +94,7 @@ def create_app(*, root: Path | None = None, pack: Path | None = None) -> FastAPI
     else:
         workspace = (root or project_root()).expanduser().resolve()
     load_env(workspace)
-    app = FastAPI(title="Skill Gate", version=__version__)
+    app = FastAPI(title="Afinar AI", version=__version__)
     app.state.ui = AppState(root=workspace)
     app.add_middleware(LocalUIGuard)
     app.add_middleware(
@@ -104,8 +104,8 @@ def create_app(*, root: Path | None = None, pack: Path | None = None) -> FastAPI
         allow_headers=["*"],
     )
 
-    @app.exception_handler(SkillGateError)
-    async def _skillgate_error(_request: Request, exc: SkillGateError) -> JSONResponse:
+    @app.exception_handler(AfinarError)
+    async def _skillgate_error(_request: Request, exc: AfinarError) -> JSONResponse:
         status = 409 if isinstance(exc, MissingLLMKeyError) else 400
         return JSONResponse(
             status_code=status,
@@ -214,7 +214,7 @@ def _register_core_routes(app: FastAPI) -> None:
             "agent": result.get("agent") or kind,
             "installed": installed,
             "install": str(result.get("install") or ""),
-            "command": str(result.get("command") or f"skillgate login {kind}"),
+            "command": str(result.get("command") or f"afinar login {kind}"),
             "auth": "cli_login" if result.get("ok") else "none",
             "status": result.get("status") or "none",
             "ok": bool(result.get("ok")),
@@ -262,7 +262,7 @@ def _register_core_routes(app: FastAPI) -> None:
                 account_id=dumped.get("account_id"),
                 **key_env,
             )
-        except SkillGateError as exc:
+        except AfinarError as exc:
             fail(400, exc.message, hint=exc.hint)
         return {"judge": settings.to_public_dict()}
 
@@ -273,6 +273,6 @@ def _register_core_routes(app: FastAPI) -> None:
         state = state_of(request)
         try:
             result = ping_judge(get_llm_config(state.root))
-        except SkillGateError as exc:
+        except AfinarError as exc:
             fail(400, exc.message, hint=exc.hint)
         return result

@@ -11,8 +11,8 @@ Behavior-preserving refactor: five module splits, deeper typing in four hot file
 | `report` | 648 | — (max 216) | |
 | `judge_spec` | 627 | — (max 293) | |
 | `engine/run.py` | 590 | 198 + helpers ≤160 each | |
-| Largest `src/skillgate_ai` `.py` (excl. examples) | 678 | 614 (`advice.py`) | `find … \| sort -n \| tail` |
-| `dict[str, Any]` lines (all `src`) | 516 | 480 | `rg -c 'dict\[str, Any\]' src/skillgate_ai` |
+| Largest `src/afinar` `.py` (excl. examples) | 678 | 614 (`advice.py`) | `find … \| sort -n \| tail` |
+| `dict[str, Any]` lines (all `src`) | 516 | 480 | `rg -c 'dict\[str, Any\]' src/afinar` |
 | `judge_openai/outcome.py` | 26 | 12 | per-file `rg` line count |
 | `fixture_bind.py` | 20 | 7 | |
 | `api_skills.py` | 18 | 17 | |
@@ -57,8 +57,8 @@ _Footnote:_ PR C row `dict[str, Any]` "After 480" was re-measured on `cc8919a` a
 
 | Metric | Before (cc8919a) | After | Command |
 |---|---|---|---|
-| Broad `except Exception` | 23 (16 files) | 15 (documented boundaries) | `grep -rnE 'except Exception\b' src/skillgate_ai \| wc -l` |
-| `dict[str, Any]` lines (all src) | 583 | 550 | `grep -rn 'dict\[str, Any\]' src/skillgate_ai \| wc -l` |
+| Broad `except Exception` | 23 (16 files) | 15 (documented boundaries) | `grep -rnE 'except Exception\b' src/afinar \| wc -l` |
+| `dict[str, Any]` lines (all src) | 583 | 550 | `grep -rn 'dict\[str, Any\]' src/afinar \| wc -l` |
 | `judge_openai/outcome.py` | 12 | 6 (cap ≤ 11) | `grep -c` |
 | `fixture_bind.py` / `api_skills.py` / `compare/payload.py` | 7 / 17 / 10 | 3 / 14 / 4 (planned) | `grep -c` |
 | Largest module | 715 (`tool_checks.py`) | 560 (`engine/task.py`) | `wc -l … \| sort -n` |
@@ -76,9 +76,9 @@ _Footnote:_ PR C row `dict[str, Any]` "After 480" was re-measured on `cc8919a` a
 
 | Metric | Before (`9b91ccb6`) | After | Command |
 |---|---|---|---|
-| `dict[str, Any]` lines (all `src`) | 516 | 490 | `grep -rn 'dict[str, Any\]' src/skillgate_ai --include='*.py' \| wc -l` |
-| `mcp/` `dict[str, Any]` lines | 46 | 46 | same under `src/skillgate_ai/mcp` |
-| `TypedDict` classes | 27 | 29+ | `grep -rnE 'class \w+\(TypedDict' src/skillgate_ai` |
+| `dict[str, Any]` lines (all `src`) | 516 | 490 | `grep -rn 'dict[str, Any\]' src/afinar --include='*.py' \| wc -l` |
+| `mcp/` `dict[str, Any]` lines | 46 | 46 | same under `src/afinar/mcp` |
+| `TypedDict` classes | 27 | 29+ | `grep -rnE 'class \w+\(TypedDict' src/afinar` |
 | import-linter contracts | 0 | 4 kept | `lint-imports` |
 | mypy strict modules | 4 | 13 (`agent_roots`, `scrub`, FS core) | `pyproject.toml` overrides |
 | Unit coverage | ~84.06% | ~84.09% | `pytest -m "not integration" --cov` |

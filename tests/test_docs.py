@@ -48,10 +48,10 @@ def _strip_heading_section(text: str, heading: str) -> str:
 
 
 def _readme_outside_decision_setup(text: str) -> str:
-    """Vendor names belong in the pitch, Why Skill Gate, and agent/judge setup."""
+    """Vendor names belong in the pitch, Why Afinar AI, and agent/judge setup."""
     out = text
     for heading in (
-        "## Why Skill Gate",
+        "## Why Afinar AI",
         "## Sign in an agent",
         "## Set up a decision model",
     ):
@@ -64,7 +64,7 @@ def _readme_outside_decision_setup(text: str) -> str:
 
 def test_readme_points_at_docs() -> None:
     text = README.read_text(encoding="utf-8")
-    assert "https://www.skill-gate-ai.app/docs" in text
+    assert "https://www.afinar-ai.app/docs" in text
     assert "docs/openai-judge.md" not in text
     assert "agentskills.io" not in text
     assert "decision model" in text.lower()
@@ -118,36 +118,36 @@ def test_deploy_docs_require_a_check_first() -> None:
     assert "does not run check" in blob.lower() or "does not run check for you" in blob
     readme = README.read_text(encoding="utf-8")
     # `skillgate example pdf` writes skills/<name>, so check and deploy take that path.
-    assert "skillgate check skills/pdf" in readme
-    assert "skillgate deploy skills/pdf" in readme
+    assert "afinar check skills/pdf" in readme
+    assert "afinar deploy skills/pdf" in readme
     lines = readme.splitlines()
-    assert "skillgate check pdf" not in lines
-    assert "skillgate deploy pdf" not in lines
+    assert "afinar check pdf" not in lines
+    assert "afinar deploy pdf" not in lines
 
 
 def test_quickstart_installs_dataset_examples_and_shows_pass_and_fail() -> None:
     text = QUICKSTART.read_text(encoding="utf-8")
     readme = README.read_text(encoding="utf-8")
     for blob in (text, readme):
-        assert "skillgate examples install" in blob
-        assert "skillgate check skills/json-response" in blob
-        assert "skillgate check skills/json-response-sabotaged" in blob
-    assert "skillgate examples list" in text
-    assert "skillgate examples show" in text
-    assert "skillgate check" in text and "--baseline" in text
-    assert "skillgate login claude" in text
+        assert "afinar examples install" in blob
+        assert "afinar check skills/json-response" in blob
+        assert "afinar check skills/json-response-sabotaged" in blob
+    assert "afinar examples list" in text
+    assert "afinar examples show" in text
+    assert "afinar check" in text and "--baseline" in text
+    assert "afinar login claude" in text
     assert "Run 3 cases" in text
     assert "Examples" in text
     guide = (ROOT / "docs" / "writing-a-dataset.md").read_text(encoding="utf-8")
     assert "docs/writing-a-dataset.md" in readme
-    assert "https://www.skill-gate-ai.app/docs/writing-a-dataset" in readme
+    assert "https://www.afinar-ai.app/docs/writing-a-dataset" in readme
     for phrase in (
         "schema: 1",
         "should_trigger: false",
         "not specified",
         "3 to 6",
-        "skillgate case list skills/json-response",
-        "skillgate ingest skills/json-response",
+        "afinar case list skills/json-response",
+        "afinar ingest skills/json-response",
         "Left N existing file(s) in place.",
         "json-response-sabotaged",
         "readme-writer",
@@ -160,20 +160,20 @@ def test_quickstart_installs_dataset_examples_and_shows_pass_and_fail() -> None:
 
 def test_quickstart_uses_example_and_keys() -> None:
     text = QUICKSTART.read_text(encoding="utf-8")
-    assert "skillgate example pdf" in text
-    assert "skillgate keys set" in text
+    assert "afinar example pdf" in text
+    assert "afinar keys set" in text
     assert "--key-env" in text
-    assert "SKILLGATE_OPENAI_API_KEY" in text
+    assert "AFINAR_OPENAI_API_KEY" in text
     assert "CI/Docker" in text or "CI and Docker" in README.read_text(encoding="utf-8")
     blob = README.read_text(encoding="utf-8") + "\n" + text
     assert "even after a green check" in blob
-    assert "SKILLGATE_*" in blob
+    assert "AFINAR_*" in blob
     assert "always read" in blob
     assert "documented CI/Docker path" in blob or "documented job path" in blob
     ui = (ROOT / "docs" / "ui.md").read_text(encoding="utf-8")
     assert "even after a passing check" in ui
-    assert "SKILLGATE_*" in ui
-    assert "skillgate keys set" in ui
+    assert "AFINAR_*" in ui
+    assert "afinar keys set" in ui
 
 
 def test_docs_keys_set_never_puts_value_on_the_command_line() -> None:
@@ -181,7 +181,7 @@ def test_docs_keys_set_never_puts_value_on_the_command_line() -> None:
     assert 'keys set OPENAI_API_KEY "$OPENAI_API_KEY"' not in blob
     assert "keys set OPENAI_API_KEY $OPENAI_API_KEY" not in blob
     assert "keys set OPENAI_API_KEY sk-" not in blob
-    assert "skillgate keys set OPENAI_API_KEY" in blob
+    assert "afinar keys set OPENAI_API_KEY" in blob
 
 
 def test_quickstart_does_not_require_codex_api_key() -> None:
@@ -221,7 +221,7 @@ def test_readme_lists_agent_key_names_and_set_command() -> None:
     text = README.read_text(encoding="utf-8")
     for name in ("CURSOR_API_KEY", "ANTHROPIC_API_KEY", "CODEX_API_KEY"):
         assert name in text
-    assert "printf '%s\\n' \"$CURSOR_API_KEY\" | skillgate keys set CURSOR_API_KEY" in text
+    assert "printf '%s\\n' \"$CURSOR_API_KEY\" | afinar keys set CURSOR_API_KEY" in text
 
 
 def test_readme_maps_cli_labels_to_tools_and_deploy_folders() -> None:
@@ -253,7 +253,7 @@ def test_openrouter_docs_pipe_openrouter_key_and_explain_jev() -> None:
         end = text.find("### OpenAI")
         section = text[start:end]
         assert start >= 0, path.name
-        assert "printf '%s\\n' \"$OPENROUTER_API_KEY\" | skillgate keys set JEV_API_KEY" in section
+        assert "printf '%s\\n' \"$OPENROUTER_API_KEY\" | afinar keys set JEV_API_KEY" in section
         assert "$JEV_API_KEY" not in section
         assert "Jev" in section
 
@@ -372,8 +372,8 @@ def test_pyproject_pypi_metadata() -> None:
     ):
         assert item in classifiers, item
     urls = project["urls"]
-    assert urls["Homepage"] == "https://www.skill-gate-ai.app/"
-    assert urls["Documentation"] == "https://www.skill-gate-ai.app/docs"
+    assert urls["Homepage"] == "https://www.afinar-ai.app/"
+    assert urls["Documentation"] == "https://www.afinar-ai.app/docs"
     assert urls["Source"] == "https://github.com/vigneshm1995personal/skillgate"
     assert urls["Issues"] == "https://github.com/vigneshm1995personal/skillgate/issues"
     assert urls["Changelog"] == (
@@ -384,7 +384,7 @@ def test_pyproject_pypi_metadata() -> None:
 def test_readme_seo_lead_and_why() -> None:
     text = README.read_text(encoding="utf-8")
     lead = text.split("## Quickstart")[0]
-    assert re.search(r"^# Skill Gate", text, re.MULTILINE)
+    assert re.search(r"^# Afinar AI", text, re.MULTILINE)
     lowered = lead.lower()
     assert "evaluate agent skills" in lowered
     assert "llm eval" in lowered
@@ -392,14 +392,14 @@ def test_readme_seo_lead_and_why() -> None:
     assert "cursor" in lowered
     assert "codex" in lowered
     assert "pip install skillgate-ai" in lead
-    assert "https://www.skill-gate-ai.app/" in lead
-    assert "https://www.skill-gate-ai.app/docs" in lead
+    assert "https://www.afinar-ai.app/" in lead
+    assert "https://www.afinar-ai.app/docs" in lead
     assert "pypi/v/skillgate-ai" in lead
     assert "pypi/pyversions/skillgate-ai" in lead
     assert "gate.yml" in lead and "label=CI" in lead
     assert "github/license/vigneshm1995personal/skillgate" in lead
-    assert "## Why Skill Gate" in text
-    why_start = text.find("## Why Skill Gate")
+    assert "## Why Afinar AI" in text
+    why_start = text.find("## Why Afinar AI")
     why = text[why_start : text.find("\n## ", why_start + 1)]
     why_lower = why.lower()
     assert "regress" in why_lower
@@ -430,7 +430,7 @@ def test_mcp_docs_explain_ui_extra() -> None:
     text = (ROOT / "docs" / "mcp.md").read_text(encoding="utf-8")
     assert "skillgate-ai[mcp,ui]" in text
     assert "skillgate-ai[all]" in text
-    assert "skillgate ui" in text
+    assert "afinar ui" in text
     assert "[mcp]" in text
 
 
@@ -477,3 +477,35 @@ def test_mcp_docs_explain_tryout_vs_official() -> None:
     assert "## Official runs vs tryouts" in text
     assert "run_gate" in text
     assert "tryout_reason" in text
+
+
+def test_mcp_and_plugin_docs_have_migration_note() -> None:
+    paths = (
+        ROOT / "docs" / "mcp.md",
+        ROOT / "docs" / "plugin.md",
+        ROOT / "plugin" / "README.md",
+    )
+    for path in paths:
+        text = path.read_text(encoding="utf-8")
+        assert "mcp__afinar__" in text
+        assert "mcp__skillgate__" in text
+        assert "`afinar` (was `skillgate`)" in text
+
+
+def test_readme_has_rename_note() -> None:
+    text = README.read_text(encoding="utf-8")
+    assert "Afinar AI (formerly Skill Gate)" in text
+    section_start = text.find("## Renamed from Skill Gate")
+    assert section_start >= 0
+    section = text[section_start : text.find("\n## ", section_start + 1)]
+    for needle in (
+        "`afinar`",
+        "SKILLGATE_*",
+        "`.skillgate/`",
+        "skillgate.yaml",
+        "~/.skillgate",
+        "mcp__afinar__",
+        "pip install skillgate-ai",
+    ):
+        assert needle in section, needle
+    assert "skill-gate-ai.app" not in text

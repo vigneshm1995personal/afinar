@@ -318,8 +318,8 @@ export function EvalPage() {
           <AlertDescription id="missing-key-hint">
             {status.missing_key_hint ||
               (isLocalMode(status)
-                ? "Run skillgate login or add a key in Settings, then press Run."
-                : "Run skillgate login or add a key in Settings to run live.")}{" "}
+                ? "Run afinar login or add a key in Settings, then press Run."
+                : "Run afinar login or add a key in Settings to run live.")}{" "}
             <Button
               id="btn-open-settings"
               variant="link"
@@ -351,8 +351,8 @@ export function EvalPage() {
         <p id="missing-key-hint" className="sr-only">
           {status.missing_key_hint ||
             (isLocalMode(status)
-              ? "Run skillgate login or add a key in Settings, then press Run."
-              : "Run skillgate login or add a key in Settings to run live.")}
+              ? "Run afinar login or add a key in Settings, then press Run."
+              : "Run afinar login or add a key in Settings to run live.")}
         </p>
       ) : null}
 

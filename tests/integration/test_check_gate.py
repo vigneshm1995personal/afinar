@@ -211,7 +211,7 @@ def test_run_command_mirrors_check(tmp_path: Path, monkeypatch: pytest.MonkeyPat
     _root, pack, _api = live_check(monkeypatch, tmp_path, harness)
     code, out = cli(["run", str(pack)])
     assert code == 0, out
-    assert "Prefer `skillgate check` for CI." in out
+    assert "Prefer `afinar check` for CI." in out
     assert "GREEN" in out
 
 

@@ -1,4 +1,4 @@
-name: Skill Gate
+name: Afinar AI
 description: >-
   Check an agent skill pack. Exit 0 passes, exit 1 fails, and exit 2 means
   the check cannot run.
@@ -32,16 +32,16 @@ inputs:
     required: false
     default: ""
   harness:
-    description: Optional harness passed to skillgate check
+    description: Optional harness passed to afinar check
     required: false
     default: ""
   args:
-    description: Extra flags for skillgate check, such as --no-judge or --expect-fail
+    description: Extra flags for afinar check, such as --no-judge or --expect-fail
     required: false
     default: ""
 outputs:
   exit-code:
-    description: skillgate check exit code (0 pass, 1 fail, 2 cannot run)
+    description: afinar check exit code (0 pass, 1 fail, 2 cannot run)
     value: ${{ steps.check.outputs.exit-code }}
   result:
     description: pass, fail, or cannot-run

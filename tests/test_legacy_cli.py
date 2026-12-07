@@ -129,9 +129,9 @@ def test_legacy_script_help_subprocess() -> None:
         text=True,
     )
     assert proc.returncode == 0
-    assert _help_stdout(proc.stdout) == golden
+    assert _help_stdout(proc.stdout) == golden.replace("Usage: afinar ", "Usage: skillgate ", 1)
     assert proc.stderr == lc.notice_text("skillgate")
-    assert "afinar" not in proc.stdout
+    assert "Usage: skillgate " in proc.stdout
 
 
 def test_afinar_help_matches_golden_subprocess() -> None:

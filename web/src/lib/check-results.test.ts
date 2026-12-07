@@ -992,6 +992,9 @@ describe("customerGateCopy", () => {
     expect(customerGateCopy("Set SKILLGATE_TASK before running.")).toBe(
       "Set the task before running."
     )
+    expect(customerGateCopy("Set AFINAR_TASK before running.")).toBe(
+      "Set the task before running."
+    )
     expect(
       customerGateCopy("Missing fixture evals/fixtures/hello.pdf for this check.")
     ).not.toMatch(/evals\//)
@@ -1006,6 +1009,16 @@ describe("customerGateCopy", () => {
     expect(
       customerGateCopy(
         "Check OPENAI_API_KEY or AI_GATEWAY_API_KEY and SKILLGATE_MODEL in `.env`."
+      )
+    ).not.toMatch(/OPENAI_API_KEY|\.env/)
+    expect(
+      customerGateCopy(
+        "Check OPENAI_API_KEY or AI_GATEWAY_API_KEY and AFINAR_MODEL in `.env`."
+      )
+    ).toMatch(/Settings/)
+    expect(
+      customerGateCopy(
+        "Check OPENAI_API_KEY or AI_GATEWAY_API_KEY and AFINAR_MODEL in `.env`."
       )
     ).not.toMatch(/OPENAI_API_KEY|\.env/)
   })
@@ -1024,6 +1037,9 @@ describe("plainAdviceCopy", () => {
     expect(plainAdviceCopy("Stay on `pdf-sabotaged`.")).toBe("Stay on pdf-sabotaged.")
     expect(
       plainAdviceCopy("Replace the description, then run `skillgate check` on this same skill.")
+    ).toBe("Replace the description.")
+    expect(
+      plainAdviceCopy("Replace the description, then run `afinar check` on this same skill.")
     ).toBe("Replace the description.")
     expect(
       plainAdviceCopy("don't switch to the a working copy of this skill")

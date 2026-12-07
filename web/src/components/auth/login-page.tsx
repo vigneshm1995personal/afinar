@@ -10,7 +10,7 @@ export function LoginPage({
 }) {
   const hint =
     error === "not_allowlisted"
-      ? "Your identity is not on the Skill Gate allowlist."
+      ? "Your identity is not on the Afinar AI allowlist."
       : error === "not_configured"
         ? "Sign in is not configured on this deployment."
         : error
@@ -24,7 +24,7 @@ export function LoginPage({
           <div className="flex items-center gap-3">
             <SgMark className="size-10 shrink-0" />
             <h1 className="font-heading text-3xl font-medium tracking-tight">
-              Skill Gate
+              Afinar AI
             </h1>
           </div>
           <p className="text-sm text-muted-foreground">

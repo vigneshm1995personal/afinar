@@ -647,6 +647,27 @@ def test_constant_indirection_environ_calls(codemod, src: str) -> None:
     assert out == src
 
 
+def test_setdefault_constant_indirection_recorded_once(codemod, tmp_path: Path) -> None:
+    _make_tree(tmp_path)
+    (tmp_path / "src/afinar/m.py").write_text(
+        "import os\nK = 'SKILLGATE_MODE'\nos.environ.setdefault(K, 'local')\n", encoding="utf-8"
+    )
+    report = codemod.run(tmp_path, "check", frozenset({"R4"}))
+    assert len(report.manual) == 1
+    assert report.manual[0].reason == "constant-indirection"
+    assert report.manual[0].path == "src/afinar/m.py"
+
+
+def test_setdefault_literal_still_rewritten_once(codemod) -> None:
+    report = codemod.Report()
+    out, n = codemod.rewrite_r4_py(
+        "import os\nos.environ.setdefault('SKILLGATE_X', 'a')\n", "src/afinar/m.py", report
+    )
+    assert n == 1
+    assert out.count("env_setdefault(\"X\", 'a')") == 1
+    assert report.manual == []
+
+
 def test_setenv_guards(codemod, tmp_path: Path) -> None:
     tests = tmp_path / "tests"
     tests.mkdir()

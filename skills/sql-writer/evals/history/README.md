@@ -1,1 +1,1 @@
-Append-only JSONL written by `skillgate check`. Gitignore `*.jsonl`.
+Append-only JSONL written by `afinar check`. Gitignore `*.jsonl`.

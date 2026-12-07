@@ -47,7 +47,7 @@ from afinar.tool_check_schema import merge_tool_checks
 NO_CHECKS_MESSAGE = "This Dataset has no checks yet."
 DRAFT_ONLY_MESSAGE = "No checks to run: {drafts} of {total} check(s) are status: draft."
 DRAFT_ONLY_HINT = (
-    "Set status: pinned on the checks you want `skillgate check` to run (evals/cases.yaml)."
+    "Set status: pinned on the checks you want `afinar check` to run (evals/cases.yaml)."
 )
 
 

@@ -1,17 +1,17 @@
 {
-  "name": "skillgate-ai",
+  "name": "afinar",
   "owner": {
-    "name": "Skill Gate AI contributors"
+    "name": "Afinar AI contributors"
   },
   "metadata": {
-    "description": "Skill Gate: evaluate agent skills with MCP tools for Cursor and Claude Code."
+    "description": "Afinar AI: evaluate agent skills with MCP tools for Cursor and Claude Code."
   },
   "plugins": [
     {
-      "name": "skillgate-ai",
+      "name": "afinar",
       "source": "./plugin",
       "logo": "assets/logo.svg",
-      "description": "Validate skill packs, manage eval datasets, run checks, and read reports via the skillgate MCP server."
+      "description": "Validate skill packs, manage eval datasets, run checks, and read reports via the afinar MCP server."
     }
   ]
 }

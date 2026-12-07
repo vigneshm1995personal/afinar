@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from afinar.errors import SkillGateError
+from afinar.errors import AfinarError
 
 MAX_ARMS = 4
 
@@ -18,7 +18,7 @@ DEFAULT_MAX_SPEND_USD = 5.0
 ALLOWED_COMPARE_HARNESS = frozenset({"auto", "cursor-agent", "codex", "claude"})
 
 
-class CompareError(SkillGateError):
+class CompareError(AfinarError):
     exit_code = 1
 
 
@@ -170,7 +170,7 @@ def _resolve_compare_case_ids(pack: Path, case_ids: list[str] | None) -> list[st
     if missing:
         raise CompareError(
             f"Unknown case ids: {', '.join(missing)}.",
-            hint="Use `skillgate case list` to see check ids.",
+            hint="Use `afinar case list` to see check ids.",
         )
     return list(case_ids)
 

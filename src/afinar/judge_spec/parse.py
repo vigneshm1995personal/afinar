@@ -54,7 +54,7 @@ def resolve_judge_spec(
                     raise SuiteError(
                         RESERVED_ID_MESSAGE.format(id=name)
                         if name
-                        else "on_fail keys must be Skill Gate question ids."
+                        else "on_fail keys must be Afinar AI question ids."
                     )
                 on_fail[name] = _on_fail_value(value, default="block")
         if "min_confidence" in layer and layer.get("min_confidence") is not None:

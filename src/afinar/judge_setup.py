@@ -1,6 +1,6 @@
 """Fields each decision model actually scores with.
 
-The Settings form, the Checks picker, and `skillgate judge provider set`
+The Settings form, the Checks picker, and `afinar judge provider set`
 read this list. A field that is not here is rejected, not stored.
 """
 
@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from afinar.errors import SkillGateError
+from afinar.errors import AfinarError
 
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 JEV_MODEL = "typesafe/jev-1.14"
@@ -185,14 +185,14 @@ def prepare_option_fields(
     }
     if option is None:
         if name in {"", "auto"} and any(given.values()):
-            raise SkillGateError(
+            raise AfinarError(
                 "Clearing the decision model does not take extra flags.",
                 exit_code=2,
             )
         return given["region"], given["model"], given["base_url"], given["account_id"]
     for field, value in given.items():
         if value and field not in option.fields:
-            raise SkillGateError(unused_field_message(option, field), exit_code=2)
+            raise AfinarError(unused_field_message(option, field), exit_code=2)
     resolved = {
         field: given[field] if field in option.fields else None
         for field in ("region", "model", "base_url", "account_id")
@@ -206,11 +206,11 @@ def prepare_option_fields(
     if "base_url" in option.fields and not resolved["base_url"]:
         from afinar.judge_providers.decision import NEEDS_BASE_URL
 
-        raise SkillGateError(NEEDS_BASE_URL, exit_code=2)
+        raise AfinarError(NEEDS_BASE_URL, exit_code=2)
     if "account_id" in option.fields and not resolved["account_id"]:
         from afinar.judge_providers.decision import NEEDS_ACCOUNT
 
-        raise SkillGateError(NEEDS_ACCOUNT, exit_code=2)
+        raise AfinarError(NEEDS_ACCOUNT, exit_code=2)
     return resolved["region"], resolved["model"], resolved["base_url"], resolved["account_id"]
 
 
@@ -230,16 +230,16 @@ def _is_chat_model(model: str) -> bool:
 def _require_model(option: DecisionOption, model: str | None) -> None:
     if option.model_free:
         if not model:
-            raise SkillGateError(NEEDS_MODEL, exit_code=2)
+            raise AfinarError(NEEDS_MODEL, exit_code=2)
         if _is_chat_model(model):
-            raise SkillGateError(f"{model.strip()} isn't a decision model.", exit_code=2)
+            raise AfinarError(f"{model.strip()} isn't a decision model.", exit_code=2)
         return
     if not option.models:
         return
     slug = (model or "").strip()
     allowed = {item.lower() for item in option.models}
     if slug.lower() not in allowed:
-        raise SkillGateError(model_error(option, slug), exit_code=2)
+        raise AfinarError(model_error(option, slug), exit_code=2)
 
 
 def resolve_model(provider: str, model: str | None) -> str:
@@ -298,7 +298,7 @@ def key_mismatch(provider: str, secret: str) -> dict[str, Any] | None:
         "ok": False,
         "message": (
             f"This looks like an {label} key. "
-            f"Switch to {label} with `skillgate judge provider set {owner}`."
+            f"Switch to {label} with `afinar judge provider set {owner}`."
         ),
         "switch_to": owner,
     }

@@ -1,6 +1,6 @@
 """Pack-as-dataset bind: inherit fixtures, authenticity, gate decision.
 
-OSS has a local setup wizard (`skillgate ui`). Generated-check drafts and
+OSS has a local setup wizard (`afinar ui`). Generated-check drafts and
 regression stay in the private hosted app.
 
 """

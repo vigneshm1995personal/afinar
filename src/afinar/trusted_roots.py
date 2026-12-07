@@ -6,16 +6,27 @@ import os
 from collections.abc import Callable
 from pathlib import Path
 
-from afinar.allow_root import allow_root_realpaths, record_matched_allow_root
+from afinar.allow_root import (
+    allow_root_realpaths,
+    record_matched_allow_root,
+    user_home_for_allow_root,
+)
 from afinar.compat_env import env_raw
+from afinar.compat_paths import NEW_PROJECT_DIRNAME, state_dir_under
 from afinar.fs_anchor import FsAnchor
 from afinar.paths import PathTraversalError, config_root_for, is_under_root
 
 _OUTSIDE_PACK_ROOT_MSG = (
     "Path is outside the workspace, agent skill folders, config tree, or allow-root. "
-    "For a pack elsewhere, run: skillgate check --allow-root <dir> "
-    "or add an absolute path to ~/.skillgate/allow-root."
+    "For a pack elsewhere, run: afinar check --allow-root <dir> "
+    "or add an absolute path to ~/{state_dir}/allow-root."
 )
+
+
+def _outside_pack_root_msg() -> str:
+    home = user_home_for_allow_root()
+    state_dir = state_dir_under(home).name if home is not None else NEW_PROJECT_DIRNAME
+    return _OUTSIDE_PACK_ROOT_MSG.format(state_dir=state_dir)
 
 
 def _agent_roots() -> tuple[tuple[Callable[[], Path], FsAnchor], ...]:
@@ -145,7 +156,7 @@ def pack_access_root(skill_path: str | Path) -> tuple[FsAnchor, tuple[str, ...]]
         except (PathTraversalError, OSError):
             continue
 
-    raise PathTraversalError(_OUTSIDE_PACK_ROOT_MSG)
+    raise PathTraversalError(_outside_pack_root_msg())
 
 
 def skill_pack_root_from_access(skill_path: str | Path) -> Path:

@@ -1,6 +1,6 @@
-"""Mac helper (OSS): connect a Mac to a hosted Skill Gate and run deploy jobs.
+"""Mac helper (OSS): connect a Mac to a hosted Afinar AI and run deploy jobs.
 
-Optional add-on — no Skill Gate account required for the rest of the CLI. The
+Optional add-on — no Afinar AI account required for the rest of the CLI. The
 helper only makes OUTBOUND HTTPS calls (polls an authenticated endpoint); it
 never listens on a port.
 """
@@ -23,7 +23,12 @@ from pathlib import Path
 from typing import IO
 
 from afinar.deploy import get_adapter
-from afinar.errors import SKILL_CHANGED_MESSAGE, SkillGateError, customer_job_error
+from afinar.errors import (
+    SKILL_CHANGED_MESSAGE,
+    AfinarError,
+    SkillGateError,  # noqa: F401 — tests use helper_mod.SkillGateError (test_helper.py)
+    customer_job_error,
+)
 from afinar.http_retry import (
     RetryableStatus,
     call_with_retry,
@@ -39,7 +44,7 @@ CONFIG_PATH = CONFIG_DIR / "helper.json"
 LAUNCH_AGENT_LABEL = "com.skillgate-ai.helper"
 _MAX_BUNDLE_BYTES = 100 * 1024 * 1024
 _MAX_BUNDLE_FILES = 2000
-_UNREACHABLE = "Couldn't reach Skill Gate. Try again."
+_UNREACHABLE = "Couldn't reach Afinar AI. Try again."
 _INSTALL_FAILED = "Couldn't install this skill."
 
 
@@ -56,14 +61,14 @@ def _http_post(
 ) -> dict:
     data = json.dumps(payload).encode("utf-8")
     hdrs = {"Content-Type": "application/json", **(headers or {})}
-    req = urllib.request.Request(url, data=data, method="POST", headers=hdrs)  # noqa: S310 - URL is the user's paired Skill Gate base (https or loopback, enforced at connect)
+    req = urllib.request.Request(url, data=data, method="POST", headers=hdrs)  # noqa: S310 - URL is the user's paired Afinar AI base (https or loopback, enforced at connect)
     return _read_json(req, timeout=60, retries=retries)
 
 
-def _request_error(exc: BaseException) -> SkillGateError:
+def _request_error(exc: BaseException) -> AfinarError:
     if isinstance(exc, urllib.error.HTTPError):
-        return SkillGateError(_http_error(exc))
-    return SkillGateError(_UNREACHABLE)
+        return AfinarError(_http_error(exc))
+    return AfinarError(_UNREACHABLE)
 
 
 class _StripAuthRedirectHandler(urllib.request.HTTPRedirectHandler):
@@ -128,7 +133,7 @@ def _urlopen_bytes(req: urllib.request.Request, *, timeout: int, retries: bool =
         source = exc.response
         if isinstance(source, BaseException):
             raise _request_error(source) from exc
-        raise SkillGateError(_UNREACHABLE) from exc
+        raise AfinarError(_UNREACHABLE) from exc
     except (
         urllib.error.URLError,
         TimeoutError,
@@ -139,7 +144,7 @@ def _urlopen_bytes(req: urllib.request.Request, *, timeout: int, retries: bool =
 
 
 def _http_get(url: str, *, headers: dict | None = None) -> bytes:
-    req = urllib.request.Request(url, method="GET", headers=headers or {})  # noqa: S310 - URL is the user's paired Skill Gate base (https or loopback, enforced at connect)
+    req = urllib.request.Request(url, method="GET", headers=headers or {})  # noqa: S310 - URL is the user's paired Afinar AI base (https or loopback, enforced at connect)
     return _urlopen_bytes(req, timeout=120)
 
 
@@ -150,7 +155,7 @@ def _read_json(req: urllib.request.Request, *, timeout: int, retries: bool = Tru
     try:
         parsed = json.loads(body.decode("utf-8"))
     except (json.JSONDecodeError, UnicodeDecodeError, ValueError) as exc:
-        raise SkillGateError(_UNREACHABLE) from exc
+        raise AfinarError(_UNREACHABLE) from exc
     return parsed if isinstance(parsed, dict) else {}
 
 
@@ -173,9 +178,7 @@ def _require_secure_url(base: str) -> None:
         return
     if parsed.scheme == "http" and parsed.hostname in {"127.0.0.1", "localhost", "::1"}:
         return
-    raise SkillGateError(
-        "Use an https:// URL for the hosted Skill Gate (the device token is secret)."
-    )
+    raise AfinarError("Use an https:// URL for the hosted Afinar AI (the device token is secret).")
 
 
 def _write_helper_config(path: Path, config: dict) -> None:
@@ -203,7 +206,7 @@ def connect(url: str, code: str, name: str | None = None) -> dict:
     """Exchange a one-time pairing code for a device token (stored 0600)."""
     base = (url or "").rstrip("/")
     if not base:
-        raise SkillGateError("A hosted Skill Gate URL is required.")
+        raise AfinarError("A hosted Afinar AI URL is required.")
     _require_secure_url(base)
     payload = {"code": code}
     if name:
@@ -212,7 +215,7 @@ def connect(url: str, code: str, name: str | None = None) -> dict:
     token = data.get("token")
     device_id = data.get("device_id")
     if not token or not device_id:
-        raise SkillGateError("The pairing code was rejected or already used.")
+        raise AfinarError("The pairing code was rejected or already used.")
     config = {
         "url": base,
         "token": token,
@@ -244,7 +247,7 @@ def _auth_headers(config: dict) -> dict:
 
 
 def _friendly_reason(exc: BaseException) -> str:
-    if isinstance(exc, SkillGateError):
+    if isinstance(exc, AfinarError):
         return customer_job_error(exc.message)
     if isinstance(exc, (urllib.error.URLError, TimeoutError, OSError, http.client.HTTPException)):
         return _UNREACHABLE
@@ -272,24 +275,24 @@ def _extract_bundle(bundle: bytes, work: Path) -> Path:
     stays under ``work`` and cap size / file counts explicitly.
     """
     if len(bundle) > _MAX_BUNDLE_BYTES:
-        raise SkillGateError("The skill bundle is too large to install.")
+        raise AfinarError("The skill bundle is too large to install.")
     try:
         with zipfile.ZipFile(io.BytesIO(bundle)) as zf:
             infos = zf.infolist()
             if len(infos) > _MAX_BUNDLE_FILES:
-                raise SkillGateError("The skill bundle has too many files.")
+                raise AfinarError("The skill bundle has too many files.")
             total = 0
             for info in infos:
                 total += info.file_size
                 try:
                     (work / info.filename).resolve().relative_to(work.resolve())
                 except ValueError as exc:
-                    raise SkillGateError("The skill bundle contains an unsafe path.") from exc
+                    raise AfinarError("The skill bundle contains an unsafe path.") from exc
             if total > _MAX_BUNDLE_BYTES:
-                raise SkillGateError("The skill bundle expands to too much data.")
+                raise AfinarError("The skill bundle expands to too much data.")
             zf.extractall(work)
     except zipfile.BadZipFile as exc:
-        raise SkillGateError("The skill bundle is not a valid zip file.") from exc
+        raise AfinarError("The skill bundle is not a valid zip file.") from exc
     return work
 
 
@@ -323,7 +326,7 @@ def process_job(url: str, config: dict, job: dict) -> dict:
                 return mismatch
             try:
                 loaded = ingest_skill(skill_dir)
-            except SkillGateError as exc:
+            except AfinarError as exc:
                 return _failed_result(targets, _friendly_reason(exc))
             results: list[dict] = []
             failed = False
@@ -331,7 +334,7 @@ def process_job(url: str, config: dict, job: dict) -> dict:
                 try:
                     get_adapter(target).install(skill=loaded, source=skill_dir, remote_gated=True)
                     results.append({"target": target, "status": "installed"})
-                except SkillGateError as exc:
+                except AfinarError as exc:
                     failed = True
                     results.append(
                         {"target": target, "status": "failed", "error": _friendly_reason(exc)}
@@ -353,7 +356,7 @@ def run_helper(config: dict, *, once: bool = False, sleep_sec: int = 5) -> None:
     while True:
         try:
             polled = _http_post(f"{url}/api/helper/poll", {}, headers=headers)
-        except SkillGateError:
+        except AfinarError:
             polled = {}
         job = polled.get("job") if isinstance(polled, dict) else None
         if job:
@@ -368,7 +371,7 @@ def run_helper(config: dict, *, once: bool = False, sleep_sec: int = 5) -> None:
                     headers=headers,
                     retries=True,
                 )
-            except SkillGateError:
+            except AfinarError:
                 pass
         if once:
             return
@@ -376,9 +379,9 @@ def run_helper(config: dict, *, once: bool = False, sleep_sec: int = 5) -> None:
 
 
 def install_launchd_plist() -> Path:
-    """Write a macOS LaunchAgent that runs ``skillgate helper`` hands-off."""
+    """Write a macOS LaunchAgent that runs ``afinar helper`` hands-off."""
     if sys.platform != "darwin":
-        raise SkillGateError("LaunchAgent autostart is macOS-only.")
+        raise AfinarError("LaunchAgent autostart is macOS-only.")
     return write_launch_agent(
         launch_agents_dir(),
         label=LAUNCH_AGENT_LABEL,

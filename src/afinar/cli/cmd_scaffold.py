@@ -7,19 +7,19 @@ from pathlib import Path
 import typer
 
 import afinar.cli.base as base
-from afinar.errors import SkillGateError
+from afinar.errors import AfinarError
 
 
 def init_cmd(
     dest: Path | None = typer.Argument(None, help="Workspace folder (default: current directory)"),
 ) -> None:
-    """Create a Skill Gate workspace (`skills/` and ignore `.skillgate/`)."""
+    """Create an Afinar AI workspace (`skills/` and ignore `.afinar/`)."""
     from afinar.workspace import init_workspace
 
     root = (dest or Path.cwd()).expanduser().resolve()
     try:
         init_workspace(root)
-    except SkillGateError as exc:
+    except AfinarError as exc:
         base.console.print(exc.render())
         raise typer.Exit(exc.exit_code) from None
     except OSError as exc:
@@ -40,7 +40,7 @@ def new_cmd(
     root = project_root()
     try:
         dest = new_skill(root, name)
-    except SkillGateError as exc:
+    except AfinarError as exc:
         base.console.print(exc.render())
         raise typer.Exit(exc.exit_code) from None
     base.console.print(f"Created {dest}")
@@ -57,7 +57,7 @@ def example_cmd(
     target = (dest or (root / "skills" / name)).expanduser().resolve()
     try:
         written = copy_example(name, target)
-    except SkillGateError as exc:
+    except AfinarError as exc:
         base.console.print(exc.render())
         raise typer.Exit(exc.exit_code) from None
     base.console.print(f"Wrote {written}")
@@ -88,7 +88,7 @@ def examples_show_cmd(
     try:
         bundled_example(slug)
         recorded = bundled_example_show_path(slug)
-    except SkillGateError as exc:
+    except AfinarError as exc:
         base.console.print(exc.render())
         raise typer.Exit(exc.exit_code) from None
     if not recorded.is_file():
@@ -118,7 +118,7 @@ def examples_install_cmd(
     target = (dest or (config_root_for(Path.cwd()) / "skills")).expanduser().resolve()
     try:
         result = install_examples(target, [name] if name else None)
-    except SkillGateError as exc:
+    except AfinarError as exc:
         base.console.print(exc.render())
         raise typer.Exit(exc.exit_code) from None
     for row in result["installed"]:

@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from afinar.errors import SkillGateError
+from afinar.errors import AfinarError
 from afinar.pack.constants import _SAFE_NAME, FIXTURE_DIR
 from afinar.pack.pathsafe import (
     _path_under_skill,
@@ -37,7 +37,7 @@ def write_pack_file(
         if dest_path is None:
             raise ValueError("Path must stay inside the skill folder.")
     except ValueError as exc:
-        raise SkillGateError(
+        raise AfinarError(
             "That path is outside the skill folder.",
             hint="Pick a file inside this skill.",
         ) from exc
@@ -64,7 +64,7 @@ def write_sample_fixture(
     name = dest or implied_fixture_name(f"{prompt} {description}")
     cleaned = name.replace("\\", "/").lstrip("/")
     if Path(cleaned).name.lower() == "skill.md":
-        raise SkillGateError(
+        raise AfinarError(
             "SKILL.md is the skill, not a fixture.",
             hint="Pass a path under evals/fixtures/.",
         )

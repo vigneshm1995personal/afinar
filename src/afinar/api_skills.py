@@ -39,7 +39,7 @@ from afinar.catalog import (
 )
 from afinar.config import get_llm_config, missing_key_error
 from afinar.deploy import get_adapter, require_passing_check
-from afinar.errors import SkillGateError
+from afinar.errors import AfinarError
 from afinar.examples import install_examples, list_examples
 from afinar.history import append_deploy
 from afinar.ingest import ingest_skill
@@ -99,7 +99,7 @@ def _listed_skill(state: AppState, item: Mapping[str, Any]) -> Mapping[str, Any]
     payload: Mapping[str, Any]
     try:
         payload = skill_payload(state, Path(item["absolute"]))
-    except (SkillGateError, OSError, ValueError):
+    except (AfinarError, OSError, ValueError):
         payload = _broken_skill_row(item)
     source = str(item.get("source") or "")
     return {
@@ -278,7 +278,7 @@ def register_skill_routes(app: FastAPI) -> None:
         if restore:
             try:
                 source = require_under(state.root, find_skill(state.root, restore))
-            except SkillGateError:
+            except AfinarError:
                 source = None
             if source is not None:
                 from afinar.contained_fs import isdir_at, iter_pack_files

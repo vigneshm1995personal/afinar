@@ -107,7 +107,7 @@ def load_suite(path: str | Path) -> tuple[SuiteSpec, Path]:
     if "cases" in raw and "tasks" not in raw:
         raise SuiteError(
             "That YAML is a checks file, not a suite. Pass the skill folder instead, "
-            "for example: skillgate check <folder>.",
+            "for example: afinar check <folder>.",
         )
     from_pack = str(raw.get("from_pack") or "").strip()
     if from_pack:

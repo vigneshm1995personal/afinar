@@ -14,7 +14,7 @@ export function TermsPage() {
         <nav className={legal.nav}>
           <div className={styles.logo}>
             <SgMark className={styles.mark} />
-            Skill Gate
+            Afinar AI
           </div>
           <a className={legal.back} href="/">
             Home
@@ -26,7 +26,7 @@ export function TermsPage() {
 
         <div className={legal.prose}>
           <p>
-            Skill Gate is open-source software licensed under the{" "}
+            Afinar AI is open-source software licensed under the{" "}
             <a href={LICENSE} rel="noreferrer" target="_blank">
               Apache License 2.0
             </a>
@@ -36,7 +36,7 @@ export function TermsPage() {
 
           <h2>Software</h2>
           <p>
-            The Skill Gate CLI, libraries, MCP server, plugin, and related
+            The Afinar AI CLI, libraries, MCP server, plugin, and related
             materials are provided <strong>“as is”</strong>, without warranty of
             any kind, express or implied, including but not limited to
             warranties of merchantability, fitness for a particular purpose, and

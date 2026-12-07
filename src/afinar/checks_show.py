@@ -14,7 +14,7 @@ except ModuleNotFoundError:
     Request = Any  # type: ignore[assignment,misc]  # core checks show needs no web stack
     Body = Any  # type: ignore[assignment]  # optional ui extra
 
-from afinar.errors import SkillGateError
+from afinar.errors import AfinarError
 from afinar.judge_spec import (
     JudgeSpec,
     builtin_spec,
@@ -87,7 +87,7 @@ def prompt_for_id(check_id: str, *, pack: Path | None = None) -> dict[str, Any]:
     for row in list_check_rows(pack):
         if row["id"] == wanted:
             return row
-    raise SkillGateError(f"No check named {wanted}.", exit_code=2)
+    raise AfinarError(f"No check named {wanted}.", exit_code=2)
 
 
 def preview_question(raw: Mapping[str, Any]) -> dict[str, Any]:
@@ -160,7 +160,7 @@ def register_check_routes(app: Any) -> None:
             fail(400, "Pass the check to preview.")
         try:
             return preview_question(cast(Mapping[str, Any], raw))
-        except SkillGateError as exc:
+        except AfinarError as exc:
             fail(400, exc.message, hint=exc.hint)
 
     @app.get("/api/checks")
@@ -171,7 +171,7 @@ def register_check_routes(app: Any) -> None:
     def show_check(request: Request, check_id: str, skill: str | None = None) -> dict[str, Any]:
         try:
             return prompt_for_id(check_id, pack=_pack(request, skill))
-        except SkillGateError as exc:
+        except AfinarError as exc:
             fail(404, exc.message, hint=exc.hint)
 
     @app.get("/api/settings/judges")

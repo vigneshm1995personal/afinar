@@ -59,7 +59,7 @@ function DashboardMain() {
       </div>
       <Sheet open={navOpen} onOpenChange={setNavOpen}>
         <SheetContent side="left" className="w-60 p-0">
-          <SheetTitle className="sr-only">Skill Gate</SheetTitle>
+          <SheetTitle className="sr-only">Afinar AI</SheetTitle>
           <AppSidebar onNavigate={() => setNavOpen(false)} />
         </SheetContent>
       </Sheet>

@@ -12,7 +12,7 @@ from rich.console import Console
 
 from afinar import __version__
 from afinar.config import load_env
-from afinar.errors import SkillGateError
+from afinar.errors import AfinarError
 from afinar.keys import bind_key_env, reset_key_env_bindings
 from afinar.paths import is_skill_pack, project_root, resolve_user_path
 
@@ -21,7 +21,7 @@ app = typer.Typer(
     no_args_is_help=True,
     pretty_exceptions_enable=False,
     pretty_exceptions_show_locals=False,
-    help="Skill Gate — evaluate agent skills. Pack on disk + `skillgate check` (exit 0/1).",
+    help="Afinar AI — evaluate agent skills. Pack on disk + `afinar check` (exit 0/1).",
 )
 
 console = Console(stderr=False)
@@ -55,7 +55,7 @@ def _main(
         help="Print the CLI version.",
     ),
 ) -> None:
-    """Skill Gate."""
+    """Afinar AI."""
     del version
 
 
@@ -64,8 +64,8 @@ _HARNESS_HELP = "auto | cursor | cursor-agent | codex | claude"
 _SANDBOX_HELP = "local (default)"
 
 _KEY_ENV_HELP = (
-    "Use this process env name as a Skill Gate key (repeatable). "
-    "CI: set SKILLGATE_OPENAI_API_KEY, or pass --key-env OPENAI_API_KEY."
+    "Use this process env name as an Afinar AI key (repeatable). "
+    "CI: set AFINAR_OPENAI_API_KEY, or pass --key-env OPENAI_API_KEY."
 )
 
 _VERBOSE_HELP = "Print the sanitized upstream scoring reason when the test fails."
@@ -120,17 +120,17 @@ def _resolve_pack_arg(
         if is_skill_pack(pdf):
             dest = pdf
         else:
-            raise SkillGateError(
+            raise AfinarError(
                 "Pass a skill pack (folder with SKILL.md and evals/).",
                 exit_code=2,
             )
     else:
-        raise SkillGateError(
+        raise AfinarError(
             "Pass a skill pack (folder with SKILL.md and evals/).",
             exit_code=2,
         )
     if not (dest / "SKILL.md").is_file():
-        raise SkillGateError(
+        raise AfinarError(
             f"Not a skill pack: {dest}",
             hint="Pass a skill folder with SKILL.md and evals/.",
             exit_code=2,

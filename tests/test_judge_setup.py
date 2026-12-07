@@ -222,7 +222,7 @@ def test_judge_test_offers_switch_for_an_openrouter_key_on_openai(
     out = plain_text(result.stdout + result.stderr)
     assert result.exit_code == 1, out
     assert "OpenRouter" in out
-    assert "skillgate judge provider set jev" in out
+    assert "afinar judge provider set jev" in out
     assert secret not in out
     assert calls == []
 

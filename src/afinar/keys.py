@@ -1,4 +1,4 @@
-"""Explicit Skill Gate keys. Ambient provider env names are never used unless opted in."""
+"""Explicit Afinar AI keys. Ambient provider env names are never used unless opted in."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from pathlib import Path
 
 from afinar.compat_env import env_str
 from afinar.compat_paths import LEGACY_PROJECT_DIRNAME, state_dir_under
-from afinar.errors import SkillGateError
+from afinar.errors import AfinarError
 
 CUSTOMER_SETTINGS_KEYS = (
     "CURSOR_API_KEY",
@@ -139,7 +139,7 @@ def _write_vault(root: str | Path, values: dict[str, str]) -> Path:
         os.write(fd, text.encode("utf-8"))
         os.fchmod(fd, 0o600)
     except OSError as exc:
-        raise SkillGateError(
+        raise AfinarError(
             "Couldn't save the key with private file permissions.",
             hint="Check that this project folder is writable.",
         ) from exc
@@ -152,9 +152,9 @@ def set_vault_key(root: str | Path, name: str, value: str) -> Path:
     key = _require_name(name)
     token = (value or "").strip()
     if not token:
-        raise SkillGateError("Paste a key before saving.")
+        raise AfinarError("Paste a key before saving.")
     if any(ch in token for ch in "\r\n"):
-        raise SkillGateError("API keys cannot contain line breaks.")
+        raise AfinarError("API keys cannot contain line breaks.")
     current = read_vault(root)
     current[key] = token
     return _write_vault(root, current)
@@ -235,7 +235,7 @@ def list_key_names(root: str | Path) -> list[str]:
 def _require_name(name: str) -> str:
     key = internal_key_name(name)
     if key not in PROVIDER_KEY_NAMES:
-        raise SkillGateError(
+        raise AfinarError(
             "Unknown key name.",
             hint="Use CURSOR_API_KEY, CODEX_API_KEY, OPENAI_API_KEY, "
             "JEV_API_KEY, CLOUDFLARE_API_TOKEN, CUSTOM_DECISION_API_KEY, "

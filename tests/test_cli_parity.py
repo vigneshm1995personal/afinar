@@ -57,8 +57,8 @@ def test_parity_table_is_in_docs() -> None:
     for command in sorted(set(READ_ROUTE_CLI.values())):
         assert command in text, command
     assert "login --status" in text
-    assert "skillgate login" in text
-    assert "skillgate history" in text
+    assert "afinar login" in text
+    assert "afinar history" in text
     assert "case list" in text
     assert "case remove" in text
     assert "judge remove-question" in text

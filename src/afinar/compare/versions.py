@@ -68,7 +68,7 @@ def preflight_versions_compare(
         if ids[0] == ids[1]:
             raise CompareError(
                 "Pick two different history runs.",
-                hint="Use two distinct run ids from `skillgate history`.",
+                hint="Use two distinct run ids from `afinar history`.",
             )
         if not dry_run:
             for rid in ids[:2]:
@@ -337,7 +337,7 @@ def _run_versions_compare(
     if run_ids and len(run_ids) == 2 and run_ids[0] == run_ids[1]:
         raise CompareError(
             "Pick two different history runs.",
-            hint="Use two distinct run ids from `skillgate history`.",
+            hint="Use two distinct run ids from `afinar history`.",
         )
     if not run_ids or len(run_ids) != 2:
         recent = [

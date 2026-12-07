@@ -93,7 +93,7 @@ export function sidebarVersionLabel(
   status?: { version?: string | null } | null
 ): string {
   const version = status?.version?.trim()
-  return version ? `v${version}` : "Skill Gate"
+  return version ? `v${version}` : "Afinar AI"
 }
 
 export function installedNote(

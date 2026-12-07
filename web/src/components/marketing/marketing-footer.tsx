@@ -6,7 +6,7 @@ export function MarketingFooter() {
   return (
     <footer className={styles.footer}>
       <div className={styles.footerInner}>
-        <span>Skill Gate</span>
+        <span>Afinar AI</span>
         <div className={styles.footerLinks}>
           <a href="/privacy">Privacy</a>
           <a href="/terms">Terms</a>

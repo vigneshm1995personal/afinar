@@ -1,6 +1,6 @@
 """Sync skills from a git repo into local agent skills directories.
 
-Optional add-on for the OSS CLI (no Skill Gate account). Clones a repo, copies
+Optional add-on for the OSS CLI (no Afinar AI account). Clones a repo, copies
 its ``skills/<name>/`` folders into the Cursor / Codex / Claude skills roots
 (only the skill dirs it manages — unmanaged skills are never deleted).
 """
@@ -20,7 +20,7 @@ from pathlib import Path
 
 from afinar.compat_env import env_override
 from afinar.deploy import adapters, latest_check_passed
-from afinar.errors import SkillGateError
+from afinar.errors import AfinarError
 from afinar.ingest import ingest_skill
 from afinar.launchd import launch_agents_dir, skillgate_binary, write_launch_agent
 from afinar.pack import copy_skill_pack
@@ -52,18 +52,18 @@ def normalize_targets(targets: list[str] | tuple[str, ...]) -> list[str]:
 def _validate_repo_url(repo_url: str) -> str:
     url = (repo_url or "").strip()
     if not url:
-        raise SkillGateError("A git repo URL is required.")
+        raise AfinarError("A git repo URL is required.")
     if url.startswith("-"):
-        raise SkillGateError("Invalid git repo URL.")
+        raise AfinarError("Invalid git repo URL.")
     parsed = urllib.parse.urlparse(url)
     if parsed.scheme and parsed.scheme not in {"http", "https", "ssh", "git", "file"}:
-        raise SkillGateError("Invalid git repo URL.")
+        raise AfinarError("Invalid git repo URL.")
     if parsed.scheme == "ext" or url.lower().startswith("ext::"):
-        raise SkillGateError("Invalid git repo URL.")
+        raise AfinarError("Invalid git repo URL.")
     if re.match(r"^[a-z][a-z0-9+.-]*::", url, re.IGNORECASE):
-        raise SkillGateError("Invalid git repo URL.")
+        raise AfinarError("Invalid git repo URL.")
     if re.search(r"[\x00-\x1f\x7f]", url):
-        raise SkillGateError("Invalid git repo URL.")
+        raise AfinarError("Invalid git repo URL.")
     return url
 
 
@@ -96,7 +96,7 @@ def _clone(repo_url: str, work: Path) -> None:
     if proc.returncode != 0:
         hint = _redact(_redact_credentials(proc.stderr))
         safe = _redact_repo_url(validated)
-        raise SkillGateError(f"Could not clone the skills repo: {safe}", hint=hint or None)
+        raise AfinarError(f"Could not clone the skills repo: {safe}", hint=hint or None)
 
 
 def _redact(stderr: str) -> str:
@@ -107,7 +107,7 @@ def _redact(stderr: str) -> str:
 def _reject_symlinks(skill_dir: Path) -> None:
     """Refuse to sync a skill that contains symlinks (a cloned repo is untrusted)."""
     if skill_dir.is_symlink():
-        raise SkillGateError(
+        raise AfinarError(
             f"Skill '{skill_dir.name}' is a symlink. Symlinks are not allowed in synced skills."
         )
     for root, dirs, files in os.walk(skill_dir, followlinks=False):
@@ -115,7 +115,7 @@ def _reject_symlinks(skill_dir: Path) -> None:
             entry = Path(root) / name
             if entry.is_symlink():
                 rel = entry.relative_to(skill_dir)
-                raise SkillGateError(
+                raise AfinarError(
                     f"Skill '{skill_dir.name}' contains a symlink ({rel.as_posix()}). "
                     "Symlinks are not allowed in synced skills."
                 )
@@ -197,13 +197,13 @@ def sync_once(
     """Clone the repo once and sync each managed skill into each target root."""
     selected = normalize_targets(list(targets) if targets else default_targets())
     if not selected:
-        raise SkillGateError("Pick at least one of cursor, codex, or claude.")
+        raise AfinarError("Pick at least one of cursor, codex, or claude.")
     with tempfile.TemporaryDirectory(prefix="sg-sync-") as td:
         work = Path(td)
         _clone(repo_url, work)
         skills_dir = work / (path_prefix or "skills")
         if not skills_dir.is_dir():
-            raise SkillGateError(
+            raise AfinarError(
                 f"That repo has no '{path_prefix or 'skills'}/' folder. Nothing was changed."
             )
         names = _skill_names(work, path_prefix)
@@ -237,7 +237,7 @@ def run_sync_loop(
     """Sync repeatedly; interval<=0 means once."""
     selected = normalize_targets(list(targets) if targets else default_targets())
     if not selected:
-        raise SkillGateError("Pick at least one of cursor, codex, or claude.")
+        raise AfinarError("Pick at least one of cursor, codex, or claude.")
     while True:
         sync_once(repo_url, targets=selected)
         if interval <= 0:
@@ -251,12 +251,12 @@ def install_launchd_plist(
     targets: list[str] | tuple[str, ...] | None = None,
     interval: int = 0,
 ) -> Path:
-    """Write a macOS LaunchAgent that runs ``skillgate sync`` hands-off."""
+    """Write a macOS LaunchAgent that runs ``afinar sync`` hands-off."""
     if sys.platform != "darwin":
-        raise SkillGateError("LaunchAgent autostart is macOS-only.")
+        raise AfinarError("LaunchAgent autostart is macOS-only.")
     selected = normalize_targets(list(targets) if targets else default_targets())
     if not repo_url or not repo_url.strip():
-        raise SkillGateError("A skills repo URL is required for sync autostart.")
+        raise AfinarError("A skills repo URL is required for sync autostart.")
     program = [skillgate_binary(), "sync", "--repo", repo_url.strip()]
     if selected:
         program += ["--targets", ",".join(selected)]

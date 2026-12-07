@@ -225,7 +225,7 @@ def refuse_ungated_install(
 ) -> DeployError:
     if never_checked:
         return DeployError(
-            "Run the checks first (`skillgate check` or press Run), then install.",
+            "Run the checks first (`afinar check` or press Run), then install.",
             hint=f"`{skill_name}` has no passing check in this folder.",
             exit_code=exit_code,
         )

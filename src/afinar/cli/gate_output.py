@@ -10,7 +10,7 @@ from typing import NoReturn
 import typer
 
 import afinar.cli.base as base
-from afinar.errors import SkillGateError, error_payload
+from afinar.errors import AfinarError, error_payload
 from afinar.report import format_cli, format_github, report_to_dict
 from afinar.scrub import scrub_browser_payload
 
@@ -70,7 +70,7 @@ def _verbose_scoring_lines(report) -> list[str]:
     return lines
 
 
-def _exit_with_error(exc: SkillGateError, *, machine: bool) -> NoReturn:
+def _exit_with_error(exc: AfinarError, *, machine: bool) -> NoReturn:
     if machine:
         payload: dict = {
             "error": exc.message,

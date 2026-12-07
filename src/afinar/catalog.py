@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from afinar.agent_roots import claude_skills_root, codex_skills_root, cursor_skills_root
-from afinar.errors import SkillGateError
+from afinar.errors import AfinarError
 from afinar.ingest import NAME_RE, folder_slug, ingest_skill
 from afinar.pack import copy_skill_pack as copy_pack
 from afinar.pack_io import is_pack_file
@@ -47,7 +47,7 @@ def source_dir(source: str, *, root: Path) -> Path:
         return codex_skills_root()
     if key == "claude":
         return claude_skills_root()
-    raise SkillGateError("Import source must be an agent folder or this project.")
+    raise AfinarError("Import source must be an agent folder or this project.")
 
 
 def _iter_skill_dirs(parent: Path) -> list[Path]:
@@ -183,12 +183,12 @@ def safe_skill_folder_name(name: str) -> str:
     """Folder slug for ``skills/<name>/``. Display names are slugified; path escape is rejected."""
     text = (name or "").strip()
     if not text or text in {".", ".."} or "/" in text or "\\" in text:
-        raise SkillGateError(
+        raise AfinarError(
             "Skill names are lowercase letters, numbers, and hyphens.",
             hint="Example: pdf-tools",
         )
     if ".." in text.split("/"):
-        raise SkillGateError(
+        raise AfinarError(
             "Skill names are lowercase letters, numbers, and hyphens.",
             hint="Example: pdf-tools",
         )
@@ -196,7 +196,7 @@ def safe_skill_folder_name(name: str) -> str:
         return text
     slug = folder_slug(Path(text))
     if not NAME_RE.match(slug):
-        raise SkillGateError(
+        raise AfinarError(
             "Skill names are lowercase letters, numbers, and hyphens.",
             hint="Example: pdf-tools",
         )
@@ -206,7 +206,7 @@ def safe_skill_folder_name(name: str) -> str:
 def find_skill(root: Path, name: str) -> Path:
     text = (name or "").strip()
     if not text:
-        raise SkillGateError("A skill name is required.")
+        raise AfinarError("A skill name is required.")
     looks_like_path = text.startswith("/") or "/" in text or "\\" in text or ".." in text
     if looks_like_path:
         normalized = text.replace("\\", "/")
@@ -222,23 +222,23 @@ def find_skill(root: Path, name: str) -> Path:
                 try:
                     agent_path = skill_pack_root(text)
                 except PathTraversalError:
-                    raise SkillGateError("That path is outside this project.") from exc
+                    raise AfinarError("That path is outside this project.") from exc
                 if _immediate_agent_skill(agent_path):
                     return agent_path
-                raise SkillGateError("That path is outside this project.") from exc
+                raise AfinarError("That path is outside this project.") from exc
         else:
             normalized = text.replace("\\", "/")
             parts = [piece for piece in normalized.split("/") if piece and piece != "."]
             if any(piece == ".." for piece in parts):
-                raise SkillGateError("That path is outside this project.")
+                raise AfinarError("That path is outside this project.")
             try:
                 resolved = contained_path(root, *parts)
             except PathTraversalError as exc:
-                raise SkillGateError("That path is outside this project.") from exc
+                raise AfinarError("That path is outside this project.") from exc
         if _immediate_agent_skill(resolved):
             return resolved
         if not is_under_root(resolved, root):
-            raise SkillGateError("That path is outside this project.")
+            raise AfinarError("That path is outside this project.")
         contained = _workspace_skill_dir(resolved, root)
         if contained is not None:
             return contained
@@ -254,7 +254,7 @@ def find_skill(root: Path, name: str) -> Path:
             or entry["absolute"] == text
         ):
             return Path(entry["absolute"])
-    raise SkillGateError(
+    raise AfinarError(
         f"Skill {text!r} was not found.",
         hint="Connect an agent, or paste a SKILL.md.",
     )
@@ -266,7 +266,7 @@ def import_from_agent_folders(
     """Copy chosen agent skill folders into ``<root>/skills/``. Skip names that already exist."""
     wanted = [item.strip().lower() for item in (sources or []) if item]
     if not wanted:
-        raise SkillGateError(
+        raise AfinarError(
             "Choose an agent first.",
             hint="Pick an agent, then import.",
         )

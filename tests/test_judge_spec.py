@@ -77,7 +77,7 @@ def test_reserved_id_is_a_suite_error() -> None:
             }
         )
     assert caught.value.exit_code == 2
-    assert "`correctness` is a Skill Gate question" in caught.value.message
+    assert "`correctness` is an Afinar AI question" in caught.value.message
     assert "Fail vs warn" in caught.value.message
 
 

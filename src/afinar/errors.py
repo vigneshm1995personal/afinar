@@ -13,7 +13,7 @@ _HASH_MISMATCH = re.compile(
     r"hash|mismatch|skill_md|version mismatch",
     re.IGNORECASE,
 )
-_INTERNAL_LEAK = re.compile(r"skillgate_|/root/", re.IGNORECASE)
+_INTERNAL_LEAK = re.compile(r"skillgate_|afinar_|/root/", re.IGNORECASE)
 _HEX_DIGEST = re.compile(r"\b[0-9a-f]{8,64}\b", re.IGNORECASE)
 
 OFFLINE_MESSAGE = "Couldn't reach the model service. Check your internet connection."
@@ -32,7 +32,7 @@ def customer_job_error(message: str | None) -> str:
     return text
 
 
-class SkillGateError(Exception):
+class AfinarError(Exception):
     """Base error with a short, human-readable message."""
 
     exit_code = 1
@@ -57,25 +57,30 @@ class SkillGateError(Exception):
         return "\n".join(lines)
 
 
-class IngestError(SkillGateError):
+# Deprecated alias (CHOE-58): the same class object, so `except SkillGateError` and
+# `isinstance(exc, SkillGateError)` keep working until compat_env.LEGACY_SUNSET.
+SkillGateError = AfinarError
+
+
+class IngestError(AfinarError):
     """SKILL.md / agentskills folder failed strict validation."""
 
 
-class SuiteError(SkillGateError):
+class SuiteError(AfinarError):
     """Eval suite YAML is missing or invalid."""
 
 
-class MissingLLMKeyError(SkillGateError):
+class MissingLLMKeyError(AfinarError):
     """Live check requested but no model key is configured."""
 
     exit_code = 2
 
 
-class AuthorError(SkillGateError):
+class AuthorError(AfinarError):
     """Unused in OSS; kept so private callers that share types still import."""
 
 
-class HarnessError(SkillGateError):
+class HarnessError(AfinarError):
     """Cursor Agent / Codex CLI / LLM / sandbox failed to start or finish."""
 
     def __init__(
@@ -102,15 +107,15 @@ class WorkspaceEscapeError(HarnessError):
         total = len(paths)
         self.escaped_paths = shown
         self.escaped_path_count = total
-        hint = "Skill Gate did not score this run. Paths outside the workspace:\n"
+        hint = "Afinar AI did not score this run. Paths outside the workspace:\n"
         hint += "\n".join(f"  - {p}" for p in shown)
         if total > len(shown):
             hint += f"\n  … and {total - len(shown)} more"
-        hint += "\nKeep skill packs out of the temp folder (or set SKILLGATE_TMPDIR), then retry."
+        hint += "\nKeep skill packs out of the temp folder (or set AFINAR_TMPDIR), then retry."
         super().__init__(WORKSPACE_ESCAPE_MESSAGE, hint=hint, exit_code=2)
 
 
-def error_payload(exc: SkillGateError) -> dict[str, Any]:
+def error_payload(exc: AfinarError) -> dict[str, Any]:
     """CLI / MCP error dict. Includes sanitized auth diagnostics when present."""
     payload: dict[str, Any] = {"message": exc.message, "hint": exc.hint}
     diagnostics = getattr(exc, "diagnostics", None)
@@ -152,11 +157,11 @@ def timeout_harness_error(
     return agent_timeout_error(seconds)
 
 
-class SandboxError(SkillGateError):
+class SandboxError(AfinarError):
     """Sandbox backend is unavailable or misconfigured."""
 
 
-class DeployError(SkillGateError):
+class DeployError(AfinarError):
     """Deploy adapter failed to copy or validate a skill folder."""
 
 
@@ -181,11 +186,11 @@ def harness_http_error(status: int, *, openai: bool = True) -> HarnessError:
         if openai:
             return HarnessError(
                 BAD_OPENAI_KEY_MESSAGE,
-                hint="Check the key in Settings (`skillgate keys set`).",
+                hint="Check the key in Settings (`afinar keys set`).",
             )
         return HarnessError(
             "The model service did not accept this API key.",
-            hint="Check the key in Settings (`skillgate keys set`).",
+            hint="Check the key in Settings (`afinar keys set`).",
         )
     return HarnessError(friendly_http_status(status, openai=openai))
 
@@ -260,7 +265,7 @@ def _plain_pydantic_msg(msg: object) -> str:
     for prefix in ("Value error, ", "Assertion failed, "):
         text = text.removeprefix(prefix)
     if "should be 1" in text.lower() or text.lower() == "input should be 1":
-        return "Skill Gate supports schema 1"
+        return "Afinar AI supports schema 1"
     lower = text.lower()
     if "input should be" in lower and "block" in lower and "warn" in lower:
         return "on_fail must be Fail the check or Warn only"

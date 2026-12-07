@@ -21,7 +21,7 @@ from typing import Any
 
 from afinar.compat_env import env_raw
 from afinar.deploy_gate import local_gate
-from afinar.errors import SkillGateError, error_payload, timeout_harness_error
+from afinar.errors import AfinarError, error_payload, timeout_harness_error
 from afinar.gate import run_check
 from afinar.live import create_control, drop_control, get_control
 from afinar.report import progress_to_dict, report_to_dict
@@ -33,7 +33,7 @@ HARNESS_PREFS = frozenset({"auto", "cursor-agent", "codex", "claude"})
 BUSY_MESSAGE = "A check or compare is already running."
 
 
-class RunBusyError(SkillGateError):
+class RunBusyError(AfinarError):
     """Another check/compare is running in this process. Cannot run, not a fail."""
 
     exit_code = 2
@@ -387,7 +387,7 @@ class RunRegistry:
                 hint = blocked.hint
                 exit_code = blocked.exit_code
             else:
-                message = exc.message if isinstance(exc, SkillGateError) else str(exc)
+                message = exc.message if isinstance(exc, AfinarError) else str(exc)
                 hint = getattr(exc, "hint", None)
                 exit_code = getattr(exc, "exit_code", None)
             decision, reason = local_gate(None, status="error", tryout=tryout, gate_moved=False)
@@ -399,7 +399,7 @@ class RunRegistry:
                     "gate_decision": decision,
                     "gate_reason": reason,
                     "error": error_payload(exc)
-                    if isinstance(exc, SkillGateError)
+                    if isinstance(exc, AfinarError)
                     else {"message": message, "hint": hint},
                     "tryout": tryout,
                     "exit_code": exit_code,

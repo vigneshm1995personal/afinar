@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from afinar.errors import SkillGateError, SuiteError
+from afinar.errors import AfinarError, SuiteError
 
 
 def validate_skill_pack_cases(skill_path: str | Path) -> None:
@@ -21,5 +21,5 @@ def validate_skill_pack_cases(skill_path: str | Path) -> None:
         load_case_pack(root)
     except SuiteError as exc:
         raise IngestError(exc.message, hint=exc.hint, exit_code=exc.exit_code) from exc
-    except SkillGateError as exc:
+    except AfinarError as exc:
         raise IngestError(exc.message, hint=exc.hint, exit_code=exc.exit_code) from exc

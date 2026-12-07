@@ -1,4 +1,4 @@
-"""CLI: skillgate try — draft eval cases from SKILL.md and run baseline."""
+"""CLI: afinar try — draft eval cases from SKILL.md and run baseline."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ import typer
 import afinar.cli.base as base
 from afinar.baseline import format_baseline_table, run_baseline_comparison
 from afinar.cli.gate_output import _exit_with_error
-from afinar.errors import SkillGateError
+from afinar.errors import AfinarError
 from afinar.paths import is_skill_pack, project_root, resolve_user_path
 
 
@@ -72,7 +72,7 @@ def try_cmd(
     machine = json_out
     if not (skill_path / "SKILL.md").is_file():
         _exit_with_error(
-            SkillGateError(
+            AfinarError(
                 f"No SKILL.md in {skill_path}",
                 hint="Point at a skill directory that contains SKILL.md.",
                 exit_code=2,
@@ -97,9 +97,7 @@ def try_cmd(
         )
         for row in drafts:
             base.console.print(f"  {row['id']}: {row['prompt'][:80]}…")
-        base.console.print(
-            "Not a full skill pack yet; use --write-cases then re-run `skillgate try`."
-        )
+        base.console.print("Not a full skill pack yet; use --write-cases then re-run `afinar try`.")
         raise typer.Exit(0)
     comp = run_baseline_comparison(
         skill_path,

@@ -1,13 +1,13 @@
 ---
-name: skillgate-check
-description: Use when running Skill Gate live evals — start a check, poll until finished, cancel if needed, and read latest or historical reports via MCP. Requires agent login or API keys for live checks.
+name: afinar-check
+description: Use when running Afinar AI live evals — start a check, poll until finished, cancel if needed, and read latest or historical reports via MCP. Requires agent login or API keys for live checks.
 license: Apache-2.0
 metadata:
-  author: skillgate-ai
+  author: afinar
   version: "1.0"
 ---
 
-# Skill Gate checks and reports (MCP)
+# Afinar AI checks and reports (MCP)
 
 One check run at a time per MCP server process. Call `doctor` first if `check_start` refuses to run.
 
@@ -35,7 +35,7 @@ Latest saved eval for `skill` (from history on disk).
 
 ### `report_get`
 
-One run: `run_id`, optional `skill` to narrow search. Same shape as `skillgate history show --json`.
+One run: `run_id`, optional `skill` to narrow search. Same shape as `afinar history show --json`.
 
 ## Workflow
 
@@ -48,9 +48,9 @@ One run: `run_id`, optional `skill` to narrow search. Same shape as `skillgate h
 ## Headless Claude Code
 
 ```bash
-claude -p "Call doctor and summarize skillgate status" \
+claude -p "Call doctor and summarize afinar status" \
   --model opus \
-  --allowedTools mcp__skillgate
+  --allowedTools mcp__afinar
 ```
 
 ## All fifteen MCP tools

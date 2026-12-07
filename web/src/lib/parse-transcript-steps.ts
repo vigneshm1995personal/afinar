@@ -29,7 +29,7 @@ function customerVisibleText(text: string): string {
     .replace(/^router:\s*\{[\s\S]*?\}(?:\s|$)/gim, "")
     .replace(/^router:\s*.+$/gim, "")
     .replace(/^selected:\s*none\s*$/gim, "No skill was picked, as expected")
-    .replace(/\bSKILLGATE_TASK(?:=[^\s]*)?/g, "the task")
+    .replace(/\b(?:SKILLGATE|AFINAR)_TASK(?:=[^\s]*)?/g, "the task")
     .replace(/\bevals\/(?:goldens|fixtures)\/([^\s]+)/g, "$1")
 }
 
@@ -463,7 +463,7 @@ export function spansToTimelineSteps(
 
 // ---------------------------------------------------------------------------
 // Structured agent streams (Cursor / Codex / Claude) → OTLP-shaped spans.
-// Mirrors skillgate_ai.spans.spans_from_jsonl so live tails without server
+// Mirrors afinar.spans.spans_from_jsonl so live tails without server
 // spans still render the same steps.
 // ---------------------------------------------------------------------------
 

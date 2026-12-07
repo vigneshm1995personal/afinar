@@ -1,4 +1,4 @@
-/** Lockstep leftover/collapse with skillgate_ai.spans (JSONL + stored-span paths). */
+/** Lockstep leftover/collapse with afinar.spans (JSONL + stored-span paths). */
 
 import type { OtlpSpan } from "@/lib/types"
 

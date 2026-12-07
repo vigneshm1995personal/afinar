@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from typing import Any, Protocol
 
 from afinar.config import LLMConfig
-from afinar.errors import SkillGateError
+from afinar.errors import AfinarError
 
 CHAT_NOT_A_JUDGE = (
     "A decision model scores checks directly. Chat and Responses completion models are not judges."
@@ -25,15 +25,13 @@ REMOVED_SETUP = "That scoring setup was removed. Pick a decision model."
 NOT_A_DECISION_MODEL = "That is not a decision model. Pick a registered decision model."
 NEEDS_DECISION_MODEL = "Pick a decision model before running a live check."
 NEEDS_DECISION_MODEL_HINT = (
-    "Choose one on Checks or in Settings, or with `skillgate judge provider set`."
+    "Choose one on Checks or in Settings, or with `afinar judge provider set`."
 )
-NEEDS_KEY = (
-    "This decision model needs an API key. Add it in Settings, or with `skillgate keys set`."
-)
+NEEDS_KEY = "This decision model needs an API key. Add it in Settings, or with `afinar keys set`."
 NEEDS_BASE_URL = "This decision model needs a base URL."
 NEEDS_ACCOUNT = (
     "This decision model needs an account id. "
-    "Set it with `skillgate judge provider set` and `--account-id`."
+    "Set it with `afinar judge provider set` and `--account-id`."
 )
 ACCOUNT_ID_FORMAT = "An account id uses letters and digits only."
 
@@ -78,9 +76,9 @@ _ENDPOINTS: dict[str, DecisionEndpoint] = {}
 def register_decision_endpoint(endpoint: DecisionEndpoint) -> None:
     token = (endpoint.id or "").strip().lower()
     if not token or token in CHAT_BACKENDS or token in {"auto", "skip"}:
-        raise SkillGateError(CHAT_NOT_A_JUDGE, exit_code=2)
+        raise AfinarError(CHAT_NOT_A_JUDGE, exit_code=2)
     if token in REMOVED_BACKENDS:
-        raise SkillGateError(REMOVED_SETUP, exit_code=2)
+        raise AfinarError(REMOVED_SETUP, exit_code=2)
     _ENDPOINTS[token] = DecisionEndpoint(token, endpoint.build)
 
 
@@ -101,8 +99,8 @@ def require_decision_model(backend: Any) -> None:
     name = str(getattr(backend, "name", "") or "").strip().lower()
     if name in COMPLETION_BACKENDS:
         message = REMOVED_SETUP if name in REMOVED_BACKENDS else CHAT_NOT_A_JUDGE
-        raise SkillGateError(message, exit_code=2)
+        raise AfinarError(message, exit_code=2)
     if not callable(getattr(backend, "evaluate", None)):
-        raise SkillGateError(CHAT_NOT_A_JUDGE, exit_code=2)
+        raise AfinarError(CHAT_NOT_A_JUDGE, exit_code=2)
     if not callable(getattr(backend, "ping", None)):
-        raise SkillGateError(CHAT_NOT_A_JUDGE, exit_code=2)
+        raise AfinarError(CHAT_NOT_A_JUDGE, exit_code=2)

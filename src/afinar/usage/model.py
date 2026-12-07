@@ -7,7 +7,7 @@ from dataclasses import dataclass
 _IN_KEYS = ("tokens_in", "input_tokens", "prompt_tokens", "inputTokens", "input")
 _OUT_KEYS = ("tokens_out", "output_tokens", "completion_tokens", "outputTokens", "output")
 _TOTAL_KEYS = ("tokens_total", "total_tokens", "totalTokens")
-# USD per 1M tokens (input, output) for models Skill Gate commonly runs.
+# USD per 1M tokens (input, output) for models Afinar AI commonly runs.
 _MODEL_USD_PER_MILLION: dict[str, tuple[float, float]] = {
     "gpt-6-luna": (0.10, 0.50),
     "gpt-5.6-luna": (0.10, 0.50),

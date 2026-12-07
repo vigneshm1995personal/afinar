@@ -156,10 +156,10 @@ def _trigger_fix(
     if reference and reference.name != skill.name and (reference.path / "scripts").is_dir():
         restore = reference.name
     note = (
-        "Copy this into SKILL.md below, then run `skillgate check` on this same skill — "
+        "Copy this into SKILL.md below, then run `afinar check` on this same skill — "
         "don’t switch to a working copy of this skill."
         if restore or "sabotag" in skill.name
-        else "Copy this into SKILL.md below, then run `skillgate check`."
+        else "Copy this into SKILL.md below, then run `afinar check`."
     )
     if ran:
         why = (
@@ -177,7 +177,7 @@ def _trigger_fix(
         why=why,
         change=(
             "Replace the `description:` in SKILL.md with the block below, then run "
-            "`skillgate check` on this same skill."
+            "`afinar check` on this same skill."
         ),
         paste=_frontmatter(skill.name, description),
         target="description",

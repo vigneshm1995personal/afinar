@@ -14,7 +14,8 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1] / "src" / "afinar"
 REPO = ROOT.parents[1]
 
-# Skill Gate product hosts — never a default/fallback for OSS check, harness, or judge.
+# Afinar AI product hosts (and legacy skillgate.* hosts) — not a default/fallback for OSS
+# check, harness, or judge.
 # Provider URLs the user owns (OpenAI, Vercel AI Gateway, Anthropic, Cursor, AWS) are allowed.
 _URL_RE = re.compile(r"https?://[^\s\"'`<>)\]},]+")
 _HOSTED_SKILLGATE_HOSTS = (
@@ -24,6 +25,8 @@ _HOSTED_SKILLGATE_HOSTS = (
     "skillgate.cloud",
     "skillgate.vercel.app",
     "skillgate-ai.vercel.app",
+    "afinar.vercel.app",
+    "afinar-ai.vercel.app",
 )
 _HOSTED_SKILLGATE_PREFIXES = (
     "api.skillgate.",
@@ -32,6 +35,11 @@ _HOSTED_SKILLGATE_PREFIXES = (
     "www.skillgate.",
     "judge.skillgate.",
     "gateway.skillgate.",
+    "api.afinar-ai.",
+    "app.afinar-ai.",
+    "hosted.afinar-ai.",
+    "judge.afinar-ai.",
+    "gateway.afinar-ai.",
 )
 
 DENIED = {
@@ -184,7 +192,7 @@ def _judge_cfg(**overrides: object):
 def test_oss_never_calls_skillgate_hosted_endpoint_or_runs_without_user_key(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """OSS is BYO-key for harness and judge: no Skill Gate host, no keyless run."""
+    """OSS is BYO-key for harness and judge: no Afinar AI host, no keyless run."""
     from afinar.config import get_llm_config
     from afinar.errors import MissingLLMKeyError, SkillGateError
     from afinar.gate import run_check
@@ -199,7 +207,7 @@ def test_oss_never_calls_skillgate_hosted_endpoint_or_runs_without_user_key(
     from afinar.mode import LOCAL_SLOTS
 
     hosted = _scan_skillgate_hosted_urls()
-    assert hosted == [], "OSS must not hardcode Skill Gate-hosted endpoints:\n" + "\n".join(hosted)
+    assert hosted == [], "OSS must not hardcode Afinar AI-hosted endpoints:\n" + "\n".join(hosted)
     assert LOCAL_SLOTS["hostedJudge"] is False
 
     http_calls: list[str] = []
@@ -270,7 +278,7 @@ def test_oss_never_calls_skillgate_hosted_endpoint_or_runs_without_user_key(
     assert http_calls == []
     assert get_llm_config(tmp_path).has_any_key is False
 
-    with pytest.raises(SkillGateError, match="hosted Skill Gate URL is required"):
+    with pytest.raises(SkillGateError, match="hosted Afinar AI URL is required"):
         connect_helper("", "ABC12345")
     assert http_calls == []
 

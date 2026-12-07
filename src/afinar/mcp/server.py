@@ -9,13 +9,13 @@ from typing import Any, Literal, TypeVar
 from mcp.server.fastmcp import FastMCP
 from mcp.server.fastmcp.exceptions import ToolError
 
-from afinar.errors import SkillGateError
+from afinar.errors import AfinarError
 from afinar.mcp import tools as mcp_tools
 from afinar.mcp.context import McpContext
 from afinar.mcp.stdio_guard import ProtocolStreams
 
 SERVER_INSTRUCTIONS = (
-    "Local Skill Gate. Tools act on skill packs under the project root. "
+    "Local Afinar AI. Tools act on skill packs under the project root. "
     "dataset_get is compact; use case_get for one case in full. "
     "Start a check with check_start, then poll check_poll until status is not 'running'. "
     "Then use report_get for the full report. One check at a time. "
@@ -25,7 +25,7 @@ SERVER_INSTRUCTIONS = (
 _F = TypeVar("_F", bound=Callable[..., dict[str, Any]])
 
 
-def _render(exc: SkillGateError) -> str:
+def _render(exc: AfinarError) -> str:
     if exc.hint:
         return f"{exc.message}\nHint: {exc.hint}"
     return exc.message
@@ -34,12 +34,12 @@ def _render(exc: SkillGateError) -> str:
 def _call(ctx: McpContext, fn: Callable[..., dict[str, Any]], **kwargs: Any) -> dict[str, Any]:
     try:
         return fn(ctx, **kwargs)
-    except SkillGateError as exc:
+    except AfinarError as exc:
         raise ToolError(_render(exc)) from exc
 
 
 def build_server(ctx: McpContext) -> FastMCP:
-    server = FastMCP("skillgate", instructions=SERVER_INSTRUCTIONS)
+    server = FastMCP("afinar", instructions=SERVER_INSTRUCTIONS)
 
     @server.tool()
     def validate_skill(skill: str) -> dict[str, Any]:
@@ -226,7 +226,7 @@ def build_server(ctx: McpContext) -> FastMCP:
         baseline_skill: str | None = None,
         no_judge: bool = False,
     ) -> dict[str, Any]:
-        """With/without skill baseline table (same as skillgate check --baseline)."""
+        """With/without skill baseline table (same as afinar check --baseline)."""
         return _call(
             ctx,
             mcp_tools.baseline_compare,

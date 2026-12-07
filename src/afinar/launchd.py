@@ -1,4 +1,4 @@
-"""Per-user macOS LaunchAgent plists for `skillgate helper` and `skillgate sync`."""
+"""Per-user macOS LaunchAgent plists for `afinar helper` and `afinar sync`."""
 
 from __future__ import annotations
 

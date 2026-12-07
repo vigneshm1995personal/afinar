@@ -10,7 +10,7 @@ pytest.importorskip("mcp")
 
 from afinar.demo_files import ensure_demo_pdfs
 from afinar.mcp.context import McpContext
-from afinar.mcp.server import build_server
+from afinar.mcp.server import SERVER_INSTRUCTIONS, build_server
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -49,6 +49,14 @@ def test_build_server_registers_seventeen_tools(ctx: McpContext) -> None:
     server = build_server(ctx)
     names = {tool.name for tool in server._tool_manager.list_tools()}
     assert names == EXPECTED_TOOLS
+
+
+def test_server_name_and_instructions_say_afinar(ctx: McpContext) -> None:
+    server = build_server(ctx)
+    assert server.name == "afinar"
+    assert "Afinar AI" in SERVER_INSTRUCTIONS
+    assert len(EXPECTED_TOOLS) == 17
+    assert {t.name for t in server._tool_manager.list_tools()} == EXPECTED_TOOLS
 
 
 def test_dataset_get_schema_defaults_compact(ctx: McpContext) -> None:

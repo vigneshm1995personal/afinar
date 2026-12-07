@@ -60,7 +60,7 @@ def test_no_agent_error_is_actionable() -> None:
     assert err.exit_code == 2
     hint = err.hint or ""
     assert "Checked agent CLIs" in hint
-    assert "install" in hint.lower() or "skillgate login" in hint
+    assert "install" in hint.lower() or "afinar login" in hint
 
 
 def test_removed_llm_harness_errors() -> None:
