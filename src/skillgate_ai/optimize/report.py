@@ -276,10 +276,78 @@ def render_report_md(report: Mapping[str, Any]) -> str:
                 else:
                     cells.append("FAIL")
             lines.append(" | ".join(cells))
+    fc = report.get("final_check") or {}
+    lines.append("")
+    lines.append("## Final check")
+    lines.append(
+        f"ran={fc.get('ran')} runs={fc.get('runs')} passed={fc.get('passed')} "
+        f"failing={fc.get('failing_case_ids')}"
+    )
     lines.append("")
     lines.append("## Rounds")
     for rnd in report.get("rounds") or ():
-        lines.append(f"- {rnd}")
+        if not isinstance(rnd, dict):
+            lines.append(f"- {rnd}")
+            continue
+        n = rnd.get("round", "")
+        model = rnd.get("model", "")
+        status = rnd.get("status", "")
+        failing = rnd.get("failing_case_ids", [])
+        rerun = rnd.get("rerun_case_ids", [])
+        still = rnd.get("still_failing_case_ids", [])
+        reason = rnd.get("reason", "")
+        lines.append(
+            f"- round {n} [{model}] {status}: failing {failing} -> rerun {rerun} -> "
+            f"still failing {still} {reason}"
+        )
+    lines.append("")
+    lines.append("## Case history")
+    hist = report.get("case_history") or {}
+    for label, cases in hist.items():
+        if not isinstance(cases, dict):
+            continue
+        for cid, entries in cases.items():
+            for ent in entries or []:
+                if not isinstance(ent, dict):
+                    continue
+                phase = ent.get("phase", "")
+                rnd = ent.get("round", "")
+                passed = ent.get("passed")
+                tag = "pass" if passed else "FAIL"
+                lines.append(f"- {label}/{cid} round {rnd}/{phase} {tag}")
+    lines.append("")
+    lines.append("## Judge reasons")
+    for row in report.get("models") or ():
+        if not isinstance(row, dict):
+            continue
+        for case in row.get("cases") or ():
+            if not isinstance(case, dict):
+                continue
+            for rep in case.get("repeats") or ():
+                if not isinstance(rep, dict):
+                    continue
+                if rep.get("passed") and rep.get("clef_passed") is not False:
+                    continue
+                cid = case.get("case_id", "")
+                for reason in rep.get("jev_reasons") or ():
+                    lines.append(f"Jev: {cid} {reason}")
+                cr = rep.get("clef_reason") or ""
+                if cr:
+                    lines.append(f"Clef: {cid} {cr}")
+                for rq in rep.get("reasoning") or ():
+                    if not isinstance(rq, dict):
+                        continue
+                    rid = rq.get("id", "")
+                    jv = rq.get("jev_passed")
+                    cv = rq.get("clef_passed")
+                    lines.append(f"{rid} jev={jv} clef={cv}")
+    rex = report.get("runs_executed") or {}
+    lines.append("")
+    lines.append("## Runs")
+    lines.append(
+        f"iteration={rex.get('iteration')} final={rex.get('final')} "
+        f"cached={rex.get('cached')} total={rex.get('total')}"
+    )
     lines.append("")
     lines.append("## Warnings")
     for w in report.get("warnings") or ():

@@ -111,9 +111,7 @@ def eval_train_judge_display(layout: OptimizeLayout) -> str:
     return resolve_judge_model(provider, None) or provider
 
 
-def write_eval_judge(
-    layout: OptimizeLayout, judge: str, *, source_project: Path | None = None
-) -> None:
+def _write_eval_judge_root(root: Path, judge: str, *, source_project: Path | None = None) -> None:
     from skillgate_ai.judge_settings import load_project_judge_settings
 
     provider = (judge or "jev").strip().lower() or "jev"
@@ -125,7 +123,7 @@ def write_eval_judge(
             project_settings = ps
     if project_settings is not None:
         save_judge_settings(
-            layout.eval_root,
+            root,
             provider=provider,
             region=project_settings.region,
             model=project_settings.model,
@@ -135,4 +133,12 @@ def write_eval_judge(
             account_id=project_settings.account_id,
         )
         return
-    save_judge_settings(layout.eval_root, provider=provider)
+    save_judge_settings(root, provider=provider)
+
+
+def write_eval_judge(
+    layout: OptimizeLayout, judge: str, *, source_project: Path | None = None
+) -> None:
+    roots = layout.eval_slots or (layout.eval_root,)
+    for root in roots:
+        _write_eval_judge_root(root, judge, source_project=source_project)

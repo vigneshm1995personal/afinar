@@ -62,6 +62,15 @@ def jev_result(
     }
 
 
+def pass_with_reasoning_judge(*, cost: float = 0.02, tokens: int = 1500) -> dict[str, Any]:
+    out = pass_result(cost=cost, tokens=tokens)
+    task = out["report"]["tasks"][0]
+    judge = dict(task.get("judge") or {})
+    judge["questions"] = {"reasoning_1": {}}
+    task["judge"] = judge
+    return out
+
+
 def pass_result(*, cost: float = 0.02, tokens: int = 1500) -> dict[str, Any]:
     return {
         "report": {
@@ -151,14 +160,34 @@ class FakeRunner:
     in_flight: int = 0
     max_in_flight: int = 0
     roots_seen: list[str] = field(default_factory=list)
+    concurrency_limit: int = 0
+    _concurrency_sem: threading.Semaphore | None = field(default=None, repr=False)
+    wave_barrier: threading.Barrier | None = field(default=None, repr=False)
+
+    def _sem(self) -> threading.Semaphore | None:
+        if self.concurrency_limit < 1:
+            return None
+        if self._concurrency_sem is None:
+            object.__setattr__(
+                self,
+                "_concurrency_sem",
+                threading.Semaphore(self.concurrency_limit),
+            )
+        return self._concurrency_sem
 
     def __call__(self, pack, **kwargs):
-        if self.delay_sec:
-            time.sleep(self.delay_sec)
-        with self.lock:
-            self.in_flight += 1
-            self.max_in_flight = max(self.max_in_flight, self.in_flight)
+        sem = self._sem()
+        if sem is not None:
+            sem.acquire()
         try:
+            if self.delay_sec:
+                time.sleep(self.delay_sec)
+            with self.lock:
+                self.in_flight += 1
+                self.max_in_flight = max(self.max_in_flight, self.in_flight)
+            barrier = self.wave_barrier
+            if barrier is not None:
+                barrier.wait(timeout=10)
             harness = kwargs.get("harness")
             model = kwargs.get("model")
             root = kwargs.get("root")
@@ -228,6 +257,8 @@ class FakeRunner:
         finally:
             with self.lock:
                 self.in_flight -= 1
+            if sem is not None:
+                sem.release()
         if raw is None:
             return _default_result(exit_code=self.default_exit)
         if isinstance(raw, dict):
@@ -244,6 +275,7 @@ class FakeClefGrader:
     script: Mapping[tuple[str, int], bool | str] | None = None
     usd: float = 0.0
     tokens: int = 0
+    reasoning: tuple[Mapping[str, object], ...] = ()
     calls: list[tuple[str, int, str | None]] = field(default_factory=list)
 
     def probe(self) -> None:
@@ -254,10 +286,12 @@ class FakeClefGrader:
         script: MutableMapping[tuple[str, int], bool | str] = dict(self.script or {})
         outcome = script.get((rec.id, run.run_index), True)
         if outcome is True:
-            return ClefVerdict(True, False, "ok", self.usd, self.tokens)
+            return ClefVerdict(True, False, "ok", self.usd, self.tokens, reasoning=self.reasoning)
         if outcome is False:
-            return ClefVerdict(False, False, "clef says no", self.usd, self.tokens)
-        return ClefVerdict(False, True, "boom", self.usd, self.tokens)
+            return ClefVerdict(
+                False, False, "clef says no", self.usd, self.tokens, reasoning=self.reasoning
+            )
+        return ClefVerdict(False, True, "boom", self.usd, self.tokens, reasoning=self.reasoning)
 
 
 class FakeOptimizerAgent:

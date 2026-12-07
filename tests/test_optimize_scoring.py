@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 from optimize_build_util import build_cfg
-from optimize_fakes import FakeRunner
+from optimize_fakes import FakeRunner, pass_result
 from optimize_fixtures_util import _expanded_sidecar
 
 from skillgate_ai.errors import SkillGateError
@@ -14,8 +14,9 @@ from skillgate_ai.optimize.config import (
 )
 from skillgate_ai.optimize.editable import load_editable_set
 from skillgate_ai.optimize.layout import create_layout
+from skillgate_ai.optimize.parallel import effective_parallel
 from skillgate_ai.optimize.scoring import Scorer
-from skillgate_ai.optimize.spend import Spend
+from skillgate_ai.optimize.spend import BudgetStop, Spend
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "optimize"
 EXPANDED = FIXTURES / "expanded" / "payroll-prep"
@@ -509,6 +510,101 @@ def test_output_right_reasoning_wrong_fails_run() -> None:
     r2 = next(r for r in run.reasoning if r.get("id") == "reasoning_2")
     assert r1.get("jev_passed") is False
     assert r2.get("jev_passed") is True
+
+
+def _scoring_fixture(tmp_path, *, parallel: int = 1, budget: float = 50.0, slots: int = 1):
+    cfg = build_cfg(
+        EXPANDED,
+        {
+            "dry_run": True,
+            "budget_usd": budget,
+            "out": str(tmp_path / "out"),
+            "runs": 1,
+            "parallel": parallel,
+            "isolate_mcp": True,
+            "cache": False,
+        },
+    )
+    layout = create_layout(cfg.pack, default_project_for_pack(cfg.pack), cfg.out, slots=slots)
+    spend = Spend(cap_usd=cfg.budget_usd)
+    exp, pack, role_map, kinds = _expanded_sidecar()
+    split = split_cases(records_from_pack(exp, pack, role_map, kinds=kinds), holdout=0.3, seed=0)
+    files = load_editable_set(EXPANDED).files
+    return cfg, layout, spend, split, files
+
+
+def test_parallel_results_in_input_order_and_bounded_concurrency(tmp_path) -> None:
+    import threading
+
+    cfg, layout, spend, split, files = _scoring_fixture(tmp_path, parallel=3, slots=3)
+    recs = list(split.train)
+    assert len(recs) >= 6
+    recs = recs[:6]
+    script = {("*", rec.id, 0): pass_result() for rec in recs}
+    runner = FakeRunner(
+        script=script,
+        concurrency_limit=3,
+        wave_barrier=threading.Barrier(3),
+    )
+    scorer = Scorer(layout, cfg, spend, 1, cfg.pack, runner=runner)
+    runs = scorer.score(files, recs, parallel=3, fresh=True)
+    assert [r.case_id for r in runs] == [rec.id for rec in recs]
+    assert 2 <= runner.max_in_flight <= 3
+    roots = {Path(p) for p in runner.roots_seen}
+    assert len(roots) == 3
+    assert all(str(r).startswith(str(layout.run_root)) for r in roots)
+
+
+def test_parallel_budget_stops_at_wave_boundary(tmp_path) -> None:
+    cfg, layout, spend, split, files = _scoring_fixture(tmp_path, parallel=3, budget=2.5)
+    recs = list(split.train) + list(split.held_out)
+    assert len(recs) == 9
+    script = {("*", rec.id, 0): pass_result(cost=1.0) for rec in recs}
+    runner = FakeRunner(script=script)
+    scorer = Scorer(layout, cfg, spend, 1, cfg.pack, runner=runner)
+    with pytest.raises(BudgetStop):
+        scorer.score(files, recs, parallel=3, fresh=True)
+    assert runner.calls == 3
+    assert spend.agent_usd == 3.0
+
+
+def test_parallel_spend_totals_match_serial(tmp_path) -> None:
+    cfg, layout, spend, split, files = _scoring_fixture(tmp_path, parallel=3)
+    recs = list(split.train)[:4]
+    script = {("*", rec.id, 0): pass_result(cost=0.05) for rec in recs}
+    serial_runner = FakeRunner(script=script)
+    serial_spend = Spend(cap_usd=cfg.budget_usd)
+    serial_scorer = Scorer(layout, cfg, serial_spend, 1, cfg.pack, runner=serial_runner)
+    serial_runs = serial_scorer.score(files, recs, parallel=1, fresh=True)
+    par_runner = FakeRunner(script=script)
+    par_spend = Spend(cap_usd=cfg.budget_usd)
+    par_scorer = Scorer(layout, cfg, par_spend, 1, cfg.pack, runner=par_runner)
+    par_runs = par_scorer.score(files, recs, parallel=3, fresh=True)
+    assert serial_spend.to_dict() == par_spend.to_dict()
+    assert [(r.case_id, r.passed) for r in serial_runs] == [(r.case_id, r.passed) for r in par_runs]
+
+
+def test_serial_harness_runs_one_at_a_time(tmp_path) -> None:
+    cfg, layout, spend, split, files = _scoring_fixture(tmp_path, parallel=3)
+    recs = list(split.train)[:4]
+    script = {("*", rec.id, 0): pass_result() for rec in recs}
+    runner = FakeRunner(script=script)
+    scorer = Scorer(layout, cfg, spend, 1, cfg.pack, runner=runner)
+    workers = effective_parallel(cfg.parallel, harness="ollama", isolate_mcp=cfg.isolate_mcp)
+    assert workers == 1
+    scorer.score(files, recs, harness="ollama", fresh=True)
+    assert runner.max_in_flight == 1
+
+
+def test_slot_roots_have_identical_judge_settings(tmp_path) -> None:
+    from skillgate_ai.judge_settings import judge_settings_path
+    from skillgate_ai.optimize.layout import write_eval_judge
+
+    cfg, layout, _spend, _split, _files = _scoring_fixture(tmp_path, slots=3)
+    write_eval_judge(layout, "jev")
+    blobs = [judge_settings_path(root).read_bytes() for root in layout.eval_slots]
+    assert len(blobs) == 3
+    assert len({*blobs}) == 1
 
 
 def test_abort_rule_small_batches(tmp_path, monkeypatch) -> None:

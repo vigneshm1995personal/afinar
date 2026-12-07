@@ -5,7 +5,14 @@ import json
 from pathlib import Path
 
 from optimize_build_util import build_cfg
-from optimize_fakes import FakeOptimizerAgent, FakeRunner, fail_result, pass_result
+from optimize_fakes import (
+    FakeClefGrader,
+    FakeOptimizerAgent,
+    FakeRunner,
+    fail_result,
+    pass_result,
+    pass_with_reasoning_judge,
+)
 from optimize_fixtures_util import _expanded_sidecar
 
 from skillgate_ai.optimize.cases import records_from_pack, split_cases
@@ -241,6 +248,112 @@ def test_report_baseline_is_original_files_runs(tmp_path) -> None:
     assert report is not None
     assert report["baseline"]["all_pass"] is False
     assert report["models"][0]["all_pass"] is True
+
+
+def test_report_round_failing_ids_history_final_and_judges(tmp_path) -> None:
+    import json
+
+    from optimize_fakes import skill_sha
+
+    exp, pack, roles, kinds = _expanded_sidecar()
+    records = records_from_pack(exp, pack, roles, kinds=kinds, origin="authored")
+    split = split_cases(records, holdout=0.3, seed=0)
+    train_id = split.train[0].id
+    original = (exp / "SKILL.md").read_text(encoding="utf-8")
+    candidate = original + "\nDouble-check each figure against its source line before replying.\n"
+    orig_sha = skill_sha(original)
+    cand_sha = skill_sha(candidate)
+    script = {}
+    for rec in list(split.train) + list(split.held_out):
+        script[("*", rec.id, 0)] = pass_result()
+    script[("*", train_id, 0)] = fail_result()
+    script[(orig_sha, train_id, 0)] = fail_result()
+    script[(cand_sha, train_id, 0)] = pass_result()
+    edit_json = (
+        '```json\n{"files":{"SKILL.md":'
+        + json.dumps(candidate)
+        + '},"hypothesis":"h","general_rule":"g"}\n```'
+    )
+    outcome = run_optimize(
+        build_cfg(
+            EXPANDED,
+            {
+                "out": str(tmp_path / "round"),
+                "runs": 1,
+                "final_runs": 1,
+                "budget_usd": 50,
+                "cache": False,
+                "max_rounds": 1,
+            },
+        ),
+        runner=FakeRunner(script=script),
+        agent=FakeOptimizerAgent([edit_json]),
+    )
+    report = outcome.report
+    assert report is not None
+    rnd0 = report["rounds"][0]
+    assert train_id in rnd0["failing_case_ids"]
+    assert train_id in rnd0["rerun_case_ids"]
+    hist = report["case_history"]
+    phases = {
+        ent.get("phase") for cases in hist.values() for entries in cases.values() for ent in entries
+    }
+    assert "iter" in phases
+    assert "final" in phases
+    assert report["final_check"]["ran"] is True
+    assert report["runs_executed"]["total"] > 0
+    md = render_report_md(report)
+    for heading in ("## Final check", "## Case history", "## Judge reasons", "## Runs"):
+        assert heading in md
+
+
+def test_report_reasoning_results_both_judges(tmp_path) -> None:
+    from optimize_fixtures_util import _expanded_sidecar
+
+    exp, pack, roles, kinds = _expanded_sidecar()
+    records = records_from_pack(exp, pack, roles, kinds=kinds, origin="authored")
+    split = split_cases(records, holdout=0.3, seed=0)
+    train_id = split.train[0].id
+    script = _script()
+    script[("*", train_id, 0)] = pass_with_reasoning_judge()
+    grader = FakeClefGrader(
+        reasoning=({"id": "reasoning_1", "clef_passed": False, "clef_reason": "no read in trace"},)
+    )
+    outcome = run_optimize(
+        build_cfg(
+            EXPANDED,
+            {
+                "out": str(tmp_path / "reason"),
+                "runs": 1,
+                "budget_usd": 50,
+                "cache": False,
+                "max_rounds": 0,
+            },
+        ),
+        runner=FakeRunner(script=script),
+        agent=FakeOptimizerAgent(),
+        grader=grader,
+    )
+    report = outcome.report
+    assert report is not None
+    blob = json.dumps(report)
+    assert "confidence" not in blob
+    reasoning_rows = [
+        row
+        for m in report["models"]
+        for case in m.get("cases") or ()
+        if case.get("case_id") == train_id
+        for rep in case.get("repeats") or ()
+        for row in rep.get("reasoning") or ()
+        if row.get("id") == "reasoning_1"
+    ]
+    assert reasoning_rows
+    both = [
+        row
+        for row in reasoning_rows
+        if row.get("jev_passed") is not None and row.get("clef_passed") is not None
+    ]
+    assert both
 
 
 def test_failed_final_check_picked_row_is_final_check_runs(tmp_path) -> None:
