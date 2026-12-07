@@ -26,11 +26,6 @@ PKG_ALLOWLIST = (
     "docs/proof/**",
     "docs/plans/**",
     "docs/specs/**",
-    "docs/mcp.md",
-    "docs/audit-scorecard.md",
-    "web/src/lib/collapse-assistant-spans.ts",
-    "web/src/lib/metrics-label.ts",
-    "web/src/lib/parse-transcript-steps.ts",
 )
 
 FIXED_BRAND_GLOBS = PKG_ALLOWLIST + (
@@ -40,6 +35,40 @@ FIXED_BRAND_GLOBS = PKG_ALLOWLIST + (
     "src/afinar/_legacy_cli.py",
     "tests/test_compat_*.py",
     "tests/fixtures/**",
+    "src/afinar/web_static/assets/*.js",  # Vite bundle: hashed name changes on every build
+)
+
+BRAND_PROSE_RE = re.compile(r"Skill Gate|skill-gate-ai\.app")
+BRAND_PROSE_ALLOWLIST = (
+    "LICENSE",  # copyright line is legal text
+    "CHANGELOG.md",  # history
+    "README.md",  # "Afinar AI (formerly Skill Gate)" + "## Renamed from Skill Gate"
+    "docs/mcp.md",  # 3-line migration note
+    "docs/plugin.md",  # 3-line migration note
+    "plugin/README.md",  # 3-line migration note
+    "docs/proof/**",
+    "docs/plans/**",
+    "docs/specs/**",
+    "evidence/**",
+    "tests/fixtures/**",  # recorded agent transcript (prompt text, decision I.1)
+    "tests/test_rename_*.py",  # codemod fixture + this ratchet
+    "tests/test_docs.py",  # asserts the rename note
+    "tests/test_judge_openai.py",  # demo text fixture (A.4)
+    "tests/test_no_trigger_selection.py",  # demo text fixture (A.4)
+    "tests/test_packaging_ui.py",  # synthetic index.html at :53,63
+    "src/afinar/harness/prompts.py",  # agent prompt text (decision I.1)
+    "src/afinar/demo_files.py",  # demo PDF text (A.4)
+    "src/afinar/web_static/assets/*.js",  # bundle carries the placeholders + privacy sentence
+    "skills/pdf/evals/cases.yaml",
+    "skills/pdf/evals/goldens/extract-hello.txt",
+    "skills/pdf-sabotaged/evals/cases.yaml",
+    "skills/pdf-sabotaged/evals/goldens/extract-hello.txt",
+    "web/src/components/dashboard/add-check-dialog.tsx",  # placeholder (decision I.2)
+    "web/src/components/dashboard/check-list.tsx",  # placeholder (decision I.2)
+    "web/src/components/dashboard/promote-check-dialog.tsx",  # placeholder (decision I.2)
+    "web/src/components/marketing/privacy-page.tsx",  # "afinar-ai.app (formerly skill-gate-ai.app)"
+    "web/src/lib/case-pack.test.ts",  # demo text fixture
+    "web/src/lib/check-results.test.ts",  # "Goodbye Skill Gate." judge-reason fixture
 )
 
 HEADER = "# Shrinking allowlist: PR3/PR4 remove entries; never add."
@@ -60,7 +89,7 @@ def _allowlist_entries() -> list[str]:
     return lines[1:]
 
 
-BRAND_ALLOWLIST_MAX = 244
+BRAND_ALLOWLIST_MAX = 164
 
 
 def test_no_legacy_package_identifier_outside_allowlist() -> None:
@@ -120,6 +149,34 @@ def test_brand_allowlist_has_no_stale_entries() -> None:
 
 def test_brand_allowlist_cap() -> None:
     assert len(_allowlist_entries()) <= BRAND_ALLOWLIST_MAX
+
+
+def test_no_legacy_brand_prose_outside_allowlist() -> None:
+    hits: list[str] = []
+    for rel in _git_files():
+        if _glob_match(rel, BRAND_PROSE_ALLOWLIST):
+            continue
+        try:
+            content = (ROOT / rel).read_text(encoding="utf-8")
+        except (UnicodeDecodeError, OSError):
+            continue
+        if BRAND_PROSE_RE.search(content):
+            hits.append(rel)
+    assert hits == [], "legacy brand prose outside allowlist:\n" + "\n".join(hits)
+
+
+def test_brand_prose_allowlist_has_no_stale_entries() -> None:
+    files = _git_files()
+    for pattern in BRAND_PROSE_ALLOWLIST:
+        matched = [rel for rel in files if fnmatch.fnmatch(rel, pattern)]
+        assert matched, pattern
+        texts = []
+        for rel in matched:
+            try:
+                texts.append((ROOT / rel).read_text(encoding="utf-8"))
+            except (UnicodeDecodeError, OSError):
+                continue
+        assert any(BRAND_PROSE_RE.search(t) for t in texts), pattern
 
 
 def test_afinar_never_imports_legacy_package() -> None:
