@@ -81,10 +81,16 @@ def improve_skill(
     files = dict(state.editable.files)
     runs = state.baseline
     feedback = ""
+    held_ids = [r.id for r in state.split.held_out]
     if all_pass(runs, all_ids, cfg.runs):
         state.result, state.stopped_reason = "pass", "baseline_all_pass"
         state.final_runs = runs
         return files
+    if not failing_runs(runs, train_ids) and failing_runs(runs, held_ids):
+        state.final_runs = runs
+        state.result = "fail"
+        state.stopped_reason = "final_check_failed"
+        return dict(state.editable.files)
     for round_no in range(1, cfg.max_rounds + 1):
         train_fail = failing_runs(runs, train_ids)
         if not train_fail:
@@ -113,6 +119,12 @@ def improve_skill(
         runs = scorer.score(files, state.cases)
         log_round(state, round_no, "evaluated", "", changed, tuple(runs))
         feedback = ""
+        if not failing_runs(runs, train_ids) and failing_runs(runs, held_ids):
+            state.final_runs = runs
+            state.result = "fail"
+            state.stopped_reason = "final_check_failed"
+            state.edited = files != dict(state.editable.files)
+            return dict(state.editable.files)
         if all_pass(runs, all_ids, cfg.runs):
             break
     if all_pass(runs, all_ids, cfg.runs):
@@ -122,7 +134,20 @@ def improve_skill(
         return files
     state.final_runs = list(state.baseline)
     state.result = "fail"
-    state.stopped_reason = (
-        "held_out_only_failures" if not failing_runs(runs, train_ids) else "max_rounds"
-    )
+    held_ids = [r.id for r in state.split.held_out]
+    if not failing_runs(runs, train_ids) and failing_runs(runs, held_ids):
+        state.stopped_reason = "final_check_failed"
+    else:
+        state.stopped_reason = "max_rounds"
     return dict(state.editable.files)
+
+
+def run_model_loop(
+    state: Any,
+    *,
+    scorer: Any,
+    agent: Any,
+    echo: Callable[[str], None],
+) -> dict[str, str]:
+    state.baseline = scorer.score(state.editable.files, state.cases)
+    return improve_skill(state, scorer=scorer, agent=agent, echo=echo)

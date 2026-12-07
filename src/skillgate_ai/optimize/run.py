@@ -17,7 +17,8 @@ from skillgate_ai.optimize.config import OptimizeConfig, default_project_for_pac
 from skillgate_ai.optimize.diff_gate import combined_diff
 from skillgate_ai.optimize.editable import candidate_sha, load_editable_set
 from skillgate_ai.optimize.layout import create_layout, write_eval_judge
-from skillgate_ai.optimize.loop import improve_skill
+from skillgate_ai.optimize.leak_check import HeldOutLeakError, preflight_leak_check
+from skillgate_ai.optimize.loop import run_model_loop
 from skillgate_ai.optimize.models import (
     default_llm_config,
     resolve_train_judge_model,
@@ -26,7 +27,7 @@ from skillgate_ai.optimize.models import (
 from skillgate_ai.optimize.pack_prep import load_source_cases, snapshot_source
 from skillgate_ai.optimize.plan import build_plan, print_plan
 from skillgate_ai.optimize.prices import resolve_agent_pricing, suggest_cheaper_models
-from skillgate_ai.optimize.report import build_report, output_files, write_outputs
+from skillgate_ai.optimize.report import build_report, model_path_slug, output_files, write_outputs
 from skillgate_ai.optimize.scoring import Scorer
 from skillgate_ai.optimize.spend import BudgetStop, Spend
 from skillgate_ai.workspace_guard import WorkspaceEscapeError
@@ -77,6 +78,11 @@ def preflight(cfg: OptimizeConfig) -> OptimizeState:
     authored = records_from_pack(cfg.pack, pack, cfg.roles, kinds=cfg.kinds, origin="authored")
     check_coverage(authored, min_cases=cfg.min_cases)
     split = split_cases(authored, holdout=cfg.holdout, seed=cfg.seed)
+    preflight_leak_check(
+        train=split.train,
+        held_out=split.held_out,
+        editable_files=editable.files,
+    )
     llm = default_llm_config()
     train_model = resolve_train_judge_model(llm, cfg.judge)
     warnings = list(cfg.config_warnings) + list(
@@ -158,7 +164,11 @@ def _finalize_outputs(
     exit_code = _exit_code(state)
     report["label"] = label
     report["exit_code"] = exit_code
-    outs = output_files(state.editable, final_files)
+    outs = output_files(
+        state.editable,
+        final_files,
+        model_slug=model_path_slug(picked_label(cfg)) if state.edited else None,
+    )
     report["outputs"] = sorted(
         list(outs.keys()) + ["optimized/combined.diff", "report.md", "report.json"]
     )
@@ -209,12 +219,11 @@ def run_optimize(cfg, *, runner=run_check, agent=None, grader=None, echo=print) 
     scorer.store_sha = baseline_sha
     final_files = dict(state.editable.files)
     try:
-        state.baseline = scorer.score(state.editable.files, state.cases)
         if agent is None:
             from skillgate_ai.optimize.optimizer_agent import CliOptimizerAgent
 
             agent = CliOptimizerAgent(cfg.optimizer, state.layout, bin_path=cfg.cursor_agent_bin)
-        final_files = improve_skill(state, scorer=scorer, agent=agent, echo=echo)
+        final_files = run_model_loop(state, scorer=scorer, agent=agent, echo=echo)
         state.model_results = evaluate_models(state, scorer, final_files)
     except BudgetStop:
         state.status = "aborted"
@@ -234,6 +243,13 @@ def run_optimize(cfg, *, runner=run_check, agent=None, grader=None, echo=print) 
             "escaped_paths": list(getattr(exc, "escaped_paths", ()) or ()),
             "escaped_path_count": int(getattr(exc, "escaped_path_count", 0) or 0),
         }
+        return _finalize_outputs(
+            state, final_files=dict(state.editable.files), snap_before=snap_before
+        )
+    except HeldOutLeakError as exc:
+        state.status = "aborted"
+        state.stopped_reason = "held_out_leak"
+        state.aborted_detail = {"message": exc.message}
         return _finalize_outputs(
             state, final_files=dict(state.editable.files), snap_before=snap_before
         )
