@@ -239,9 +239,10 @@ def _line_has_number(line: str, lit: str) -> bool:
     if lit.startswith("$"):
         return lit in line
     digits = lit.replace(",", "")
+    normalized = line.replace(",", "")
     if "." in digits:
-        return digits in line.replace(",", "") or lit in line
-    return re.search(rf"(?<!\d){re.escape(digits)}(?!\d)", line.replace(",", "")) is not None
+        return re.search(rf"(?<!\d){re.escape(digits)}(?!\d)", normalized) is not None
+    return re.search(rf"(?<!\d){re.escape(digits)}(?!\d)", normalized) is not None
 
 
 def _line_has_literal(line: str, lit: str) -> bool:
