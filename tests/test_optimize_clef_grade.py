@@ -224,7 +224,7 @@ def test_clef_fail_on_held_out_fails_session(tmp_path) -> None:
     report = outcome.report
     assert report is not None
     assert report["result"] == "fail"
-    assert report["stopped_reason"] == "held_out_only_failures"
+    assert report["stopped_reason"] == "final_check_failed"
     assert agent.calls == 0
 
 

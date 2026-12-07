@@ -47,6 +47,8 @@ def build_plan(state: Any) -> dict[str, object]:
         "agent_runs_baseline": agent_baseline,
         "agent_runs_max": agent_max,
         "warnings": list(state.warnings),
+        "isolate_mcp": cfg.isolate_mcp,
+        "parallel_workers": cfg.parallel_workers,
     }
 
 

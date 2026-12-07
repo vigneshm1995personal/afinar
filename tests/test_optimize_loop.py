@@ -138,7 +138,7 @@ def test_held_out_only_failure_fails_without_proposer(tmp_path) -> None:
     assert report is not None
     assert agent.calls == 0
     assert report["result"] == "fail"
-    assert report["stopped_reason"] == "held_out_only_failures"
+    assert report["stopped_reason"] == "final_check_failed"
 
 
 def test_held_out_failure_after_edit_is_not_pass(tmp_path) -> None:
@@ -171,7 +171,7 @@ def test_held_out_failure_after_edit_is_not_pass(tmp_path) -> None:
     assert report is not None
     assert report["result"] == "fail"
     assert report["recommended_model"] is None
-    assert report["stopped_reason"] == "held_out_only_failures"
+    assert report["stopped_reason"] == "final_check_failed"
 
 
 def test_proposer_prompt_never_contains_held_out_text(tmp_path) -> None:
