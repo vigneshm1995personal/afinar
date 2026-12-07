@@ -82,12 +82,12 @@ Issues = "https://github.com/vigneshm1995personal/skillgate/issues"
 Changelog = "https://github.com/vigneshm1995personal/skillgate/blob/main/CHANGELOG.md"
 
 [project.scripts]
-skillgate-ai = "skillgate_ai.cli:app"
-skillgate = "skillgate_ai.cli:app"
+skillgate-ai = "afinar._legacy_cli:app"
+skillgate = "afinar._legacy_cli:app"
 
 [tool.setuptools.packages.find]
 where = ["src"]
-include = ["afinar*"]
+include = ["afinar*", "skillgate_ai*"]
 
 [tool.setuptools]
 include-package-data = true

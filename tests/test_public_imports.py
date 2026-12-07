@@ -861,8 +861,8 @@ def test_shims_hold_no_code() -> None:
 def test_entry_points_unchanged() -> None:
     data = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     assert data["project"]["scripts"] == {
-        "skillgate-ai": "skillgate_ai.cli:app",
-        "skillgate": "skillgate_ai.cli:app",
+        "skillgate-ai": "afinar._legacy_cli:app",
+        "skillgate": "afinar._legacy_cli:app",
     }
 
 
