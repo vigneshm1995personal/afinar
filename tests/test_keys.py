@@ -49,7 +49,7 @@ def test_vault_key_is_used(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> N
     monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
     monkeypatch.setenv("OPENAI_API_KEY", "sk-ambient-must-be-ignored")
     set_vault_key(tmp_path, "OPENAI_API_KEY", "sk-from-vault")
-    dest = tmp_path / ".skillgate" / "keys"
+    dest = tmp_path / ".afinar" / "keys"
     assert dest.is_file()
     assert oct(dest.stat().st_mode & 0o777) == "0o600"
     assert "sk-from-vault" in dest.read_text(encoding="utf-8")

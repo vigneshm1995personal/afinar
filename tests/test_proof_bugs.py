@@ -375,8 +375,8 @@ def test_judge_provider_set_writes_project_skillgate(
     set_vault_key(proj, "OPENAI_API_KEY", "sk-test")
     result = CliRunner().invoke(app, ["judge", "provider", "set", "openai"])
     assert result.exit_code == 0, result.output
-    assert (proj / ".skillgate" / "judge").is_file()
-    assert not (home / ".skillgate" / "judge").is_file()
+    assert (proj / ".afinar" / "judge").is_file()
+    assert not (home / ".afinar" / "judge").is_file()
 
 
 def test_judge_provider_set_rejects_invalid_provider(
@@ -425,7 +425,7 @@ def test_judge_provider_set_global_writes_home(
     set_vault_key(proj, "OPENAI_API_KEY", "sk-test")
     result = CliRunner().invoke(app, ["judge", "provider", "set", "openai", "--global"])
     assert result.exit_code == 0, result.output
-    assert (home / ".skillgate" / "judge").is_file()
+    assert (home / ".afinar" / "judge").is_file()
 
 
 def test_mcp_baseline_compare_smoke(mcp_env, monkeypatch: pytest.MonkeyPatch) -> None:

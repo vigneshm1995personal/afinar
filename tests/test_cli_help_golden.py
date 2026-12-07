@@ -2,6 +2,9 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
+import subprocess
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -19,13 +22,20 @@ def _load_capture() -> object:
 
 
 def test_cli_help_matches_golden() -> None:
-    cap = _load_capture()
-    golden = json.loads(GOLDEN.read_text(encoding="utf-8"))
-    from afinar.cli import app
-
-    for key, expected in golden.items():
-        path = key.split() if key else []
-        assert cap.render_help(app, path, "skillgate") == expected, key
+    fresh = GOLDEN.with_name(".cli_help_fresh.json")
+    env = {**os.environ, "PYTHONPATH": str(ROOT / "src")}
+    subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "capture_cli_help.py"), "--out", str(fresh)],
+        cwd=ROOT,
+        env=env,
+        check=True,
+    )
+    try:
+        assert json.loads(fresh.read_text(encoding="utf-8")) == json.loads(
+            GOLDEN.read_text(encoding="utf-8")
+        )
+    finally:
+        fresh.unlink(missing_ok=True)
 
 
 def test_golden_covers_every_command() -> None:

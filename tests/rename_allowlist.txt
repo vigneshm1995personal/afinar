@@ -163,9 +163,7 @@ tests/test_catalog.py
 tests/test_check_cli.py
 tests/test_checks_show.py
 tests/test_claude_native_skills.py
-tests/test_cli_help_golden.py
 tests/test_cli_parity.py
-tests/test_compare_cli.py
 tests/test_config_surface.py
 tests/test_decision_judges_only.py
 tests/test_deploy.py

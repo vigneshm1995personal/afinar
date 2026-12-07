@@ -175,7 +175,7 @@ def test_compare_cancel_cli_writes_flag(tmp_path: Path, monkeypatch) -> None:
     compare_id = "abc123def456"
     result = runner.invoke(app, ["compare", "cancel", compare_id])
     assert result.exit_code == 0
-    flag = tmp_path / ".skillgate" / "cancel" / compare_id
+    flag = tmp_path / ".afinar" / "cancel" / compare_id
     assert flag.is_file()
 
 

@@ -130,6 +130,7 @@ select = ["E", "W", "F", "I", "UP", "B", "SIM", "BLE", "S"]
 "src/afinar/api_runs.py" = ["B008"]
 "src/afinar/api_compare.py" = ["B008"]
 "src/afinar/api_shims.py" = ["B008"]
+"src/skillgate_ai/__init__.py" = ["E402"]
 # setuptools cmdclass names must match the setuptools command classes.
 "src/skillgate_build.py" = ["N801"]
 # Fixture copy / JS-in-Python strings that cannot wrap without changing values.
@@ -142,6 +143,7 @@ select = ["E", "W", "F", "I", "UP", "B", "SIM", "BLE", "S"]
 "skills/**/scripts/*.py" = ["S603"]
 
 [tool.ruff.format]
+exclude = ["scripts/rename_codemod.py"]
 quote-style = "double"
 indent-style = "space"
 line-ending = "lf"

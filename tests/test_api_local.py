@@ -189,14 +189,14 @@ def test_settings_keys_write_vault(tmp_path: Path, monkeypatch) -> None:
     saved = client.put("/api/settings/keys/OPENAI_API_KEY", json={"value": "sk-test-local"})
     assert saved.status_code == 200
     assert saved.json()["keys"]["OPENAI_API_KEY"]["from_vault"] is True
-    vault = (tmp_path / ".skillgate" / "keys").read_text(encoding="utf-8")
+    vault = (tmp_path / ".afinar" / "keys").read_text(encoding="utf-8")
     assert "OPENAI_API_KEY=sk-test-local" in vault
     assert not (tmp_path / ".env").exists() or "sk-test-local" not in (tmp_path / ".env").read_text(
         encoding="utf-8"
     )
     cleared = client.delete("/api/settings/keys/OPENAI_API_KEY")
     assert cleared.status_code == 200
-    assert "sk-test-local" not in (tmp_path / ".skillgate" / "keys").read_text(encoding="utf-8")
+    assert "sk-test-local" not in (tmp_path / ".afinar" / "keys").read_text(encoding="utf-8")
 
 
 def test_settings_keys_reject_line_breaks(tmp_path: Path, monkeypatch) -> None:
@@ -204,7 +204,7 @@ def test_settings_keys_reject_line_breaks(tmp_path: Path, monkeypatch) -> None:
     res = client.put("/api/settings/keys/OPENAI_API_KEY", json={"value": "sk-line1\nMALICIOUS=1"})
     assert res.status_code == 400, res.text
     assert "line break" in res.text.lower()
-    vault = tmp_path / ".skillgate" / "keys"
+    vault = tmp_path / ".afinar" / "keys"
     assert not vault.exists() or "MALICIOUS" not in vault.read_text(encoding="utf-8")
 
 
@@ -661,7 +661,7 @@ def test_settings_keys_label_ai_gateway_api_key(tmp_path: Path, monkeypatch) -> 
     saved = client.put("/api/settings/keys/AI_GATEWAY_API_KEY", json={"value": "gw-test-local"})
     assert saved.status_code == 200, saved.text
     assert saved.json()["keys"]["AI_GATEWAY_API_KEY"]["from_vault"] is True
-    vault = (tmp_path / ".skillgate" / "keys").read_text(encoding="utf-8")
+    vault = (tmp_path / ".afinar" / "keys").read_text(encoding="utf-8")
     assert "AI_GATEWAY_API_KEY=gw-test-local" in vault
     judge = client.get("/api/settings/judge").json()["judge"]
     assert "decisions_path" not in judge

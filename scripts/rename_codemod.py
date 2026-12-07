@@ -50,7 +50,8 @@ R2_SKIP = frozenset({  # test modules excluded from setenv rewrite
 })
 INVENTORY_SKIP_GLOBS = (
     "src/skillgate_ai/**", "scripts/rename_codemod.py", "scripts/extract-from-skillgate-ai.sh",
-    "tests/test_rename_*.py", "tests/test_legacy_cli.py", "pyproject.toml", "CHANGELOG.md",
+    "tests/test_rename_*.py", "tests/test_legacy_cli.py", "tests/rename_allowlist.txt",
+    "pyproject.toml", "CHANGELOG.md",
     "docs/proof/**", "docs/plans/**", "docs/specs/**", "src/afinar/compat_env.py",
     "src/afinar/compat_paths.py", "src/afinar/_legacy_cli.py", "tests/test_compat_*.py",
     "tests/fixtures/**",
@@ -92,6 +93,7 @@ def list_files(root: Path) -> list[Path]:
     if (root / ".git").is_dir():
         # S603: fixed git argv
         out = subprocess.run(  # noqa: S603
+            # S607: fixed git executable name
             ["git", "-C", str(root), "ls-files", "-z"],  # noqa: S607
             check=True,
             capture_output=True,
@@ -467,6 +469,7 @@ def r0_stragglers(root: Path, rel_paths: list[str], apply: bool, report: Report)
         if git:
             # S603: fixed git argv
             subprocess.run(  # noqa: S603
+                # S607: fixed git executable name
                 ["git", "-C", str(root), "mv", rel, dest],  # noqa: S607
                 check=True,
             )

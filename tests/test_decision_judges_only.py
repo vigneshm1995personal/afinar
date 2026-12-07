@@ -439,13 +439,13 @@ def test_save_rejects_removed_providers_and_keeps_clef_account(tmp_path: Path) -
     )
     assert saved.provider == "clef"
     assert saved.account_id == "abc123"
-    raw = (tmp_path / ".skillgate" / "judge").read_text(encoding="utf-8")
+    raw = (tmp_path / ".afinar" / "judge").read_text(encoding="utf-8")
     assert "abc123" in raw
     loaded = load_judge_settings(tmp_path)
     assert loaded.provider == "clef"
     assert loaded.account_id == "abc123"
     stale = tmp_path / "stale"
-    dest = stale / ".skillgate"
+    dest = stale / ".afinar"
     dest.mkdir(parents=True)
     (dest / "judge").write_text(json.dumps({"provider": "compatible"}), encoding="utf-8")
     assert load_judge_settings(stale).provider == "compatible"
