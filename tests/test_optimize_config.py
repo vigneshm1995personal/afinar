@@ -407,3 +407,47 @@ def test_legacy_variants_key_accepted(tmp_path: Path) -> None:
         {"dry_run": True, "budget_usd": 50, "out": str(tmp_path / "v")},
     )
     assert cfg.pack.name == "payroll-prep"
+
+
+def test_effective_parallel_clamps() -> None:
+    from skillgate_ai.optimize.parallel import effective_parallel
+
+    assert effective_parallel(4, harness="ollama", isolate_mcp=True) == 1
+    assert effective_parallel(4, harness="local", isolate_mcp=True) == 1
+    assert effective_parallel(4, harness="claude", isolate_mcp=False) == 1
+    assert effective_parallel(4, harness="claude", isolate_mcp=True) == 4
+    assert effective_parallel(3, harness="cursor-agent", isolate_mcp=True) == 3
+
+
+def test_defaults_parallel_final_runs_isolate_from_optimize_yaml(tmp_path: Path) -> None:
+    import shutil
+
+    import yaml
+
+    dest = tmp_path / "payroll-prep"
+    shutil.copytree(EXPANDED, dest)
+    opt = dest / "evals" / "optimize.yaml"
+    data = yaml.safe_load(opt.read_text(encoding="utf-8"))
+    data.setdefault("defaults", {})
+    data["defaults"].update(
+        {
+            "parallel": 2,
+            "final_runs": 2,
+            "isolate_mcp": False,
+            "reasoning_questions": False,
+        }
+    )
+    opt.write_text(yaml.dump(data), encoding="utf-8")
+    cfg = build_config(
+        dest,
+        {
+            "dry_run": True,
+            "budget_usd": 50,
+            "out": str(tmp_path / "o"),
+            "agent_model": "claude-haiku-5-5",
+        },
+    )
+    assert cfg.parallel == 2
+    assert cfg.final_runs == 2
+    assert cfg.isolate_mcp is False
+    assert cfg.reasoning_questions is False

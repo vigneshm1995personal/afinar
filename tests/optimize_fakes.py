@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import hashlib
+import threading
+import time
 from collections.abc import Mapping, MutableMapping
 from dataclasses import dataclass, field
 from typing import Any
@@ -138,62 +140,94 @@ class FakeRunner:
     model_script: dict[tuple[str, str, int | str], int | dict[str, Any]] = field(
         default_factory=dict
     )
+    model_sha_script: dict[tuple[str, str, str], int | dict[str, Any]] = field(default_factory=dict)
     default_exit: int = 0
     calls: int = 0
     seen: list[tuple[str, str, int]] = field(default_factory=list)
     models_seen: list[tuple[str | None, str | None]] = field(default_factory=list)
     run_index_by_case: dict[tuple[str, str], int] = field(default_factory=dict)
+    lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
+    delay_sec: float = 0.0
+    in_flight: int = 0
+    max_in_flight: int = 0
+    roots_seen: list[str] = field(default_factory=list)
 
     def __call__(self, pack, **kwargs):
-        harness = kwargs.get("harness")
-        model = kwargs.get("model")
-        self.models_seen.append((harness, model))
-        self.calls += 1
-        skill_path = pack / "SKILL.md"
-        text = skill_path.read_text(encoding="utf-8") if skill_path.is_file() else ""
-        sha = skill_sha(text)
-        case_id = ""
-        cases_path = pack / "evals" / "cases.yaml"
-        if cases_path.is_file():
-            data = yaml.safe_load(cases_path.read_text(encoding="utf-8")) or {}
-            cases = data.get("cases") or []
-            if cases:
-                case_id = str(cases[0].get("id", ""))
-        ri_key = (sha, case_id)
-        run_index = self.run_index_by_case.get(ri_key, 0)
-        self.run_index_by_case[ri_key] = run_index + 1
-        key = (sha, case_id, run_index)
-        self.seen.append(key)
-        raw: int | dict[str, Any] | None = None
-        if self.model_script:
-            mkey = f"{harness}:{model}" if harness else str(model or "")
-            mkeys = (mkey, str(model or "")) if model and mkey != str(model) else (mkey,)
-            for mkey_try in mkeys:
-                for mk in (
-                    (mkey_try, case_id, run_index),
-                    (mkey_try, case_id, "*"),
-                    (mkey_try, "*", run_index),
-                    (mkey_try, "*", "*"),
-                ):
-                    raw = self.model_script.get(mk)
-                    if raw is not None:
-                        break
-                if raw is not None:
-                    break
-        if raw is None:
-            keys: list[tuple[object, ...]] = [
-                (sha, case_id, run_index),
-                (sha, case_id, 0),
-            ]
-            if run_index > 0:
-                keys.extend([("*", case_id, 0), ("*", case_id, run_index)])
-            else:
-                keys.append(("*", case_id, run_index))
-            keys.append((sha, case_id, "*"))
-            for k in keys:
-                raw = self.script.get(k)
-                if raw is not None:
-                    break
+        if self.delay_sec:
+            time.sleep(self.delay_sec)
+        with self.lock:
+            self.in_flight += 1
+            self.max_in_flight = max(self.max_in_flight, self.in_flight)
+        try:
+            harness = kwargs.get("harness")
+            model = kwargs.get("model")
+            root = kwargs.get("root")
+            if root is not None:
+                with self.lock:
+                    self.roots_seen.append(str(root))
+            with self.lock:
+                self.models_seen.append((harness, model))
+                self.calls += 1
+                skill_path = pack / "SKILL.md"
+                text = skill_path.read_text(encoding="utf-8") if skill_path.is_file() else ""
+                sha = skill_sha(text)
+                case_id = ""
+                cases_path = pack / "evals" / "cases.yaml"
+                if cases_path.is_file():
+                    data = yaml.safe_load(cases_path.read_text(encoding="utf-8")) or {}
+                    cases = data.get("cases") or []
+                    if cases:
+                        case_id = str(cases[0].get("id", ""))
+                ri_key = (sha, case_id)
+                run_index = self.run_index_by_case.get(ri_key, 0)
+                self.run_index_by_case[ri_key] = run_index + 1
+                key = (sha, case_id, run_index)
+                self.seen.append(key)
+                raw: int | dict[str, Any] | None = None
+                if self.model_sha_script:
+                    mkey = f"{harness}:{model}" if harness else str(model or "")
+                    for mk in (
+                        (mkey, sha, case_id),
+                        (mkey, sha, "*"),
+                        (str(model or ""), sha, case_id),
+                        (str(model or ""), sha, "*"),
+                    ):
+                        raw = self.model_sha_script.get(mk)
+                        if raw is not None:
+                            break
+                if raw is None and self.model_script:
+                    mkey = f"{harness}:{model}" if harness else str(model or "")
+                    mkeys = (mkey, str(model or "")) if model and mkey != str(model) else (mkey,)
+                    for mkey_try in mkeys:
+                        for mk in (
+                            (mkey_try, case_id, run_index),
+                            (mkey_try, case_id, "*"),
+                            (mkey_try, "*", run_index),
+                            (mkey_try, "*", "*"),
+                        ):
+                            raw = self.model_script.get(mk)
+                            if raw is not None:
+                                break
+                        if raw is not None:
+                            break
+                if raw is None:
+                    keys: list[tuple[object, ...]] = [
+                        (sha, case_id, run_index),
+                        (sha, case_id, 0),
+                    ]
+                    if run_index > 0:
+                        keys.extend([("*", case_id, 0), ("*", case_id, run_index)])
+                    else:
+                        keys.append(("*", case_id, run_index))
+                    keys.append((sha, case_id, "*"))
+                    keys.append(("*", case_id, "*"))
+                    for k in keys:
+                        raw = self.script.get(k)
+                        if raw is not None:
+                            break
+        finally:
+            with self.lock:
+                self.in_flight -= 1
         if raw is None:
             return _default_result(exit_code=self.default_exit)
         if isinstance(raw, dict):

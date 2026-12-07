@@ -77,7 +77,11 @@ def _record_text(rec: CaseRecord) -> str:
         parts.append(blob.decode("utf-8", errors="ignore"))
     judge = rec.case.judge
     if judge:
+        from skillgate_ai.optimize.reasoning import is_default_reasoning_question
+
         for jq in judge.extra_questions:
+            if is_default_reasoning_question(jq):
+                continue
             parts.append(jq.ask)
     return "\n".join(parts)
 

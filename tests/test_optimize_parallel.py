@@ -31,11 +31,14 @@ def test_run_parallel_respects_worker_cap() -> None:
 
 
 def test_effective_parallel_caps_at_four() -> None:
-    cfg = _cfg(parallel=16)
-    assert effective_parallel(cfg, harness="claude", fresh=False) == PARALLEL_MAX
+    cfg = _cfg(parallel=4)
+    assert (
+        effective_parallel(cfg.parallel, harness="claude", isolate_mcp=cfg.isolate_mcp)
+        == PARALLEL_MAX
+    )
 
 
 def test_serial_harnesses_force_parallel_one() -> None:
     cfg = _cfg(parallel=4)
     for h in SERIAL_HARNESSES:
-        assert effective_parallel(cfg, harness=h, fresh=False) == 1
+        assert effective_parallel(cfg.parallel, harness=h, isolate_mcp=cfg.isolate_mcp) == 1

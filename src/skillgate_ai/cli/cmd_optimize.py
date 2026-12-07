@@ -23,7 +23,9 @@ def _option_from_command_line(ctx: typer.Context, name: str) -> bool:
 def optimize_cmd(
     ctx: typer.Context,
     pack: Path = typer.Argument(..., help="Skill folder with SKILL.md and evals/cases.yaml"),
-    final_runs: int = typer.Option(1, "--final-runs", help="Final-check repeats per case (1–10)"),
+    final_runs: int | None = typer.Option(
+        None, "--final-runs", help="Final-check repeats per case (1–10)"
+    ),
     parallel: int = typer.Option(
         1, "--parallel", help="Case scoring parallelism (1–32, capped at 4)"
     ),
@@ -95,7 +97,7 @@ def optimize_cmd(
             machine=machine,
         )
     cli_map: dict = {
-        "final_runs": final_runs,
+        "final_runs": final_runs if _option_from_command_line(ctx, "final_runs") else None,
         "parallel": parallel,
         "isolate_mcp": isolate_mcp,
         "runs": runs,

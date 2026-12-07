@@ -161,8 +161,8 @@ def test_cheapest_all_pass_model_recommended_with_saving(tmp_path) -> None:
     report = outcome.report
     assert report is not None
     assert report["recommended_model"] == "claude:claude-haiku-5-5"
-    assert report["saving"]["usd"] == pytest.approx((0.10 * 3 - 0.01 * 2) * n_cases)
-    assert report["saving"]["pct"] == pytest.approx((0.10 * 3 - 0.01 * 2) / (0.10 * 3))
+    assert report["saving"]["usd"] == pytest.approx(0.18 * n_cases)
+    assert report["saving"]["pct"] == pytest.approx(0.18 / (0.10 * 2))
 
 
 def test_model_failing_any_repeat_not_eligible(tmp_path) -> None:
@@ -244,3 +244,65 @@ def test_suggested_models_used_when_no_ladder(tmp_path) -> None:
     plan = outcome.plan
     assert plan is not None
     assert plan["models_source"] == "suggested"
+
+
+def test_cheaper_model_runs_same_loop(tmp_path) -> None:
+    from optimize_fakes import pass_result, skill_sha
+
+    expanded, pack, roles, kinds = _expanded_sidecar()
+    records = records_from_pack(expanded, pack, roles, kinds=kinds, origin="authored")
+    split = split_cases(records, holdout=0.3, seed=0)
+    n = len(split.train) + len(split.held_out)
+    train_id = split.train[0].id
+    original = (expanded / "SKILL.md").read_text(encoding="utf-8")
+    candidate = original + "\nState the rule you applied before the final answer.\n"
+    haiku_cand = original + "\nHaiku-specific tuning line for cheaper model.\n"
+    orig_sha = skill_sha(original)
+    cand_sha = skill_sha(candidate)
+    haiku_sha = skill_sha(haiku_cand)
+    script = {}
+    for rec in split.train + split.held_out:
+        script[("*", rec.id, 0)] = pass_result()
+    script[("*", train_id, 0)] = fail_result()
+    script[(orig_sha, train_id, 0)] = fail_result()
+    script[(cand_sha, train_id, 0)] = pass_result()
+    for rec in split.train + split.held_out:
+        for i in range(1, 8):
+            script[(cand_sha, rec.id, i)] = pass_result()
+    for rec in split.train + split.held_out:
+        for i in range(0, 8):
+            script[("claude:claude-haiku-5-5", rec.id, i)] = pass_result()
+    script[("claude:claude-haiku-5-5", train_id, 0)] = fail_result()
+    for i in range(1, 8):
+        script[("claude:claude-haiku-5-5", train_id, i)] = pass_result()
+        for rec in split.train + split.held_out:
+            if rec.id != train_id:
+                script[("claude:claude-haiku-5-5", rec.id, i)] = pass_result()
+    model_sha = {
+        ("claude:claude-haiku-5-5", cand_sha, train_id): fail_result(),
+        ("claude:claude-haiku-5-5", haiku_sha, train_id): pass_result(),
+    }
+    for rec in split.train + split.held_out:
+        for _ in range(0, 8):
+            model_sha.setdefault(("claude:claude-haiku-5-5", haiku_sha, rec.id), pass_result())
+    edit_picked = '```json\n{"files":{"SKILL.md":' + __import__("json").dumps(candidate) + "}}\n```"
+    edit_haiku = '```json\n{"files":{"SKILL.md":' + __import__("json").dumps(haiku_cand) + "}}\n```"
+    runner = FakeRunner(script=script, model_sha_script=model_sha)
+    outcome = run_optimize(
+        _bar_cfg(
+            tmp_path,
+            model_ladder="claude:claude-haiku-5-5",
+            cache=False,
+            final_runs=1,
+        ),
+        runner=runner,
+        agent=FakeOptimizerAgent([edit_picked, edit_haiku]),
+    )
+    report = outcome.report
+    assert report is not None
+    haiku_row = next(m for m in report["models"] if "haiku" in m["model"])
+    haiku_calls = [entry for entry in runner.models_seen if entry[1] and "haiku" in str(entry[1])]
+    assert len(haiku_calls) >= n
+    assert haiku_row["all_pass"] is True
+    if haiku_row.get("edited"):
+        assert "optimized/models/claude-claude-haiku-5-5/SKILL.md" in report["outputs"]

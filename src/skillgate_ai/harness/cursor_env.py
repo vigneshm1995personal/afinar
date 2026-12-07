@@ -4,9 +4,14 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
+from pathlib import Path
 
 from skillgate_ai.config import LLMConfig
 from skillgate_ai.sandbox import _sandbox_env
+
+ISOLATE_MCP_ENV = "AFINAR_ISOLATE_MCP"
+EMPTY_MCP_JSON = '{"mcpServers": {}}\n'
 
 _SAFE_PASSTHROUGH_EXACT = frozenset(
     {
@@ -47,6 +52,38 @@ def _cursor_harness_extra(cfg: LLMConfig) -> dict[str, str]:
     if api_key:
         extra["CURSOR_API_KEY"] = api_key
     return extra
+
+
+def mcp_isolation_enabled() -> bool:
+    from skillgate_ai.optimize.isolation import _tri_state_env
+
+    return _tri_state_env("AFINAR_ISOLATE_MCP", "SKILLGATE_ISOLATE_MCP") is True
+
+
+def cursor_isolated_home(workspace: Path) -> Path:
+    home = workspace / ".skillgate" / "cursor-home"
+    dot_cursor = home / ".cursor"
+    dot_cursor.mkdir(parents=True, exist_ok=True)
+    (dot_cursor / "mcp.json").write_text(EMPTY_MCP_JSON, encoding="utf-8")
+    for rel in (".config", ".local/share", ".local/state", ".cache"):
+        (home / rel).mkdir(parents=True, exist_ok=True)
+    return home
+
+
+def cursor_isolated_env_prefix(workspace: Path) -> list[str]:
+    if not mcp_isolation_enabled() or os.name == "nt":
+        return []
+    home = cursor_isolated_home(workspace)
+    env_bin = shutil.which("env") or "/usr/bin/env"
+    return [
+        env_bin,
+        f"HOME={home}",
+        f"USERPROFILE={home}",
+        f"XDG_CONFIG_HOME={home / '.config'}",
+        f"XDG_DATA_HOME={home / '.local' / 'share'}",
+        f"XDG_STATE_HOME={home / '.local' / 'state'}",
+        f"XDG_CACHE_HOME={home / '.cache'}",
+    ]
 
 
 def optimize_mcp_passthrough() -> dict[str, str]:

@@ -5,11 +5,11 @@ from types import SimpleNamespace
 
 from optimize_build_util import build_cfg
 
-from skillgate_ai.judge_spec.model import CHECK_CELL_ORDER
 from skillgate_ai.optimize.reasoning import (
     DEFAULT_REASONING_MARKER,
     is_default_reasoning_question,
     reasoning_1,
+    reasoning_2,
 )
 from skillgate_ai.optimize.run import preflight
 
@@ -17,8 +17,8 @@ EXPANDED = Path(__file__).resolve().parent / "fixtures" / "optimize" / "expanded
 
 
 def test_builtin_question_ids_are_default_reasoning() -> None:
-    for qid in CHECK_CELL_ORDER:
-        assert is_default_reasoning_question(SimpleNamespace(id=qid, builtin=False))
+    assert is_default_reasoning_question(reasoning_1(inputs="a.md"))
+    assert is_default_reasoning_question(reasoning_2())
 
 
 def test_authored_extra_is_not_default() -> None:

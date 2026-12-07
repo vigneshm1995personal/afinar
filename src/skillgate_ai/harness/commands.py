@@ -15,6 +15,12 @@ from skillgate_ai.harness.base import CODEX_CHATGPT_DEFAULT
 from skillgate_ai.sandbox import Sandbox
 
 
+def _mcp_isolated() -> bool:
+    from skillgate_ai.harness.cursor_env import mcp_isolation_enabled
+
+    return mcp_isolation_enabled()
+
+
 def _cursor_exec_command(
     binary: str,
     workspace: Path | str,
@@ -26,7 +32,10 @@ def _cursor_exec_command(
 
     The sandbox does not stop built-in reads, so `workspace_guard` checks the transcript.
     """
+    from skillgate_ai.harness.cursor_env import cursor_isolated_env_prefix
+
     command = [
+        *cursor_isolated_env_prefix(Path(workspace)),
         binary,
         "-p",
         "--force",
@@ -108,6 +117,8 @@ def _codex_exec_command(
         "-c",
         "skills.bundled.enabled=false",
     ]
+    if _mcp_isolated():
+        command.extend(["-c", "mcp_servers={}"])
     for item in extra_config or []:
         command.extend(["-c", item])
     model_id = (model or "").strip() or None
@@ -142,18 +153,26 @@ def _claude_code_exec_command(
     command = [
         binary,
         "-p",
-        "--permission-mode",
-        "acceptEdits",
-        "--permission-prompts",
-        "none",
-        "--allowedTools",
-        _CLAUDE_WORKSPACE_TOOLS,
-        "--append-system-prompt",
-        _CLAUDE_SYSTEM_PREAMBLE,
-        "--output-format",
-        "stream-json",
-        "--verbose",
     ]
+    if _mcp_isolated():
+        command.extend(
+            ["--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}'],
+        )
+    command.extend(
+        [
+            "--permission-mode",
+            "acceptEdits",
+            "--permission-prompts",
+            "none",
+            "--allowedTools",
+            _CLAUDE_WORKSPACE_TOOLS,
+            "--append-system-prompt",
+            _CLAUDE_SYSTEM_PREAMBLE,
+            "--output-format",
+            "stream-json",
+            "--verbose",
+        ]
+    )
     if tools:
         command.extend(["--tools", tools])
     if model:

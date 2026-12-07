@@ -235,7 +235,7 @@ def test_report_baseline_is_original_files_runs(tmp_path) -> None:
     assert report["models"][0]["all_pass"] is True
 
 
-def test_failed_loop_picked_row_is_original_files(tmp_path) -> None:
+def test_failed_final_check_picked_row_is_final_check_runs(tmp_path) -> None:
     from optimize_fakes import fail_result, skill_sha
 
     exp, pack, roles, kinds = _expanded_sidecar()
@@ -280,4 +280,6 @@ def test_failed_loop_picked_row_is_original_files(tmp_path) -> None:
     report = outcome.report
     assert report is not None
     assert report["result"] == "fail"
-    assert report["models"][0]["cases"] == report["baseline"]["cases"]
+    assert report["stopped_reason"] == "final_check_failed"
+    assert report["models"][0]["all_pass"] is False
+    assert report["models"][0]["cases"] != report["baseline"]["cases"]

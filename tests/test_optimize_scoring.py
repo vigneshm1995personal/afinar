@@ -443,3 +443,88 @@ def test_write_eval_judge_uses_cfg_judge_not_home_openai(tmp_path, monkeypatch) 
     written = load_project_judge_settings(layout.eval_root)
     assert written.provider == "jev"
     assert written.provider != "openai"
+
+
+def test_case_run_trajectory_built_from_task_report() -> None:
+    from skillgate_ai.engine import TaskReport
+    from skillgate_ai.gate import CheckResult
+    from skillgate_ai.optimize.scoring import _case_run_from_result
+
+    transcript = "x" * 5000
+    task = TaskReport(
+        task_id="c1",
+        prompt="p",
+        expect_skill="payroll-prep",
+        passed=True,
+        scores=[],
+        selected_skill="payroll-prep",
+        judge={"status": "completed", "passed": True},
+        transcript=transcript,
+        spans=[{"name": "tool.read", "kind": "tool.read"}],
+    )
+    from dataclasses import asdict
+
+    dump = asdict(task)
+    result = CheckResult(
+        report={"tasks": [dump]},
+        exit_code=0,
+    )
+    run = _case_run_from_result("c1", 0, result, 0.0, None)
+    assert run.trajectory is not None
+    assert run.trajectory.get("transcript_chars") == 5000
+    assert len(run.trajectory.get("commands", [])) == 1
+    assert run.transcript_tail == transcript[-4000:]
+
+
+def test_transcript_tail_matches_jev_tail_length() -> None:
+    from skillgate_ai.judge_openai import backend as jev_backend
+    from skillgate_ai.optimize import scoring as scoring_mod
+
+    assert scoring_mod._TRANSCRIPT_TAIL_CHARS == jev_backend.TRANSCRIPT_TAIL_CHARS
+
+
+def test_output_right_reasoning_wrong_fails_run() -> None:
+    from skillgate_ai.gate import CheckResult
+    from skillgate_ai.optimize.scoring import _case_run_from_result
+
+    report = {
+        "tasks": [
+            {
+                "passed": False,
+                "scores": [{"scorer": "file", "passed": True}],
+                "judge": {
+                    "status": "completed",
+                    "passed": False,
+                    "questions": {"reasoning_1": {}, "reasoning_2": {}},
+                    "extra_failures": ["no read"],
+                    "extra_failure_ids": {"reasoning_1": "no read"},
+                },
+            }
+        ]
+    }
+    result = CheckResult(report=report, exit_code=1)
+    run = _case_run_from_result("c1", 0, result, 0.1, None)
+    assert run.passed is False and run.det_passed is True
+    r1 = next(r for r in run.reasoning if r.get("id") == "reasoning_1")
+    r2 = next(r for r in run.reasoning if r.get("id") == "reasoning_2")
+    assert r1.get("jev_passed") is False
+    assert r2.get("jev_passed") is True
+
+
+def test_abort_rule_small_batches(tmp_path, monkeypatch) -> None:
+    from skillgate_ai.gate import CheckResult
+
+    cfg, layout, spend, split = _state_parts(tmp_path, monkeypatch)
+
+    def err_runner(pack, **kwargs):
+        del pack, kwargs
+        return CheckResult(
+            report=None, exit_code=2, error={"escaped_paths": [], "escaped_path_count": 0}
+        )
+
+    scorer = Scorer(layout, cfg, spend, 1, cfg.pack, runner=err_runner)
+    files = load_editable_set(EXPANDED).files
+    scorer.score(files, [split.train[0]], fresh=True)
+    scorer.score(files, list(split.train[1:4]), fresh=True)
+    with pytest.raises(SkillGateError):
+        scorer.score(files, list(split.train[4:6]), fresh=True)

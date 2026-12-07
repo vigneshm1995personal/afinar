@@ -91,7 +91,8 @@ class OptimizeConfig:
     cache_ttl_days: float = 7.0
     cursor_agent_bin: str = "agent"
     isolate_mcp: bool = True
-    parallel: int = 1
+    parallel: int = 3
+    reasoning_questions: bool = True
 
     @property
     def runs(self) -> int:
@@ -294,7 +295,6 @@ def build_config(pack: Path, cli: Mapping[str, Any]) -> OptimizeConfig:
     )
     if final_runs < 1 or final_runs > 10:
         raise SkillGateError("--final-runs must be between 1 and 10.", exit_code=2)
-    deprecated_runs = cli.get("runs") is not None and cli.get("final_runs") is None
 
     budget_usd = _coerce_float(
         cli.get("budget_usd"),
@@ -355,7 +355,7 @@ def build_config(pack: Path, cli: Mapping[str, Any]) -> OptimizeConfig:
 
     out_is_default = cli.get("out") is None
     warnings: list[str] = []
-    if deprecated_runs:
+    if cli.get("runs") is not None:
         warnings.append("--runs is deprecated; use --final-runs")
     project = default_project_for_pack(pack)
     if project != config_root_for(pack):
@@ -427,8 +427,11 @@ def build_config(pack: Path, cli: Mapping[str, Any]) -> OptimizeConfig:
             _coerce_int(defaults_block.get("parallel_workers"), 1),
         ),
     )
-    if parallel < 1 or parallel > 32:
-        raise SkillGateError("--parallel must be between 1 and 32.", exit_code=2)
+    if parallel < 1 or parallel > 4:
+        raise SkillGateError("--parallel must be between 1 and 4.", exit_code=2)
+    reasoning_questions = bool(defaults_block.get("reasoning_questions", True))
+    if cli.get("reasoning_questions") is not None:
+        reasoning_questions = bool(cli.get("reasoning_questions"))
 
     return OptimizeConfig(
         pack=pack,
@@ -464,6 +467,7 @@ def build_config(pack: Path, cli: Mapping[str, Any]) -> OptimizeConfig:
         cursor_agent_bin=str(cli.get("cursor_agent_bin") or "agent"),
         isolate_mcp=isolate_mcp,
         parallel=parallel,
+        reasoning_questions=reasoning_questions,
     )
 
 

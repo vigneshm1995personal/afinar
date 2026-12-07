@@ -14,7 +14,7 @@ from optimize_fixtures_util import _expanded_sidecar
 from skillgate_ai.errors import SkillGateError
 from skillgate_ai.optimize import clef_grade
 from skillgate_ai.optimize import run as run_mod
-from skillgate_ai.optimize.cases import records_from_pack, split_cases
+from skillgate_ai.optimize.cases import CaseRecord, records_from_pack, split_cases
 from skillgate_ai.optimize.clef_grade import (
     DEFAULT_SECOND_JUDGE,
     ClefGrader,
@@ -268,7 +268,8 @@ def test_clef_grades_every_repeat_all_models(tmp_path) -> None:
         agent=FakeOptimizerAgent(),
         grader=grader,
     )
-    expected = n_cases * (1 + final_runs + 2 * final_runs)
+    model_rungs = 1 + len(cfg.model_list)
+    expected = n_cases * (1 + final_runs) * model_rungs
     assert len(grader.calls) == expected
     seen_ids = {c[0] for c in grader.calls}
     expected = {r.id for r in split.train + split.held_out}
@@ -368,3 +369,160 @@ def test_missing_key_aborts_before_any_run(tmp_path, monkeypatch) -> None:
         run_optimize(_cfg(tmp_path), runner=runner, agent=FakeOptimizerAgent())
     assert exc.value.exit_code == 2
     assert runner.calls == 0
+
+
+def test_clef_receives_trajectory_and_transcript_tail() -> None:
+    from unittest.mock import MagicMock
+
+    from skillgate_ai.optimize.cases import CaseRecord
+    from skillgate_ai.optimize.scoring import CaseRun
+
+    rec = CaseRecord(
+        "c1",
+        "payroll-prep",
+        "guard",
+        "authored",
+        "c1",
+        "train",
+        SimpleNamespace(prompt="p", pass_rubric="r", golden=None),
+        {},
+        kind="normal",
+    )
+    run = CaseRun(
+        case_id="c1",
+        run_index=0,
+        passed=True,
+        det_passed=True,
+        errored=False,
+        failures=(),
+        judge_reasons=(),
+        outputs=(),
+        transcript_tail="TAIL",
+        tokens_in=0,
+        tokens_out=0,
+        tokens_total=0,
+        agent_cost_usd=0.0,
+        judge_cost_usd=0.0,
+        latency_sec=0.0,
+        model=None,
+        trajectory={"commands": [{"kind": "tool.read"}]},
+    )
+    judge = MagicMock()
+    judge.judge.return_value = {"status": "completed", "passed": True}
+    llm = default_llm_config()
+    g = ClefGrader(parse_second_judge(DEFAULT_SECOND_JUDGE), llm, judge=judge)
+    g.grade(rec, run)
+    assert judge.judge.call_args.args[2] == "TAIL"
+    assert judge.judge.call_args.kwargs["agent_trajectory"] == run.trajectory
+
+
+def test_clef_gets_case_spec_with_reasoning_questions(tmp_path) -> None:
+    from unittest.mock import MagicMock
+
+    from skillgate_ai.judge_spec.model import CHECK_CELL_ORDER
+    from skillgate_ai.optimize.reasoning import (
+        apply_reasoning_questions,
+    )
+    from skillgate_ai.optimize.scoring import CaseRun
+
+    exp, pack, roles, kinds = _expanded_sidecar()
+    records = records_from_pack(exp, pack, roles, kinds=kinds, origin="authored")
+    recs, _ = apply_reasoning_questions(records, enabled=True)
+    rec = recs[0]
+    run = CaseRun(
+        case_id=rec.id,
+        run_index=0,
+        passed=True,
+        det_passed=True,
+        errored=False,
+        failures=(),
+        judge_reasons=(),
+        outputs=(),
+        transcript_tail="",
+        tokens_in=0,
+        tokens_out=0,
+        tokens_total=0,
+        agent_cost_usd=0.0,
+        judge_cost_usd=0.0,
+        latency_sec=0.0,
+        model=None,
+    )
+    judge = MagicMock()
+    judge.judge.return_value = {"status": "completed", "passed": True}
+    g = ClefGrader(parse_second_judge(DEFAULT_SECOND_JUDGE), default_llm_config(), judge=judge)
+    g.grade(rec, run)
+    spec = judge.judge.call_args.kwargs["spec"]
+    ids = {e.id for e in spec.extras}
+    assert {"reasoning_1", "reasoning_2"} <= ids
+    _ = CHECK_CELL_ORDER
+
+    bare = CaseRecord(
+        "x",
+        "payroll-prep",
+        "guard",
+        "authored",
+        "x",
+        "train",
+        records[0].case.model_copy(update={"judge": None}),
+        {},
+        kind="normal",
+    )
+    judge2 = MagicMock()
+    judge2.judge.return_value = {"status": "completed", "passed": True}
+    ClefGrader(parse_second_judge(DEFAULT_SECOND_JUDGE), default_llm_config(), judge=judge2).grade(
+        bare,
+        run,
+    )
+    assert "spec" not in judge2.judge.call_args.kwargs
+
+
+def test_clef_reasoning_failure_fails_even_if_output_passes() -> None:
+    from unittest.mock import MagicMock
+
+    from skillgate_ai.optimize.scoring import CaseRun
+
+    exp, pack, roles, kinds = _expanded_sidecar()
+    rec = records_from_pack(exp, pack, roles, kinds=kinds)[0]
+    run = CaseRun(
+        case_id=rec.id,
+        run_index=0,
+        passed=True,
+        det_passed=True,
+        errored=False,
+        failures=(),
+        judge_reasons=(),
+        outputs=(),
+        transcript_tail="",
+        tokens_in=0,
+        tokens_out=0,
+        tokens_total=0,
+        agent_cost_usd=0.0,
+        judge_cost_usd=0.0,
+        latency_sec=0.0,
+        model=None,
+    )
+    judge = MagicMock()
+    judge.judge.return_value = {
+        "status": "completed",
+        "passed": True,
+        "extra_failures": ["x"],
+        "extra_failure_ids": {"reasoning_2": "x"},
+        "questions": {"reasoning_1": {}, "reasoning_2": {}},
+    }
+    g = ClefGrader(parse_second_judge(DEFAULT_SECOND_JUDGE), default_llm_config(), judge=judge)
+    v = g.grade(rec, run)
+    assert v.passed is False and v.errored is False
+    row = next(r for r in v.reasoning if r.get("id") == "reasoning_2")
+    assert row.get("clef_passed") is False
+
+
+def test_clef_pin_and_zdr_unchanged() -> None:
+    pin = openrouter_provider_pin()
+    assert pin == {"zdr": True, "only": ["Cloudflare"], "allow_fallbacks": False}
+    llm = replace(default_llm_config(), jev_api_key="test-key")
+    g = ClefGrader(parse_second_judge(DEFAULT_SECOND_JUDGE), llm)
+    g.probe()
+    backend = g._judge.backend
+    assert backend.extra_body == {"provider": pin}
+    assert getattr(backend, "require_provider", None) == "Cloudflare"
+    assert backend.model == "cloudflare/clef"

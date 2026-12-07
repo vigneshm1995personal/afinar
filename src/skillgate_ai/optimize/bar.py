@@ -2,15 +2,16 @@
 
 from __future__ import annotations
 
-from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from statistics import median
 from typing import TYPE_CHECKING, Any, Literal
 
 from skillgate_ai.errors import SkillGateError
 from skillgate_ai.optimize.agent_model import ModelChoice
+from skillgate_ai.optimize.loop import run_model_loop
 from skillgate_ai.optimize.models import default_llm_config
+from skillgate_ai.optimize.pass_util import all_pass
 from skillgate_ai.optimize.prices import resolve_agent_pricing, run_cost_usd
 from skillgate_ai.optimize.scoring import CaseRun
 from skillgate_ai.optimize.spend import BudgetStop
@@ -34,25 +35,11 @@ class ModelResult:
     latency_sec_total: float
     latency_sec_median: float
     skipped_reason: str = ""
-
-
-def all_pass(runs: Sequence[CaseRun], case_ids: list[str], n_runs: int) -> bool:
-    by_case: dict[str, list[CaseRun]] = defaultdict(list)
-    for run in runs:
-        by_case[run.case_id].append(run)
-    for cid in case_ids:
-        batch = by_case.get(cid, [])
-        if len(batch) != n_runs:
-            return False
-        for run in batch:
-            if not run.passed or run.errored:
-                return False
-    return True
-
-
-def failing_runs(runs: Sequence[CaseRun], case_ids: list[str]) -> list[CaseRun]:
-    ids = set(case_ids)
-    return [r for r in runs if r.case_id in ids and (not r.passed or r.errored)]
+    edited: bool = False
+    files: Mapping[str, str] | None = None
+    stopped_reason: str = ""
+    final_check_ran: bool = False
+    iteration_runs: tuple[CaseRun, ...] = ()
 
 
 def picked_label(cfg: OptimizeConfig) -> str:
@@ -98,15 +85,20 @@ def summarize_model(
     role: Literal["picked", "candidate"],
     runs: Sequence[CaseRun],
     state: Any,
+    *,
+    n_runs: int | None = None,
+    passed: bool | None = None,
 ) -> ModelResult:
     cfg = state.cfg
     case_ids = [r.id for r in state.cases]
     final_phase = [r for r in runs if getattr(r, "phase", "") == "final"]
-    n_runs = cfg.final_runs if final_phase else 1
-    pass_runs = final_phase or [
-        r for r in runs if getattr(r, "phase", "iterate") == "iterate"
-    ]
-    passed = all_pass(pass_runs, case_ids, n_runs)
+    want = n_runs if n_runs is not None else (cfg.final_runs if final_phase else 1)
+    pass_runs = (
+        final_phase
+        if final_phase
+        else [r for r in runs if getattr(r, "phase", "iter") in {"iter", "iterate"}]
+    )
+    ok = passed if passed is not None else all_pass(pass_runs, case_ids, want)
     cost_usd, cost_label = _costs_for_runs(runs, harness=harness, model=model, cfg=cfg)
     tokens = sum(int(r.tokens_total or 0) + int(r.clef_tokens) for r in runs)
     latencies = [float(r.latency_sec) for r in runs]
@@ -118,7 +110,7 @@ def summarize_model(
         model=model,
         role=role,
         runs=tuple(runs),
-        all_pass=passed,
+        all_pass=ok,
         cost_usd=cost_usd,
         cost_label=cost_label,
         tokens_total=tokens,
@@ -144,16 +136,69 @@ def skipped(choice: ModelChoice, reason: str) -> ModelResult:
     )
 
 
-def evaluate_models(state: Any, scorer: Scorer, files: dict[str, str]) -> list[ModelResult]:
-    cfg = state.cfg
-    picked = summarize_model(
-        picked_label(cfg),
-        cfg.harness,
-        cfg.agent_model,
-        "picked",
-        state.final_runs,
+def _loop_result(
+    loop: Any,
+    *,
+    role: Literal["picked", "candidate"],
+    state: Any,
+) -> ModelResult:
+    final_only = list(loop.final_runs) if loop.final_check_ran else list(loop.final_runs)
+    cost_runs = final_only if loop.final_check_ran else list(loop.iteration_runs)
+    if not cost_runs:
+        cost_runs = list(loop.baseline)
+    base = summarize_model(
+        loop.label,
+        loop.harness,
+        loop.model,
+        role,
+        cost_runs,
         state,
+        n_runs=state.cfg.final_runs if loop.final_check_ran else 1,
+        passed=loop.result == "pass",
     )
+    return ModelResult(
+        label=base.label,
+        harness=base.harness,
+        model=base.model,
+        role=base.role,
+        runs=base.runs,
+        all_pass=loop.result == "pass",
+        cost_usd=base.cost_usd,
+        cost_label=base.cost_label,
+        tokens_total=base.tokens_total,
+        latency_sec_total=base.latency_sec_total,
+        latency_sec_median=base.latency_sec_median,
+        edited=loop.edited,
+        files=dict(loop.files) if loop.edited else None,
+        stopped_reason=loop.stopped_reason,
+        final_check_ran=loop.final_check_ran,
+        iteration_runs=tuple(loop.iteration_runs),
+    )
+
+
+def evaluate_models(
+    state: Any,
+    scorer: Scorer,
+    files: dict[str, str],
+    *,
+    agent: Any,
+    echo: Any = print,
+) -> list[ModelResult]:
+    cfg = state.cfg
+    picked_loop = state.picked_loop
+    if picked_loop is None:
+        picked_loop = run_model_loop(
+            state,
+            scorer=scorer,
+            agent=agent,
+            echo=echo,
+            label=picked_label(cfg),
+            harness=None,
+            model=None,
+            start_files=state.editable.files,
+            update_state=True,
+        )
+    picked = _loop_result(picked_loop, role="picked", state=state)
     out: list[ModelResult] = [picked]
     remaining: list[ModelChoice] = []
     for i, choice in enumerate(state.models):
@@ -162,16 +207,17 @@ def evaluate_models(state: Any, scorer: Scorer, files: dict[str, str]) -> list[M
             continue
         remaining = list(state.models[i:])
         try:
-            harness = choice.harness if choice.harness is not None else state.cfg.harness
-            runs = scorer.score(
-                files,
-                state.cases,
-                model=choice.model,
+            harness = choice.harness if choice.harness is not None else cfg.harness
+            loop = run_model_loop(
+                state,
+                scorer=scorer,
+                agent=agent,
+                echo=echo,
+                label=choice.label,
                 harness=harness,
-                fresh=True,
-                phase="final",
-                repeats=cfg.final_runs,
-                trajectory="ladder",
+                model=choice.model,
+                start_files=files,
+                update_state=False,
             )
         except BudgetStop:
             for c in remaining:
@@ -181,16 +227,7 @@ def evaluate_models(state: Any, scorer: Scorer, files: dict[str, str]) -> list[M
         except SkillGateError as exc:
             out.append(skipped(choice, f"error: {exc}"))
             continue
-        out.append(
-            summarize_model(
-                choice.label,
-                choice.harness,
-                choice.model,
-                "candidate",
-                runs,
-                state,
-            )
-        )
+        out.append(_loop_result(loop, role="candidate", state=state))
     return out
 
 

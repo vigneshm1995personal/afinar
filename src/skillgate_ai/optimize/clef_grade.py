@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Literal, cast
 
@@ -75,6 +76,7 @@ class ClefVerdict:
     reason: str
     usd: float
     tokens: int
+    reasoning: tuple[Mapping[str, object], ...] = ()
 
 
 class ClefGrader:
@@ -157,8 +159,8 @@ class ClefGrader:
         )
 
     def grade(self, rec: CaseRecord, run: CaseRun) -> ClefVerdict:
+        from skillgate_ai.judge_spec import resolve_judge_spec
         from skillgate_ai.optimize.fixture_text import golden_text
-        from skillgate_ai.optimize.reasoning import clef_reasoning_spec
 
         if self._judge is None:
             self.probe()
@@ -168,26 +170,54 @@ class ClefGrader:
             rubric = str(rec.case.pass_rubric).strip()
             if rubric:
                 golden["pass_rubric"] = rubric
-        trajectory = getattr(run, "trajectory", "") or ""
-        if trajectory:
-            golden["trajectory"] = trajectory
-        transcript = (getattr(run, "transcript_tail", "") or "").strip()
-        if transcript:
-            golden["transcript_tail"] = transcript
-        reasoning = clef_reasoning_spec(rec)
-        if reasoning:
-            golden["reasoning_questions"] = reasoning
+        block = getattr(getattr(rec.case, "judge", None), "to_sparse_dict", None)
+        spec = resolve_judge_spec(case=block()) if block else None
+        kwargs: dict[str, object] = {
+            "golden": golden,
+            "agent_trajectory": getattr(run, "trajectory", None),
+        }
+        if spec is not None:
+            kwargs["spec"] = spec
         try:
-            payload = judge.judge(rec.case.prompt, list(run.outputs), "", golden=golden)
+            payload = judge.judge(
+                rec.case.prompt,
+                list(run.outputs),
+                str(getattr(run, "transcript_tail", "") or ""),
+                **kwargs,
+            )
         except (OSError, RuntimeError, ValueError) as exc:
             return ClefVerdict(False, True, f"clef error: {type(exc).__name__}", 0.0, 0)
         usd, tokens = self._cost(payload.get("usage"))
         status = str(payload.get("status") or "")
         reasons = [str(r) for r in (payload.get("reasons") or []) if str(r)]
         if status == "completed":
-            passed = bool(payload.get("passed"))
-            reason = "; ".join(reasons) or ("passed" if passed else "failed")
-            return ClefVerdict(passed, False, reason, usd, tokens)
+            extra = [str(x) for x in (payload.get("extra_failures") or []) if str(x).strip()]
+            passed = bool(payload.get("passed")) and not extra
+            reason = "; ".join(reasons + extra) or ("passed" if passed else "failed")
+            failure_ids = payload.get("extra_failure_ids") or {}
+            questions = payload.get("questions") or {}
+            reasoning_rows: list[Mapping[str, object]] = []
+            if isinstance(questions, Mapping):
+                for qid in questions:
+                    qid_s = str(qid)
+                    if not qid_s.startswith("reasoning_"):
+                        continue
+                    reasoning_rows.append(
+                        {
+                            "id": qid_s,
+                            "jev_passed": None,
+                            "jev_reason": "",
+                            "clef_passed": qid_s not in failure_ids
+                            if isinstance(failure_ids, Mapping)
+                            else True,
+                            "clef_reason": str(
+                                failure_ids.get(qid_s, "")
+                                if isinstance(failure_ids, Mapping)
+                                else ""
+                            ),
+                        }
+                    )
+            return ClefVerdict(passed, False, reason, usd, tokens, reasoning=tuple(reasoning_rows))
         reason = reasons[0] if reasons else "judge errored"
         return ClefVerdict(False, True, reason, usd, tokens)
 

@@ -31,9 +31,11 @@ def _model_entry(
     cases_block: list[dict[str, object]] = []
     if not mr.skipped_reason:
         final_runs = [r for r in mr.runs if getattr(r, "phase", "") == "final"]
-        report_runs = final_runs if final_runs else [
-            r for r in mr.runs if getattr(r, "phase", "iterate") == "iterate"
-        ]
+        report_runs = (
+            final_runs
+            if final_runs
+            else [r for r in mr.runs if getattr(r, "phase", "iter") in {"iter", "iterate"}]
+        )
         by_case: dict[str, list[CaseRun]] = {}
         for run in report_runs:
             by_case.setdefault(run.case_id, []).append(run)

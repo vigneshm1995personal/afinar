@@ -102,3 +102,132 @@ def test_dry_run_plan_includes_second_judge(tmp_path: Path) -> None:
     )
     assert out.plan is not None
     assert out.plan["second_judge"] == "openrouter:cloudflare/clef"
+
+
+def test_runs_flag_deprecated_warns_and_sets_final_runs(runner: CliRunner, tmp_path: Path) -> None:
+    r = runner.invoke(
+        app,
+        [
+            "optimize",
+            str(EXPANDED),
+            "--dry-run",
+            "--json",
+            "--runs",
+            "2",
+            "--out",
+            str(tmp_path / "o"),
+            "--agent-model",
+            "claude-haiku-5-5",
+        ],
+    )
+    assert r.exit_code == 0, r.output
+    combined = (r.stdout or "") + (r.stderr or "") + (r.output or "")
+    assert "--runs is deprecated" in combined
+    assert '"final_runs": 2' in r.stdout
+
+
+def test_final_runs_flag(runner: CliRunner, tmp_path: Path) -> None:
+    r = runner.invoke(
+        app,
+        [
+            "optimize",
+            str(EXPANDED),
+            "--dry-run",
+            "--json",
+            "--final-runs",
+            "3",
+            "--out",
+            str(tmp_path / "f3"),
+            "--agent-model",
+            "claude-haiku-5-5",
+        ],
+    )
+    assert r.exit_code == 0
+    assert '"final_runs": 3' in r.stdout
+    bad = runner.invoke(
+        app,
+        [
+            "optimize",
+            str(EXPANDED),
+            "--dry-run",
+            "--final-runs",
+            "0",
+            "--out",
+            str(tmp_path / "f0"),
+            "--agent-model",
+            "x",
+        ],
+    )
+    assert bad.exit_code == 2
+    assert "--final-runs must be between 1 and 10." in bad.stdout + bad.stderr
+
+
+def test_final_runs_wins_over_runs(runner: CliRunner, tmp_path: Path) -> None:
+    r = runner.invoke(
+        app,
+        [
+            "optimize",
+            str(EXPANDED),
+            "--dry-run",
+            "--json",
+            "--runs",
+            "2",
+            "--final-runs",
+            "1",
+            "--out",
+            str(tmp_path / "win"),
+            "--agent-model",
+            "claude-haiku-5-5",
+        ],
+    )
+    assert r.exit_code == 0
+    combined = (r.stdout or "") + (r.stderr or "") + (r.output or "")
+    assert "--runs is deprecated" in combined
+    assert '"final_runs": 1' in r.stdout
+
+
+def test_parallel_flag_bounds(runner: CliRunner, tmp_path: Path) -> None:
+    bad = runner.invoke(
+        app,
+        [
+            "optimize",
+            str(EXPANDED),
+            "--dry-run",
+            "--parallel",
+            "5",
+            "--out",
+            str(tmp_path / "p5"),
+            "--agent-model",
+            "x",
+        ],
+    )
+    assert bad.exit_code == 2
+    assert "--parallel must be between 1 and 4." in bad.stdout + bad.stderr
+    ok = runner.invoke(
+        app,
+        [
+            "optimize",
+            str(EXPANDED),
+            "--dry-run",
+            "--json",
+            "--parallel",
+            "2",
+            "--harness",
+            "claude",
+            "--out",
+            str(tmp_path / "p2"),
+            "--agent-model",
+            "claude-haiku-5-5",
+        ],
+    )
+    assert ok.exit_code == 0
+    assert '"parallel": 2' in ok.stdout
+
+
+def test_runs_hidden_from_help(runner: CliRunner) -> None:
+    r = runner.invoke(app, ["optimize", "--help"])
+    assert r.exit_code == 0
+    assert "--runs " not in r.stdout
+    assert "--final-runs" in r.stdout
+    assert "--parallel" in r.stdout
+    assert "--no-isolate-mcp" in r.stdout

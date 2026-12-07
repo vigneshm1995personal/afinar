@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any
 
 from skillgate_ai.errors import SkillGateError
 from skillgate_ai.gate import CheckResult, run_check
+from skillgate_ai.judge_openai.backend import TRANSCRIPT_TAIL_CHARS as _TRANSCRIPT_TAIL_CHARS
 from skillgate_ai.optimize.cases import CaseRecord
 from skillgate_ai.optimize.config import OptimizeConfig
 from skillgate_ai.optimize.layout import OptimizeLayout, eval_env
@@ -54,9 +55,11 @@ class CaseRun:
     clef_cost_usd: float = 0.0
     clef_tokens: int = 0
     from_cache: bool = False
-    phase: str = "iterate"
+    phase: str = "iter"
     round_no: int = 0
-    trajectory: str = ""
+    clef_reason: str = ""
+    reasoning: tuple[Mapping[str, object], ...] = ()
+    trajectory: Mapping[str, object] | None = None
 
 
 @dataclass
@@ -68,7 +71,10 @@ class Scorer:
     source: Any
     runner: RunCheckFn = run_check
     clock: Callable[[], float] = time.monotonic
-    cache: dict[tuple[str, str, str, int], CaseRun] = field(default_factory=dict)
+    cache: dict[tuple[str, str, str, str, int], CaseRun] = field(default_factory=dict)
+    parallel: int = 1
+    executed: dict[str, int] = field(default_factory=lambda: {"iter": 0, "final": 0})
+    cache_hits: int = 0
     store: Any | None = None
     store_sha: str = ""
     grader: ClefGrader | None = None
@@ -81,58 +87,90 @@ class Scorer:
         model: str | None = None,
         harness: str | None = None,
         fresh: bool = False,
-        phase: str = "iterate",
+        phase: str = "iter",
         round_no: int = 0,
-        trajectory: str = "",
         repeats: int | None = None,
+        parallel: int | None = None,
     ) -> list[CaseRun]:
         from skillgate_ai.optimize.editable import candidate_sha
+        from skillgate_ai.optimize.models import default_llm_config
         from skillgate_ai.optimize.parallel import effective_parallel, run_parallel
+        from skillgate_ai.optimize.prices import resolve_harness_name
 
         sha = candidate_sha(files)
         raw_model = model or self.cfg.agent_model or ""
         mkey = raw_model if harness is None else f"{harness}:{raw_model}"
-        n_repeats = int(repeats if repeats is not None else self.runs)
+        n_repeats = int(repeats if repeats is not None else 1)
         idxs = list(range(n_repeats))
         out: list[CaseRun] = []
-        pending: list[tuple[CaseRecord, int, tuple[str, str, str, int]]] = []
+        pending: list[tuple[CaseRecord, int, tuple[str, str, str, str, int], int]] = []
+        resolved_harness = resolve_harness_name(harness or self.cfg.harness, default_llm_config())
+        workers = (
+            parallel
+            if parallel is not None
+            else effective_parallel(
+                self.cfg.parallel,
+                harness=resolved_harness,
+                isolate_mcp=self.cfg.isolate_mcp,
+            )
+        )
 
         def finish_run(
             rec: CaseRecord,
             run_index: int,
             run: CaseRun,
-            key: tuple[str, str, str, int],
+            key: tuple[str, str, str, str, int],
+            slot_i: int,
         ) -> None:
+            run.phase = phase
+            run.round_no = round_no
+            self.executed[phase if phase in {"iter", "final"} else "iter"] += 1
             if not fresh:
                 self.cache[key] = run
-                if (
-                    harness is None
+                use_store = (
+                    phase == "iter"
+                    and harness is None
                     and self.store is not None
                     and sha == self.store_sha
                     and run.unscored_reason not in {WORKSPACE_ESCAPE_REASON, CLEF_ERROR_REASON}
-                ):
+                )
+                if use_store and self.store is not None:
                     self.store.put(rec, run_index, model, run)
             out.append(run)
 
         for rec in cases:
             for run_index in idxs:
-                key = (sha, rec.id, mkey, run_index)
+                key = (sha, rec.id, mkey, phase, run_index)
                 if not fresh:
                     if key in self.cache:
-                        out.append(self.cache[key])
+                        self.cache_hits += 1
+                        hit = self.cache[key]
+                        hit.from_cache = True
+                        out.append(hit)
                         continue
-                    if harness is None and self.store is not None and sha == self.store_sha:
+                    if (
+                        phase == "iter"
+                        and harness is None
+                        and self.store is not None
+                        and sha == self.store_sha
+                    ):
                         hit = self.store.get(rec, run_index, model)
                         if hit is not None:
                             self.cache[key] = hit
+                            hit.from_cache = True
+                            self.cache_hits += 1
                             out.append(hit)
                             continue
-                pending.append((rec, run_index, key))
+                pending.append((rec, run_index, key, 0))
 
-        def run_one(item: tuple[CaseRecord, int, tuple[str, str, str, int]]) -> CaseRun:
-            rec, run_index, _key = item
-            self.spend.check()
-            pack = self.layout.eval_root / "skills" / rec.skill
+        slots = self.layout.eval_slots or (self.layout.eval_root,)
+
+        def run_one(
+            item: tuple[CaseRecord, int, tuple[str, str, str, str, int], int],
+        ) -> CaseRun:
+            rec, run_index, _key, slot_i = item
+            root = slots[slot_i % len(slots)]
+            pack = root / "skills" / rec.skill
             write_eval_pack(
                 pack,
                 source=self.source,
@@ -140,25 +178,25 @@ class Scorer:
                 cases=[rec],
                 extra_files=dict(rec.files),
             )
-            run = self._execute(pack, rec, run_index, model, harness=harness)
-            run.phase = phase
-            run.round_no = round_no
-            run.trajectory = trajectory
-            return run
+            return self._execute(pack, rec, run_index, model, harness=harness, root=root)
 
+        fresh_runs: list[CaseRun] = []
         if pending:
-            workers = effective_parallel(self.cfg, harness=harness, fresh=fresh)
-            slots = max(1, len(self.layout.eval_slots))
-            wave_size = max(1, workers * slots)
-            for start in range(0, len(pending), wave_size):
-                chunk = pending[start : start + wave_size]
-                batch_workers = 1 if len(chunk) < 3 and workers > 1 else workers
-                batch_runs = run_parallel(chunk, batch_workers, run_one)
-                for item, run in zip(chunk, batch_runs, strict=True):
-                    finish_run(item[0], item[1], run, item[2])
-                if len(chunk) >= 3:
-                    self._abort_if_unreliable(batch_runs)
-        self._abort_if_unreliable(out)
+            for start in range(0, len(pending), workers):
+                wave = pending[start : start + workers]
+                self.spend.check()
+                staged: list[tuple[CaseRecord, int, tuple[str, str, str, str, int], int]] = []
+                for i, item in enumerate(wave):
+                    rec, run_index, key, _ = item
+                    staged.append((rec, run_index, key, i))
+                if workers == 1:
+                    batch = [run_one(item) for item in staged]
+                else:
+                    batch = run_parallel(staged, len(staged), run_one)
+                for item, run in zip(staged, batch, strict=True):
+                    finish_run(item[0], item[1], run, item[2], item[3])
+                fresh_runs.extend(batch)
+            self._abort_if_unreliable(fresh_runs)
         return out
 
     def _execute(
@@ -169,14 +207,16 @@ class Scorer:
         model: str | None,
         *,
         harness: str | None = None,
+        root: Any | None = None,
     ) -> CaseRun:
         started = self.clock()
+        eval_root = root or self.layout.eval_root
         with eval_env(self.layout, isolate_mcp=self.cfg.isolate_mcp):
             result = self.runner(
                 target,
                 harness=harness or self.cfg.harness,
                 model=model or self.cfg.agent_model,
-                root=self.layout.eval_root,
+                root=eval_root,
                 source="cli",
                 run_id=uuid.uuid4().hex[:12],
                 timeout=self.cfg.timeout,
@@ -202,6 +242,16 @@ class Scorer:
             run.clef_passed = v.passed
             run.clef_cost_usd = v.usd
             run.clef_tokens = v.tokens
+            run.clef_reason = v.reason
+            if v.reasoning:
+                merged = {str(x.get("id", "")): dict(x) for x in run.reasoning}
+                for row in v.reasoning:
+                    rid = str(row.get("id", ""))
+                    if rid in merged:
+                        merged[rid].update(row)
+                    else:
+                        merged[rid] = dict(row)
+                run.reasoning = tuple(merged.values())
             if not v.passed:
                 run.passed = False
                 run.judge_reasons += (f"clef: {v.reason}",)
@@ -217,16 +267,14 @@ class Scorer:
     def _abort_if_unreliable(self, runs: list[CaseRun]) -> None:
         if not runs:
             return
-        errored = [r for r in runs if r.errored]
-        if not errored:
+        err = sum(1 for r in runs if r.errored)
+        n = len(runs)
+        if n < 4:
+            if n == 2 and err == n:
+                raise SkillGateError("Too many errored runs in batch.", exit_code=2)
             return
-        if all(r.unscored_reason == CLEF_ERROR_REASON for r in errored):
-            return
-        if len(errored) / len(runs) > 0.25:
+        if err / n > 0.25:
             raise SkillGateError("Too many errored runs in batch.", exit_code=2)
-
-
-_TRANSCRIPT_TAIL_CHARS = 4000
 
 
 def _first_task(result: CheckResult) -> Any | None:
@@ -343,11 +391,17 @@ def _case_run_from_result(
     transcript_tail = ""
     tin = tout = ttot = None
     cost = None
+    trajectory: Mapping[str, object] | None = None
+    reasoning: tuple[Mapping[str, object], ...] = ()
     if task is not None:
+        from skillgate_ai.judge_context import build_agent_trajectory
+        from skillgate_ai.optimize.reasoning import reasoning_results
+
         raw_failures = _task_get(task, "failures", []) or []
         failures = tuple(str(x) for x in raw_failures)
         judge = _task_get(task, "judge") or {}
         if isinstance(judge, dict):
+            reasoning = reasoning_results(judge)
             raw_reasons = judge.get("reasons") or []
             reasons = tuple(str(x) for x in raw_reasons)
             raw_extra = judge.get("extra_failures") or []
@@ -382,6 +436,15 @@ def _case_run_from_result(
                 u.get("tokens_total") if isinstance(u, dict) else getattr(u, "tokens_total", None)
             )
             cost = u.get("cost_usd") if isinstance(u, dict) else getattr(u, "cost_usd", None)
+        traj = build_agent_trajectory(
+            spans=_task_get(task, "spans") or None,
+            transcript=transcript,
+            path=None,
+            scores=_task_get(task, "scores", []) or None,
+            artifacts=[dict(o) for o in outputs],
+            command_log=None,
+        )
+        trajectory = dict(traj)
     return CaseRun(
         case_id=case_id,
         run_index=run_index,
@@ -404,4 +467,6 @@ def _case_run_from_result(
         gate_exit_code=gate_exit,
         unscored_reason=unscored_reason,
         extra_failures=extra_failures,
+        reasoning=reasoning,
+        trajectory=trajectory,
     )

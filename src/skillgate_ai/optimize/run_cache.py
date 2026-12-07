@@ -74,7 +74,7 @@ def build_cache_context(
 def _run_to_json(run: CaseRun) -> dict[str, object]:
     data: dict[str, object] = {}
     for f in fields(run):
-        if f.name == "from_cache":
+        if f.name in {"from_cache", "trajectory"}:
             continue
         val = getattr(run, f.name)
         if isinstance(val, tuple):
@@ -97,6 +97,8 @@ def _run_from_json(data: Mapping[str, Any], *, from_cache: bool) -> CaseRun:
             kwargs[f.name] = tuple(v for v in val if isinstance(v, dict))
         elif f.name in tuple_str_fields and isinstance(val, list):
             kwargs[f.name] = tuple(str(x) for x in val)
+        elif f.name == "reasoning" and isinstance(val, list):
+            kwargs[f.name] = tuple(x for x in val if isinstance(x, dict))
         else:
             kwargs[f.name] = val
     return CaseRun(**kwargs, from_cache=from_cache)  # type: ignore[arg-type]  # kwargs from CaseRun fields

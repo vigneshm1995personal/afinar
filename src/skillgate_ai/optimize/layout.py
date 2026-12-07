@@ -45,7 +45,8 @@ def create_layout(source_pack: Path, project: Path, out: Path, *, slots: int = 1
     results = run_root / "results"
     mcp_slot = eval_root / ".skillgate" / "optimize-mcp"
     n_slots = max(1, int(slots))
-    eval_slots = tuple(eval_root / f"slot-{i}" for i in range(n_slots))
+    extras = tuple(eval_root / f"eval-{k}" for k in range(2, n_slots + 1))
+    eval_slots = (eval_root, *extras)
     for p in (agent_ws, vault, eval_root, judge_ws, results, mcp_slot, *eval_slots):
         p.mkdir(parents=True, exist_ok=True)
     prot = tuple(

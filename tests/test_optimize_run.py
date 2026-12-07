@@ -94,3 +94,100 @@ def test_unknown_picked_cost_warns_even_when_picked_recommended(tmp_path, monkey
         "Picked model cost is unknown; cheaper models were not ranked by cost."
         in report["warnings"]
     )
+
+
+def test_optimize_sets_isolation_env_only_during_run(tmp_path, monkeypatch) -> None:
+    import os
+
+    monkeypatch.delenv("AFINAR_ISOLATE_MCP", raising=False)
+    monkeypatch.delenv("SKILLGATE_ISOLATE_MCP", raising=False)
+
+    class _IsoRunner(FakeRunner):
+        def __init__(self) -> None:
+            super().__init__()
+            self.iso_seen: list[str | None] = []
+
+        def __call__(self, pack, **kwargs):
+            self.iso_seen.append(os.environ.get("AFINAR_ISOLATE_MCP"))
+            return super().__call__(pack, **kwargs)
+
+    runner = _IsoRunner()
+    outcome = run_optimize(
+        build_cfg(
+            EXPANDED,
+            {"out": str(tmp_path / "iso"), "runs": 1, "budget_usd": 50, "cache": False},
+        ),
+        runner=runner,
+        agent=FakeOptimizerAgent(),
+    )
+    assert outcome.exit_code == 0
+    assert runner.iso_seen and all(v == "1" for v in runner.iso_seen)
+    assert os.environ.get("AFINAR_ISOLATE_MCP") is None
+
+    off_runner = _IsoRunner()
+    run_optimize(
+        build_cfg(
+            EXPANDED,
+            {
+                "out": str(tmp_path / "iso-off"),
+                "runs": 1,
+                "budget_usd": 50,
+                "cache": False,
+                "isolate_mcp": False,
+            },
+        ),
+        runner=off_runner,
+        agent=FakeOptimizerAgent(),
+    )
+    assert off_runner.iso_seen and all(v is None for v in off_runner.iso_seen)
+
+
+@pytest.mark.skip(reason="cursor MCP API-key preflight not wired on this branch yet")
+def test_cursor_isolation_requires_api_key_preflight(tmp_path, monkeypatch) -> None:
+    del tmp_path, monkeypatch
+
+
+def test_dry_run_plan_run_once_math(tmp_path) -> None:
+    outcome = run_optimize(
+        build_cfg(
+            EXPANDED,
+            {
+                "dry_run": True,
+                "budget_usd": 50,
+                "out": str(tmp_path / "plan"),
+                "max_rounds": 6,
+                "model_ladder": "claude:claude-haiku-5-5,claude:claude-sonnet-5-5",
+            },
+        ),
+    )
+    plan = outcome.plan
+    assert plan is not None
+    n = len(plan["train"]) + len(plan["held_out"])
+    assert plan["agent_runs_baseline"] == n * (1 + int(plan["final_runs"]))
+
+
+def test_dry_run_plan_shows_parallel_and_isolation(tmp_path) -> None:
+    outcome = run_optimize(
+        build_cfg(
+            EXPANDED,
+            {"dry_run": True, "budget_usd": 50, "out": str(tmp_path / "p"), "harness": "claude"},
+        ),
+    )
+    plan = outcome.plan
+    assert plan is not None
+    assert plan["isolate_mcp"] is True
+    off = run_optimize(
+        build_cfg(
+            EXPANDED,
+            {
+                "dry_run": True,
+                "budget_usd": 50,
+                "out": str(tmp_path / "p2"),
+                "isolate_mcp": False,
+            },
+        ),
+    )
+    plan2 = off.plan
+    assert plan2 is not None
+    assert plan2["parallel"] == 1
+    assert plan2["isolate_mcp"] is False
