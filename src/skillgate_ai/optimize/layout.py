@@ -22,6 +22,7 @@ class OptimizeLayout:
     eval_root: Path
     judge_ws: Path
     results: Path
+    mcp_slot: Path
     protected: tuple[Path, ...]
 
 
@@ -41,7 +42,8 @@ def create_layout(source_pack: Path, project: Path, out: Path) -> OptimizeLayout
     eval_root = run_root / "eval"
     judge_ws = run_root / "judge-ws"
     results = run_root / "results"
-    for p in (agent_ws, vault, eval_root, judge_ws, results):
+    mcp_slot = eval_root / ".skillgate" / "optimize-mcp"
+    for p in (agent_ws, vault, eval_root, judge_ws, results, mcp_slot):
         p.mkdir(parents=True, exist_ok=True)
     prot = tuple(
         dict.fromkeys(
@@ -55,6 +57,7 @@ def create_layout(source_pack: Path, project: Path, out: Path) -> OptimizeLayout
         eval_root=eval_root,
         judge_ws=judge_ws,
         results=results,
+        mcp_slot=mcp_slot,
         protected=prot,
     )
 
@@ -76,16 +79,19 @@ def guard_cli_turn(
 
 
 @contextmanager
-def eval_env(layout: OptimizeLayout) -> Iterator[None]:
+def eval_env(layout: OptimizeLayout, *, isolate_mcp: bool = True) -> Iterator[None]:
+    from skillgate_ai.optimize.isolation import optimize_eval_isolation
+
     prev = os.environ.get("SKILLGATE_ROOT")
     os.environ["SKILLGATE_ROOT"] = str(layout.eval_root)
-    try:
-        yield
-    finally:
-        if prev is None:
-            os.environ.pop("SKILLGATE_ROOT", None)
-        else:
-            os.environ["SKILLGATE_ROOT"] = prev
+    with optimize_eval_isolation(layout.eval_root, enabled=isolate_mcp):
+        try:
+            yield
+        finally:
+            if prev is None:
+                os.environ.pop("SKILLGATE_ROOT", None)
+            else:
+                os.environ["SKILLGATE_ROOT"] = prev
 
 
 def eval_train_judge_display(layout: OptimizeLayout) -> str:
