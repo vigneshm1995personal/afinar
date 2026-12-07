@@ -218,11 +218,27 @@ def render_report_md(report: Mapping[str, Any]) -> str:
     return "\n".join(lines)
 
 
-def output_files(original: EditableSet, final: Mapping[str, str]) -> dict[str, str]:
+def model_path_slug(label: str) -> str:
+    import re
+
+    slug = re.sub(r"[^a-zA-Z0-9._-]+", "-", (label or "").strip()).strip("-").lower()
+    return slug or "model"
+
+
+def output_files(
+    original: EditableSet,
+    final: Mapping[str, str],
+    *,
+    model_slug: str | None = None,
+) -> dict[str, str]:
     out = {"optimized/SKILL.md": final["SKILL.md"]}
     for rel in changed_paths(original.files, final):
         if rel != "SKILL.md":
             out[f"optimized/{rel}"] = final[rel]
+    if model_slug:
+        prefix = f"optimized/models/{model_slug}/"
+        for rel in changed_paths(original.files, final):
+            out[prefix + rel] = final[rel]
     return out
 
 
