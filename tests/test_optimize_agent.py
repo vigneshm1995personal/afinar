@@ -2,9 +2,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from optimize_build_util import build_cfg
 from optimize_fakes import FakeCliRunner
 
-from skillgate_ai.optimize.config import build_config, default_project_for_pack, parse_role_spec
+from skillgate_ai.optimize.config import default_project_for_pack, parse_role_spec
 from skillgate_ai.optimize.layout import create_layout
 from skillgate_ai.optimize.optimizer_agent import CliOptimizerAgent
 
@@ -15,7 +16,7 @@ HUMAN = FIXTURES / "human-fix"
 
 
 def test_claude_argv_read_only_tools_cwd_agent_ws() -> None:
-    cfg = build_config(
+    cfg = build_cfg(
         EXPANDED, {"dry_run": True, "budget_usd": 50, "out": str(EXPANDED.parent / "oa")}
     )
     layout = create_layout(cfg.pack, default_project_for_pack(cfg.pack), cfg.out)
@@ -26,7 +27,7 @@ def test_claude_argv_read_only_tools_cwd_agent_ws() -> None:
 
 
 def test_cursor_agent_argv_ask_mode() -> None:
-    cfg = build_config(
+    cfg = build_cfg(
         EXPANDED, {"dry_run": True, "budget_usd": 50, "out": str(EXPANDED.parent / "oa2")}
     )
     layout = create_layout(cfg.pack, default_project_for_pack(cfg.pack), cfg.out)
@@ -35,7 +36,7 @@ def test_cursor_agent_argv_ask_mode() -> None:
 
 
 def test_turn_inside_agent_ws_ok() -> None:
-    cfg = build_config(
+    cfg = build_cfg(
         EXPANDED, {"dry_run": True, "budget_usd": 50, "out": str(EXPANDED.parent / "oa3")}
     )
     layout = create_layout(cfg.pack, default_project_for_pack(cfg.pack), cfg.out)

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 from test_judge import _cfg
 
@@ -104,3 +106,61 @@ def test_user_pdf_skill_name_does_not_require_seed_cases(tmp_path) -> None:
     pack = CasePack(schema_version=1, skill="pdf", cases=[])
     reject_missing_seed_cases(pack.skill, [])
     save_case_pack(dest, pack)
+
+
+def test_cursor_command_unchanged_without_isolation(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.delenv("AFINAR_ISOLATE_MCP", raising=False)
+    monkeypatch.delenv("SKILLGATE_ISOLATE_MCP", raising=False)
+    from skillgate_ai.harness.commands import _cursor_exec_command
+
+    ws = tmp_path / "ws"
+    ws.mkdir()
+    cmd = _cursor_exec_command("/bin/agent", ws, "task")
+    assert cmd[0] == "/bin/agent"
+    assert not any(str(x).startswith("HOME=") for x in cmd)
+
+
+def test_cursor_command_isolated_home_prefix(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    import json
+
+    monkeypatch.setenv("AFINAR_ISOLATE_MCP", "1")
+    from skillgate_ai.harness.commands import _cursor_exec_command
+    from skillgate_ai.harness.cursor_env import cursor_isolated_home
+
+    ws = tmp_path / "ws"
+    ws.mkdir()
+    cmd = _cursor_exec_command("/bin/agent", ws, "task")
+    assert cmd[0].endswith("env")
+    home = cursor_isolated_home(ws)
+    assert any(f"HOME={home}" == x for x in cmd)
+    assert json.loads((home / ".cursor" / "mcp.json").read_text()) == {"mcpServers": {}}
+    assert "--approve-mcps" not in cmd
+    assert cmd[cmd.index("--sandbox") : cmd.index("--sandbox") + 2] == ["--sandbox", "enabled"]
+
+
+def test_claude_command_strict_empty_mcp_when_isolated(monkeypatch: pytest.MonkeyPatch) -> None:
+    from skillgate_ai.harness.commands import _claude_code_exec_command
+
+    monkeypatch.delenv("AFINAR_ISOLATE_MCP", raising=False)
+    off = _claude_code_exec_command("/bin/claude", "task")
+    assert "--strict-mcp-config" not in off
+    monkeypatch.setenv("AFINAR_ISOLATE_MCP", "1")
+    on = _claude_code_exec_command("/bin/claude", "task")
+    i = on.index("--strict-mcp-config")
+    assert on[i + 1] == "--mcp-config"
+    assert on[i + 2] == '{"mcpServers":{}}'
+
+
+def test_codex_command_empty_mcp_servers_when_isolated(monkeypatch: pytest.MonkeyPatch) -> None:
+    from skillgate_ai.harness.commands import _codex_exec_command
+
+    monkeypatch.delenv("AFINAR_ISOLATE_MCP", raising=False)
+    off = _codex_exec_command("/bin/codex", "/tmp/ws", "task")
+    assert ["-c", "mcp_servers={}"] not in off
+    monkeypatch.setenv("AFINAR_ISOLATE_MCP", "1")
+    on = _codex_exec_command("/bin/codex", "/tmp/ws", "task")
+    assert "-c" in on and "mcp_servers={}" in on

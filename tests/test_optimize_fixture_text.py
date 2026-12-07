@@ -11,7 +11,6 @@ from skillgate_ai.optimize.editable import apply_edits, load_candidate, load_edi
 from skillgate_ai.optimize.fixture_text import (
     build_fixture_index,
     check_fixture_text,
-    train_only_index,
 )
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "optimize"
@@ -99,13 +98,37 @@ def test_two_digit_amount_not_literal() -> None:
     assert "$18" not in {h.literal for h in hits}
 
 
-def test_train_only_index_hides_vault_literals() -> None:
+def test_default_reasoning_asks_not_in_leak_index() -> None:
+    from skillgate_ai.optimize.reasoning import REASONING_GAPS, apply_reasoning_questions
+
     editable, index, recs = _corpus_and_index()
-    held = [r for r in recs if r.split == "held_out"]
-    train_ix = train_only_index(index)
-    assert held
-    held_id = held[0].id
-    case_ids = {k for k, v in index.literals.items() if v[0] == "case_id"}
-    train_case_ids = {k for k, v in train_ix.literals.items() if v[0] == "case_id"}
-    assert held_id in case_ids
-    assert held_id not in train_case_ids
+    exp, pack, role_map, kinds = _expanded_sidecar()
+    records = records_from_pack(exp, pack, role_map, kinds=kinds, origin="authored")
+    augmented, _ = apply_reasoning_questions(records, enabled=True)
+    index2 = __import__(
+        "skillgate_ai.optimize.fixture_text",
+        fromlist=["build_fixture_index"],
+    ).build_fixture_index(
+        augmented,
+        original_skill=editable.files["SKILL.md"],
+        name_pool=(),
+    )
+    words = " ".join(REASONING_GAPS.split()[:12])
+    cand = apply_edits(
+        editable.files,
+        {"SKILL.md": editable.files["SKILL.md"] + f"\n{words}\n"},
+        editable,
+        pack=EXPANDED,
+    )
+    hits, _ = check_fixture_text(cand, index2, original=editable, base=editable.files)
+    assert hits == []
+    rec = next(r for r in recs if r.case.pass_rubric)
+    frag = " ".join((rec.case.pass_rubric or "").split()[:10])
+    cand2 = apply_edits(
+        editable.files,
+        {"SKILL.md": editable.files["SKILL.md"] + f"\n{frag}\n"},
+        editable,
+        pack=EXPANDED,
+    )
+    hits2, _ = check_fixture_text(cand2, index, original=editable, base=editable.files)
+    assert len(hits2) >= 1

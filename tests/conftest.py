@@ -74,6 +74,16 @@ def _workspace_env(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPat
 
 
 @pytest.fixture(autouse=True)
+def _fake_clef_grader(monkeypatch: pytest.MonkeyPatch) -> None:
+    from optimize_fakes import FakeClefGrader
+
+    monkeypatch.setattr(
+        "skillgate_ai.optimize.run.make_clef_grader",
+        lambda spec, llm: FakeClefGrader(),
+    )
+
+
+@pytest.fixture(autouse=True)
 def _no_http_retry_sleep(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("skillgate_ai.http_retry.sleep", lambda _seconds: None)
 

@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import contextlib
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Literal
+
+import yaml
 
 from skillgate_ai.optimize.cases import CaseRecord, Split
 from skillgate_ai.optimize.diff_gate import added_lines_per_file
@@ -13,6 +16,8 @@ from skillgate_ai.optimize.editable import EditableSet
 
 FIXTURE_NGRAM = 8
 GENERIC_MULTIPLIER = frozenset({"1.5", "2", "2.0", "1.50", "2.00"})
+GENERIC_TIMESTAMPS = frozenset({"0:00", "00:00", "0:00:00"})
+LEAK_PROTECTED_SPLITS: frozenset[Split] = frozenset({"held_out"})
 _STATE_TOKENS = frozenset({"California", "Colorado", "Nevada", "Alaska", "Texas"})
 
 _CAP_WORD = re.compile(r"[A-Z][a-z]+")
@@ -29,11 +34,12 @@ _DATE_RE = re.compile(
 _FILE_RE = re.compile(r"\b[a-z0-9][a-z0-9._/-]*\.(?:csv|md|txt|yaml|yml|json)\b", re.I)
 _WORD_RE = re.compile(r"[a-z0-9]+")
 _SOFT_WORD = re.compile(r"\b[A-Z][a-z]{2,}\b")
+_ID_LEAK_RE = re.compile(r"\b[A-Za-z][A-Za-z0-9_-]{5,}\b")
 
 
 @dataclass(frozen=True)
 class FixtureHit:
-    kind: Literal["name", "number", "date", "file", "case_id", "ngram"]
+    kind: Literal["name", "number", "date", "file", "case_id", "ngram", "rubric", "golden"]
     literal: str
     split: Split
     path: str
@@ -47,13 +53,37 @@ class FixtureIndex:
     exempt: frozenset[str]
 
 
+def golden_text(rec: CaseRecord) -> str:
+    golden_rel: str | None = None
+    if rec.case.golden is not None:
+        golden_rel = rec.case.golden.path.replace("\\", "/")
+    if golden_rel:
+        blob = rec.files.get(golden_rel)
+        if blob is None:
+            for path, data in rec.files.items():
+                if path.replace("\\", "/") == golden_rel:
+                    blob = data
+                    break
+        if blob is not None:
+            return blob.decode("utf-8")
+    for path, blob in rec.files.items():
+        norm = path.replace("\\", "/")
+        if "/evals/goldens/" in norm or norm.startswith("evals/goldens/"):
+            return blob.decode("utf-8")
+    return ""
+
+
 def _record_text(rec: CaseRecord) -> str:
     parts = [rec.case.prompt, rec.case.pass_rubric or ""]
     for blob in rec.files.values():
         parts.append(blob.decode("utf-8", errors="ignore"))
     judge = rec.case.judge
     if judge:
+        from skillgate_ai.optimize.reasoning import is_default_reasoning_question
+
         for jq in judge.extra_questions:
+            if is_default_reasoning_question(jq):
+                continue
             parts.append(jq.ask)
     return "\n".join(parts)
 
@@ -198,7 +228,7 @@ def build_fixture_index(
             ngrams[tuple(words[i : i + FIXTURE_NGRAM])] = sp
 
     soft = _soft_tokens(records, l1_all)
-    exempt: set[str] = set(GENERIC_MULTIPLIER)
+    exempt: set[str] = set(GENERIC_MULTIPLIER) | GENERIC_TIMESTAMPS
     exempt.update(_l2_from_text(original_skill))
     exempt.update(_l1_names(original_skill, original_skill))
     exempt.update(_DOLLAR_RE.findall(original_skill))
@@ -211,41 +241,14 @@ def build_fixture_index(
     )
 
 
-def extend_fixture_index(
-    index: FixtureIndex,
-    records: Sequence[CaseRecord],
-    *,
-    original_skill: str,
-) -> FixtureIndex:
-    extra = build_fixture_index(records, original_skill=original_skill, name_pool=())
-    merged = dict(index.literals)
-    merged.update(extra.literals)
-    ng = dict(index.ngrams)
-    ng.update(extra.ngrams)
-    return FixtureIndex(
-        literals=merged,
-        ngrams=ng,
-        soft=index.soft | extra.soft,
-        exempt=index.exempt,
-    )
-
-
-def train_only_index(index: FixtureIndex) -> FixtureIndex:
-    return FixtureIndex(
-        literals={k: v for k, v in index.literals.items() if v[1] == "train"},
-        ngrams={k: v for k, v in index.ngrams.items() if v == "train"},
-        soft=index.soft,
-        exempt=index.exempt,
-    )
-
-
 def _line_has_number(line: str, lit: str) -> bool:
     if lit.startswith("$"):
         return lit in line
     digits = lit.replace(",", "")
+    normalized = line.replace(",", "")
     if "." in digits:
-        return digits in line.replace(",", "") or lit in line
-    return re.search(rf"(?<!\d){re.escape(digits)}(?!\d)", line.replace(",", "")) is not None
+        return re.search(rf"(?<!\d){re.escape(digits)}(?!\d)", normalized) is not None
+    return re.search(rf"(?<!\d){re.escape(digits)}(?!\d)", normalized) is not None
 
 
 def _line_has_literal(line: str, lit: str) -> bool:
@@ -308,3 +311,158 @@ def check_fixture_text(
     for h in hits:
         dedup[(h.kind, h.literal, h.split, h.path)] = h
     return list(dedup.values()), sorted(set(soft_warn))
+
+
+RUBRIC_NGRAM = 5
+_STOP = frozenset(
+    {
+        "the",
+        "a",
+        "an",
+        "and",
+        "or",
+        "of",
+        "to",
+        "in",
+        "is",
+        "be",
+        "for",
+        "with",
+        "on",
+        "that",
+        "it",
+        "as",
+        "by",
+        "not",
+    }
+)
+
+
+def build_leakage_index(
+    records: Sequence[CaseRecord],
+    *,
+    original_files: Mapping[str, str],
+) -> FixtureIndex:
+    skill = original_files.get("SKILL.md", "")
+    return build_fixture_index(records, original_skill=skill, name_pool=())
+
+
+def _yaml_string_leaves(obj: object, out: set[str]) -> None:
+    if isinstance(obj, dict):
+        for v in obj.values():
+            _yaml_string_leaves(v, out)
+    elif isinstance(obj, list):
+        for v in obj:
+            _yaml_string_leaves(v, out)
+    elif isinstance(obj, str) and len(obj.split()) >= 3:
+        out.add(obj)
+
+
+def _id_leak_literals(text: str) -> set[str]:
+    found: set[str] = set()
+    for token in _ID_LEAK_RE.findall(text):
+        inner_upper = any(ch.isupper() for ch in token[1:])
+        if any(ch.isdigit() for ch in token) or "_" in token or inner_upper:
+            found.add(token)
+    return found
+
+
+def _leak_hit_in_added(
+    candidate: Mapping[str, str],
+    original_files: Mapping[str, str],
+    literal: str,
+    *,
+    case_insensitive: bool = False,
+) -> tuple[str, str] | None:
+    added = added_lines_per_file(original_files, candidate)
+    needle = literal.lower() if case_insensitive else literal
+    for path, lines in added.items():
+        blob = "\n".join(lines)
+        hay = blob.lower() if case_insensitive else blob
+        if needle in hay:
+            return path, literal
+    return None
+
+
+def scan_leakage(
+    candidate: Mapping[str, str],
+    original: EditableSet,
+    records: Sequence[CaseRecord],
+    *,
+    protected_splits: frozenset[Split] = LEAK_PROTECTED_SPLITS,
+) -> list[FixtureHit]:
+    protected = [r for r in records if r.split in protected_splits]
+    if not protected:
+        return []
+    index = build_leakage_index(protected, original_files=original.files)
+    hits, _ = check_fixture_text(
+        candidate,
+        index,
+        original=original,
+        base=original.files,
+        splits=None,
+    )
+    orig_text = "\n".join(original.files.values()).lower()
+    out = list(hits)
+    for rec in protected:
+        rubric = (rec.case.pass_rubric or "").lower()
+        words = _WORD_RE.findall(rubric)
+        for i in range(max(0, len(words) - RUBRIC_NGRAM + 1)):
+            ng = tuple(words[i : i + RUBRIC_NGRAM])
+            if sum(1 for t in ng if t in _STOP) >= 3:
+                continue
+            phrase = " ".join(ng)
+            if phrase in orig_text:
+                continue
+            added = added_lines_per_file(original.files, candidate)
+            for path, lines in added.items():
+                blob = " ".join(lines).lower()
+                if phrase in blob:
+                    out.append(
+                        FixtureHit(kind="rubric", literal=phrase, split=rec.split, path=path)
+                    )
+    orig_blob = "\n".join(original.files.values())
+    orig_lower = orig_blob.lower()
+    for rec in protected:
+        gtext = golden_text(rec)
+        if not gtext:
+            continue
+        exempt = set(GENERIC_MULTIPLIER) | GENERIC_TIMESTAMPS
+        exempt.update(_l2_from_text(orig_blob))
+        exempt.update(_l3_from_text(orig_blob))
+        literals: set[tuple[str, Literal["golden", "number"]]] = set()
+        for num in _l2_from_text(gtext):
+            if num in exempt or (num.isdigit() and len(num) < 3):
+                continue
+            literals.add((num, "number"))
+        for dt in _l3_from_text(gtext):
+            if dt in exempt or dt in orig_blob:
+                continue
+            literals.add((dt, "golden"))
+        for ident in _id_leak_literals(gtext):
+            if ident in orig_blob:
+                continue
+            literals.add((ident, "golden"))
+        leaves: set[str] = set()
+        with contextlib.suppress(yaml.YAMLError, TypeError, ValueError):
+            _yaml_string_leaves(yaml.safe_load(gtext), leaves)
+        for leaf in leaves:
+            if leaf.lower() in orig_lower:
+                continue
+            literals.add((leaf, "golden"))
+        for lit, kind in literals:
+            if lit in orig_blob or (kind == "number" and lit in orig_lower):
+                continue
+            hit = _leak_hit_in_added(
+                candidate,
+                original.files,
+                lit,
+                case_insensitive=kind == "golden" and " " in lit,
+            )
+            if hit:
+                path, literal = hit
+                out.append(FixtureHit(kind=kind, literal=literal, split=rec.split, path=path))
+    dedup: dict[tuple[str, str, str, str], FixtureHit] = {}
+    for h in out:
+        dedup[(h.kind, h.literal, h.split, h.path)] = h
+    return list(dedup.values())

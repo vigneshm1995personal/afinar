@@ -1,55 +1,34 @@
-# `skillgate optimize`
+# skillgate optimize
 
-Prototype local optimizer for agent skill packs. It scores candidates against pinned eval cases with held-out splits, fixture-text and diff gates, dual judges, and a spend cap. It never edits the source pack.
+Train + held-out cases are scored in two phases:
 
-## Editable set
+1. **Iterate** — one agent run per case per wave; failing cases may be rerun before the proposer; train failures drive single-shot optimizer edits (up to `--max-rounds`).
+2. **Final check** — when iterate is all-pass on train and held-out, every case is scored again with `--final-runs` repeats (`fresh`, `phase=final`). Any failure is `stopped_reason: final_check_failed`.
 
-- `SKILL.md` plus existing `reference/*.md` and `reference/*.txt` files (text only, no new paths).
-- All other pack paths are rejected at edit or `--candidate` time.
+Every repeat must pass the check path (`--judge`) and the second grader (`--second-judge`, default `openrouter:cloudflare/clef`). If train is all-pass on iterate but held-out is not, the session fails with `stopped_reason: held_out_only_failures` (no final check, no proposer when train never failed).
+
+Default reasoning judge questions (`reasoning_1`, `reasoning_2`) are injected at preflight; they carry a builtin marker and are excluded from held-out leak scans.
+
+## Held-out leak protection
+
+Preflight scans proposer-facing text so held-out distinguishing content cannot reach the optimizer. Builtin / default reasoning questions are excluded.
+
+## Flags
+
+`--final-runs` (default 1), `--budget`, `--holdout`, `--max-rounds`, `--parallel` (capped at 4 workers), `--isolate-mcp` / `--no-isolate-mcp`, `--agent-model`, `--harness`, `--optimizer-model`, `--judge`, `--model-ladder`, `--no-cache`, `--dry-run`, `--out`, `--json`. Hidden deprecated `--runs` maps to `--final-runs`.
+
+`evals/optimize.yaml` defaults may set `final_runs`, `parallel`, and `isolate_mcp`.
+
+Environment (when cli/yaml do not set `isolate_mcp`):
+
+- `AFINAR_ISOLATE_MCP` / `SKILLGATE_ISOLATE_MCP` — default on; when on, harness children run with connector isolation (see `harness/cursor_env.py` and `harness/commands.py`).
+
+Parallel case scoring uses eval workspace slots (`layout.eval_slots`, count = `--parallel`). Some harnesses always score serially.
+
+## Report
+
+Schema `skillgate.optimize/v2`: `baseline` (iterate), `rounds`, `models`, `recommended_model`, `saving`, `spend`, `cache`, `warnings`, `final_runs`, `parallel`. Dry-run plans include `isolate_mcp`, `parallel`, and `final_runs`.
 
 ## Outputs
 
-Under `--out` (default `<project>/.skillgate/optimize/<skill>-<timestamp>/`):
-
-- `optimized/SKILL.md` and `optimized/reference/<file>` only for edited reference files
-- `optimized/combined.diff` — unified diff across edited files
-- `report.md` and `report.json`
-
-## Goals and flags
-
-- `--goal performance|cost|model` (default `performance`)
-- `--runs` (default 3; may auto-reduce to fit `--budget`)
-- `--budget` USD cap (default `5`; use `0` with `--budget-tokens` for token-only cap)
-- `--candidate` — evaluate a fixed SKILL.md or directory instead of the agent loop
-- `--dry-run` — print plan and estimate; no paid calls, no output dir
-
-Exit codes: `0` recommended improvement, `1` no improvement, `2` refusal or abort.
-
-## Gates (order)
-
-1. Paths and candidate shape  
-2. Duplicate candidate  
-3. Fixture text (added lines only)  
-4. Diff size (line count and ratio)  
-5. Guard lock on train  
-6. Win + noise (confirmation batch when applicable)  
-7. Held-out under both judges  
-8. Final sweep (sibling guards + variants)
-
-## Spend cap
-
-Minimum cost is estimated before the run. If no run count fits the cap, the CLI exits `2` with a hint. Auto-reduce lowers `--runs` but keeps hard gates (confirm, held-out, final sweep) in the estimate. Weakened gates (e.g. noise at N=1) are labeled in the report header.
-
-## Safety
-
-- Runs in a sandbox under a per-run root; source pack bytes are snapshotted and checked.
-- No git commands; do not place `--out` inside the pack.
-- Sign in the held-out judge when using `cursor-agent`: `cursor-agent login` and `cursor-agent models`.
-
-## Config sidecar
-
-`evals/optimize.yaml` may set `roles`, `defaults`, `models`, and variant equivalents. See the expanded payroll fixture under `tests/fixtures/optimize/`.
-
-## Prototype status
-
-OSS prototype only — no MCP surface, no UI, no auto-apply to the source pack. Non-goals include parallel checks and editing files outside the editable set.
+On pass with edits: `optimized/SKILL.md`, `optimized/models/<picked-model-slug>/…`, `combined.diff`, `report.md/json`. On fail: originals, empty diff.

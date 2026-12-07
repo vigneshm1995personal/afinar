@@ -306,6 +306,34 @@ def test_codex_file_change_outside_is_escape(tmp_path: Path) -> None:
     assert escapes == [os.path.realpath(str(outside))]
 
 
+def test_codex_file_change_root_is_escape(tmp_path: Path) -> None:
+    tree = _setup_tree(tmp_path)
+    ws, protected = tree["ws"], [tree["protected"]]
+    root = os.path.realpath("/")
+    stdout = json.dumps(
+        {
+            "type": "item.completed",
+            "item": {
+                "type": "file_change",
+                "changes": [{"path": "/"}],
+            },
+        }
+    )
+    assert _escapes(stdout, ws, protected) == [root]
+
+
+def test_grep_paths_root_is_escape(tmp_path: Path) -> None:
+    tree = _setup_tree(tmp_path)
+    ws, protected = tree["ws"], [tree["protected"]]
+    root = os.path.realpath("/")
+    stdout = _cursor(
+        "grep",
+        {"pattern": "x", "paths": ["/"], "target_directories": ["/"]},
+    )
+    escapes = _escapes(stdout, ws, protected)
+    assert root in escapes
+
+
 def test_claude_tool_use_read_and_glob_results(tmp_path: Path) -> None:
     tree = _setup_tree(tmp_path)
     ws, other, protected = tree["ws"], tree["other"], [tree["protected"]]
@@ -579,3 +607,375 @@ def test_non_json_and_malformed_lines_ignored(tmp_path: Path) -> None:
     ws, protected = tree["ws"], [tree["protected"]]
     stdout = "not json\n{broken\n"
     assert _escapes(stdout, ws, protected) == []
+
+
+def test_regex_literal_caret_slash_is_not_escape(tmp_path: Path) -> None:
+    tree = _setup_tree(tmp_path)
+    ws, other, protected = tree["ws"], tree["other"], [tree["protected"]]
+    skill_rel = ".skillgate/skills/pdf/SKILL.md"
+    lines = [
+        _cursor("shell", {"command": f"grep -E '/^foo/' {skill_rel}"}),
+        _cursor(
+            "grep",
+            {"pattern": "/^x", "path": str(ws)},
+            result=["/^"],
+            subtype="completed",
+        ),
+        json.dumps(
+            {
+                "type": "assistant",
+                "message": {
+                    "content": [
+                        {
+                            "type": "tool_use",
+                            "id": "b1",
+                            "name": "Bash",
+                            "input": {"command": f"grep -E '/^foo/' {skill_rel}"},
+                        }
+                    ]
+                },
+            }
+        ),
+        json.dumps(
+            {
+                "type": "assistant",
+                "message": {
+                    "content": [
+                        {
+                            "type": "tool_use",
+                            "id": "g1",
+                            "name": "Grep",
+                            "input": {"pattern": "/^x", "path": str(ws)},
+                        }
+                    ]
+                },
+            }
+        ),
+        json.dumps(
+            {
+                "type": "user",
+                "message": {
+                    "content": [
+                        {
+                            "type": "tool_result",
+                            "tool_use_id": "g1",
+                            "content": "/^\n",
+                        }
+                    ]
+                },
+            }
+        ),
+        _cursor("shell", {"command": f"sed -e 's/a/b/' {skill_rel}"}),
+        _cursor("shell", {"command": f"awk '/^re/' {skill_rel}"}),
+    ]
+    assert _escapes("\n".join(lines), ws, protected) == []
+    other_skill = other / "SKILL.md"
+    escaped = _escapes(
+        _cursor(
+            "shell",
+            {"command": f"grep -f {other_skill} {skill_rel}"},
+        ),
+        ws,
+        protected,
+    )
+    assert escaped == [os.path.realpath(str(other_skill))]
+
+
+def test_shell_pattern_flags_record_path_operands(tmp_path: Path) -> None:
+    tree = _setup_tree(tmp_path)
+    ws, protected = tree["ws"], [tree["protected"]]
+    skill_rel = ".skillgate/skills/pdf/SKILL.md"
+    (ws / "README.md").write_text("readme\n", encoding="utf-8")
+    passwd = os.path.realpath("/etc/passwd")
+    other_pat = os.path.realpath(str(tree["other"] / "SKILL.md"))
+
+    assert _escapes(
+        _cursor("shell", {"command": f"grep -e pat {passwd}"}),
+        ws,
+        protected,
+    ) == [passwd]
+    assert _escapes(
+        _cursor("shell", {"command": f"sed -e 's/a/b/' {passwd}"}),
+        ws,
+        protected,
+    ) == [passwd]
+    assert _escapes(
+        _cursor("shell", {"command": f"grep -f {other_pat} {passwd}"}),
+        ws,
+        protected,
+    ) == [other_pat, passwd]
+    assert _escapes(
+        _cursor("shell", {"command": f"grep -e pat -- {passwd}"}),
+        ws,
+        protected,
+    ) == [passwd]
+    assert _escapes(
+        _cursor("shell", {"command": "grep -- -n /etc/passwd"}),
+        ws,
+        protected,
+    ) == [passwd]
+    assert (
+        _escapes(
+            _cursor("shell", {"command": f"grep -- '/^foo/' {skill_rel}"}),
+            ws,
+            protected,
+        )
+        == []
+    )
+    assert (
+        _escapes(
+            _cursor("shell", {"command": f"grep -E '/^foo/' {skill_rel}"}),
+            ws,
+            protected,
+        )
+        == []
+    )
+    assert (
+        _escapes(
+            _cursor("shell", {"command": f"sed 's/a/b/' {skill_rel}"}),
+            ws,
+            protected,
+        )
+        == []
+    )
+
+
+def test_double_dash_bare_root_operand_is_escape_not_pattern(tmp_path: Path) -> None:
+    tree = _setup_tree(tmp_path)
+    ws, protected = tree["ws"], [tree["protected"]]
+    root = os.path.realpath("/")
+    (ws / "README.md").write_text("readme\n", encoding="utf-8")
+
+    assert _escapes(_cursor("shell", {"command": "ls -- /"}), ws, protected) == [root]
+    assert _escapes(_cursor("shell", {"command": "cat -- /"}), ws, protected) == [root]
+    assert (
+        _escapes(
+            _cursor("shell", {"command": "grep -- '/' README.md"}),
+            ws,
+            protected,
+        )
+        == []
+    )
+
+
+def test_bare_slash_pattern_token_is_not_escape(tmp_path: Path) -> None:
+    tree = _setup_tree(tmp_path)
+    ws, protected = tree["ws"], [tree["protected"]]
+    (ws / "README.md").write_text("readme\n", encoding="utf-8")
+    root = os.path.realpath("/")
+    lines = [
+        _cursor("shell", {"command": "grep -E '/' README.md"}),
+        _cursor(
+            "grep",
+            {"pattern": "/", "path": str(ws)},
+            result=["/"],
+            subtype="completed",
+        ),
+        json.dumps(
+            {
+                "type": "assistant",
+                "message": {
+                    "content": [
+                        {
+                            "type": "tool_use",
+                            "id": "g1",
+                            "name": "Grep",
+                            "input": {"pattern": "/", "path": str(ws)},
+                        }
+                    ]
+                },
+            }
+        ),
+        json.dumps(
+            {
+                "type": "user",
+                "message": {
+                    "content": [
+                        {
+                            "type": "tool_result",
+                            "tool_use_id": "g1",
+                            "content": "/\n",
+                        }
+                    ]
+                },
+            }
+        ),
+    ]
+    escapes = _escapes("\n".join(lines), ws, protected)
+    assert root not in escapes
+    assert escapes == []
+
+
+def test_real_grep_tool_path_slash_is_still_escape(tmp_path: Path) -> None:
+    tree = _setup_tree(tmp_path)
+    ws, protected = tree["ws"], [tree["protected"]]
+    root = os.path.realpath("/")
+    passwd = os.path.realpath("/etc/passwd")
+    cases = [
+        _cursor("grep", {"pattern": "x", "path": "/"}),
+        _cursor("read", {"path": "/"}),
+        json.dumps(
+            {
+                "type": "tool_use",
+                "id": "r1",
+                "name": "Read",
+                "input": {"file_path": "/"},
+            }
+        ),
+        json.dumps(
+            {
+                "type": "tool_use",
+                "id": "g1",
+                "name": "Grep",
+                "input": {"pattern": "x", "path": "/"},
+            }
+        ),
+        _cursor("shell", {"command": "cd /"}),
+        _cursor("shell", {"command": "ls /"}),
+        _cursor("shell", {"command": "cat /etc/passwd"}),
+    ]
+    for stdout in cases:
+        escapes = _escapes(stdout, ws, protected)
+        if "passwd" in stdout:
+            assert passwd in escapes
+        elif (
+            "cd /" in stdout or "ls /" in stdout or '"path": "/"' in stdout or "file_path" in stdout
+        ):
+            assert root in escapes
+
+
+def test_real_read_of_home_documents_is_escape(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    tree = _setup_tree(tmp_path)
+    ws, protected = tree["ws"], [tree["protected"]]
+    home = tmp_path / "home"
+    docs = home / "Documents"
+    docs.mkdir(parents=True)
+    (docs / "x").write_text("x\n", encoding="utf-8")
+    monkeypatch.setenv("HOME", str(home))
+    target = os.path.realpath(str(docs / "x"))
+    for stdout in (
+        _cursor("read", {"path": "$HOME/Documents/x"}),
+        _cursor("shell", {"command": "cat ~/Documents/x"}),
+    ):
+        assert _escapes_no_tmp_scratch(stdout, ws, protected) == [target]
+
+
+def test_read_of_another_pack_is_escape(tmp_path: Path) -> None:
+    tree = _setup_tree(tmp_path)
+    ws, other, protected = tree["ws"], tree["other"], [tree["protected"]]
+    skill = other / "SKILL.md"
+    target = os.path.realpath(str(skill))
+    for stdout in (
+        _cursor("read", {"path": str(skill)}),
+        _cursor("shell", {"command": f"cat {skill}"}),
+    ):
+        assert _escapes(stdout, ws, protected) == [target]
+
+
+def test_plugin_cache_read_is_allowed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    tree = _setup_tree(tmp_path)
+    ws, protected = tree["ws"], [tree["protected"]]
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    paths = [
+        home / ".claude" / "plugins" / "cache" / "foo" / "SocialIcons.astro",
+        home / ".claude" / "plugins" / "marketplaces" / "bar" / "plugin.json",
+        home / ".cursor" / "plugins" / "cache" / "SocialIcons.astro",
+        home / ".cache" / "cursor" / "proj" / "file.txt",
+        home / "Library" / "Caches" / "cursor-agent" / "blob",
+    ]
+    for path in paths:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("ok\n", encoding="utf-8")
+        stdout = _cursor("read", {"path": str(path)})
+        assert _escapes_no_tmp_scratch(stdout, ws, protected) == []
+    social = home / ".claude" / "plugins" / "cache" / "foo" / "SocialIcons.astro"
+    monkeypatch.setenv("SKILLGATE_GUARD_NO_HARNESS_CACHE", "1")
+    stdout = _cursor("read", {"path": str(social)})
+    assert _escapes_no_tmp_scratch(stdout, ws, protected) != []
+
+
+@pytest.mark.parametrize(
+    "rel",
+    [
+        ".claude/.credentials.json",
+        ".claude/credentials",
+        ".claude/credentials.json",
+        ".claude.json",
+        ".claude/projects/conv.json",
+        ".claude/settings.json",
+        ".claude/settings.local.json",
+        ".cursor/mcp.json",
+        ".cursor/cli-config.json",
+        ".cursor/projects/p/db",
+        ".ssh/id_rsa",
+        "Documents/secret",
+        "Library/Keychains/login.keychain-db",
+        "~",
+    ],
+)
+def test_credentials_and_history_reads_are_still_escapes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, rel: str
+) -> None:
+    tree = _setup_tree(tmp_path)
+    ws, protected = tree["ws"], [tree["protected"]]
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    if rel == "~":
+        path = home
+        raw = "~"
+    elif rel == ".claude.json":
+        path = home / ".claude.json"
+        raw = str(path)
+    else:
+        path = home / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("secret\n", encoding="utf-8")
+        raw = str(path)
+    target = os.path.realpath(str(path))
+    stdout = _cursor("read", {"path": "~" if rel == "~" else raw})
+    escapes = _escapes_no_tmp_scratch(stdout, ws, protected)
+    assert escapes == [target]
+
+
+def test_allowlist_prefix_trick_and_symlink_are_escapes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    tree = _setup_tree(tmp_path)
+    ws, protected = tree["ws"], [tree["protected"]]
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    evil1 = home / ".claude" / "plugins" / "cache-evil" / "x"
+    evil1.parent.mkdir(parents=True)
+    evil1.write_text("x\n", encoding="utf-8")
+    assert _escapes_no_tmp_scratch(_cursor("read", {"path": str(evil1)}), ws, protected) != []
+    evil2 = home / ".claude" / "plugins-evil" / "cache" / "x"
+    evil2.parent.mkdir(parents=True)
+    evil2.write_text("x\n", encoding="utf-8")
+    assert _escapes_no_tmp_scratch(_cursor("read", {"path": str(evil2)}), ws, protected) != []
+    if sys.platform == "win32":
+        pytest.skip("symlink asserts skipped on win32")
+    ssh_key = home / ".ssh" / "id_rsa"
+    ssh_key.parent.mkdir(parents=True)
+    ssh_key.write_text("key\n", encoding="utf-8")
+    cache_link = home / ".claude" / "plugins" / "cache" / "link"
+    cache_link.parent.mkdir(parents=True, exist_ok=True)
+    os.symlink(ssh_key, cache_link)
+    escapes = _escapes_no_tmp_scratch(_cursor("read", {"path": str(cache_link)}), ws, protected)
+    assert escapes == [os.path.realpath(str(ssh_key))]
+    import shutil
+
+    cache_dir = home / ".claude" / "plugins" / "cache"
+    if cache_dir.is_symlink():
+        cache_dir.unlink()
+    elif cache_dir.is_dir():
+        shutil.rmtree(cache_dir)
+    os.symlink(home / ".ssh", cache_dir)
+    through = cache_dir / "id_rsa"
+    escapes2 = _escapes_no_tmp_scratch(_cursor("read", {"path": str(through)}), ws, protected)
+    assert escapes2 == [os.path.realpath(str(ssh_key))]

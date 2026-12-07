@@ -1,212 +1,398 @@
+"""Improve skill loop: iterate scoring, proposer rounds, strict final check."""
+
 from __future__ import annotations
 
 import json
-from collections.abc import Callable
-from typing import Any
+from collections import Counter
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
+from typing import Any, Literal
 
-from pydantic import ValidationError
+from skillgate_ai.optimize.diff_gate import check_candidate_shape
+from skillgate_ai.optimize.editable import changed_paths
+from skillgate_ai.optimize.fixture_text import scan_leakage
+from skillgate_ai.optimize.parallel import effective_parallel
+from skillgate_ai.optimize.pass_util import all_pass, failing_runs
+from skillgate_ai.optimize.prices import resolve_harness_name
+from skillgate_ai.optimize.proposer import propose
+from skillgate_ai.optimize.scoring import CaseRun
 
-from skillgate_ai.optimize.agent_protocol import (
-    OPTIMIZER_SYSTEM,
-    LoopContext,
-    TrainView,
-    assert_no_vault_text,
-    build_agent_prompt,
-    dispatch,
-    extract_optimizer_reply,
-    parse_action,
-    parse_optimizer_turn_cost,
-    write_agent_workspace,
-)
-from skillgate_ai.optimize.budget import BudgetStop, LedgerEntry, optimizer_turn_usd
-from skillgate_ai.optimize.fixture_text import build_fixture_index
-from skillgate_ai.optimize.layout import guard_cli_turn
-from skillgate_ai.optimize.vault_cases import build_confirm_variants, build_round_variants
+Phase = Literal["iter", "final"]
 
 
-def model_ladder(cfg, current: str | None) -> list[str]:
-    del current
-    return list(cfg.model_ladder)
+@dataclass
+class ModelLoop:
+    label: str
+    harness: str | None
+    model: str
+    files: dict[str, str]
+    edited: bool
+    baseline: list[CaseRun]
+    iteration_runs: list[CaseRun]
+    final_runs: list[CaseRun]
+    final_check_ran: bool
+    result: Literal["pass", "fail"]
+    stopped_reason: str
+    rounds_evaluated: int
 
 
-def run_agent_loop(
-    state,
+def log_round(
+    state: Any,
+    round_no: int,
+    status: str,
+    reason: str,
+    changed: tuple[str, ...],
+    runs: tuple = (),
     *,
-    agent: Any,
-    scorer: Any,
-    judge2: Any,
-    echo: Callable[[str], None],
+    model: str = "",
+    failing_case_ids: Sequence[str] = (),
+    rerun_case_ids: Sequence[str] = (),
 ) -> None:
-    train_recs = [r for r in state.all_records if r.split == "train" and r.origin == "authored"]
-    train_index = build_fixture_index(
-        train_recs,
-        original_skill=state.editable.files.get("SKILL.md", ""),
-        name_pool=(),
+    train_ids = [r.id for r in state.split.train]
+    held_ids = [r.id for r in state.split.held_out]
+    train_fail = (
+        sum(1 for r in failing_runs(runs, train_ids)) if runs and status == "evaluated" else 0
     )
-    ctx = LoopContext(
-        state=state,
-        scorer=scorer,
-        judge2=judge2,
-        base_files=dict(state.editable.files),
-        candidates={},
-        train_index=train_index,
-        conversation=[],
-        last_tool_response=None,
+    held_fail = (
+        sum(1 for r in failing_runs(runs, held_ids)) if runs and status == "evaluated" else 0
     )
-
-    from skillgate_ai.optimize.gates import rate
-    from skillgate_ai.optimize.run import Candidate, evaluate_candidate
-
-    def _submit(cand: Candidate):
-        outcome = evaluate_candidate(state, cand, scorer, judge2)
-        if outcome.accepted:
-            traps = [r.id for r in state.all_records if r.role == "trap" and r.split == "train"]
-            base_trap = rate(state.baseline, traps) if traps else 0.0
-            train_cand = scorer.score(
-                cand.files, [r for r in state.all_records if r.split == "train"]
-            )
-            after_trap = rate(train_cand, traps) if traps else 0.0
-            state.accepted.append(
-                (
-                    cand,
-                    outcome,
-                    {"train_trap": after_trap - base_trap, "held_out": 0.0, "tokens_pct": 0.0},
-                )
-            )
-        else:
-            state.rejected.append((cand, outcome))
-        return outcome
-
-    ctx.on_submit = _submit
-
+    still = sorted({r.case_id for r in runs if not (r.passed and not r.errored)}) if runs else ()
+    row: dict[str, object] = {
+        "round": round_no,
+        "status": status,
+        "reason": reason,
+        "changed_files": list(changed),
+        "train_failed_repeats": train_fail,
+        "held_out_failed_repeats": held_fail,
+        "model": model,
+        "failing_case_ids": list(failing_case_ids),
+        "rerun_case_ids": list(rerun_case_ids),
+        "still_failing_case_ids": list(still),
+    }
+    state.rounds.append(row)
     log_path = state.layout.results / "log.jsonl"
-    best_files = dict(state.editable.files)
-    misses = 0
-    stopped_budget = False
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    with log_path.open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(row) + "\n")
 
-    for round_no in range(1, state.cfg.max_rounds + 1):
-        state.round_no = round_no
-        round_vars = build_round_variants(train_recs, state.cfg, round_no=round_no)
-        state.all_records = [
-            r for r in state.all_records if r.origin != "round" and r.origin != "confirm"
-        ] + round_vars
-        confirm_vars = build_confirm_variants(train_recs, state.cfg, round_no=round_no)
-        state.all_records = [r for r in state.all_records if r.origin != "confirm"] + confirm_vars
-        view = TrainView(
-            state.cfg.pack.name,
-            tuple([r for r in state.all_records if r.split == "train"]),
-            tuple(round_vars),
+
+def check_candidate(state: Any, files: Mapping[str, str]) -> str:
+    cfg = state.cfg
+    code = check_candidate_shape(
+        state.editable,
+        files,
+        max_lines=None,
+        max_ratio=None,
+        skill_name=cfg.pack.name,
+        skillgate_root=state.layout.eval_root,
+    )
+    if code is not None:
+        return f"{code}"
+    hits = scan_leakage(files, state.editable, list(state.cases))
+    if not hits:
+        return ""
+    kinds = Counter(h.kind for h in hits)
+    counts = ", ".join(f"{k}={n}" for k, n in sorted(kinds.items()))
+    return (
+        f"LEAKAGE: copied held-out case text ({len(hits)} hit(s): {counts}). "
+        "Held-out text is withheld. Rewrite the edit as a general rule; "
+        "do not reuse case-specific wording, numbers, names or ids."
+    )
+
+
+def _iterate_runs(runs: Sequence[CaseRun]) -> list[CaseRun]:
+    return [r for r in runs if getattr(r, "phase", "iter") in {"iter", "iterate"}]
+
+
+def _latest_by_case(runs: Sequence[CaseRun]) -> dict[str, CaseRun]:
+    out: dict[str, CaseRun] = {}
+    for run in runs:
+        if getattr(run, "phase", "iter") != "iter":
+            continue
+        out[run.case_id] = run
+    return out
+
+
+def failing_case_ids(runs: Sequence[CaseRun], case_ids: Sequence[str]) -> list[str]:
+    by = _latest_by_case(runs)
+    return sorted(
+        cid for cid in case_ids if cid in by and not (by[cid].passed and not by[cid].errored)
+    )
+
+
+def _held_out_only(runs: Sequence[CaseRun], train_ids: list[str], held_ids: list[str]) -> bool:
+    iter_r = _iterate_runs(runs)
+    return all_pass(iter_r, train_ids, 1) and not all_pass(iter_r, held_ids, 1)
+
+
+def _record_history(state: Any, label: str, run: CaseRun) -> None:
+    hist = state.case_history.setdefault(label, {})
+    hist.setdefault(run.case_id, []).append(
+        {
+            "phase": run.phase,
+            "round": run.round_no,
+            "run_index": run.run_index,
+            "passed": run.passed,
+            "errored": run.errored,
+            "unscored_reason": run.unscored_reason,
+            "jev_passed": run.jev_passed,
+            "clef_passed": run.clef_passed,
+            "jev_reasons": list(run.judge_reasons),
+            "clef_reason": getattr(run, "clef_reason", ""),
+            "failures": list(run.failures),
+            "reasoning": list(getattr(run, "reasoning", ()) or ()),
+        }
+    )
+
+
+def run_model_loop(
+    state: Any,
+    *,
+    scorer: Any,
+    agent: Any,
+    echo: Callable[[str], None],
+    label: str,
+    harness: str | None = None,
+    model: str | None = None,
+    start_files: Mapping[str, str] | None = None,
+    parallel: int | None = None,
+    update_state: bool = True,
+) -> ModelLoop:
+    del echo, parallel
+    cfg = state.cfg
+    train_ids = [r.id for r in state.split.train]
+    held_ids = [r.id for r in state.split.held_out]
+    all_ids = [r.id for r in state.cases]
+    orig_files = dict(state.editable.files)
+    files = dict(start_files or orig_files)
+    from skillgate_ai.optimize.models import default_llm_config
+
+    llm = default_llm_config()
+    resolved_harness = resolve_harness_name(
+        harness if harness is not None else cfg.harness,
+        llm,
+    )
+    iteration_runs: list[CaseRun] = []
+    rounds_evaluated = 0
+    feedback = ""
+
+    def score_cases(
+        case_ids: Sequence[str] | None,
+        *,
+        phase: Phase,
+        round_no: int,
+        fresh: bool,
+        repeats: int,
+    ) -> list[CaseRun]:
+        cases = state.cases
+        if case_ids is not None:
+            want = set(case_ids)
+            cases = [c for c in state.cases if c.id in want]
+        par = effective_parallel(
+            cfg.parallel,
+            harness=resolved_harness,
+            isolate_mcp=cfg.isolate_mcp,
         )
-        write_agent_workspace(
-            state.layout.agent_ws,
-            view,
-            files=best_files,
-            extra_pack_files={},
+        batch = scorer.score(
+            files,
+            cases,
+            model=model,
+            harness=harness,
+            fresh=fresh,
+            phase=phase,
+            round_no=round_no,
+            repeats=repeats,
+            parallel=par,
         )
-        turns = 0
-        submitted = None
-        for _turn in range(state.cfg.turns_per_round):
-            try:
-                state.ledger.check("optimizer_turn", optimizer_model=state.cfg.optimizer.model)
-            except BudgetStop:
-                state.stopped_reason = "budget"
-                stopped_budget = True
-                break
-            prompt = build_agent_prompt(ctx, round_no=round_no, system=OPTIMIZER_SYSTEM)
-            try:
-                text, raw = agent.turn(prompt)
-            except (ValueError, OSError, RuntimeError):
-                state.stopped_reason = "agent_protocol"
-                break
-            assert_no_vault_text(prompt, state.vault_index)
-            assert_no_vault_text(text, state.vault_index)
-            guard_cli_turn(
-                state.cfg.optimizer.cli or "claude",
-                raw,
-                state.layout.agent_ws,
-                state.layout,
-                escape_role="optimizer",
-            )
-            cost = parse_optimizer_turn_cost(raw)
-            est = optimizer_turn_usd(state.cfg.optimizer.model)
-            if cost is not None:
-                usd, tokens = cost
-                estimated = False
-            else:
-                usd, tokens, estimated = est, 5000, True
-                state.optimizer_cost_estimated = True
-            state.ledger.charge(
-                LedgerEntry(
-                    kind="optimizer_turn",
-                    usd=usd,
-                    tokens=tokens,
-                    estimated=estimated,
-                    label="turn",
-                )
-            )
-            turns += 1
-            reply = extract_optimizer_reply(text, raw)
-            try:
-                action = parse_action(reply)
-            except (ValueError, json.JSONDecodeError, ValidationError) as exc:
-                err_obj: object
-                if isinstance(exc, ValidationError):
-                    err_obj = exc.errors(include_url=False)
-                else:
-                    err_obj = str(exc)
-                ctx.invalid_streak += 1
-                state.invalid_action_count += 1
-                log_path.open("a", encoding="utf-8").write(
-                    json.dumps(
-                        {
-                            "round": round_no,
-                            "invalid_action": True,
-                            "error": err_obj,
-                            "reply_tail": reply[-2000:],
-                        }
-                    )
-                    + "\n"
-                )
-                if ctx.invalid_streak >= 3:
-                    state.stopped_reason = "agent_protocol"
-                    return
-                continue
-            resp = dispatch(action, ctx)
-            ctx.last_tool_response = resp
-            ctx.conversation.append({"action": action.action, "response": resp})
-            log_path.open("a", encoding="utf-8").write(
-                json.dumps({"round": round_no, "action": action.action, "response": resp}) + "\n"
-            )
-            if resp.get("error"):
-                if ctx.invalid_streak >= 3:
-                    state.stopped_reason = "agent_protocol"
-                    return
-                continue
-            if action.action == "stop":
-                state.stopped_reason = "stop"
-                return
-            if action.action == "submit_candidate" and resp.get("accepted"):
-                submitted = action.candidate
-                best_files = dict(ctx.candidates.get(submitted, best_files))
-                misses = 0
-                echo("accepted candidate")
-                break
-            if action.action == "submit_candidate" and not resp.get("accepted"):
-                misses += 1
-        state.rounds_log.append(
-            {
-                "round": round_no,
-                "turns": turns,
-                "submitted": submitted,
-                "summary": state.stopped_reason or "",
-            }
+        for run in batch:
+            _record_history(state, label, run)
+            if phase == "iter":
+                iteration_runs.append(run)
+        return batch
+
+    baseline = score_cases(None, phase="iter", round_no=0, fresh=False, repeats=1)
+    runs = list(baseline)
+    final_check_ran = False
+    final_runs: list[CaseRun] = []
+    stopped_reason = "max_rounds"
+
+    def finish_pass(reason: str) -> ModelLoop:
+        return ModelLoop(
+            label=label,
+            harness=harness,
+            model=model or cfg.agent_model,
+            files=files,
+            edited=files != orig_files,
+            baseline=list(baseline),
+            iteration_runs=list(iteration_runs),
+            final_runs=list(final_runs),
+            final_check_ran=final_check_ran,
+            result="pass",
+            stopped_reason=reason,
+            rounds_evaluated=rounds_evaluated,
         )
-        if stopped_budget:
-            break
-        if submitted:
-            misses = 0
+
+    def finish_fail(reason: str, *, out_files: dict[str, str] | None = None) -> ModelLoop:
+        out = out_files if out_files is not None else orig_files
+        return ModelLoop(
+            label=label,
+            harness=harness,
+            model=model or cfg.agent_model,
+            files=dict(out),
+            edited=out != orig_files,
+            baseline=list(baseline),
+            iteration_runs=list(iteration_runs),
+            final_runs=list(final_runs),
+            final_check_ran=final_check_ran,
+            result="fail",
+            stopped_reason=reason,
+            rounds_evaluated=rounds_evaluated,
+        )
+
+    if all_pass(_iterate_runs(runs), all_ids, 1):
+        final_check_ran = True
+        final_runs = score_cases(
+            None, phase="final", round_no=0, fresh=True, repeats=cfg.final_runs
+        )
+        runs = list(final_runs) + [r for r in runs if getattr(r, "phase", "") != "final"]
+        if all_pass(final_runs, all_ids, cfg.final_runs):
+            loop = finish_pass("baseline_all_pass")
         else:
-            misses += 1
-        if misses >= state.cfg.patience:
-            state.stopped_reason = "patience"
+            loop = finish_fail("final_check_failed", out_files=orig_files)
+        if update_state:
+            _apply_picked_state(state, loop, runs=baseline, final_runs=final_runs)
+        return loop
+
+    if _held_out_only(runs, train_ids, held_ids):
+        loop = finish_fail("held_out_only_failures", out_files=orig_files)
+        if update_state:
+            _apply_picked_state(state, loop, runs=baseline, final_runs=baseline)
+        return loop
+
+    for round_no in range(1, cfg.max_rounds + 1):
+        rounds_evaluated = round_no
+        train_fail = failing_runs(_iterate_runs(runs), train_ids)
+        if not train_fail:
             break
+        p = propose(
+            agent,
+            state=state,
+            base_files=files,
+            failures=train_fail,
+            feedback=feedback,
+            round_no=round_no,
+        )
+        if p.error:
+            log_round(state, round_no, "rejected", p.error, (), model=label)
+            feedback = p.error
+            continue
+        if p.files is None:
+            continue
+        reason = check_candidate(state, p.files)
+        changed = tuple(changed_paths(files, p.files))
+        if reason:
+            log_round(state, round_no, "rejected", reason, changed, model=label)
+            feedback = reason
+            continue
+        files = dict(p.files)
+        rerun_ids = failing_case_ids(runs, all_ids)
+        new_runs = score_cases(
+            rerun_ids,
+            phase="iter",
+            round_no=round_no,
+            fresh=True,
+            repeats=1,
+        )
+        runs = _merge_iterate(runs, new_runs)
+        log_round(
+            state,
+            round_no,
+            "evaluated",
+            "",
+            changed,
+            tuple(new_runs),
+            model=label,
+            failing_case_ids=rerun_ids,
+            rerun_case_ids=rerun_ids,
+        )
+        feedback = ""
+        if _held_out_only(runs, train_ids, held_ids):
+            loop = finish_fail("held_out_only_failures", out_files=orig_files)
+            if update_state:
+                _apply_picked_state(state, loop, runs=runs, final_runs=runs)
+            return loop
+        if all_pass(_iterate_runs(runs), all_ids, 1):
+            break
+
+    if all_pass(_iterate_runs(runs), all_ids, 1):
+        final_check_ran = True
+        final_runs = score_cases(
+            None, phase="final", round_no=rounds_evaluated, fresh=True, repeats=cfg.final_runs
+        )
+        if all_pass(final_runs, all_ids, cfg.final_runs):
+            loop = finish_pass("all_pass")
+        else:
+            loop = finish_fail("final_check_failed", out_files=orig_files)
+        if update_state:
+            _apply_picked_state(state, loop, runs=baseline + iteration_runs, final_runs=final_runs)
+        return loop
+
+    if _held_out_only(runs, train_ids, held_ids):
+        stopped_reason = "held_out_only_failures"
+    else:
+        stopped_reason = "max_rounds"
+    loop = finish_fail(stopped_reason, out_files=orig_files)
+    if update_state:
+        _apply_picked_state(state, loop, runs=runs, final_runs=baseline)
+    return loop
+
+
+def _merge_iterate(existing: Sequence[CaseRun], new: Sequence[CaseRun]) -> list[CaseRun]:
+    touched = {r.case_id for r in new if getattr(r, "phase", "iter") == "iter"}
+    kept = [
+        r for r in existing if getattr(r, "phase", "iter") != "iter" or r.case_id not in touched
+    ]
+    return kept + list(new)
+
+
+def _apply_picked_state(
+    state: Any,
+    loop: ModelLoop,
+    *,
+    runs: Sequence[CaseRun],
+    final_runs: Sequence[CaseRun],
+) -> None:
+    state.baseline = list(loop.baseline)
+    state.final_runs = list(final_runs)
+    state.result = loop.result
+    state.stopped_reason = loop.stopped_reason
+    state.edited = loop.edited
+    state.final_check_ran = loop.final_check_ran
+    state.picked_loop = loop
+    if loop.result == "pass" and loop.edited:
+        state.edited = True
+
+
+def improve_skill(
+    state: Any,
+    *,
+    scorer: Any,
+    agent: Any,
+    echo: Callable[[str], None],
+) -> dict[str, str]:
+    from skillgate_ai.optimize.bar import picked_label
+
+    loop = run_model_loop(
+        state,
+        scorer=scorer,
+        agent=agent,
+        echo=echo,
+        label=picked_label(state.cfg),
+        harness=None,
+        model=None,
+        start_files=state.editable.files,
+        update_state=True,
+    )
+    if loop.result == "pass":
+        return loop.files
+    return dict(state.editable.files)

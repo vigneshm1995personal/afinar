@@ -4,9 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from skillgate_ai.optimize.diff_gate import check_candidate_shape, combined_diff
+from skillgate_ai.optimize.diff_gate import ReasonCode, check_candidate_shape, combined_diff
 from skillgate_ai.optimize.editable import load_candidate, load_editable_set
-from skillgate_ai.optimize.gates import ReasonCode
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "optimize"
 EXPANDED = FIXTURES / "expanded" / "payroll-prep"
@@ -173,3 +172,18 @@ def test_valid_candidate_shape_no_exception(tmp_path: Path) -> None:
         skillgate_root=layout.eval_root,
     )
     assert reason is None
+
+
+def test_shape_without_caps_skips_size_check() -> None:
+    from skillgate_ai.optimize.diff_gate import check_candidate_shape
+
+    editable = load_editable_set(EXPANDED)
+    huge = {rel: text + ("\n# padding\n" * 400) for rel, text in editable.files.items()}
+    shape = check_candidate_shape(
+        editable,
+        huge,
+        max_lines=None,
+        max_ratio=None,
+        skill_name=EXPANDED.name,
+    )
+    assert shape is None

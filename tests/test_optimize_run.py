@@ -1,214 +1,231 @@
-"""run_optimize error handling and reports."""
-
+# ruff: noqa: E501
 from __future__ import annotations
 
 from pathlib import Path
-from unittest.mock import patch
 
 import pytest
-from optimize_fakes import FakeRunner, FakeSecondJudge
+from optimize_build_util import build_cfg
+from optimize_fakes import FakeOptimizerAgent, FakeRunner, pass_result
+from optimize_fixtures_util import _expanded_sidecar
 
-from skillgate_ai.errors import IngestError, SkillGateError
-from skillgate_ai.optimize.config import build_config
+from skillgate_ai.errors import SkillGateError
+from skillgate_ai.optimize.cases import records_from_pack, split_cases
 from skillgate_ai.optimize.run import run_optimize
 
-FIXTURES = Path(__file__).resolve().parent / "fixtures" / "optimize"
-EXPANDED = FIXTURES / "expanded" / "payroll-prep"
+EXPANDED = Path(__file__).resolve().parent / "fixtures" / "optimize" / "expanded" / "payroll-prep"
 
 
-def test_run_optimize_skill_gate_error_writes_aborted_report(tmp_path: Path) -> None:
-    cfg = build_config(
+def _pass_script():
+    exp, pack, roles, kinds = _expanded_sidecar()
+    records = records_from_pack(exp, pack, roles, kinds=kinds, origin="authored")
+    split = split_cases(records, holdout=0.3, seed=0)
+    script = {}
+    for rec in list(split.train) + list(split.held_out):
+        for i in range(2):
+            script[("*", rec.id, i)] = pass_result()
+    return script
+
+
+def test_dry_run_returns_plan(tmp_path) -> None:
+    out = run_optimize(
+        build_cfg(EXPANDED, {"dry_run": True, "budget_usd": 50, "out": str(tmp_path / "d")}),
+    )
+    assert out.plan is not None
+    assert out.exit_code == 0
+    assert "picked_model" in out.plan
+
+
+def test_baseline_pass_exit_zero(tmp_path) -> None:
+    out = run_optimize(
+        build_cfg(
+            EXPANDED, {"out": str(tmp_path / "p"), "runs": 2, "budget_usd": 50, "cache": False}
+        ),
+        runner=FakeRunner(script=_pass_script()),
+        agent=FakeOptimizerAgent(),
+    )
+    assert out.exit_code == 0
+    assert out.label == "PASS"
+
+
+def test_preflight_raises_on_source_change(tmp_path, monkeypatch) -> None:
+    from skillgate_ai.optimize import run as run_mod
+    from skillgate_ai.optimize.pack_prep import snapshot_source
+
+    cfg = build_cfg(
+        EXPANDED, {"out": str(tmp_path / "x"), "dry_run": False, "budget_usd": 50, "runs": 2}
+    )
+    real = snapshot_source(cfg.pack)
+    calls = {"n": 0}
+
+    def snap(pack):
+        calls["n"] += 1
+        return real if calls["n"] == 1 else {"SKILL.md": "tampered"}
+
+    monkeypatch.setattr(run_mod, "snapshot_source", snap)
+    with pytest.raises(SkillGateError):
+        run_optimize(cfg, runner=FakeRunner(script=_pass_script()), agent=FakeOptimizerAgent())
+
+
+def test_unknown_picked_cost_warns_even_when_picked_recommended(tmp_path, monkeypatch) -> None:
+    from skillgate_ai.optimize import bar as bar_mod
+
+    def fake_costs(*_a, **_k):
+        return None, "unknown"
+
+    monkeypatch.setattr(bar_mod, "_costs_for_runs", fake_costs)
+    outcome = run_optimize(
+        build_cfg(
+            EXPANDED,
+            {
+                "out": str(tmp_path / "w"),
+                "runs": 2,
+                "budget_usd": 50,
+                "cache": False,
+                "model_ladder": "claude:claude-haiku-5-5",
+            },
+        ),
+        runner=FakeRunner(script=_pass_script()),
+        agent=FakeOptimizerAgent(),
+    )
+    report = outcome.report
+    assert report is not None
+    assert report["recommended_model"] == report["picked_model"]
+    assert (
+        "Picked model cost is unknown; cheaper models were not ranked by cost."
+        in report["warnings"]
+    )
+
+
+def test_optimize_sets_isolation_env_only_during_run(tmp_path, monkeypatch) -> None:
+    import os
+
+    monkeypatch.delenv("AFINAR_ISOLATE_MCP", raising=False)
+    monkeypatch.delenv("SKILLGATE_ISOLATE_MCP", raising=False)
+
+    class _IsoRunner(FakeRunner):
+        def __init__(self) -> None:
+            super().__init__()
+            self.iso_seen: list[str | None] = []
+
+        def __call__(self, pack, **kwargs):
+            self.iso_seen.append(os.environ.get("AFINAR_ISOLATE_MCP"))
+            return super().__call__(pack, **kwargs)
+
+    runner = _IsoRunner()
+    outcome = run_optimize(
+        build_cfg(
+            EXPANDED,
+            {"out": str(tmp_path / "iso"), "runs": 1, "budget_usd": 50, "cache": False},
+        ),
+        runner=runner,
+        agent=FakeOptimizerAgent(),
+    )
+    assert outcome.exit_code == 0
+    assert runner.iso_seen and all(v == "1" for v in runner.iso_seen)
+    assert os.environ.get("AFINAR_ISOLATE_MCP") is None
+
+    off_runner = _IsoRunner()
+    run_optimize(
+        build_cfg(
+            EXPANDED,
+            {
+                "out": str(tmp_path / "iso-off"),
+                "runs": 1,
+                "budget_usd": 50,
+                "cache": False,
+                "isolate_mcp": False,
+            },
+        ),
+        runner=off_runner,
+        agent=FakeOptimizerAgent(),
+    )
+    assert off_runner.iso_seen and all(v == "0" for v in off_runner.iso_seen)
+
+
+def test_cursor_isolation_requires_api_key_preflight(tmp_path, monkeypatch) -> None:
+    from skillgate_ai.config import LLMConfig
+    from skillgate_ai.optimize import models as models_mod
+
+    monkeypatch.setattr(
+        models_mod,
+        "default_llm_config",
+        lambda: LLMConfig(cursor_api_key=""),
+    )
+    cfg = build_cfg(
         EXPANDED,
         {
+            "out": str(tmp_path / "k"),
             "dry_run": False,
             "budget_usd": 50,
-            "out": str(tmp_path / "out"),
-            "max_rounds": 0,
+            "harness": "cursor-agent",
+            "agent_model": "composer-2.5",
         },
     )
+    runner = FakeRunner(script=_pass_script())
+    with pytest.raises(SkillGateError) as exc:
+        run_optimize(cfg, runner=runner, agent=FakeOptimizerAgent())
+    assert exc.value.exit_code == 2
+    assert str(exc.value).startswith("MCP isolation for cursor-agent needs CURSOR_API_KEY")
+    assert runner.calls == 0
 
-    def boom(*_args, **_kwargs):
-        raise IngestError("strict ingest failed during optimize")
 
-    with patch("skillgate_ai.optimize.run._second_judge_held_out", side_effect=boom):
-        outcome = run_optimize(
-            cfg,
-            runner=FakeRunner(),
-            judge2=FakeSecondJudge(),
-            echo=lambda _s: None,
-        )
-
-    assert outcome.exit_code == 2
-    assert outcome.report is not None
-    assert outcome.report["status"] == "aborted"
-    assert outcome.report["stopped_reason"] == (
-        "error: IngestError: strict ingest failed during optimize"
+def test_dry_run_plan_run_once_math(tmp_path) -> None:
+    outcome = run_optimize(
+        build_cfg(
+            EXPANDED,
+            {
+                "dry_run": True,
+                "budget_usd": 50,
+                "out": str(tmp_path / "plan"),
+                "max_rounds": 6,
+                "model_ladder": "claude:claude-haiku-5-5,claude:claude-sonnet-5-5",
+            },
+        ),
     )
-    report_json = tmp_path / "out" / "report.json"
-    assert report_json.is_file()
-    assert "strict ingest failed" in report_json.read_text(encoding="utf-8")
+    plan = outcome.plan
+    assert plan is not None
+    n = len(plan["train"]) + len(plan["held_out"])
+    m = len(plan["models_to_try"])
+    assert plan["agent_runs_baseline"] == n
+    assert plan["agent_runs_final"] == n * int(plan["final_runs"])
+    assert plan["agent_runs_max"] == (1 + m) * (
+        n + int(plan["max_rounds"]) * n + n * int(plan["final_runs"])
+    )
+    assert plan["agent_runs_old_design_max"] == 3 * n * (1 + int(plan["max_rounds"]) + m)
 
 
-def test_preflight_kind_split_refusal_dry_run_exit_2_no_paid_calls(
-    tmp_path: Path, monkeypatch
-) -> None:
-    from optimize_cases_util import six_case_uncoverable_pack
-    from optimize_fakes import FakeRunner, FakeSecondJudge
+def test_dry_run_plan_shows_parallel_and_isolation(tmp_path) -> None:
+    from skillgate_ai.optimize.config import build_config
 
-    runner = FakeRunner()
-    judge = FakeSecondJudge()
-
-    recs = six_case_uncoverable_pack()
-
-    def fake_records(*_args, **_kwargs):
-        return recs
-
-    from skillgate_ai.optimize.cases import split_cases as real_split
-
-    def fail_split(_authored, *, holdout, seed):
-        return real_split(recs, holdout=0.7, seed=seed)
-
-    monkeypatch.setattr("skillgate_ai.optimize.run.records_from_pack", fake_records)
-    monkeypatch.setattr("skillgate_ai.optimize.run.split_cases", fail_split)
     cfg = build_config(
         EXPANDED,
         {
             "dry_run": True,
             "budget_usd": 50,
-            "out": str(tmp_path / "split-out"),
+            "out": str(tmp_path / "p"),
+            "harness": "claude",
+            "agent_model": "claude-haiku-5-5",
         },
     )
-    out = Path(cfg.out)
-    from skillgate_ai.optimize.cases import ROLE_COVERAGE_HINT
-
-    with pytest.raises(SkillGateError) as exc:
-        run_optimize(cfg, runner=runner, judge2=judge, echo=lambda _s: None)
-    assert exc.value.exit_code == 2
-    assert exc.value.hint == ROLE_COVERAGE_HINT
-    assert "Missing from held-out: trap." in str(exc.value)
-    assert runner.calls == 0
-    assert judge.calls == 0
-    assert not out.exists()
-
-
-def _eval_state(tmp_path, monkeypatch):
-    from skillgate_ai.optimize.config import build_config
-    from skillgate_ai.optimize.editable import candidate_sha, changed_paths
-    from skillgate_ai.optimize.gates import GateOutcome, ReasonCode
-    from skillgate_ai.optimize.run import Candidate, preflight
-    from skillgate_ai.optimize.scoring import Scorer
-
-    cfg = build_config(
-        EXPANDED,
-        {
-            "dry_run": False,
-            "budget_usd": 50,
-            "out": str(tmp_path / "out"),
-            "runs": 1,
-            "screen": False,
-        },
+    assert cfg.parallel == 3
+    outcome = run_optimize(cfg)
+    plan = outcome.plan
+    assert plan is not None
+    assert plan["parallel"] == 3
+    assert plan["isolate_mcp"] is True
+    off = run_optimize(
+        build_cfg(
+            EXPANDED,
+            {
+                "dry_run": True,
+                "budget_usd": 50,
+                "out": str(tmp_path / "p2"),
+                "isolate_mcp": False,
+            },
+        ),
     )
-    st = preflight(cfg, judge2=FakeSecondJudge())
-    scorer = Scorer(st.layout, cfg, st.ledger, 1, cfg.pack, runner=FakeRunner())
-    st.baseline = scorer.score(
-        st.editable.files, [r for r in st.all_records if r.origin == "authored"]
-    )
-    monkeypatch.setattr("skillgate_ai.optimize.run.check_candidate_shape", lambda *a, **k: None)
-    monkeypatch.setattr("skillgate_ai.optimize.run.check_fixture_text", lambda *a, **k: ([], None))
-    monkeypatch.setattr(
-        "skillgate_ai.optimize.run.win_gate",
-        lambda *a, **k: GateOutcome(True, ReasonCode.OK, "win", {}),
-    )
-    monkeypatch.setattr(
-        "skillgate_ai.optimize.run.held_out_gate",
-        lambda *a, **k: GateOutcome(True, ReasonCode.OK, "held_out", {}),
-    )
-    files = {**st.editable.files, "SKILL.md": st.editable.files["SKILL.md"] + "\nTweak.\n"}
-    cand = Candidate(
-        "cand",
-        files,
-        candidate_sha(files),
-        "original",
-        changed_paths(st.editable.files, files),
-        "h",
-        "g",
-    )
-    n_held = sum(1 for r in st.all_records if r.split == "held_out")
-    return st, cand, scorer, FakeSecondJudge(), n_held
-
-
-def test_evaluate_candidate_charges_held_out_second_judge(tmp_path, monkeypatch) -> None:
-    from skillgate_ai.optimize.run import evaluate_candidate
-
-    st, cand, scorer, judge, n_held = _eval_state(tmp_path, monkeypatch)
-    before = st.ledger.by_kind()["second_judge"]
-    evaluate_candidate(st, cand, scorer, judge)
-    assert judge.calls == n_held
-    assert n_held > 0
-    assert st.ledger.by_kind()["second_judge"] - before == pytest.approx(0.02 * n_held)
-
-
-def test_evaluate_candidate_budget_stop_before_second_judge(tmp_path, monkeypatch) -> None:
-    from skillgate_ai.optimize.budget import BudgetStop
-    from skillgate_ai.optimize.run import evaluate_candidate
-
-    st, cand, scorer, judge, _n_held = _eval_state(tmp_path, monkeypatch)
-    orig_check = st.ledger.check
-
-    def wrap(kind):
-        if kind == "second_judge":
-            raise BudgetStop("cap")
-        return orig_check(kind)
-
-    monkeypatch.setattr(st.ledger, "check", wrap)
-    with pytest.raises(BudgetStop):
-        evaluate_candidate(st, cand, scorer, judge)
-    assert judge.calls == 0
-
-
-def test_final_reserve_released_before_after_runs(tmp_path, monkeypatch) -> None:
-    from skillgate_ai.optimize.budget import SpendLedger
-    from skillgate_ai.optimize.gates import GateOutcome, ReasonCode
-
-    cfg = build_config(
-        EXPANDED,
-        {
-            "dry_run": False,
-            "budget_usd": 50,
-            "out": str(tmp_path / "reserve-out"),
-            "runs": 1,
-            "candidate": str(FIXTURES / "human-fix"),
-            "screen": False,
-            "optimizer_model": "claude:claude-sonnet-5-5",
-        },
-    )
-    runner = FakeRunner()
-    monkeypatch.setattr("skillgate_ai.optimize.run.check_candidate_shape", lambda *a, **k: None)
-    monkeypatch.setattr("skillgate_ai.optimize.run.check_fixture_text", lambda *a, **k: ([], None))
-    monkeypatch.setattr(
-        "skillgate_ai.optimize.run.win_gate",
-        lambda *a, **k: GateOutcome(True, ReasonCode.OK, "win", {}),
-    )
-    monkeypatch.setattr(
-        "skillgate_ai.optimize.run.held_out_gate",
-        lambda *a, **k: GateOutcome(True, ReasonCode.OK, "held_out", {}),
-    )
-    monkeypatch.setattr(
-        "skillgate_ai.optimize.sweep.final_sweep",
-        lambda *a, **k: GateOutcome(True, ReasonCode.OK, "sweep", {}),
-    )
-
-    release_calls: list[float] = []
-    real_release = SpendLedger.release_reserve
-
-    def wrap_release(self):
-        release_calls.append(self.reserve_usd)
-        return real_release(self)
-
-    monkeypatch.setattr(SpendLedger, "release_reserve", wrap_release)
-    outcome = run_optimize(cfg, runner=runner, judge2=FakeSecondJudge(), echo=lambda _s: None)
-    assert outcome.exit_code == 0
-    assert outcome.report is not None
-    assert outcome.report["label"] == "RECOMMENDED"
-    assert release_calls, "expected release_reserve before after_runs"
-    assert release_calls[0] > 0
+    plan2 = off.plan
+    assert plan2 is not None
+    assert plan2["parallel"] == 1
+    assert plan2["isolate_mcp"] is False
+    assert plan2.get("parallel_note") == "MCP isolation is off"

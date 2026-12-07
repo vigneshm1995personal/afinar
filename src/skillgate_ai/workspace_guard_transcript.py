@@ -21,6 +21,7 @@ from skillgate_ai.workspace_guard import (
     PathAccess,
     WorkspaceScope,
     glob_literal_prefix,
+    is_plausible_path,
     resolve_tool_path,
     shell_path_args,
 )
@@ -41,8 +42,9 @@ def _record_path(
     *,
     base: str,
     scope: WorkspaceScope,
+    explicit: bool = False,
 ) -> None:
-    resolved = resolve_tool_path(raw, base=base, scope=scope)
+    resolved = resolve_tool_path(raw, base=base, scope=scope, explicit=explicit)
     if resolved is None:
         return
     accesses.append(PathAccess(tool=tool, raw=raw, resolved=resolved))
@@ -57,22 +59,28 @@ def _glob_paths(
     accesses: list[PathAccess],
 ) -> str:
     base_raw = _first_non_empty(args, _GLOB_BASE_KEYS) or workspace
-    base_resolved = resolve_tool_path(base_raw, base=workspace, scope=scope) or workspace
-    _record_path(accesses, tool, base_raw, base=workspace, scope=scope)
+    base_resolved = (
+        resolve_tool_path(base_raw, base=workspace, scope=scope, explicit=True) or workspace
+    )
+    _record_path(accesses, tool, base_raw, base=workspace, scope=scope, explicit=True)
     pattern = _first_non_empty(args, _GLOB_PATTERN_KEYS) or ""
     if pattern:
         prefix = glob_literal_prefix(pattern)
         if prefix:
             if os.path.isabs(prefix):
-                _record_path(accesses, tool, prefix, base=workspace, scope=scope)
+                _record_path(accesses, tool, prefix, base=workspace, scope=scope, explicit=False)
             else:
-                _record_path(accesses, tool, prefix, base=base_resolved, scope=scope)
+                _record_path(
+                    accesses, tool, prefix, base=base_resolved, scope=scope, explicit=False
+                )
     for key in _GLOB_LIST_KEYS:
         val = args.get(key)
         if isinstance(val, list):
             for item in val:
                 if isinstance(item, str) and item.strip():
-                    _record_path(accesses, tool, item.strip(), base=base_resolved, scope=scope)
+                    _record_path(
+                        accesses, tool, item.strip(), base=base_resolved, scope=scope, explicit=True
+                    )
     return base_resolved
 
 
@@ -87,7 +95,7 @@ def _file_arg_paths(
     for key in _FILE_KEYS:
         val = args.get(key)
         if isinstance(val, str) and val.strip():
-            _record_path(accesses, tool, val.strip(), base=base, scope=scope)
+            _record_path(accesses, tool, val.strip(), base=base, scope=scope, explicit=True)
 
 
 def _walk_tool_results(
@@ -124,7 +132,10 @@ def _walk_tool_results(
     )
     if not looks_path:
         return
-    _record_path(accesses, tool, text, base=base, scope=scope)
+    explicit = parent_key in _PATH_ARG_KEYS
+    if not explicit and not is_plausible_path(text):
+        return
+    _record_path(accesses, tool, text, base=base, scope=scope, explicit=explicit)
 
 
 def _cursor_tool_payload(obj: dict[str, object]) -> tuple[str, dict[str, object]] | None:
@@ -152,7 +163,7 @@ def _parse_executable_commands(
         args_list = entry.get("args")
         if name == "cd" and isinstance(args_list, list) and args_list:
             val = str(args_list[0].get("value") if isinstance(args_list[0], dict) else args_list[0])
-            resolved = resolve_tool_path(val, base=cwd_track, scope=scope)
+            resolved = resolve_tool_path(val, base=cwd_track, scope=scope, explicit=True)
             if resolved:
                 out.append((val, resolved))
                 cwd_track = resolved
@@ -178,7 +189,9 @@ def _parse_executable_commands(
                 continue
             target = item.get("targetText")
             if isinstance(target, str) and target.strip() and not target.strip().isdigit():
-                resolved = resolve_tool_path(target.strip(), base=cwd_track, scope=scope)
+                resolved = resolve_tool_path(
+                    target.strip(), base=cwd_track, scope=scope, explicit=True
+                )
                 if resolved:
                     out.append((target.strip(), resolved))
     return out
@@ -204,7 +217,7 @@ def _claude_tool_use_block(
         _glob_paths(name, inp, workspace=workspace, scope=scope, accesses=accesses)
     elif name == "grep" or name == "ls":
         path = _first_non_empty(inp, ("path",)) or workspace
-        _record_path(accesses, name, path, base=workspace, scope=scope)
+        _record_path(accesses, name, path, base=workspace, scope=scope, explicit=True)
     elif name == "bash":
         cmd = str(inp.get("command") or "")
         for raw, resolved in shell_path_args(cmd, cwd=workspace, scope=scope):
@@ -241,7 +254,9 @@ def tool_path_accesses(stdout: str, scope: WorkspaceScope) -> list[PathAccess]:
                 if tool in _SHELL_TOOLS:
                     wd = _first_non_empty(args, ("workingDirectory", "cwd", "working_directory"))
                     shell_base = (
-                        resolve_tool_path(wd, base=workspace, scope=scope) if wd else workspace
+                        resolve_tool_path(wd, base=workspace, scope=scope, explicit=True)
+                        if wd
+                        else workspace
                     ) or workspace
                     cmd = str(args.get("command") or "")
                     parsing = args.get("parsingResult")
@@ -257,23 +272,40 @@ def tool_path_accesses(stdout: str, scope: WorkspaceScope) -> list[PathAccess]:
                     _glob_paths(tool, args, workspace=workspace, scope=scope, accesses=accesses)
                 elif tool in {"grep", "rg", "search", "codebasesearch", "semanticsearch"}:
                     base_raw = _first_non_empty(args, _GLOB_BASE_KEYS) or workspace
-                    base = resolve_tool_path(base_raw, base=workspace, scope=scope) or workspace
-                    _record_path(accesses, tool, base_raw, base=workspace, scope=scope)
+                    base = (
+                        resolve_tool_path(base_raw, base=workspace, scope=scope, explicit=True)
+                        or workspace
+                    )
+                    _record_path(
+                        accesses, tool, base_raw, base=workspace, scope=scope, explicit=True
+                    )
                     path = args.get("path")
                     if isinstance(path, str) and path.strip():
-                        _record_path(accesses, tool, path.strip(), base=workspace, scope=scope)
+                        _record_path(
+                            accesses, tool, path.strip(), base=workspace, scope=scope, explicit=True
+                        )
                     for key in _GLOB_LIST_KEYS:
                         val = args.get(key)
                         if isinstance(val, list):
                             for item in val:
                                 if isinstance(item, str) and item.strip():
                                     _record_path(
-                                        accesses, tool, item.strip(), base=base, scope=scope
+                                        accesses,
+                                        tool,
+                                        item.strip(),
+                                        base=base,
+                                        scope=scope,
+                                        explicit=True,
                                     )
                 elif tool in {"ls", "list", "listdir", "listdirectory"}:
                     base_raw = _first_non_empty(args, _GLOB_BASE_KEYS) or workspace
-                    base = resolve_tool_path(base_raw, base=workspace, scope=scope) or workspace
-                    _record_path(accesses, tool, base_raw, base=workspace, scope=scope)
+                    base = (
+                        resolve_tool_path(base_raw, base=workspace, scope=scope, explicit=True)
+                        or workspace
+                    )
+                    _record_path(
+                        accesses, tool, base_raw, base=workspace, scope=scope, explicit=True
+                    )
                 else:
                     base = workspace
                     _file_arg_paths(tool, args, base=base, scope=scope, accesses=accesses)
@@ -298,7 +330,8 @@ def tool_path_accesses(stdout: str, scope: WorkspaceScope) -> list[PathAccess]:
                     }:
                         base_raw = _first_non_empty(args, _GLOB_BASE_KEYS) or workspace
                         res_base = (
-                            resolve_tool_path(base_raw, base=workspace, scope=scope) or workspace
+                            resolve_tool_path(base_raw, base=workspace, scope=scope, explicit=True)
+                            or workspace
                         )
                     _walk_tool_results(tool, result, base=res_base, scope=scope, accesses=accesses)
         elif kind == "assistant":
@@ -377,5 +410,6 @@ def tool_path_accesses(stdout: str, scope: WorkspaceScope) -> list[PathAccess]:
                                     path.strip(),
                                     base=workspace,
                                     scope=scope,
+                                    explicit=True,
                                 )
     return accesses

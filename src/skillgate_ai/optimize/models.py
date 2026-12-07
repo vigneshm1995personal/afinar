@@ -38,57 +38,22 @@ def normalize_model_id(raw: str) -> str:
     return text
 
 
-def _family(model: str) -> str:
-    base = normalize_model_id(model)
-    if base.startswith("grok-"):
-        parts = base.split("-")
-        return "-".join(parts[:2]) if len(parts) >= 2 else base
-    if base.startswith("claude-"):
-        parts = base.split("-")
-        return "-".join(parts[:3]) if len(parts) >= 3 else base
-    return base.split("-")[0] if base else ""
-
-
 def resolve_train_judge_model(cfg: LLMConfig, judge: str) -> str:
     del cfg
     return resolve_judge_model(judge, None) or judge
 
 
 def validate_role_models(cfg: OptimizeConfig, *, train_judge_model: str) -> list[str]:
-    warnings: list[str] = []
     opt = normalize_model_id(
         f"{cfg.optimizer.cli}:{cfg.optimizer.model}" if cfg.optimizer.cli else cfg.optimizer.model
     )
     train_j = normalize_model_id(train_judge_model)
-    held = normalize_model_id(cfg.held_out_judge.model)
-    agent = normalize_model_id(cfg.agent_model or "")
-
     if opt and train_j and opt == train_j:
         raise SkillGateError(
             "The optimizer model cannot be the same as the train judge model.",
             exit_code=2,
         )
-    if opt and held and _family(opt) == _family(held) and opt == held:
-        raise SkillGateError(
-            "The optimizer and held-out judge must not use the same model.",
-            exit_code=2,
-        )
-    if "grok" in opt and "grok" in held and opt != held and _family(opt) == _family(held):
-        raise SkillGateError(
-            "Grok optimizer and Grok held-out judge must differ in effort tier.",
-            exit_code=2,
-        )
-    if held and train_j and normalize_model_id(held) == normalize_model_id(train_j):
-        raise SkillGateError(
-            "The held-out judge cannot be the same as the train judge model.",
-            exit_code=2,
-        )
-    if agent and held and _family(agent) == _family(held):
-        warnings.append(
-            "Agent-under-test model is the same family as the held-out judge; "
-            "results may correlate."
-        )
-    return warnings
+    return []
 
 
 def default_llm_config() -> LLMConfig:

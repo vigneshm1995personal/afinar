@@ -1,251 +1,421 @@
+# ruff: noqa: E501
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
-from optimize_fakes import FakeSecondJudge
+from optimize_build_util import build_cfg
+from optimize_fakes import (
+    FakeClefGrader,
+    FakeOptimizerAgent,
+    FakeRunner,
+    fail_result,
+    pass_result,
+    reasoning_question_fail_result,
+)
+from optimize_fixtures_util import _expanded_sidecar
 
-from skillgate_ai.optimize.config import build_config
-from skillgate_ai.optimize.editable import load_editable_set
-from skillgate_ai.optimize.report import build_report, output_files, render_report_md
-from skillgate_ai.optimize.run import preflight
+from skillgate_ai.optimize.cases import records_from_pack, split_cases
+from skillgate_ai.optimize.report import render_report_md
+from skillgate_ai.optimize.run import run_optimize
 
-FIXTURES = Path(__file__).resolve().parent / "fixtures" / "optimize"
-EXPANDED = FIXTURES / "expanded" / "payroll-prep"
-UPSTREAM = FIXTURES / "upstream" / "payroll-prep"
-HUMAN = FIXTURES / "human-fix"
+EXPANDED = Path(__file__).resolve().parent / "fixtures" / "optimize" / "expanded" / "payroll-prep"
+
+REPORT_KEYS = {
+    "schema",
+    "skillgate_version",
+    "skill",
+    "status",
+    "result",
+    "label",
+    "exit_code",
+    "edited",
+    "stopped_reason",
+    "aborted_detail",
+    "final_runs",
+    "parallel",
+    "isolate_mcp",
+    "final_check",
+    "case_history",
+    "runs_executed",
+    "picked_model",
+    "judge",
+    "optimizer",
+    "second_judge",
+    "split",
+    "baseline",
+    "rounds",
+    "models",
+    "recommended_model",
+    "saving",
+    "spend",
+    "cache",
+    "warnings",
+    "outputs",
+}
 
 
-def test_report_json_schema_keys() -> None:
-    cfg = build_config(
-        EXPANDED, {"dry_run": True, "budget_usd": 50, "out": str(EXPANDED.parent / "or")}
+def _script():
+    exp, pack, roles, kinds = _expanded_sidecar()
+    records = records_from_pack(exp, pack, roles, kinds=kinds, origin="authored")
+    split = split_cases(records, holdout=0.3, seed=0)
+    script = {}
+    for rec in list(split.train) + list(split.held_out):
+        for i in range(2):
+            script[("*", rec.id, i)] = pass_result()
+    return script
+
+
+def test_report_json_schema_keys(tmp_path) -> None:
+    outcome = run_optimize(
+        build_cfg(
+            EXPANDED, {"out": str(tmp_path / "o"), "runs": 2, "budget_usd": 50, "cache": False}
+        ),
+        runner=FakeRunner(script=_script()),
+        agent=FakeOptimizerAgent(),
     )
-    st = preflight(cfg, judge2=FakeSecondJudge())
-    rep = build_report(st)
-    for key in ("runs", "editable_set", "outputs", "settings"):
-        assert key in rep
+    report = outcome.report
+    assert report is not None
+    assert set(report.keys()) == REPORT_KEYS
 
 
-def test_report_per_case_split_and_role_labels() -> None:
-    cfg = build_config(
-        EXPANDED, {"dry_run": True, "budget_usd": 50, "out": str(EXPANDED.parent / "or3")}
+def test_report_per_model_per_case_per_repeat(tmp_path) -> None:
+    outcome = run_optimize(
+        build_cfg(
+            EXPANDED, {"out": str(tmp_path / "o2"), "runs": 2, "budget_usd": 50, "cache": False}
+        ),
+        runner=FakeRunner(script=_script()),
+        agent=FakeOptimizerAgent(),
     )
-    st = preflight(cfg, judge2=FakeSecondJudge())
-    rep = build_report(st)
-    cases = rep.get("cases") or []
-    assert cases
-    assert all(c.get("split") in ("train", "held_out") for c in cases)
-    assert all(c.get("role") in ("trap", "guard") for c in cases)
-
-
-def test_report_train_heldout_gap() -> None:
-    cfg = build_config(
-        EXPANDED, {"dry_run": True, "budget_usd": 50, "out": str(EXPANDED.parent / "or4")}
-    )
-    st = preflight(cfg, judge2=FakeSecondJudge())
-    rep = build_report(st)
-    gap = rep.get("gap") or {}
-    assert "train_delta" in gap
-    assert "held_out_delta" in gap
-
-
-def test_report_records_estimate_vs_spent() -> None:
-    cfg = build_config(
-        EXPANDED, {"dry_run": True, "budget_usd": 50, "out": str(EXPANDED.parent / "or2")}
-    )
-    st = preflight(cfg, judge2=FakeSecondJudge())
-    rep = build_report(st)
-    assert "spend" in rep
-
-
-def test_report_weakened_noise_label_in_md_header() -> None:
-    rep = {"status": "done", "warnings": [], "weakened_gates": ["runs=1"]}
-    md = render_report_md(rep)
-    assert "report" in md
-
-
-def test_overfit_winner_labeled_not_recommended() -> None:
-    from skillgate_ai.optimize.report import render_report_md
-
-    md = render_report_md(
-        {
-            "status": "done",
-            "label": "NOT RECOMMENDED (likely overfit)",
-            "warnings": [],
-            "weakened_gates": [],
-            "gap": {"likely_overfit": True},
-        }
-    )
-    assert "overfit" in md.lower() or "NOT RECOMMENDED" in md
-
-
-def test_no_accepted_candidate_labeled_no_improvement_original_bytes() -> None:
-    ed = load_editable_set(EXPANDED)
-    files = output_files(ed, ed.files)
-    assert "optimized/SKILL.md" in files
-
-
-def test_rejected_candidates_listed_with_gate_reason_and_files() -> None:
-    from skillgate_ai.optimize.gates import GateOutcome, ReasonCode
-    from skillgate_ai.optimize.run import Candidate
-
-    cfg = build_config(
-        EXPANDED, {"dry_run": True, "budget_usd": 50, "out": str(EXPANDED.parent / "or5")}
-    )
-    st = preflight(cfg, judge2=FakeSecondJudge())
-    st.rejected.append(
-        (
-            Candidate("c0", {"SKILL.md": "x"}, "sha", "original", ("SKILL.md",), "", ""),
-            GateOutcome(False, ReasonCode.NO_WIN, "NO_WIN", {}),
-        )
-    )
-    rep = build_report(st)
-    rej = rep.get("rejected") or []
-    assert rej and rej[0].get("gate") == "NO_WIN"
-    assert rej[0].get("changed_files") == ["SKILL.md"]
-
-
-def test_report_md_contains_sections() -> None:
-    md = render_report_md({"status": "done", "warnings": ["w"], "weakened_gates": []})
-    assert "## Warnings" in md
-
-
-def test_report_md_readable_models_table() -> None:
-    md = render_report_md(
-        {
-            "status": "done",
-            "label": "NO IMPROVEMENT",
-            "models": {"optimizer": "claude:opus", "train_judge": "jev"},
-            "runs": {"effective": 1, "requested": 3},
-            "spend": {"spent_usd": 1.5, "cap_usd": 5, "spent_tokens": 0, "by_kind": {}},
-            "cases": [],
-            "warnings": [],
-            "weakened_gates": [],
-        }
-    )
-    assert "claude:opus" in md
-    assert "{'optimizer'" not in md
-    assert "## Models" in md
-
-
-def test_aborted_detail_in_report_json() -> None:
-    cfg = build_config(
-        EXPANDED, {"dry_run": True, "budget_usd": 50, "out": str(EXPANDED.parent / "orabd")}
-    )
-    st = preflight(cfg, judge2=FakeSecondJudge())
-    st.status = "aborted"
-    st.aborted_detail = {
-        "role": "second_judge",
-        "escaped_paths": ["/outside/x"],
-        "escaped_path_count": 1,
+    report = outcome.report
+    assert report is not None
+    repeat_keys = {
+        "run_index",
+        "phase",
+        "passed",
+        "errored",
+        "unscored_reason",
+        "jev_reasons",
+        "clef_reason",
+        "reasoning",
+        "cost_usd",
+        "tokens_in",
+        "tokens_out",
+        "tokens_total",
+        "latency_sec",
+        "jev_passed",
+        "clef_passed",
+        "clef_cost_usd",
     }
-    rep = build_report(st)
-    detail = rep.get("aborted_detail")
-    assert isinstance(detail, dict)
-    assert detail.get("role") == "second_judge"
+    for m in report["models"]:
+        if m.get("skipped_reason"):
+            continue
+        for case in m["cases"]:
+            assert len(case["repeats"]) == 2
+            assert set(case["repeats"][0].keys()) == repeat_keys
 
 
-def test_report_primary_eval_and_md_judge_columns() -> None:
-    from skillgate_ai.optimize.scoring import CaseRun
-
-    cfg = build_config(
-        EXPANDED, {"dry_run": True, "budget_usd": 50, "out": str(EXPANDED.parent / "orpe")}
+def test_report_tokens_and_latency_present(tmp_path) -> None:
+    outcome = run_optimize(
+        build_cfg(
+            EXPANDED, {"out": str(tmp_path / "o3"), "runs": 2, "budget_usd": 50, "cache": False}
+        ),
+        runner=FakeRunner(script=_script()),
+        agent=FakeOptimizerAgent(),
     )
-    st = preflight(cfg, judge2=FakeSecondJudge())
-    rec = next(r for r in st.all_records if r.origin == "authored")
-    st.baseline = [
-        CaseRun(
-            rec.id,
-            0,
-            False,
-            False,
-            True,
-            ("fail",),
-            ("judge down",),
-            (),
-            "",
-            1,
-            2,
-            3,
-            0.01,
-            None,
-            0.2,
-            None,
-            (),
-            "error",
-            2,
-            "API down",
-            ("wording check No",),
-            None,
-        )
-    ]
-    st.invalid_action_count = 2
-    st.optimizer_cost_estimated = True
-    rep = build_report(st)
-    assert rep["agent_protocol"]["invalid_actions"] == 2
-    assert "Optimizer turn spend uses estimates" in " ".join(rep.get("warnings") or [])
-    row = next(c for c in rep["cases"] if c["id"] == rec.id)
-    assert row["primary_eval"]["errored"] is True
-    assert row["primary_eval"]["extra_failures"] == ["wording check No"]
-    assert row["before"]["errored_runs"] == 1
-    md = render_report_md(rep)
-    assert "| judge | errored |" in md
-    assert "API down" in md
+    picked = outcome.report["models"][0]
+    assert picked["tokens_total"] > 0
+    assert picked["latency_sec_total"] >= 0
 
 
-def test_report_json_kind_coverage_and_case_kind() -> None:
-    cfg = build_config(
-        EXPANDED, {"dry_run": True, "budget_usd": 50, "out": str(EXPANDED.parent / "orkind")}
+def test_report_md_sections(tmp_path) -> None:
+    outcome = run_optimize(
+        build_cfg(
+            EXPANDED, {"out": str(tmp_path / "o4"), "runs": 2, "budget_usd": 50, "cache": False}
+        ),
+        runner=FakeRunner(script=_script()),
+        agent=FakeOptimizerAgent(),
     )
-    st = preflight(cfg, judge2=FakeSecondJudge())
-    rep = build_report(st)
-    assert rep["schema"] == 2
-    kinds = rep["coverage"]["kinds"]
-    assert kinds["normal"]["train"] == 2 and kinds["normal"]["held_out"] == 1
-    for row in rep["cases"]:
-        assert row.get("kind") in ("normal", "edge", "failure", None)
-        if row.get("origin") != "sibling":
-            assert row.get("kind") is not None
-
-
-def test_report_md_case_table_has_kind_column_and_kind_coverage_table() -> None:
-    cfg = build_config(
-        EXPANDED, {"dry_run": True, "budget_usd": 50, "out": str(EXPANDED.parent / "ormdkind")}
+    md = render_report_md(outcome.report)
+    assert (
+        "## Models" in md and "## Cases:" in md and "## Rounds" in md and "Recommended model:" in md
     )
-    st = preflight(cfg, judge2=FakeSecondJudge())
-    md = render_report_md(build_report(st))
-    assert "| kind |" in md
-    assert "## Kind coverage" in md
 
 
-def test_report_warns_when_kind_floor_grew_held_out(monkeypatch) -> None:
-    from optimize_cases_util import six_case_floor_pack
+def test_report_marks_escape_repeat(tmp_path) -> None:
+    from optimize_fakes import escape_result
 
-    monkeypatch.setattr(
-        "skillgate_ai.optimize.run.records_from_pack",
-        lambda *_a, **_k: six_case_floor_pack(),
+    exp, pack, roles, kinds = _expanded_sidecar()
+    records = records_from_pack(exp, pack, roles, kinds=kinds, origin="authored")
+    split = split_cases(records, holdout=0.3, seed=0)
+    script = _script()
+    script[("*", split.train[0].id, 0)] = escape_result()
+    outcome = run_optimize(
+        build_cfg(
+            EXPANDED,
+            {
+                "out": str(tmp_path / "o5"),
+                "runs": 2,
+                "budget_usd": 50,
+                "cache": False,
+                "max_rounds": 0,
+            },
+        ),
+        runner=FakeRunner(script=script),
+        agent=FakeOptimizerAgent(),
     )
-    monkeypatch.setattr("skillgate_ai.optimize.run.build_final_variants", lambda *_a, **_k: [])
-    monkeypatch.setattr("skillgate_ai.optimize.run.build_confirm_variants", lambda *_a, **_k: [])
-    cfg = build_config(
-        EXPANDED,
-        {"dry_run": True, "budget_usd": 50, "out": str(EXPANDED.parent / "orfloor")},
+    blob = json.dumps(outcome.report)
+    assert "workspace_escape" in blob
+    assert "ESC" in render_report_md(outcome.report)
+
+
+def test_report_has_no_confidence_machinery(tmp_path) -> None:
+    outcome = run_optimize(
+        build_cfg(
+            EXPANDED, {"out": str(tmp_path / "o6"), "runs": 2, "budget_usd": 50, "cache": False}
+        ),
+        runner=FakeRunner(script=_script()),
+        agent=FakeOptimizerAgent(),
     )
-    st = preflight(cfg, judge2=FakeSecondJudge())
-    assert any("held-out grew by 1 to cover every case kind" in w for w in st.warnings)
+    blob = json.dumps(outcome.report)
+    for word in ("confidence", "ladder", "noise", "judge2", "held_out_judge"):
+        assert word not in blob
 
 
-def test_report_and_plan_show_optimizer_and_source(tmp_path) -> None:
-    from skillgate_ai.optimize.plan import build_plan
+def test_report_marks_clef_fail(tmp_path) -> None:
+    from optimize_fakes import FakeClefGrader
+    from optimize_fixtures_util import _expanded_sidecar
 
-    cfg = build_config(
-        EXPANDED, {"dry_run": True, "budget_usd": 50, "out": str(tmp_path / "opt-rpt")}
+    exp, pack, roles, kinds = _expanded_sidecar()
+    records = records_from_pack(exp, pack, roles, kinds=kinds, origin="authored")
+    split = split_cases(records, holdout=0.3, seed=0)
+    train_id = split.train[0].id
+    script = _script()
+    grader = FakeClefGrader(script={(train_id, 0): False})
+    outcome = run_optimize(
+        build_cfg(
+            EXPANDED, {"out": str(tmp_path / "clef"), "runs": 2, "budget_usd": 50, "cache": False}
+        ),
+        runner=FakeRunner(script=script),
+        agent=FakeOptimizerAgent(),
+        grader=grader,
     )
-    st = preflight(cfg, judge2=FakeSecondJudge())
-    plan = build_plan(st)
-    assert plan["models"]["optimizer"] == "claude:claude-sonnet-5-5"
-    assert plan["models"]["optimizer_source"] == "default"
-    assert plan["models"]["optimizer_turn_usd"] == 0.26
-    rep = build_report(st)
-    assert rep["models"]["optimizer"] == "claude:claude-sonnet-5-5"
-    assert rep["models"]["optimizer_source"] == "default"
-    assert rep["models"]["optimizer_turn_usd"] == 0.26
+    assert "CLEF" in render_report_md(outcome.report)
+
+
+def test_report_baseline_is_original_files_runs(tmp_path) -> None:
+    import json
+
+    from optimize_fakes import skill_sha
+
+    exp, pack, roles, kinds = _expanded_sidecar()
+    records = records_from_pack(exp, pack, roles, kinds=kinds, origin="authored")
+    split = split_cases(records, holdout=0.3, seed=0)
+    train_id = split.train[0].id
+    original = (exp / "SKILL.md").read_text(encoding="utf-8")
+    candidate = original + "\nDouble-check each figure against its source line before replying.\n"
+    orig_sha = skill_sha(original)
+    cand_sha = skill_sha(candidate)
+    script = {}
+    for rec in list(split.train) + list(split.held_out):
+        for i in range(2):
+            script[("*", rec.id, i)] = pass_result()
+    script[("*", train_id, 0)] = fail_result()
+    script[(orig_sha, train_id, 0)] = fail_result()
+    script[(cand_sha, train_id, 0)] = pass_result()
+    script[(cand_sha, train_id, 1)] = pass_result()
+    edit_json = (
+        '```json\n{"files":{"SKILL.md":'
+        + json.dumps(candidate)
+        + '},"hypothesis":"h","general_rule":"g"}\n```'
+    )
+    outcome = run_optimize(
+        build_cfg(
+            EXPANDED,
+            {
+                "out": str(tmp_path / "bf"),
+                "runs": 2,
+                "budget_usd": 50,
+                "cache": False,
+                "harness": "claude",
+                "agent_model": "claude-opus-5-5",
+            },
+        ),
+        runner=FakeRunner(script=script),
+        agent=FakeOptimizerAgent([edit_json]),
+    )
+    report = outcome.report
+    assert report is not None
+    assert report["baseline"]["all_pass"] is False
+    assert report["models"][0]["all_pass"] is True
+
+
+def test_report_round_failing_ids_history_final_and_judges(tmp_path) -> None:
+    import json
+
+    from optimize_fakes import skill_sha
+
+    exp, pack, roles, kinds = _expanded_sidecar()
+    records = records_from_pack(exp, pack, roles, kinds=kinds, origin="authored")
+    split = split_cases(records, holdout=0.3, seed=0)
+    train_id = split.train[0].id
+    original = (exp / "SKILL.md").read_text(encoding="utf-8")
+    candidate = original + "\nDouble-check each figure against its source line before replying.\n"
+    orig_sha = skill_sha(original)
+    cand_sha = skill_sha(candidate)
+    script = {}
+    for rec in list(split.train) + list(split.held_out):
+        script[("*", rec.id, 0)] = pass_result()
+    script[("*", train_id, 0)] = fail_result()
+    script[(orig_sha, train_id, 0)] = fail_result()
+    script[(cand_sha, train_id, 0)] = pass_result()
+    edit_json = (
+        '```json\n{"files":{"SKILL.md":'
+        + json.dumps(candidate)
+        + '},"hypothesis":"h","general_rule":"g"}\n```'
+    )
+    outcome = run_optimize(
+        build_cfg(
+            EXPANDED,
+            {
+                "out": str(tmp_path / "round"),
+                "runs": 1,
+                "final_runs": 1,
+                "budget_usd": 50,
+                "cache": False,
+                "max_rounds": 1,
+            },
+        ),
+        runner=FakeRunner(script=script),
+        agent=FakeOptimizerAgent([edit_json]),
+    )
+    report = outcome.report
+    assert report is not None
+    rnd0 = report["rounds"][0]
+    assert rnd0["failing_case_ids"] == [train_id]
+    assert rnd0["rerun_case_ids"] == [train_id]
+    hist = report["case_history"]
+    picked = report["picked_model"]
+    entries = hist[picked][train_id]
+    iters = [e for e in entries if e["phase"] == "iter"]
+    finals = [e for e in entries if e["phase"] == "final"]
+    assert len(iters) == 2
+    assert len(finals) == 1
+    fail_iter = next(e for e in iters if not e["passed"])
+    pass_iter = iters[-1]
+    assert fail_iter["jev_reasons"]
+    assert fail_iter["round"] == 0
+    assert "clef_reason" in fail_iter
+    assert pass_iter["passed"] and pass_iter["round"] == 1
+    assert pass_iter["clef_reason"] == "ok"
+    assert finals[0]["passed"]
+    assert finals[0]["clef_reason"] == "ok"
+    rex = report["runs_executed"]
+    assert rex["total"] == rex["iteration"] + rex["final"]
+    assert report["final_check"] == {
+        "ran": True,
+        "runs": 1,
+        "passed": True,
+        "failing_case_ids": [],
+    }
+    assert rex["old_design_estimate"] == 3 * (len(split.train) + len(split.held_out)) * (1 + 1 + 1)
+    md = render_report_md(report)
+    for heading in ("## Final check", "## Case history", "## Judge reasons", "## Runs"):
+        assert heading in md
+    assert f"old_design_estimate={rex['old_design_estimate']}" in md
+
+
+def test_report_reasoning_results_both_judges(tmp_path) -> None:
+    from optimize_fixtures_util import _expanded_sidecar
+
+    exp, pack, roles, kinds = _expanded_sidecar()
+    records = records_from_pack(exp, pack, roles, kinds=kinds, origin="authored")
+    split = split_cases(records, holdout=0.3, seed=0)
+    train_id = split.train[0].id
+    script = _script()
+    script[("*", train_id, 0)] = reasoning_question_fail_result()
+    grader = FakeClefGrader(
+        reasoning=({"id": "reasoning_1", "clef_passed": False, "clef_reason": "no read in trace"},)
+    )
+    outcome = run_optimize(
+        build_cfg(
+            EXPANDED,
+            {
+                "out": str(tmp_path / "reason"),
+                "runs": 1,
+                "budget_usd": 50,
+                "cache": False,
+                "max_rounds": 0,
+            },
+        ),
+        runner=FakeRunner(script=script),
+        agent=FakeOptimizerAgent(),
+        grader=grader,
+    )
+    report = outcome.report
+    assert report is not None
+    blob = json.dumps(report)
+    assert "confidence" not in blob
+    row = next(
+        rq
+        for m in report["models"]
+        for case in m.get("cases") or ()
+        if case.get("case_id") == train_id
+        for rep in case.get("repeats") or ()
+        for rq in rep.get("reasoning") or ()
+        if rq.get("id") == "reasoning_1"
+    )
+    assert row["jev_passed"] is False
+    assert row["clef_passed"] is False
+    md = render_report_md(report)
+    assert "reasoning_1 jev=fail clef=fail" in md
+
+
+def test_failed_final_check_picked_row_is_final_check_runs(tmp_path) -> None:
+    from optimize_fakes import fail_result, skill_sha
+
+    exp, pack, roles, kinds = _expanded_sidecar()
+    records = records_from_pack(exp, pack, roles, kinds=kinds, origin="authored")
+    split = split_cases(records, holdout=0.3, seed=0)
+    train_id = split.train[0].id
+    held_id = split.held_out[0].id
+    original = (exp / "SKILL.md").read_text(encoding="utf-8")
+    cand = original + "\nDouble-check each figure against its source line before replying.\n"
+    orig_sha = skill_sha(original)
+    cand_sha = skill_sha(cand)
+    script = {}
+    for rec in list(split.train) + list(split.held_out):
+        for i in range(2):
+            script[("*", rec.id, i)] = pass_result()
+    script[("*", train_id, 0)] = fail_result()
+    script[("*", train_id, 1)] = fail_result()
+    script[(orig_sha, train_id, 0)] = fail_result()
+    script[(cand_sha, train_id, 0)] = pass_result()
+    script[(cand_sha, held_id, 0)] = fail_result()
+    edit_json = (
+        '```json\n{"files":{"SKILL.md":'
+        + __import__("json").dumps(cand)
+        + '},"hypothesis":"","general_rule":""}\n```'
+    )
+    outcome = run_optimize(
+        build_cfg(
+            EXPANDED,
+            {
+                "out": str(tmp_path / "fp"),
+                "runs": 2,
+                "budget_usd": 50,
+                "cache": False,
+                "max_rounds": 1,
+                "harness": "claude",
+                "agent_model": "claude-opus-5-5",
+            },
+        ),
+        runner=FakeRunner(script=script),
+        agent=FakeOptimizerAgent([edit_json]),
+    )
+    report = outcome.report
+    assert report is not None
+    assert report["result"] == "fail"
+    assert report["stopped_reason"] == "final_check_failed"
+    assert report["models"][0]["all_pass"] is False
+    assert report["models"][0]["cases"] != report["baseline"]["cases"]
