@@ -8,16 +8,16 @@ from pathlib import Path
 
 import typer
 
-import skillgate_ai.cli.base as base
-from skillgate_ai.cli.gate_output import _exit_with_error, _finish_gate
-from skillgate_ai.errors import SkillGateError, timeout_harness_error
-from skillgate_ai.gate import run_check
-from skillgate_ai.paths import project_root, resolve_user_path
+import afinar.cli.base as base
+from afinar.cli.gate_output import _exit_with_error, _finish_gate
+from afinar.errors import SkillGateError, timeout_harness_error
+from afinar.gate import run_check
+from afinar.paths import project_root, resolve_user_path
 
 
 def _tryout_checks(target: Path, case_id: str, *, machine: bool) -> list:
-    from skillgate_ai.pack_edit import tryout_checks
-    from skillgate_ai.paths import is_skill_pack
+    from afinar.pack_edit import tryout_checks
+    from afinar.paths import is_skill_pack
 
     dest = resolve_user_path(target, project_root())
     if not is_skill_pack(dest):
@@ -51,7 +51,7 @@ def _run_baseline_gate(
     no_judge: bool,
     case_id: str | None = None,
 ) -> None:
-    from skillgate_ai.baseline import (
+    from afinar.baseline import (
         format_baseline_table,
         merge_baseline_into_report,
         run_baseline_comparison,
@@ -119,7 +119,7 @@ def _run_gate(
     baseline_skill: Path | None = None,
     skill_version: Path | None = None,
 ) -> None:
-    from skillgate_ai.allow_root import set_cli_allow_root
+    from afinar.allow_root import set_cli_allow_root
 
     if allow_root is not None:
         set_cli_allow_root(allow_root)

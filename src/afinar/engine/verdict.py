@@ -7,21 +7,21 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from skillgate_ai.judge_context import ScorerRow
+    from afinar.judge_context import ScorerRow
 
-from skillgate_ai.harness import (
+from afinar.harness import (
     HarnessResult,
     is_live_harness,
 )
-from skillgate_ai.judge import Judge, SkipJudge, judge_stamp
-from skillgate_ai.judge_bank import UNUSABLE_ANSWER
-from skillgate_ai.output_match import expected_output_mismatch_reason
-from skillgate_ai.scorers import RunArtifacts, Score
-from skillgate_ai.suite import TaskSpec
+from afinar.judge import Judge, SkipJudge, judge_stamp
+from afinar.judge_bank import UNUSABLE_ANSWER
+from afinar.output_match import expected_output_mismatch_reason
+from afinar.scorers import RunArtifacts, Score
+from afinar.suite import TaskSpec
 
 
 def _outcome_judge_outputs(task: TaskSpec, artifacts: RunArtifacts) -> list[dict[str, Any]]:
-    from skillgate_ai.case_pack import sniff_output_bytes
+    from afinar.case_pack import sniff_output_bytes
 
     outputs: list[dict[str, Any]] = []
     for spec in task.scorers:
@@ -32,7 +32,7 @@ def _outcome_judge_outputs(task: TaskSpec, artifacts: RunArtifacts) -> list[dict
             present = dest.is_file()
             row = {"path": item.path, "present": present}
             if present:
-                from skillgate_ai.judge_context import enrich_output_row
+                from afinar.judge_context import enrich_output_row
 
                 sniffed = sniff_output_bytes(dest.read_bytes())
                 row.update(sniffed)
@@ -42,10 +42,10 @@ def _outcome_judge_outputs(task: TaskSpec, artifacts: RunArtifacts) -> list[dict
 
 
 def _resolve_task_spec(skill_root: Path, pack: Any, case: Any):
-    from skillgate_ai.case_pack import pack_judge_dict
-    from skillgate_ai.judge_spec import resolve_judge_spec
-    from skillgate_ai.paths import project_root
-    from skillgate_ai.project_config import load_project_judge
+    from afinar.case_pack import pack_judge_dict
+    from afinar.judge_spec import resolve_judge_spec
+    from afinar.paths import project_root
+    from afinar.project_config import load_project_judge
 
     project = load_project_judge(project_root())
     pack_block = pack_judge_dict(pack) if pack is not None else None
@@ -96,7 +96,7 @@ def _run_outcome_judge(
     actual_payload = None
     spec = None
     if skill_root is not None:
-        from skillgate_ai.case_pack import (
+        from afinar.case_pack import (
             actual_output_state,
             case_for_task,
             golden_state,
@@ -122,8 +122,8 @@ def _run_outcome_judge(
             actual_payload = (
                 actual_output_state(output_path, artifacts.workspace) if output_path else None
             )
-    from skillgate_ai.judge_context import build_agent_trajectory, skill_instructions_text
-    from skillgate_ai.workspace_outputs import collect_workspace_outputs
+    from afinar.judge_context import build_agent_trajectory, skill_instructions_text
+    from afinar.workspace_outputs import collect_workspace_outputs
 
     outputs = collect_workspace_outputs(task, artifacts.workspace, baseline=file_baseline)
     if not outputs:
@@ -194,7 +194,7 @@ CORRECTLY_SKIPPED = "Correctly skipped"
 
 def _no_trigger_skipped_judge(judge: Judge | None) -> dict[str, Any]:
     """Output rubric is N/A when the check is 'do not pick a skill'."""
-    from skillgate_ai.judge_bank import CHECK_CELL_LABELS, CHECK_CELL_ORDER, SOFT_CELL_LABELS
+    from afinar.judge_bank import CHECK_CELL_LABELS, CHECK_CELL_ORDER, SOFT_CELL_LABELS
 
     stamp = judge_stamp(judge)
     cells = {

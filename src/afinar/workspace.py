@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from skillgate_ai.compat_paths import NEW_PROJECT_DIRNAME
-from skillgate_ai.scaffold import create_pack, scaffold_trigger_cases
+from afinar.compat_paths import NEW_PROJECT_DIRNAME
+from afinar.scaffold import create_pack, scaffold_trigger_cases
 
 IGNORE_LINE = ".skillgate/"
 IGNORE_LINES: tuple[str, ...] = (IGNORE_LINE, NEW_PROJECT_DIRNAME + "/")

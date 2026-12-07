@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, TypedDict
 
-from skillgate_ai.pack import (
+from afinar.pack import (
     CASE_SUFFIXES,
     is_authentic_fixture_bytes,
     relevant_eval_fixtures,
@@ -191,7 +191,7 @@ def decide_gate_result(
     report: Mapping[str, Any] | None = None,
     checks: Sequence[Mapping[str, Any]] | None = None,
 ) -> GateVerdict:
-    from skillgate_ai.harness import is_live_harness
+    from afinar.harness import is_live_harness
 
     if status == "running":
         return GateVerdict("pending", "Evaluation is still running.")
@@ -213,8 +213,8 @@ def _pass_warnings(
     report: Mapping[str, Any] | None,
     checks: Sequence[Mapping[str, Any]] | None,
 ) -> tuple[str, ...]:
-    from skillgate_ai.case_pack import trust_suite_for_skill
-    from skillgate_ai.metrics import budget_gate_reason, metrics_blocking
+    from afinar.case_pack import trust_suite_for_skill
+    from afinar.metrics import budget_gate_reason, metrics_blocking
 
     warnings: list[str] = []
     if coverage_required(

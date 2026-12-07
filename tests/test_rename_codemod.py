@@ -165,7 +165,7 @@ def test_r3_os_getenv_to_env_raw(codemod) -> None:
     report = codemod.Report()
     out, n = codemod.rewrite_r3_py(src, rel, report)
     assert n == 1
-    assert "env_raw(\"MODE\")" in out
+    assert 'env_raw("MODE")' in out
     assert "from afinar.compat_env import env_raw" in out
 
 
@@ -191,7 +191,7 @@ def test_r3_os_environ_get_default_to_env_get(codemod) -> None:
     src = "import os\nx = os.environ.get('SKILLGATE_MODE', 'local')\n"
     out, n = codemod.rewrite_r3_py(src, rel, codemod.Report())
     assert n == 1
-    assert 'env_get("MODE", \'local\')' in out
+    assert "env_get(\"MODE\", 'local')" in out
 
 
 def test_r3_os_environ_setdefault_statement(codemod) -> None:
@@ -199,7 +199,7 @@ def test_r3_os_environ_setdefault_statement(codemod) -> None:
     src = "import os\nos.environ.setdefault('SKILLGATE_MODE', 'local')\n"
     out, n = codemod.rewrite_r3_py(src, rel, codemod.Report())
     assert n == 1
-    assert 'env_setdefault("MODE", \'local\')' in out
+    assert "env_setdefault(\"MODE\", 'local')" in out
 
 
 def test_r3_skillgate_key_in_os_environ_compare(codemod) -> None:
@@ -264,9 +264,7 @@ def test_r0_reports_pending_straggler(codemod, tmp_path: Path) -> None:
 
 def test_r0_skips_shim_init(codemod, tmp_path: Path) -> None:
     report = codemod.Report()
-    codemod.r0_stragglers(
-        tmp_path, ["src/skillgate_ai/__init__.py"], apply=False, report=report
-    )
+    codemod.r0_stragglers(tmp_path, ["src/skillgate_ai/__init__.py"], apply=False, report=report)
     assert report.changes["R0"] == 0
 
 
@@ -275,8 +273,7 @@ def test_run_apply_chains_r1_then_r3(codemod, tmp_path: Path) -> None:
     pkg.mkdir(parents=True)
     path = pkg / "use_env.py"
     path.write_text(
-        "import os\nfrom skillgate_ai.compat_env import env_raw\n"
-        "v = os.getenv('SKILLGATE_MODE')\n",
+        "import os\nfrom skillgate_ai.compat_env import env_raw\nv = os.getenv('SKILLGATE_MODE')\n",
         encoding="utf-8",
     )
     report = codemod.run(tmp_path, "apply", frozenset({"R1", "R3"}))

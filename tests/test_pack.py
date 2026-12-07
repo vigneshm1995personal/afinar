@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from skillgate_ai.pack import (
+from afinar.pack import (
     copy_skill_pack,
     fixture_files,
     list_pack_files,

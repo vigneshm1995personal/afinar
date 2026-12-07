@@ -5,9 +5,9 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from skillgate_ai.errors import SkillGateError
-from skillgate_ai.pack.constants import _SAFE_NAME, FIXTURE_DIR
-from skillgate_ai.pack.pathsafe import (
+from afinar.errors import SkillGateError
+from afinar.pack.constants import _SAFE_NAME, FIXTURE_DIR
+from afinar.pack.pathsafe import (
     _path_under_skill,
     _safe_filename,
     fixture_src_for,
@@ -15,8 +15,8 @@ from skillgate_ai.pack.pathsafe import (
     resolve_pack_root,
     safe_relpath,
 )
-from skillgate_ai.pack.resolve import resolve_input_file
-from skillgate_ai.pack.samples import (
+from afinar.pack.resolve import resolve_input_file
+from afinar.pack.samples import (
     CannotSynthesizeFixture,
     cannot_synthesize_sample,
     generate_sample_bytes,
@@ -41,10 +41,10 @@ def write_pack_file(
             "That path is outside the skill folder.",
             hint="Pick a file inside this skill.",
         ) from exc
-    from skillgate_ai.pack_io import write_pack_bytes
+    from afinar.pack_io import write_pack_bytes
 
     data = content.encode("utf-8") if isinstance(content, str) else content
-    from skillgate_ai.pack_schema import guard_cases_yaml_write
+    from afinar.pack_schema import guard_cases_yaml_write
 
     guard_cases_yaml_write(root, relative, data)
     write_pack_bytes(root, relative, data)

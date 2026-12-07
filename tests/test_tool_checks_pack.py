@@ -8,13 +8,13 @@ from pathlib import Path
 import pytest
 import yaml
 
-from skillgate_ai.case_pack import load_case_pack, save_case_pack, suite_from_checks
-from skillgate_ai.case_pack.models import CasePack, PackCase
-from skillgate_ai.case_pack.pins import _case_from_check, pin_case_ids, pin_checks
-from skillgate_ai.case_pack.suites import pack_fingerprint, suite_from_pack
-from skillgate_ai.errors import SuiteError
-from skillgate_ai.pack_edit import set_pack_tool_checks
-from skillgate_ai.tool_check_schema import merge_tool_checks
+from afinar.case_pack import load_case_pack, save_case_pack, suite_from_checks
+from afinar.case_pack.models import CasePack, PackCase
+from afinar.case_pack.pins import _case_from_check, pin_case_ids, pin_checks
+from afinar.case_pack.suites import pack_fingerprint, suite_from_pack
+from afinar.errors import SuiteError
+from afinar.pack_edit import set_pack_tool_checks
+from afinar.tool_check_schema import merge_tool_checks
 
 ROOT = Path(__file__).resolve().parents[1]
 

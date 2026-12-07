@@ -8,13 +8,13 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from skillgate_ai.pack_io import (
+from afinar.pack_io import (
     append_pack_line,
     glob_pack_files,
     is_pack_file,
     read_pack_text,
 )
-from skillgate_ai.paths import pack_file_at
+from afinar.paths import pack_file_at
 
 HISTORY_DIR = "evals/history"
 DEPLOY_REL = "evals/deploys.jsonl"
@@ -69,7 +69,7 @@ def append_eval(
     """Append one JSONL row. Returns the file path, or None on EACCES/EROFS."""
     now = _local_now()
     rel = f"{HISTORY_DIR}/{now.strftime('%Y%m%d')}.jsonl"
-    from skillgate_ai.deploy_gate import infer_gate_moved
+    from afinar.deploy_gate import infer_gate_moved
 
     is_tryout = tryout or bool((report or {}).get("tryout"))
     moved = infer_gate_moved(
@@ -138,7 +138,7 @@ def load_history(pack_root: str | Path, *, limit: int = 50) -> list[dict[str, An
 
 
 def _scrub_compare_row(row: dict[str, Any]) -> dict[str, Any]:
-    from skillgate_ai.compare import scrub_customer_compare_payload
+    from afinar.compare import scrub_customer_compare_payload
 
     cleaned = scrub_customer_compare_payload(row)
     if row.get("ts"):
@@ -174,7 +174,7 @@ def load_compares(pack_root: str | Path, *, limit: int = 50) -> list[dict[str, A
 
 
 def _scrub_history_row(row: dict[str, Any]) -> dict[str, Any]:
-    from skillgate_ai.scrub import scrub_browser_payload
+    from afinar.scrub import scrub_browser_payload
 
     return scrub_browser_payload(row)
 

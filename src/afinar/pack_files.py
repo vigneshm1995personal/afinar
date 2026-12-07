@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Literal
 
-from skillgate_ai.pack import GOLDEN_DIR
+from afinar.pack import GOLDEN_DIR
 
 GOLDEN_TAIL_CHARS = 8000
 _OUTPUT_MAGICS = (
@@ -58,7 +58,7 @@ def golden_kind(path: str | Path) -> Literal["json", "text", "bytes"]:
 
 
 def file_inside_skill(root: Path, path: Path) -> Path | None:
-    from skillgate_ai.paths import PathTraversalError, require_under
+    from afinar.paths import PathTraversalError, require_under
 
     try:
         resolved = require_under(root, path)
@@ -68,8 +68,8 @@ def file_inside_skill(root: Path, path: Path) -> Path | None:
 
 
 def resolve_golden_src(root: Path, case_id: str, golden_path: str | None) -> Path | None:
-    from skillgate_ai.pack.pathsafe import _path_under_skill
-    from skillgate_ai.pack_io import glob_pack_files
+    from afinar.pack.pathsafe import _path_under_skill
+    from afinar.pack_io import glob_pack_files
 
     if golden_path:
         rel = golden_path.replace("\\", "/").lstrip("/")

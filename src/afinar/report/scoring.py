@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from skillgate_ai.engine import SuiteReport
-from skillgate_ai.harness import is_live_harness
+from afinar.engine import SuiteReport
+from afinar.harness import is_live_harness
 
 
 def _report_gate(report: SuiteReport) -> str:
@@ -36,7 +36,7 @@ def _has_choice_answers(judge: dict) -> bool:
 
 def scored_by_line(report: SuiteReport) -> str:
     """Who scored, from actual answers — not the pre-run stamp."""
-    from skillgate_ai.judge_copy import (
+    from afinar.judge_copy import (
         couldnt_score_line,
         customer_scorer_name,
         scored_by_phrase,

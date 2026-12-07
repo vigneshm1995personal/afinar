@@ -15,8 +15,8 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any, Protocol
 
-from skillgate_ai.config import LLMConfig
-from skillgate_ai.errors import SkillGateError
+from afinar.config import LLMConfig
+from afinar.errors import SkillGateError
 
 CHAT_NOT_A_JUDGE = (
     "A decision model scores checks directly. Chat and Responses completion models are not judges."

@@ -4,24 +4,24 @@ from __future__ import annotations
 
 import os
 
-import skillgate_ai.harness.auth as auth
-import skillgate_ai.harness.bins as bins
-import skillgate_ai.harness.selection as selection
-from skillgate_ai.compat_env import child_env
-from skillgate_ai.config import (
+import afinar.harness.auth as auth
+import afinar.harness.bins as bins
+import afinar.harness.selection as selection
+from afinar.compat_env import child_env
+from afinar.config import (
     LLMConfig,
     missing_key_error,
 )
-from skillgate_ai.errors import HarnessError
-from skillgate_ai.harness.auth import _codex_auth_key
-from skillgate_ai.harness.base import (
+from afinar.errors import HarnessError
+from afinar.harness.auth import _codex_auth_key
+from afinar.harness.base import (
     _AGENT_INSTALL,
     AUTH_API_KEY,
     AUTH_CLI_LOGIN,
     HarnessResult,
     harness_usage,
 )
-from skillgate_ai.harness.commands import (
+from afinar.harness.commands import (
     _CLAUDE_PREAMBLE,
     _claude_code_exec_command,
     _claude_sandbox_env,
@@ -31,7 +31,7 @@ from skillgate_ai.harness.commands import (
     _cursor_exec_command,
     _sandbox_run,
 )
-from skillgate_ai.harness.messages import (
+from afinar.harness.messages import (
     _CLAUDE_MODEL_ACCESS_HINT,
     _claude_model_access_error,
     _claude_model_access_message,
@@ -40,21 +40,21 @@ from skillgate_ai.harness.messages import (
     _raise_if_cannot_run,
     codex_chatgpt_model_hint,
 )
-from skillgate_ai.harness.prompts import _agent_prompt
-from skillgate_ai.harness.selection import (
+from afinar.harness.prompts import _agent_prompt
+from afinar.harness.selection import (
     _collect_read_paths,
     _infer_from_reads,
 )
-from skillgate_ai.harness.transcripts import (
+from afinar.harness.transcripts import (
     _claude_used_model,
     _codex_transcript,
     _codex_used_model,
     _cursor_transcript,
     _jsonl_spans,
 )
-from skillgate_ai.ingest import Skill
-from skillgate_ai.sandbox import Sandbox
-from skillgate_ai.scorers import TriggerEvidence
+from afinar.ingest import Skill
+from afinar.sandbox import Sandbox
+from afinar.scorers import TriggerEvidence
 
 
 class CursorAgentHarness:
@@ -93,15 +93,15 @@ class CursorAgentHarness:
             agent_prompt,
             model=(self.cfg.cursor_model or "").strip() or None,
         )
-        from skillgate_ai.harness.cursor_env import _cursor_harness_extra, cursor_runner_child_env
-        from skillgate_ai.harness.diagnostics import AuthFailureCapture
+        from afinar.harness.cursor_env import _cursor_harness_extra, cursor_runner_child_env
+        from afinar.harness.diagnostics import AuthFailureCapture
 
         env: dict[str, str] = child_env("TASK", prompt)
         env.update(_cursor_harness_extra(self.cfg))
         runner_env = cursor_runner_child_env(self.cfg, task=prompt)
         auth_before: bool | None = None
         if not (self.cfg.cursor_api_key or "").strip():
-            from skillgate_ai.harness.auth import _probe_cursor_login_status
+            from afinar.harness.auth import _probe_cursor_login_status
 
             auth_before = _probe_cursor_login_status(binary, env=runner_env)
         proc = _sandbox_run(sandbox, command, env=env, timeout=timeout_sec)

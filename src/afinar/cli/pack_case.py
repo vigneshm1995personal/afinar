@@ -6,7 +6,7 @@ from pathlib import Path
 
 import typer
 
-from skillgate_ai.errors import SkillGateError
+from afinar.errors import SkillGateError
 
 
 def _output_optional_flag(value: str | None) -> bool | None:
@@ -16,11 +16,11 @@ def _output_optional_flag(value: str | None) -> bool | None:
 
 
 def register_case_list(case_app: typer.Typer) -> None:
-    from skillgate_ai import cli as _cli
+    from afinar import cli as _cli
 
     def case_list(pack: Path | None = typer.Argument(None, help="Skill pack")) -> None:
         """List saved checks."""
-        from skillgate_ai.case_pack import load_case_pack
+        from afinar.case_pack import load_case_pack
 
         try:
             dest = _cli._resolve_pack_arg(pack)
@@ -38,14 +38,14 @@ def register_case_list(case_app: typer.Typer) -> None:
 
 
 def register_case_remove(case_app: typer.Typer) -> None:
-    from skillgate_ai import cli as _cli
+    from afinar import cli as _cli
 
     def case_remove(
         pack: Path | None = typer.Argument(None, help="Skill pack"),
         case_id: str = typer.Option(..., "--id", help="Check id to remove"),
     ) -> None:
         """Remove a custom check. Original seed checks stay."""
-        from skillgate_ai.pack_edit import remove_pack_case
+        from afinar.pack_edit import remove_pack_case
 
         try:
             dest = _cli._resolve_pack_arg(pack)
@@ -59,7 +59,7 @@ def register_case_remove(case_app: typer.Typer) -> None:
 
 
 def register_case_edit(case_app: typer.Typer) -> None:
-    from skillgate_ai import cli as _cli
+    from afinar import cli as _cli
 
     def case_edit(
         pack: Path | None = typer.Argument(None, help="Skill pack"),
@@ -74,7 +74,7 @@ def register_case_edit(case_app: typer.Typer) -> None:
         ),
     ) -> None:
         """Edit a saved check."""
-        from skillgate_ai.pack_edit import edit_pack_case
+        from afinar.pack_edit import edit_pack_case
 
         optional_flag = _output_optional_flag(output_optional)
         try:
@@ -96,7 +96,7 @@ def register_case_edit(case_app: typer.Typer) -> None:
 
 
 def register_case_import(case_app: typer.Typer) -> None:
-    from skillgate_ai import cli as _cli
+    from afinar import cli as _cli
 
     def case_import_cmd(
         pack: Path | None = typer.Argument(None, help="Skill pack"),
@@ -109,7 +109,7 @@ def register_case_import(case_app: typer.Typer) -> None:
         ),
     ) -> None:
         """Import checks from a dataset file into evals/cases.yaml."""
-        from skillgate_ai.case_import import CaseImportError, apply_case_import
+        from afinar.case_import import CaseImportError, apply_case_import
 
         conflict = on_conflict.strip().lower()
         if conflict not in {"fail", "skip", "replace"}:
@@ -151,7 +151,7 @@ def register_case_import(case_app: typer.Typer) -> None:
 
 
 def register_case_bind(case_app: typer.Typer) -> None:
-    from skillgate_ai import cli as _cli
+    from afinar import cli as _cli
 
     def case_bind(
         pack: Path | None = typer.Argument(None, help="Skill pack"),
@@ -159,7 +159,7 @@ def register_case_bind(case_app: typer.Typer) -> None:
         expand: bool = typer.Option(False, "--expand"),
     ) -> None:
         """Attach this skill’s sample files to checks that need them."""
-        from skillgate_ai.pack_edit import bind_case_files
+        from afinar.pack_edit import bind_case_files
 
         try:
             dest = _cli._resolve_pack_arg(pack)

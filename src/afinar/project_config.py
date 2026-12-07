@@ -7,8 +7,8 @@ from typing import Any
 
 import yaml
 
-from skillgate_ai.compat_paths import project_config_file
-from skillgate_ai.errors import SuiteError
+from afinar.compat_paths import project_config_file
+from afinar.errors import SuiteError
 
 
 def load_project_judge(root: str | Path | None) -> dict[str, Any] | None:

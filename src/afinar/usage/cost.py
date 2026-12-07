@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from skillgate_ai.usage.model import (
+from afinar.usage.model import (
     _COST_KEYS,
     _IN_KEYS,
     _MODEL_USD_PER_MILLION,
@@ -12,7 +12,7 @@ from skillgate_ai.usage.model import (
     SUBSCRIPTION_COST_LABEL,
     Usage,
 )
-from skillgate_ai.usage.parse import merge_usage, usage_from_mapping
+from afinar.usage.parse import merge_usage, usage_from_mapping
 
 
 def _add_int(left: int | None, right: int | None) -> int | None:

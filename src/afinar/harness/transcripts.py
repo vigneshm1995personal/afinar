@@ -5,8 +5,8 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from skillgate_ai.spans import spans_from_jsonl
-from skillgate_ai.usage import (
+from afinar.spans import spans_from_jsonl
+from afinar.usage import (
     render_stream_line,
 )
 

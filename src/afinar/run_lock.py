@@ -6,8 +6,8 @@ from pathlib import Path
 from types import TracebackType
 from typing import TextIO
 
-from skillgate_ai.compat_paths import state_dir_under
-from skillgate_ai.errors import SkillGateError
+from afinar.compat_paths import state_dir_under
+from afinar.errors import SkillGateError
 
 try:
     import fcntl

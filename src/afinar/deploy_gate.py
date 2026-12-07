@@ -6,7 +6,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any, Literal, TypedDict
 
-from skillgate_ai.history import load_history
+from afinar.history import load_history
 
 
 def row_is_tryout(row: Mapping[str, Any], report: Mapping[str, Any] | None = None) -> bool:
@@ -110,9 +110,9 @@ def newest_gate_moving_row(rows: Sequence[Mapping[str, Any]]) -> Mapping[str, An
 
 def _workspace_trusted_for_gate(pack: Path | str) -> bool:
     """Gate / deploy UI uses workspace-trusted packs only (not ``--allow-root`` mounts)."""
-    from skillgate_ai.fs_anchor import FsAnchor
-    from skillgate_ai.paths import PathTraversalError
-    from skillgate_ai.trusted_roots import pack_access_root
+    from afinar.fs_anchor import FsAnchor
+    from afinar.paths import PathTraversalError
+    from afinar.trusted_roots import pack_access_root
 
     try:
         anchor, _ = pack_access_root(pack)

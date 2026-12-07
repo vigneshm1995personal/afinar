@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from skillgate_ai.pack.pathsafe import _path_under_skill
+from afinar.pack.pathsafe import _path_under_skill
 
 
 def _inside_other_skill(path: Path, skill_root: Path) -> bool:

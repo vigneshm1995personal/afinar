@@ -5,9 +5,9 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from skillgate_ai.judge_bank import decisions_questions, structured_output_schema
-from skillgate_ai.judge_spec.model import JudgeQuestion, JudgeSpec
-from skillgate_ai.judge_spec.parse import _extra_list
+from afinar.judge_bank import decisions_questions, structured_output_schema
+from afinar.judge_spec.model import JudgeQuestion, JudgeSpec
+from afinar.judge_spec.parse import _extra_list
 
 
 def spec_decisions_questions(spec: JudgeSpec, *, include_path: bool = True) -> list[dict[str, Any]]:

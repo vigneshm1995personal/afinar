@@ -9,10 +9,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, TypeGuard
 
-from skillgate_ai.compat_paths import state_dir_under
-from skillgate_ai.errors import SkillGateError
-from skillgate_ai.judge_setup import option_for, prepare_option_fields
-from skillgate_ai.paths import project_root
+from afinar.compat_paths import state_dir_under
+from afinar.errors import SkillGateError
+from afinar.judge_setup import option_for, prepare_option_fields
+from afinar.paths import project_root
 
 JUDGE_FILENAME = "judge"
 REMOVED_IDS = frozenset({"other", "compatible", "aws", "unknown"})
@@ -70,8 +70,8 @@ def decision_judges() -> list[dict[str, Any]]:
     Chat and reasoning ids are not registered, so they are not listed.
     An id the engine drops disappears here.
     """
-    from skillgate_ai.judge import ensure_builtin_decision_endpoints
-    from skillgate_ai.judge_providers.decision import registered_decision_endpoint_ids
+    from afinar.judge import ensure_builtin_decision_endpoints
+    from afinar.judge_providers.decision import registered_decision_endpoint_ids
 
     ensure_builtin_decision_endpoints()
     registered = set(registered_decision_endpoint_ids())
@@ -93,7 +93,7 @@ def judge_settings_path(root: str | Path | None = None) -> Path:
 
 
 def home_judge_settings_path() -> Path:
-    from skillgate_ai.paths import user_skillgate_dir
+    from afinar.paths import user_skillgate_dir
 
     return user_skillgate_dir() / JUDGE_FILENAME
 
@@ -200,11 +200,11 @@ def save_judge_settings(
 ) -> JudgeProviderSettings:
     name = (provider or "auto").strip().lower() or "auto"
     if name in REMOVED_IDS:
-        from skillgate_ai.judge_providers.decision import REMOVED_SETUP
+        from afinar.judge_providers.decision import REMOVED_SETUP
 
         raise SkillGateError(REMOVED_SETUP, exit_code=2)
     if name != "auto" and not _is_decision_endpoint(name):
-        from skillgate_ai.judge_providers.decision import NOT_A_DECISION_MODEL
+        from afinar.judge_providers.decision import NOT_A_DECISION_MODEL
 
         raise SkillGateError(NOT_A_DECISION_MODEL, exit_code=2)
     region, model, base_url, account_id = prepare_option_fields(
@@ -281,8 +281,8 @@ def _key_env_items(value: Any) -> list[str]:
 
 
 def _is_decision_endpoint(name: str) -> bool:
-    from skillgate_ai.judge import ensure_builtin_decision_endpoints
-    from skillgate_ai.judge_providers.decision import decision_endpoint
+    from afinar.judge import ensure_builtin_decision_endpoints
+    from afinar.judge_providers.decision import decision_endpoint
 
     ensure_builtin_decision_endpoints()
     return decision_endpoint(name) is not None
@@ -293,7 +293,7 @@ def _account_id(value: Any, *, required: bool) -> str | None:
     if text is None:
         return None
     if not _ACCOUNT_ID.fullmatch(text):
-        from skillgate_ai.judge_providers.decision import ACCOUNT_ID_FORMAT
+        from afinar.judge_providers.decision import ACCOUNT_ID_FORMAT
 
         raise SkillGateError(ACCOUNT_ID_FORMAT, exit_code=2)
     del required

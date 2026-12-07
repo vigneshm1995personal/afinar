@@ -8,10 +8,10 @@ from pathlib import Path
 
 import pytest
 
-from skillgate_ai.allow_root import set_cli_allow_root
-from skillgate_ai.errors import WorkspaceEscapeError, error_payload
-from skillgate_ai.ingest import Skill
-from skillgate_ai.workspace_guard import (
+from afinar.allow_root import set_cli_allow_root
+from afinar.errors import WorkspaceEscapeError, error_payload
+from afinar.ingest import Skill
+from afinar.workspace_guard import (
     find_workspace_escapes,
     glob_literal_prefix,
     protected_roots_for,
@@ -552,9 +552,9 @@ def test_protected_roots_for_includes_pack_suite_project_and_agent_roots(
         root.mkdir(parents=True)
     allow = tmp_path / "allow"
     allow.mkdir()
-    monkeypatch.setenv("SKILLGATE_CURSOR_SKILLS", str(cursor_root))
-    monkeypatch.setenv("SKILLGATE_CODEX_SKILLS", str(codex_root))
-    monkeypatch.setenv("SKILLGATE_CLAUDE_SKILLS", str(claude_root))
+    monkeypatch.setenv("AFINAR_CURSOR_SKILLS", str(cursor_root))
+    monkeypatch.setenv("AFINAR_CODEX_SKILLS", str(codex_root))
+    monkeypatch.setenv("AFINAR_CLAUDE_SKILLS", str(claude_root))
     set_cli_allow_root(str(allow))
     skill = Skill(
         path=skill_dir,

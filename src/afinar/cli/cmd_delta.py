@@ -6,11 +6,11 @@ from pathlib import Path
 
 import typer
 
-import skillgate_ai.cli.base as base
-from skillgate_ai.baseline import format_baseline_table, run_baseline_comparison
-from skillgate_ai.cli.gate_output import _exit_with_error
-from skillgate_ai.errors import SkillGateError
-from skillgate_ai.paths import is_skill_pack, project_root, resolve_user_path
+import afinar.cli.base as base
+from afinar.baseline import format_baseline_table, run_baseline_comparison
+from afinar.cli.gate_output import _exit_with_error
+from afinar.errors import SkillGateError
+from afinar.paths import is_skill_pack, project_root, resolve_user_path
 
 
 def _finish_baseline(comp, *, machine: bool, summary: str) -> None:

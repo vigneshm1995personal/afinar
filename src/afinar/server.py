@@ -8,7 +8,7 @@ import webbrowser
 from importlib.resources import files
 from pathlib import Path
 
-from skillgate_ai.extras import UI_FEATURE, MissingExtraError, import_extra
+from afinar.extras import UI_FEATURE, MissingExtraError, import_extra
 
 try:
     from fastapi import FastAPI
@@ -17,8 +17,8 @@ try:
 except ModuleNotFoundError as exc:
     raise MissingExtraError(UI_FEATURE, "ui") from exc
 
-from skillgate_ai.api import create_app
-from skillgate_ai.errors import SkillGateError
+from afinar.api import create_app
+from afinar.errors import SkillGateError
 
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 8765
@@ -39,7 +39,7 @@ skillgate ui</pre>
 def web_static_dir() -> Path | None:
     """Packaged ``web_static`` (wheel) or repo ``web/dist`` (editable checkout)."""
     try:
-        packaged = files("skillgate_ai").joinpath("web_static")
+        packaged = files("afinar").joinpath("web_static")
         path = Path(str(packaged))
         if (path / "index.html").is_file():
             return path
@@ -73,7 +73,7 @@ def attach_static(app: FastAPI, dist: Path | None = None) -> None:
         def spa(full_path: str) -> Response:
             if full_path.startswith("api/"):
                 return HTMLResponse("not found", status_code=404)
-            from skillgate_ai.paths import contained_path
+            from afinar.paths import contained_path
 
             try:
                 candidate = contained_path(root, full_path)

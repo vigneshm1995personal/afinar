@@ -8,11 +8,11 @@ from pathlib import Path
 
 import typer
 
-from skillgate_ai.paths import project_root
+from afinar.paths import project_root
 
 
 def register_compare_models(compare_app: typer.Typer, *, key_env_help: str) -> None:
-    from skillgate_ai.cli import _bind_key_env, _emit_json, _resolve_pack_arg, console
+    from afinar.cli import _bind_key_env, _emit_json, _resolve_pack_arg, console
 
     _KEY_ENV_HELP = key_env_help
 
@@ -28,7 +28,7 @@ def register_compare_models(compare_app: typer.Typer, *, key_env_help: str) -> N
         key_env: list[str] | None = typer.Option(None, "--key-env", help=_KEY_ENV_HELP),
     ) -> None:
         """Run the same Dataset on multiple harness setups."""
-        from skillgate_ai.compare import (
+        from afinar.compare import (
             CompareError,
             arm_id_for_index,
             parse_arm_file,
@@ -38,7 +38,7 @@ def register_compare_models(compare_app: typer.Typer, *, key_env_help: str) -> N
             scrub_customer_compare_payload,
             validate_compare_plan,
         )
-        from skillgate_ai.compare_format import format_compare_cli
+        from afinar.compare_format import format_compare_cli
 
         _bind_key_env(key_env)
         path = _resolve_pack_arg(pack)
@@ -92,7 +92,7 @@ def register_compare_models(compare_app: typer.Typer, *, key_env_help: str) -> N
 
 
 def register_compare_versions(compare_app: typer.Typer, *, key_env_help: str) -> None:
-    from skillgate_ai.cli import _bind_key_env, _emit_json, _resolve_pack_arg, console
+    from afinar.cli import _bind_key_env, _emit_json, _resolve_pack_arg, console
 
     _KEY_ENV_HELP = key_env_help
 
@@ -112,14 +112,14 @@ def register_compare_versions(compare_app: typer.Typer, *, key_env_help: str) ->
         key_env: list[str] | None = typer.Option(None, "--key-env", help=_KEY_ENV_HELP),
     ) -> None:
         """Compare two skill versions on the same Dataset."""
-        from skillgate_ai.compare import (
+        from afinar.compare import (
             CompareError,
             preflight_versions_compare,
             run_versions_compare,
             scrub_compare_payload,
             scrub_customer_compare_payload,
         )
-        from skillgate_ai.compare_format import format_compare_cli
+        from afinar.compare_format import format_compare_cli
 
         _bind_key_env(key_env)
         path = _resolve_pack_arg(pack)

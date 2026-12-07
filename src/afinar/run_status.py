@@ -14,8 +14,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from skillgate_ai.errors import SkillGateError
-from skillgate_ai.history import history_dir
+from afinar.errors import SkillGateError
+from afinar.history import history_dir
 
 RUN_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
 
@@ -299,8 +299,8 @@ def start_heartbeat(
 
 
 def find_status_file(root: Path, run_id: str) -> tuple[Mapping[str, Any], Path] | None:
-    from skillgate_ai.catalog import catalog_entries
-    from skillgate_ai.paths import is_skill_pack
+    from afinar.catalog import catalog_entries
+    from afinar.paths import is_skill_pack
 
     try:
         assert_valid_run_id(run_id)

@@ -12,11 +12,11 @@ from pathlib import Path
 
 import pytest
 
-from skillgate_ai import helper as helper_mod
-from skillgate_ai.errors import SKILL_CHANGED_MESSAGE, SkillGateError, customer_job_error
-from skillgate_ai.helper import connect, install_launchd_plist, process_job, run_helper
-from skillgate_ai.http_retry import RetryableStatus
-from skillgate_ai.pack import copy_skill_pack, skill_pack_hash
+from afinar import helper as helper_mod
+from afinar.errors import SKILL_CHANGED_MESSAGE, SkillGateError, customer_job_error
+from afinar.helper import connect, install_launchd_plist, process_job, run_helper
+from afinar.http_retry import RetryableStatus
+from afinar.pack import copy_skill_pack, skill_pack_hash
 
 
 def _write_skill(folder: Path, name: str) -> Path:
@@ -146,7 +146,7 @@ def test_helper_verifies_goldens_in_recorded_hash(
 
 
 def test_helper_refuses_red_latest_check(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    from skillgate_ai.history import append_eval
+    from afinar.history import append_eval
 
     skill_dir = _write_skill(tmp_path / "skills" / "pdf", "pdf")
     append_eval(skill_dir, run_id="red", passed=False)
@@ -187,7 +187,7 @@ def test_helper_failed_copy_leaves_existing_install(
     def boom(*_args, **_kwargs):
         raise PermissionError(13, "Permission denied")
 
-    monkeypatch.setattr("skillgate_ai.pack.tree.shutil.copytree", boom)
+    monkeypatch.setattr("afinar.pack.tree.shutil.copytree", boom)
     result = process_job(
         "https://host.example",
         {"url": "https://host.example", "token": "tok"},
@@ -415,7 +415,7 @@ def test_poll_post_not_retried_on_503(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_results_post_retries_on_503(monkeypatch: pytest.MonkeyPatch) -> None:
     result_attempts = {"n": 0}
-    monkeypatch.setattr("skillgate_ai.http_retry.sleep", lambda _s: None)
+    monkeypatch.setattr("afinar.http_retry.sleep", lambda _s: None)
 
     job = {
         "id": "j1",

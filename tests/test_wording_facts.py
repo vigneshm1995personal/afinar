@@ -7,17 +7,17 @@ from pathlib import Path
 
 import pytest
 
-from skillgate_ai.ingest import ingest_skill
-from skillgate_ai.judge_spec import (
+from afinar.ingest import ingest_skill
+from afinar.judge_spec import (
     JudgeQuestion,
     JudgeSpec,
     builtin_questions,
     extra_question_passed,
     spec_verdict,
 )
-from skillgate_ai.scorers import Score
-from skillgate_ai.span_facts import apply_log_facts, resolve_log_facts
-from skillgate_ai.wording_facts import compile_wording_rules, wording_ask
+from afinar.scorers import Score
+from afinar.span_facts import apply_log_facts, resolve_log_facts
+from afinar.wording_facts import compile_wording_rules, wording_ask
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / "tests" / "fixtures" / "q13" / "c3-pending-rep3.json"

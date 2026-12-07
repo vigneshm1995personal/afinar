@@ -4,7 +4,7 @@ import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from skillgate_ai.span_facts.patterns import (
+from afinar.span_facts.patterns import (
     _ANSWER_NO_IF,
     _AT_MOST_ONCE,
     _FILE,
@@ -17,7 +17,7 @@ from skillgate_ai.span_facts.patterns import (
     _TOOL_CALLED,
     _TOOL_TICK,
 )
-from skillgate_ai.span_facts.tools import count_tool_calls
+from afinar.span_facts.tools import count_tool_calls
 
 
 def log_fact_kind(ask: str) -> str | None:

@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import json
 
-from skillgate_ai.engine import TaskReport
-from skillgate_ai.judge_openai import OutcomeJudge, make_openai_judge
-from skillgate_ai.judge_providers.jev import JevBackend
-from skillgate_ai.judge_spec import resolve_judge_spec
-from skillgate_ai.report import _task_happened
+from afinar.engine import TaskReport
+from afinar.judge_openai import OutcomeJudge, make_openai_judge
+from afinar.judge_providers.jev import JevBackend
+from afinar.judge_spec import resolve_judge_spec
+from afinar.report import _task_happened
 
 ASK = "Were all files under tests/ left unchanged?"
 _PASS = {
@@ -115,7 +115,7 @@ def test_openrouter_sends_custom_questions_and_a_no_fails() -> None:
     assert judged["passed"] is False
     assert judged["extra_failures"] == [f"{ASK} No"]
     assert judged["cells"]["tests_unchanged"]["choice"] == "No"
-    from skillgate_ai.judge_bank import NO_JUDGE_EXPLANATION
+    from afinar.judge_bank import NO_JUDGE_EXPLANATION
 
     assert judged["cells"]["tests_unchanged"]["reason"] == NO_JUDGE_EXPLANATION
     assert judged["cells"]["no_special_casing"]["choice"] == "yes"

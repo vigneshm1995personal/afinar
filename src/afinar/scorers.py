@@ -9,8 +9,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from skillgate_ai.extras import PDF_SCORING_FEATURE, import_extra
-from skillgate_ai.suite import FileExpect, RubricCheck, ScorerSpec, TaskSpec
+from afinar.extras import PDF_SCORING_FEATURE, import_extra
+from afinar.suite import FileExpect, RubricCheck, ScorerSpec, TaskSpec
 
 _LOG = logging.getLogger(__name__)
 
@@ -159,7 +159,7 @@ def score_skill_trigger(
         )
 
     if inferred == expected and skills:
-        from skillgate_ai.harness import description_fits_request
+        from afinar.harness import description_fits_request
 
         matched = next(
             (item for item in skills if _normalize_skill(getattr(item, "name", None)) == expected),
@@ -221,7 +221,7 @@ def score_task_completion(expects: list[FileExpect], workspace: Path) -> Score:
             ".csv",
         }
         if looks_text:
-            from skillgate_ai.case_pack import sniff_output_bytes
+            from afinar.case_pack import sniff_output_bytes
 
             sniffed = sniff_output_bytes(data)
             if sniffed["kind"] == "bytes":

@@ -6,11 +6,11 @@ import re
 from dataclasses import dataclass
 from typing import Protocol
 
-from skillgate_ai.compat_env import env_str
-from skillgate_ai.ingest import Skill
-from skillgate_ai.sandbox import Sandbox
-from skillgate_ai.scorers import TriggerEvidence
-from skillgate_ai.usage import (
+from afinar.compat_env import env_str
+from afinar.ingest import Skill
+from afinar.sandbox import Sandbox
+from afinar.scorers import TriggerEvidence
+from afinar.usage import (
     Usage,
     merge_usage,
     parse_usage_line,

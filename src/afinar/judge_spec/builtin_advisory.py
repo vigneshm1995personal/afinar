@@ -6,7 +6,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from skillgate_ai.judge_bank import (
+from afinar.judge_bank import (
     ADVISORY_BELOW_FLOOR,
     ADVISORY_CRITERION,
     CHECK_CELL_LABELS,
@@ -19,7 +19,7 @@ from skillgate_ai.judge_bank import (
     extract_confidence,
     judge_reason,
 )
-from skillgate_ai.judge_spec.model import JudgeQuestion, JudgeSpec
+from afinar.judge_spec.model import JudgeQuestion, JudgeSpec
 
 
 @dataclass(frozen=True)
@@ -34,7 +34,7 @@ def answer_confidence(question: JudgeQuestion, answer: Any) -> float | None:
     if conf is not None:
         return conf
     if question.type == "predicate":
-        from skillgate_ai.judge_spec.verdict import _extract_probability
+        from afinar.judge_spec.verdict import _extract_probability
 
         probability = _extract_probability(answer)
         if probability is not None:
@@ -71,7 +71,7 @@ def builtin_advisories(
                 if q.scope == "case" and q.on_fail == "block" and q.id not in skipped_ids
             ]
             if case_qs:
-                from skillgate_ai.judge_spec.verdict import extra_question_passed
+                from afinar.judge_spec.verdict import extra_question_passed
 
                 all_passed = all(extra_question_passed(q, blob.get(q.id))[0] for q in case_qs)
                 confidences = [answer_confidence(q, blob.get(q.id)) for q in case_qs]

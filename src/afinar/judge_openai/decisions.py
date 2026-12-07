@@ -5,11 +5,11 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from skillgate_ai.judge_bank import (
+from afinar.judge_bank import (
     DEFAULT_MIN_CONFIDENCE,
 )
-from skillgate_ai.judge_context import attach_adherence_context, attach_tool_check_evidence
-from skillgate_ai.judge_openai.backend import (
+from afinar.judge_context import attach_adherence_context, attach_tool_check_evidence
+from afinar.judge_openai.backend import (
     DEFAULT_MODEL,
     DEFAULT_TIMEOUT_SEC,
     DISPLAY_NAME,
@@ -17,8 +17,8 @@ from skillgate_ai.judge_openai.backend import (
     _decisions_model,
     _OpenAIPosted,
 )
-from skillgate_ai.judge_openai.outcome import OutcomeJudge
-from skillgate_ai.judge_openai.payload import (
+from afinar.judge_openai.outcome import OutcomeJudge
+from afinar.judge_openai.payload import (
     _annotate_payload_too_large,
     _answers_from_decisions_list,
     _finished_answers,
@@ -27,12 +27,12 @@ from skillgate_ai.judge_openai.payload import (
     _state_text,
     _user_content,
 )
-from skillgate_ai.judge_spec import (
+from afinar.judge_spec import (
     JudgeSpec,
     builtin_spec,
     spec_decisions_questions,
 )
-from skillgate_ai.openai_http import (
+from afinar.openai_http import (
     DEFAULT_BASE_URL,
     PostFn,
 )
@@ -96,7 +96,7 @@ class DecisionsBackend(_OpenAIPosted):
         if result.get("status") != "ok":
             return _annotate_payload_too_large(result, state)
         data = result["data"]
-        from skillgate_ai.usage import normalize_judge_api_usage
+        from afinar.usage import normalize_judge_api_usage
 
         model_name = str(data.get("model") or self.model)
         usage = normalize_judge_api_usage(data, model=model_name)
@@ -185,12 +185,12 @@ def make_openai_judge(
     display_name: str = DISPLAY_NAME,
     chosen: bool = False,
 ) -> OutcomeJudge:
-    from skillgate_ai.errors import SkillGateError
+    from afinar.errors import SkillGateError
 
     del why_enabled
     name = (backend or "decisions").strip().lower()
     if name in {"structured", "responses", "chat", "completions"}:
-        from skillgate_ai.judge_providers.decision import CHAT_NOT_A_JUDGE
+        from afinar.judge_providers.decision import CHAT_NOT_A_JUDGE
 
         raise SkillGateError(CHAT_NOT_A_JUDGE, exit_code=2)
     impl = DecisionsBackend(

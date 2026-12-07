@@ -7,15 +7,15 @@ import subprocess
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
-from skillgate_ai.judge import judge_stamp
-from skillgate_ai.judge_bank import (
+from afinar.judge import judge_stamp
+from afinar.judge_bank import (
     CHECK_CELL_ORDER,
     OUTCOME_QUESTIONS,
     SOFT_CELL_ORDER,
     outcome_verdict,
 )
-from skillgate_ai.judge_openai.payload import _normalize_answers
-from skillgate_ai.judge_spec import builtin_spec
+from afinar.judge_openai.payload import _normalize_answers
+from afinar.judge_spec import builtin_spec
 
 RunCli = Callable[[list[str], float], tuple[int, str, str]]
 

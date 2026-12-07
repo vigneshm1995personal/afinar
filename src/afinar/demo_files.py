@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from skillgate_ai.extras import DEMO_PDF_FEATURE, import_extra
+from afinar.extras import DEMO_PDF_FEATURE, import_extra
 
 
 def _stale_example_marker(fixtures_dir: Path) -> bool:

@@ -6,9 +6,9 @@ from pathlib import Path
 
 import typer
 
-from skillgate_ai.config import load_env
-from skillgate_ai.errors import SkillGateError
-from skillgate_ai.paths import project_root
+from afinar.config import load_env
+from afinar.errors import SkillGateError
+from afinar.paths import project_root
 
 
 def mcp_cmd(
@@ -17,7 +17,7 @@ def mcp_cmd(
     ),
 ) -> None:
     """Local MCP server (stdio) for agents. No account. Checks need `skillgate login` or a key."""
-    from skillgate_ai.extras import MCP_FEATURE, MissingExtraError, require_extra
+    from afinar.extras import MCP_FEATURE, MissingExtraError, require_extra
 
     try:
         require_extra("mcp", feature=MCP_FEATURE)
@@ -29,7 +29,7 @@ def mcp_cmd(
         typer.echo(f"Root {workspace} is not a folder.", err=True)
         raise typer.Exit(2)
     load_env(workspace)
-    from skillgate_ai.mcp.server import serve
+    from afinar.mcp.server import serve
 
     try:
         serve(workspace)

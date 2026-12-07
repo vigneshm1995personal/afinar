@@ -5,12 +5,12 @@ from pathlib import Path
 
 import pytest
 
-from skillgate_ai.advice.rewrite import (
+from afinar.advice.rewrite import (
     apply_description_fix,
     description_from_paste,
     rewrite_skill_description,
 )
-from skillgate_ai.pack.pathsafe import _path_under_skill
+from afinar.pack.pathsafe import _path_under_skill
 
 ROOT = Path(__file__).resolve().parents[1]
 

@@ -7,8 +7,8 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from skillgate_ai.errors import SkillGateError
-from skillgate_ai.server import (
+from afinar.errors import SkillGateError
+from afinar.server import (
     _ensure_port_free,
     _port_has_listener,
     _socket_family,
@@ -43,7 +43,7 @@ def test_attach_static_serves_index(tmp_path: Path) -> None:
 
 
 def test_attach_static_missing_dist_returns_503(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("skillgate_ai.server.web_static_dir", lambda: None)
+    monkeypatch.setattr("afinar.server.web_static_dir", lambda: None)
     app = FastAPI()
     attach_static(app, dist=None)
     client = TestClient(app)
@@ -54,7 +54,7 @@ def test_attach_static_missing_dist_returns_503(monkeypatch: pytest.MonkeyPatch)
 
 def test_ensure_port_free_raises_when_listener_present(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
-        "skillgate_ai.server._port_has_listener",
+        "afinar.server._port_has_listener",
         lambda host, port, timeout=0.25: True,
     )
     with pytest.raises(SkillGateError, match="already in use"):

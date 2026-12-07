@@ -2,12 +2,12 @@ from __future__ import annotations
 
 import json
 
-from skillgate_ai.harness import _jsonl_transcript
-from skillgate_ai.usage import combine_task_usage, parse_usage_line, render_stream_line
+from afinar.harness import _jsonl_transcript
+from afinar.usage import combine_task_usage, parse_usage_line, render_stream_line
 
 
 def test_combine_task_usage_uses_normalized_judge_usage() -> None:
-    from skillgate_ai.usage import normalize_judge_api_usage
+    from afinar.usage import normalize_judge_api_usage
 
     judge_usage = normalize_judge_api_usage(
         {"usage": {"input_tokens": 500}, "completion_tokens": 25, "cost_usd": 0.01}

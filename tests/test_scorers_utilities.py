@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from skillgate_ai.scorers import (
+from afinar.scorers import (
     RunArtifacts,
     Score,
     ScorerSpec,
@@ -16,7 +16,7 @@ from skillgate_ai.scorers import (
     score_task,
     score_task_completion,
 )
-from skillgate_ai.suite import FileExpect, RubricCheck, TaskSpec
+from afinar.suite import FileExpect, RubricCheck, TaskSpec
 
 
 def test_headline_for_pass_fail_and_unknown() -> None:
@@ -55,7 +55,7 @@ def test_score_rubric_checks_workspace_file(tmp_path: Path) -> None:
 
 
 def test_score_skill_trigger_fails_wrong_skill() -> None:
-    from skillgate_ai.scorers import score_skill_trigger
+    from afinar.scorers import score_skill_trigger
 
     task = TaskSpec(id="t", prompt="Use csv", expect_skill="csv-cleaner", scorers=[])
     evidence = TriggerEvidence(selected_skill="pdf", transcript="")
@@ -71,7 +71,7 @@ def test_score_skill_trigger_uses_task_expectation(tmp_path: Path) -> None:
         expect_skill="pdf",
         scorers=[],
     )
-    from skillgate_ai.scorers import score_skill_trigger
+    from afinar.scorers import score_skill_trigger
 
     evidence = TriggerEvidence(selected_skill="pdf", transcript="read SKILL.md")
     score = score_skill_trigger(task, evidence, skills=[])

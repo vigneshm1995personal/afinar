@@ -16,16 +16,14 @@ def main() -> None:
     wheel = wheels[-1]
     with zipfile.ZipFile(wheel) as archive:
         names = archive.namelist()
-    index = [name for name in names if name.endswith("skillgate_ai/web_static/index.html")]
+    index = [name for name in names if name.endswith("afinar/web_static/index.html")]
     assets = [name for name in names if "/web_static/assets/" in name]
-    pdf = [name for name in names if name.endswith("skillgate_ai/examples/pdf/SKILL.md")]
-    sabotaged = [
-        name for name in names if name.endswith("skillgate_ai/examples/pdf-sabotaged/SKILL.md")
-    ]
-    assert index, f"{wheel.name} missing skillgate_ai/web_static/index.html\n{names[:40]}"
+    pdf = [name for name in names if name.endswith("afinar/examples/pdf/SKILL.md")]
+    sabotaged = [name for name in names if name.endswith("afinar/examples/pdf-sabotaged/SKILL.md")]
+    assert index, f"{wheel.name} missing afinar/web_static/index.html\n{names[:40]}"
     assert assets, f"{wheel.name} missing web_static/assets"
-    assert pdf, f"{wheel.name} missing skillgate_ai/examples/pdf/SKILL.md"
-    assert sabotaged, f"{wheel.name} missing skillgate_ai/examples/pdf-sabotaged/SKILL.md"
+    assert pdf, f"{wheel.name} missing afinar/examples/pdf/SKILL.md"
+    assert sabotaged, f"{wheel.name} missing afinar/examples/pdf-sabotaged/SKILL.md"
     print(f"{wheel.name} ships {index[0]}, examples, and {len(assets)} asset files")
 
 

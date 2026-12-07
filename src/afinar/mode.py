@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Final, Literal
 
-from skillgate_ai.compat_env import env_get
+from afinar.compat_env import env_get
 
 LOCAL: Final = "local"
 CLOUD: Final = "cloud"

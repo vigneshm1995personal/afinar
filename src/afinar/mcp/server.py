@@ -9,10 +9,10 @@ from typing import Any, Literal, TypeVar
 from mcp.server.fastmcp import FastMCP
 from mcp.server.fastmcp.exceptions import ToolError
 
-from skillgate_ai.errors import SkillGateError
-from skillgate_ai.mcp import tools as mcp_tools
-from skillgate_ai.mcp.context import McpContext
-from skillgate_ai.mcp.stdio_guard import ProtocolStreams
+from afinar.errors import SkillGateError
+from afinar.mcp import tools as mcp_tools
+from afinar.mcp.context import McpContext
+from afinar.mcp.stdio_guard import ProtocolStreams
 
 SERVER_INSTRUCTIONS = (
     "Local Skill Gate. Tools act on skill packs under the project root. "
@@ -263,7 +263,7 @@ def build_server(ctx: McpContext) -> FastMCP:
 def serve(root: Path) -> None:
     import anyio
 
-    from skillgate_ai.mcp.stdio_guard import install
+    from afinar.mcp.stdio_guard import install
 
     streams = install()
     server = build_server(McpContext.for_root(root))

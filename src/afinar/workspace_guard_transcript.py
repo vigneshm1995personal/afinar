@@ -9,7 +9,7 @@ import shlex
 from collections.abc import Sequence
 from typing import Any, cast
 
-from skillgate_ai.workspace_guard import (
+from afinar.workspace_guard import (
     _FILE_KEYS,
     _GLOB_BASE_KEYS,
     _GLOB_LIST_KEYS,

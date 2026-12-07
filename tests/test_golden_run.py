@@ -6,14 +6,14 @@ from pathlib import Path
 
 import pytest
 
-from skillgate_ai.case_pack import (
+from afinar.case_pack import (
     PIN_NEEDS_EXPECTED,
     _persist_golden,
     checks_from_pack,
     load_case_pack,
     suite_from_checks,
 )
-from skillgate_ai.pack import copy_skill_pack
+from afinar.pack import copy_skill_pack
 
 ROOT = Path(__file__).resolve().parents[1]
 PDF = ROOT / "skills" / "pdf"

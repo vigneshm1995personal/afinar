@@ -2,14 +2,14 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from skillgate_ai.api_payloads import (
+from afinar.api_payloads import (
     _deploy_payload,
     _gate_source_run,
     _neutral_scored_by,
     is_relative,
     scrub_config,
 )
-from skillgate_ai.judge_copy import SCORED_BY_JUDGE
+from afinar.judge_copy import SCORED_BY_JUDGE
 
 
 def test_neutral_scored_by_strips_leaky_vendor_text() -> None:

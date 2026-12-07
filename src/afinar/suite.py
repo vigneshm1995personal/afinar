@@ -8,9 +8,9 @@ from typing import Any, Literal
 import yaml
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
-from skillgate_ai.errors import SuiteError, friendly_validation_error
-from skillgate_ai.metrics import CaseBudgets
-from skillgate_ai.tool_check_schema import TaskToolChecks
+from afinar.errors import SuiteError, friendly_validation_error
+from afinar.metrics import CaseBudgets
+from afinar.tool_check_schema import TaskToolChecks
 
 # Live cursor-agent / Codex tasks routinely need >120s. Env SKILLGATE_TASK_TIMEOUT_SEC still wins.
 DEFAULT_TASK_TIMEOUT_SEC = 300
@@ -112,7 +112,7 @@ def load_suite(path: str | Path) -> tuple[SuiteSpec, Path]:
     from_pack = str(raw.get("from_pack") or "").strip()
     if from_pack:
         skill_dir = _resolve_from_pack(suite_path, from_pack)
-        from skillgate_ai.case_pack import expand_from_pack
+        from afinar.case_pack import expand_from_pack
 
         spec = expand_from_pack(skill_dir)
         return spec, suite_path.parent

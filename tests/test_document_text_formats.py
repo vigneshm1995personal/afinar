@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from skillgate_ai.document_text import extract_document_text
+from afinar.document_text import extract_document_text
 
 
 def test_extract_document_text_missing_file(tmp_path: Path) -> None:

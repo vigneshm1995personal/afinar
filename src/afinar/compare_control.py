@@ -8,8 +8,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from skillgate_ai.compat_paths import state_dir_under
-from skillgate_ai.live import get_control
+from afinar.compat_paths import state_dir_under
+from afinar.live import get_control
 
 _TERMINAL_COMPARE_STATUSES = frozenset({"done", "cancelled", "error"})
 
@@ -48,7 +48,7 @@ def request_cancel_compare(root: Path, compare_id: str) -> str:
     cid = compare_id.strip()
     if not is_compare_id_format(cid):
         return "unknown"
-    from skillgate_ai.compare import find_compare_anywhere
+    from afinar.compare import find_compare_anywhere
 
     found = find_compare_anywhere(root, cid)
     if found is not None:

@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Awaitable, Callable
 from urllib.parse import urlparse
 
-from skillgate_ai.extras import UI_FEATURE, MissingExtraError
+from afinar.extras import UI_FEATURE, MissingExtraError
 
 try:
     from starlette.middleware.base import BaseHTTPMiddleware

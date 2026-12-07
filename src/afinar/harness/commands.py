@@ -6,14 +6,14 @@ import os
 import subprocess
 from pathlib import Path
 
-from skillgate_ai.compat_paths import WORKSPACE_STATE_DIRNAME
-from skillgate_ai.config import (
+from afinar.compat_paths import WORKSPACE_STATE_DIRNAME
+from afinar.config import (
     DEFAULT_CODEX_REASONING_EFFORT,
     normalize_codex_reasoning_effort,
 )
-from skillgate_ai.errors import agent_timeout_error
-from skillgate_ai.harness.base import CODEX_CHATGPT_DEFAULT
-from skillgate_ai.sandbox import Sandbox
+from afinar.errors import agent_timeout_error
+from afinar.harness.base import CODEX_CHATGPT_DEFAULT
+from afinar.sandbox import Sandbox
 
 
 def _cursor_exec_command(
@@ -54,7 +54,7 @@ def _codex_model_flag(model: str | None, *, cli_login: bool) -> str | None:
         raw = ""
     if not cli_login:
         return raw or None
-    from skillgate_ai.harness.agents import CodexCliHarness
+    from afinar.harness.agents import CodexCliHarness
 
     if raw in CodexCliHarness.supported_models or (raw.startswith("gpt-") and "/" not in raw):
         return raw
@@ -254,7 +254,7 @@ def _claude_sandbox_env(workspace: Path, base: dict[str, str]) -> dict[str, str]
     """
     env = dict(base)
     env["CLAUDE_CODE_DISABLE_BUNDLED_SKILLS"] = "1"
-    from skillgate_ai.harness.prompts import claude_config_isolation_enabled
+    from afinar.harness.prompts import claude_config_isolation_enabled
 
     if not claude_config_isolation_enabled():
         config_dir = os.environ.get("CLAUDE_CONFIG_DIR", "").strip()

@@ -4,26 +4,26 @@ from __future__ import annotations
 
 from typing import Any
 
-from skillgate_ai.extras import UI_FEATURE, MissingExtraError
+from afinar.extras import UI_FEATURE, MissingExtraError
 
 try:
     from fastapi import Body, FastAPI, Request
 except ModuleNotFoundError as exc:
     raise MissingExtraError(UI_FEATURE, "ui") from exc
 
-from skillgate_ai.api_models import StartRunBody
-from skillgate_ai.api_payloads import (
+from afinar.api_models import StartRunBody
+from afinar.api_payloads import (
     AppState,
     fail,
     run_from_history,
     scrub_browser_payload,
     state_of,
 )
-from skillgate_ai.catalog import find_skill
-from skillgate_ai.config import get_llm_config, load_env, no_agent_available_error
-from skillgate_ai.live import get_control
-from skillgate_ai.run_registry import RunRegistry, RunRequest
-from skillgate_ai.run_registry import attach_stamped_config as attach_stamped_config
+from afinar.catalog import find_skill
+from afinar.config import get_llm_config, load_env, no_agent_available_error
+from afinar.live import get_control
+from afinar.run_registry import RunRegistry, RunRequest
+from afinar.run_registry import attach_stamped_config as attach_stamped_config
 
 
 def start_run(state: AppState, body: dict[str, Any]) -> dict[str, Any]:

@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from skillgate_ai.child_io import isolated_kwargs, kill_group
+from afinar.child_io import isolated_kwargs, kill_group
 
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="POSIX sessions")
 

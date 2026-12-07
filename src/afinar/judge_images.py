@@ -7,7 +7,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from skillgate_ai.pack_files import sniff_output_bytes
+from afinar.pack_files import sniff_output_bytes
 
 IMAGE_MAX_BYTES = 4 * 1024 * 1024
 IMAGE_MAX_COUNT = 3

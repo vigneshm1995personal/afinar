@@ -5,9 +5,9 @@ from pathlib import Path
 
 import yaml
 
-from skillgate_ai.ingest import FRONTMATTER_RE
-from skillgate_ai.pack.pathsafe import _path_under_skill, resolve_pack_root
-from skillgate_ai.pack.tree import pack_file_path
+from afinar.ingest import FRONTMATTER_RE
+from afinar.pack.pathsafe import _path_under_skill, resolve_pack_root
+from afinar.pack.tree import pack_file_path
 
 
 def rewrite_skill_description(skill_md: Path, new_description: str) -> None:
@@ -17,7 +17,7 @@ def rewrite_skill_description(skill_md: Path, new_description: str) -> None:
         skill_md = pack_file_path(skill_md.parent, "SKILL.md")
     except FileNotFoundError as exc:
         raise ValueError("SKILL.md not found in skill folder.") from exc
-    from skillgate_ai.pack_io import read_pack_text, write_pack_text
+    from afinar.pack_io import read_pack_text, write_pack_text
 
     text = read_pack_text(skill_md.parent, "SKILL.md")
     match = FRONTMATTER_RE.match(text)

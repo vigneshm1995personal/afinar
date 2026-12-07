@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from skillgate_ai.compat_env import env_str
+from afinar.compat_env import env_str
 
 
 def _override_root(suffix: str) -> Path | None:

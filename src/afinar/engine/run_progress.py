@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from skillgate_ai.engine.models import EvalProgress, TaskProgress, TaskReport
-from skillgate_ai.harness import Harness
-from skillgate_ai.suite import SuiteSpec, TaskSpec
+from afinar.engine.models import EvalProgress, TaskProgress, TaskReport
+from afinar.harness import Harness
+from afinar.suite import SuiteSpec, TaskSpec
 
 
 def _emit_progress(

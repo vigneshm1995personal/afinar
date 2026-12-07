@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from skillgate_ai.engine import EvalProgress, TaskProgress
-from skillgate_ai.report.dicts import hydrate_report_spans, progress_to_dict
+from afinar.engine import EvalProgress, TaskProgress
+from afinar.report.dicts import hydrate_report_spans, progress_to_dict
 
 
 def test_progress_to_dict_running_task_keeps_transcript() -> None:

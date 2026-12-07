@@ -289,7 +289,7 @@ jobs:
           python -m venv /tmp/wheelenv
           /tmp/wheelenv/bin/pip install "$(ls dist/skillgate_ai-*.whl)"[ui]
           mkdir -p /tmp/emptyws
-          /tmp/wheelenv/bin/python -c "from importlib.resources import files; p=files('skillgate_ai').joinpath('web_static/index.html'); assert p.is_file(), p"
+          /tmp/wheelenv/bin/python -c "from importlib.resources import files; p=files('afinar').joinpath('web_static/index.html'); assert p.is_file(), p"
           /tmp/wheelenv/bin/skillgate ui --root /tmp/emptyws --no-browser &
           pid=$!
           for i in 1 2 3 4 5 6 7 8 9 10; do

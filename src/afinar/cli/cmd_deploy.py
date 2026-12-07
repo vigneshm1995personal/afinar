@@ -6,11 +6,11 @@ from pathlib import Path
 
 import typer
 
-import skillgate_ai.cli.base as base
-from skillgate_ai.errors import SkillGateError
-from skillgate_ai.ingest import ingest_skill
-from skillgate_ai.paths import is_skill_pack, resolve_user_path
-from skillgate_ai.suite import discover_suites
+import afinar.cli.base as base
+from afinar.errors import SkillGateError
+from afinar.ingest import ingest_skill
+from afinar.paths import is_skill_pack, resolve_user_path
+from afinar.suite import discover_suites
 
 
 def deploy(
@@ -35,9 +35,9 @@ def deploy(
     files only (not evals/). --force only overrides a red latest check; it does
     not skip a missing agent.
     """
-    from skillgate_ai.config import get_llm_config, missing_key_error
-    from skillgate_ai.deploy import get_adapter, require_passing_check
-    from skillgate_ai.history import append_deploy
+    from afinar.config import get_llm_config, missing_key_error
+    from afinar.deploy import get_adapter, require_passing_check
+    from afinar.history import append_deploy
 
     root = base._boot()
     path = resolve_user_path(pack, root)
@@ -75,7 +75,7 @@ def sync(
     ),
 ) -> None:
     """Pull a skills repo and copy its skills into local agent dirs."""
-    from skillgate_ai.sync import install_launchd_plist, run_sync_loop, sync_once
+    from afinar.sync import install_launchd_plist, run_sync_loop, sync_once
 
     selected = base._parse_targets(target, targets, default="cursor,codex,claude")
     try:
@@ -107,7 +107,7 @@ def connect(
     name: str | None = typer.Option(None, "--name", help="Nickname for this Mac"),
 ) -> None:
     """Pair this Mac with a hosted Skill Gate (stores a token at 0600)."""
-    from skillgate_ai.helper import connect as connect_helper
+    from afinar.helper import connect as connect_helper
 
     try:
         config = connect_helper(url, code, name)
@@ -125,7 +125,7 @@ def helper(
     ),
 ) -> None:
     """Poll a hosted Skill Gate for deploy jobs and install skills (outbound only)."""
-    from skillgate_ai.helper import (
+    from afinar.helper import (
         install_launchd_plist,
         load_helper_config,
         run_helper,

@@ -5,9 +5,9 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from skillgate_ai.compat_env import env_str
-from skillgate_ai.compat_paths import LEGACY_PROJECT_DIRNAME, state_dir_under
-from skillgate_ai.errors import SkillGateError
+from afinar.compat_env import env_str
+from afinar.compat_paths import LEGACY_PROJECT_DIRNAME, state_dir_under
+from afinar.errors import SkillGateError
 
 CUSTOMER_SETTINGS_KEYS = (
     "CURSOR_API_KEY",
@@ -86,7 +86,7 @@ def keys_path(root: str | Path) -> Path:
 
 
 def home_keys_path() -> Path:
-    from skillgate_ai.paths import user_skillgate_dir
+    from afinar.paths import user_skillgate_dir
 
     return user_skillgate_dir() / KEYS_FILENAME
 

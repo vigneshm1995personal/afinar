@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from skillgate_ai.advice import (
+from afinar.advice import (
     _THIN_HINT,
     _VAGUE_HINT,
     _WHEN_HINT,
@@ -19,9 +19,9 @@ from skillgate_ai.advice import (
     rewrite_skill_description,
     synthesize_trigger_description,
 )
-from skillgate_ai.harness import select_skill_from_descriptions
-from skillgate_ai.ingest import Skill
-from skillgate_ai.judge_bank import CHECK_CELL_ORDER
+from afinar.harness import select_skill_from_descriptions
+from afinar.ingest import Skill
+from afinar.judge_bank import CHECK_CELL_ORDER
 
 
 def test_description_is_usable_rejects_short_text():

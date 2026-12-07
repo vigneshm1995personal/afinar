@@ -2,11 +2,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from skillgate_ai.advice import advise_suite, advise_task
-from skillgate_ai.engine import TaskReport
-from skillgate_ai.ingest import Skill
-from skillgate_ai.scorers import Score
-from skillgate_ai.suite import FileExpect, ScorerSpec, TaskSpec
+from afinar.advice import advise_suite, advise_task
+from afinar.engine import TaskReport
+from afinar.ingest import Skill
+from afinar.scorers import Score
+from afinar.suite import FileExpect, ScorerSpec, TaskSpec
 
 PDF = Skill(
     path=Path("skills/pdf"),
@@ -194,7 +194,7 @@ def test_advise_suite_prefers_behavior_over_description_fix() -> None:
 
 
 def test_trigger_miss_scorer_does_not_blame_description() -> None:
-    from skillgate_ai.scorers import TriggerEvidence, score_skill_trigger
+    from afinar.scorers import TriggerEvidence, score_skill_trigger
 
     task = TaskSpec(
         id="create-status",

@@ -1,10 +1,10 @@
 from __future__ import annotations
 
-from skillgate_ai.engine import _live_verdict
-from skillgate_ai.judge_spec import JudgeQuestion
-from skillgate_ai.scorers import Score
-from skillgate_ai.tool_check_schema import TaskToolChecks, ToolCallRule
-from skillgate_ai.tool_evidence import (
+from afinar.engine import _live_verdict
+from afinar.judge_spec import JudgeQuestion
+from afinar.scorers import Score
+from afinar.tool_check_schema import TaskToolChecks, ToolCallRule
+from afinar.tool_evidence import (
     format_verified_tool_checks,
     question_overlaps_rule,
     reconcile_tool_covered_extras,

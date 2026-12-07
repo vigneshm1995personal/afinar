@@ -6,12 +6,12 @@ import re
 from collections.abc import Mapping
 from typing import Any
 
-from skillgate_ai.scorers import Score
+from afinar.scorers import Score
 
 
 def _extras_all_passed(judged: Mapping[str, Any]) -> bool:
     """True when extra checks exist and none of them failed."""
-    from skillgate_ai.judge_bank import CHECK_CELL_ORDER, SOFT_CELL_ORDER
+    from afinar.judge_bank import CHECK_CELL_ORDER, SOFT_CELL_ORDER
 
     failures = judged.get("extra_failures")
     if isinstance(failures, list) and any(str(item).strip() for item in failures):
@@ -37,7 +37,7 @@ def _extras_from_text(judged: Mapping[str, Any]) -> bool:
 
 
 def _extras_from_source(judged: Mapping[str, Any], source: str) -> bool:
-    from skillgate_ai.judge_bank import CHECK_CELL_ORDER, SOFT_CELL_ORDER
+    from afinar.judge_bank import CHECK_CELL_ORDER, SOFT_CELL_ORDER
 
     wanted = source.strip().lower()
     reserved = set(CHECK_CELL_ORDER) | set(SOFT_CELL_ORDER)
@@ -53,7 +53,7 @@ def _extras_from_source(judged: Mapping[str, Any], source: str) -> bool:
 
 
 def _is_builtin_quality_reason(reason: object) -> bool:
-    from skillgate_ai.judge_bank import CHECK_CELL_LABELS
+    from afinar.judge_bank import CHECK_CELL_LABELS
 
     text = str(reason or "").strip()
     return any(text.startswith(label) for label in CHECK_CELL_LABELS.values())
@@ -103,7 +103,7 @@ def stabilize_adherence_review(
     text check drops a judge fail that only restates that wording rule. A
     rewritten draft, a wrong amount, or a missing step still fails.
     """
-    from skillgate_ai.judge_bank import (
+    from afinar.judge_bank import (
         CHECK_CELL_ORDER,
         LOW_CONFIDENCE_WARNING,
         PASS_LOCK,

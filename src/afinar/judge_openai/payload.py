@@ -6,7 +6,7 @@ import json
 from collections.abc import Mapping
 from typing import Any
 
-from skillgate_ai.judge_bank import (
+from afinar.judge_bank import (
     CHECK_CELL_ORDER,
     PATH_NOT_AVAILABLE,
     SOFT_CELL_LABELS,
@@ -21,9 +21,9 @@ from skillgate_ai.judge_bank import (
     judge_reason,
     unusable_answers,
 )
-from skillgate_ai.judge_context import workspace_files_for_judge
-from skillgate_ai.judge_openai.backend import TRANSCRIPT_TAIL_CHARS
-from skillgate_ai.judge_spec import (
+from afinar.judge_context import workspace_files_for_judge
+from afinar.judge_openai.backend import TRANSCRIPT_TAIL_CHARS
+from afinar.judge_spec import (
     JudgeSpec,
     coerce_extra_answer,
 )

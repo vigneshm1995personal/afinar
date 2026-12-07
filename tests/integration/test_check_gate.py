@@ -22,7 +22,7 @@ from _support import (
     run_rows,
 )
 
-from skillgate_ai.errors import HarnessError
+from afinar.errors import HarnessError
 
 pytestmark = pytest.mark.integration
 

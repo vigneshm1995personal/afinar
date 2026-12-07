@@ -6,7 +6,7 @@ import re
 from pathlib import Path
 from typing import Any, Final
 
-from skillgate_ai.case_pack import (
+from afinar.case_pack import (
     expected_without_target_warning,
     load_case_pack,
     pin_case_ids,
@@ -14,14 +14,14 @@ from skillgate_ai.case_pack import (
     save_case_pack,
     save_pack_judge,
 )
-from skillgate_ai.errors import SuiteError
-from skillgate_ai.judge_spec import (
+from afinar.errors import SuiteError
+from afinar.judge_spec import (
     RESERVED_IDS,
     _on_fail_value,
     parse_extra_question,
     resolve_judge_spec,
 )
-from skillgate_ai.pack_schema import (
+from afinar.pack_schema import (
     SEED_EDIT_HINT,
     SEED_EDIT_MESSAGE,
     ExtraQuestion,
@@ -32,7 +32,7 @@ from skillgate_ai.pack_schema import (
     parse_judge_block,
     parse_judge_patch,
 )
-from skillgate_ai.tool_check_schema import (
+from afinar.tool_check_schema import (
     CaseToolChecks,
     PackToolChecks,
     parse_tool_checks_block,
@@ -44,7 +44,7 @@ _UNSET: Final = object()
 def _parse_case_tool_checks(raw: object, *, should_trigger: bool) -> CaseToolChecks | None:
     from pydantic import ValidationError
 
-    from skillgate_ai.errors import friendly_validation_error
+    from afinar.errors import friendly_validation_error
 
     if raw is None:
         return None
@@ -66,7 +66,7 @@ def _parse_case_tool_checks(raw: object, *, should_trigger: bool) -> CaseToolChe
 def _parse_pack_tool_checks(raw: object) -> PackToolChecks | None:
     from pydantic import ValidationError
 
-    from skillgate_ai.errors import friendly_validation_error
+    from afinar.errors import friendly_validation_error
 
     if raw is None:
         return None
@@ -229,8 +229,8 @@ def bind_case_files(
     expand: bool = False,
     glob_pat: str | None = None,
 ):
-    from skillgate_ai.case_pack import checks_from_pack
-    from skillgate_ai.fixture_bind import apply_inherit, expand_from_folder
+    from afinar.case_pack import checks_from_pack
+    from afinar.fixture_bind import apply_inherit, expand_from_folder
 
     root = Path(skill_path).expanduser().resolve()
     pack = load_case_pack(root)
@@ -388,7 +388,7 @@ def _short_case_id(prompt: str, taken: set[str]) -> str:
 
 
 def tryout_checks(skill_path: str | Path, case_id: str) -> list[dict[str, Any]]:
-    from skillgate_ai.case_pack import checks_from_pack
+    from afinar.case_pack import checks_from_pack
 
     pack = load_case_pack(skill_path)
     if pack is None:

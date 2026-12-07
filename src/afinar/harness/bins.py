@@ -6,7 +6,7 @@ import os
 import shutil
 from pathlib import Path
 
-from skillgate_ai.ingest import Skill
+from afinar.ingest import Skill
 
 
 def _resolve_agent_bin(preferred: str) -> str | None:

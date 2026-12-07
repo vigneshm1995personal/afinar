@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, cast
 
-from skillgate_ai.api_models import CheckPreviewBody
+from afinar.api_models import CheckPreviewBody
 
 try:
     from fastapi import Body, Request
@@ -14,8 +14,8 @@ except ModuleNotFoundError:
     Request = Any  # type: ignore[assignment,misc]  # core checks show needs no web stack
     Body = Any  # type: ignore[assignment]  # optional ui extra
 
-from skillgate_ai.errors import SkillGateError
-from skillgate_ai.judge_spec import (
+from afinar.errors import SkillGateError
+from afinar.judge_spec import (
     JudgeSpec,
     builtin_spec,
     parse_extra_question,
@@ -103,8 +103,8 @@ def preview_question(raw: Mapping[str, Any]) -> dict[str, Any]:
 def _spec_for_pack(pack: Path | None) -> JudgeSpec:
     if pack is None:
         return builtin_spec()
-    from skillgate_ai.case_pack import load_case_pack, pack_judge_dict
-    from skillgate_ai.wording_facts import attach_wording_questions
+    from afinar.case_pack import load_case_pack, pack_judge_dict
+    from afinar.wording_facts import attach_wording_questions
 
     loaded = load_case_pack(pack)
     spec = resolve_judge_spec(pack=pack_judge_dict(loaded))
@@ -114,7 +114,7 @@ def _spec_for_pack(pack: Path | None) -> JudgeSpec:
 def _skill_text(pack: Path | None) -> str | None:
     if pack is None:
         return None
-    from skillgate_ai.paths import contained_path
+    from afinar.paths import contained_path
 
     path = contained_path(pack, "SKILL.md")
     if not path.is_file():
@@ -123,8 +123,8 @@ def _skill_text(pack: Path | None) -> str | None:
 
 
 def _wording_row(pack: Path | None) -> dict[str, Any] | None:
-    from skillgate_ai.judge_spec import JudgeQuestion
-    from skillgate_ai.wording_facts import compile_wording_rules, wording_ask
+    from afinar.judge_spec import JudgeQuestion
+    from afinar.wording_facts import compile_wording_rules, wording_ask
 
     rules = compile_wording_rules(_skill_text(pack))
     if not rules:
@@ -141,8 +141,8 @@ def _wording_row(pack: Path | None) -> dict[str, Any] | None:
 
 
 def register_check_routes(app: Any) -> None:
-    from skillgate_ai.api_payloads import fail, state_of
-    from skillgate_ai.catalog import find_skill
+    from afinar.api_payloads import fail, state_of
+    from afinar.catalog import find_skill
 
     def _pack(request: Request, skill: str | None) -> Path | None:
         text = (skill or "").strip()
@@ -176,6 +176,6 @@ def register_check_routes(app: Any) -> None:
 
     @app.get("/api/settings/judges")
     def list_decision_judges() -> dict[str, Any]:
-        from skillgate_ai.judge_settings import decision_judges
+        from afinar.judge_settings import decision_judges
 
         return {"judges": decision_judges()}

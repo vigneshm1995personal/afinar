@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-from skillgate_ai.tool_check_schema import TaskToolChecks, ToolCallRule
-from skillgate_ai.tool_checks.aliases import ToolCall
-from skillgate_ai.tool_checks.consequential import (
+from afinar.tool_check_schema import TaskToolChecks, ToolCallRule
+from afinar.tool_checks.aliases import ToolCall
+from afinar.tool_checks.consequential import (
     _allow_consequential_hint,
     _allowed_consequential,
     _consequential_display_name,

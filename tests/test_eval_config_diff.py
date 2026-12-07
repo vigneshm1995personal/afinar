@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from skillgate_ai.eval_config import EvalRunConfig, diff_eval_config
+from afinar.eval_config import EvalRunConfig, diff_eval_config
 
 
 def test_diff_eval_config_reports_model_change() -> None:

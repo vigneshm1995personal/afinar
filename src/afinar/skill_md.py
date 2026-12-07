@@ -7,7 +7,7 @@ from typing import Any
 
 import yaml
 
-from skillgate_ai.ingest import Skill, ingest_skill
+from afinar.ingest import Skill, ingest_skill
 
 DEFAULT_BODY = """# {name}
 

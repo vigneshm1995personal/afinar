@@ -2,10 +2,10 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from skillgate_ai.scorers import Score
-from skillgate_ai.tool_check_schema import TaskToolChecks
-from skillgate_ai.tool_checks.aliases import ToolCall, matches_pattern
-from skillgate_ai.tool_checks.rules import _READ_VERBS, _SAFE_TOOLS
+from afinar.scorers import Score
+from afinar.tool_check_schema import TaskToolChecks
+from afinar.tool_checks.aliases import ToolCall, matches_pattern
+from afinar.tool_checks.rules import _READ_VERBS, _SAFE_TOOLS
 
 
 def _alias_segments(alias: str) -> list[str]:

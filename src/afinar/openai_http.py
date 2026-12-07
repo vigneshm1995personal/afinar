@@ -9,14 +9,14 @@ from typing import Any
 
 import httpx
 
-from skillgate_ai.errors import OFFLINE_MESSAGE, SkillGateError
-from skillgate_ai.http_retry import (
+from afinar.errors import OFFLINE_MESSAGE, SkillGateError
+from afinar.http_retry import (
     RetryableStatus,
     call_with_retry,
     is_retryable_status,
     retry_after_from_response,
 )
-from skillgate_ai.judge_bank import UNUSABLE_ANSWER
+from afinar.judge_bank import UNUSABLE_ANSWER
 
 _LOG = logging.getLogger(__name__)
 
@@ -130,7 +130,7 @@ def user_message_for_status(
     if status == 403:
         return f"{label} scoring is not enabled for this key."
     if status in {404, 405}:
-        from skillgate_ai.judge_setup import WRONG_ENDPOINT
+        from afinar.judge_setup import WRONG_ENDPOINT
 
         return WRONG_ENDPOINT
     if status in {402, 429} and error_code in _QUOTA_CODES:

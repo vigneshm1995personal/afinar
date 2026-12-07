@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from skillgate_ai.errors import SkillGateError
+from afinar.errors import SkillGateError
 
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 JEV_MODEL = "typesafe/jev-1.14"
@@ -204,11 +204,11 @@ def prepare_option_fields(
     if "model" in option.fields:
         resolved["model"] = resolve_model(name, resolved["model"]) or None
     if "base_url" in option.fields and not resolved["base_url"]:
-        from skillgate_ai.judge_providers.decision import NEEDS_BASE_URL
+        from afinar.judge_providers.decision import NEEDS_BASE_URL
 
         raise SkillGateError(NEEDS_BASE_URL, exit_code=2)
     if "account_id" in option.fields and not resolved["account_id"]:
-        from skillgate_ai.judge_providers.decision import NEEDS_ACCOUNT
+        from afinar.judge_providers.decision import NEEDS_ACCOUNT
 
         raise SkillGateError(NEEDS_ACCOUNT, exit_code=2)
     return resolved["region"], resolved["model"], resolved["base_url"], resolved["account_id"]
@@ -306,14 +306,14 @@ def key_mismatch(provider: str, secret: str) -> dict[str, Any] | None:
 
 def format_provider_selection(settings: Any) -> str:
     """Option id, model, and base URL for `judge provider show` and `set`."""
-    from skillgate_ai.judge_providers.decision import NEEDS_DECISION_MODEL
+    from afinar.judge_providers.decision import NEEDS_DECISION_MODEL
 
     provider = str(getattr(settings, "provider", "") or "auto").strip().lower() or "auto"
     if provider in {"", "auto", "skip"}:
         return NEEDS_DECISION_MODEL
     model = resolve_model(provider, getattr(settings, "model", None))
     if provider == "openai" and not model:
-        from skillgate_ai.judge_openai import DEFAULT_MODEL
+        from afinar.judge_openai import DEFAULT_MODEL
 
         model = DEFAULT_MODEL
     base = _selection_base_url(provider, settings, model)
@@ -327,7 +327,7 @@ def format_provider_selection(settings: Any) -> str:
 
 def _selection_base_url(provider: str, settings: Any, model: str) -> str:
     if provider == "openai":
-        from skillgate_ai.judge_openai import DEFAULT_BASE_URL
+        from afinar.judge_openai import DEFAULT_BASE_URL
 
         return DEFAULT_BASE_URL
     stored = str(getattr(settings, "base_url", "") or "").strip()

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from skillgate_ai.suite import TaskSpec
+from afinar.suite import TaskSpec
 
 
 def _frontmatter(name: str, description: str) -> str:

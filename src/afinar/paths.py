@@ -5,17 +5,17 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from skillgate_ai.compat_env import env_raw
-from skillgate_ai.compat_paths import PROJECT_DIRNAMES, user_state_dir
-from skillgate_ai.fs_anchor import FsAnchor
-from skillgate_ai.path_traversal import PathTraversalError
+from afinar.compat_env import env_raw
+from afinar.compat_paths import PROJECT_DIRNAMES, user_state_dir
+from afinar.fs_anchor import FsAnchor
+from afinar.path_traversal import PathTraversalError
 
 __all__ = ["PathTraversalError", "FsAnchor"]
 
 
 def filesystem_path_under(anchor: FsAnchor, *parts: str | Path) -> str:
     """Resolved absolute path under a fixed anchor (separator-aware containment)."""
-    from skillgate_ai.fs_anchor import anchor_base
+    from afinar.fs_anchor import anchor_base
 
     if any(str(part) in {".", ".."} or ".." in Path(str(part)).parts for part in parts):
         raise PathTraversalError("Path escapes the allowed root.")
@@ -30,8 +30,8 @@ def filesystem_path_under(anchor: FsAnchor, *parts: str | Path) -> str:
 
 def contained_path(root: str | Path, *parts: str | Path) -> Path:
     """Join ``parts`` under ``root`` using fixed anchors."""
-    from skillgate_ai.pack_layout import relative_segments_under
-    from skillgate_ai.trusted_roots import normalize_pack_target, pack_access_root
+    from afinar.pack_layout import relative_segments_under
+    from afinar.trusted_roots import normalize_pack_target, pack_access_root
 
     piece_parts = [str(p) for p in parts]
     for part in piece_parts:
@@ -62,7 +62,7 @@ def require_under(root: str | Path, path: str | Path) -> Path:
 
 
 def _rel_under_skillgate_env(candidate: Path) -> tuple[str, ...] | None:
-    from skillgate_ai.pack_layout import relative_segments_under
+    from afinar.pack_layout import relative_segments_under
 
     env = env_raw("ROOT")
     if not env or ".." in Path(env).parts:
@@ -76,12 +76,12 @@ def _rel_under_skillgate_env(candidate: Path) -> tuple[str, ...] | None:
 
 
 def is_skill_pack(path: str | Path) -> bool:
-    from skillgate_ai.pack_layout import (
+    from afinar.pack_layout import (
         loose_pack_mount_at,
         relative_segments_under,
         strict_skill_pack_at,
     )
-    from skillgate_ai.trusted_roots import _agent_roots, normalize_pack_target, pack_access_root
+    from afinar.trusted_roots import _agent_roots, normalize_pack_target, pack_access_root
 
     try:
         resolved = normalize_pack_target(path)
@@ -144,7 +144,7 @@ def resolve_user_path(target: str | Path, root: Path | None = None) -> Path:
 
 
 def _workspace_realpath_for_pack_check() -> str:
-    from skillgate_ai.pack_layout import layout_skill_pack_at_root
+    from afinar.pack_layout import layout_skill_pack_at_root
 
     env = env_raw("ROOT")
     if env and ".." not in Path(env).parts:
@@ -164,9 +164,9 @@ def _workspace_realpath_for_pack_check() -> str:
 
 def _has_workspace_skills(candidate: Path) -> bool:
     """A workspace is any folder with ``skills/`` (including right after ``skillgate init``)."""
-    from skillgate_ai.contained_fs import isdir_at
-    from skillgate_ai.fs_anchor import FsAnchor
-    from skillgate_ai.pack_layout import layout_has_skills_dir
+    from afinar.contained_fs import isdir_at
+    from afinar.fs_anchor import FsAnchor
+    from afinar.pack_layout import layout_has_skills_dir
 
     rel = _rel_under_skillgate_env(candidate)
     if rel is not None:
@@ -190,7 +190,7 @@ def project_root() -> Path:
             workspace = candidate
             break
         if pack is None:
-            from skillgate_ai.pack_layout import layout_skill_pack_at_root
+            from afinar.pack_layout import layout_skill_pack_at_root
 
             try:
                 cand = os.path.realpath(os.fsdecode(candidate))
@@ -207,7 +207,7 @@ def project_root() -> Path:
 
 def skill_pack_root(skill_path: str | Path) -> Path:
     """Resolved skill pack under workspace, agent skill root, or registered standalone mount."""
-    from skillgate_ai.trusted_roots import skill_pack_root_from_access
+    from afinar.trusted_roots import skill_pack_root_from_access
 
     return skill_pack_root_from_access(skill_path)
 
@@ -247,7 +247,7 @@ def config_root_for(path: str | Path | None = None) -> Path:
         if nearest_workspace is None and _has_workspace_skills(candidate):
             nearest_workspace = candidate
         try:
-            from skillgate_ai.pack_layout import (
+            from afinar.pack_layout import (
                 layout_is_directory,
                 layout_keys_file,
                 layout_pack_markers,
@@ -281,7 +281,7 @@ def pack_file_at(root: str | Path, rel: str) -> Path:
 def pack_path_string(root: str | Path, rel: str) -> str:
     """Validated pack-relative path as a filesystem string."""
     anchor, prefix = pack_access_root(root)
-    from skillgate_ai.contained_fs import _split_rel
+    from afinar.contained_fs import _split_rel
 
     return filesystem_path_under(anchor, *prefix, *_split_rel(rel))
 
@@ -297,7 +297,7 @@ def _rel_under_config_root(path: str | Path) -> tuple[Path, tuple[str, ...]] | N
 
 def pack_access_root(skill_path: str | Path) -> tuple[FsAnchor, tuple[str, ...]]:
     """Workspace or agent anchor and relative path segments to a skill pack root."""
-    from skillgate_ai.trusted_roots import pack_access_root as trusted_pack_access_root
+    from afinar.trusted_roots import pack_access_root as trusted_pack_access_root
 
     return trusted_pack_access_root(skill_path)
 

@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from skillgate_ai.compat_env import (
+from afinar.compat_env import (
     _reset_legacy_warnings,
     child_env,
     env_flag,
@@ -23,7 +23,7 @@ from skillgate_ai.compat_env import (
     new_name,
 )
 
-SRC = Path(__file__).resolve().parents[1] / "src" / "skillgate_ai"
+SRC = Path(__file__).resolve().parents[1] / "src" / "afinar"
 
 
 def test_new_name_wins_over_legacy(
@@ -32,7 +32,7 @@ def test_new_name_wins_over_legacy(
     monkeypatch.setenv("AFINAR_MODE", "cloud")
     monkeypatch.setenv("SKILLGATE_MODE", "local")
     _reset_legacy_warnings()
-    caplog.set_level("WARNING", logger="skillgate_ai.compat_env")
+    caplog.set_level("WARNING", logger="afinar.compat_env")
     assert env_raw("MODE") == "cloud"
     assert caplog.records == []
 
@@ -51,7 +51,7 @@ def test_legacy_only_warns_once_per_variable(
     monkeypatch.delenv("AFINAR_ROOT", raising=False)
     monkeypatch.delenv("AFINAR_MODE", raising=False)
     _reset_legacy_warnings()
-    caplog.set_level("WARNING", logger="skillgate_ai.compat_env")
+    caplog.set_level("WARNING", logger="afinar.compat_env")
     for _ in range(3):
         env_raw("ROOT")
     for _ in range(2):
@@ -180,7 +180,7 @@ def test_legacy_warning_never_printed() -> None:
     src = Path(__file__).resolve().parents[1] / "src"
     env["PYTHONPATH"] = str(src)
     proc = subprocess.run(
-        [sys.executable, "-c", "from skillgate_ai.compat_env import env_raw; env_raw('MODE')"],
+        [sys.executable, "-c", "from afinar.compat_env import env_raw; env_raw('MODE')"],
         env=env,
         capture_output=True,
         text=True,
@@ -195,9 +195,9 @@ def test_compat_env_is_stdlib_leaf() -> None:
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):
                 for alias in node.names:
-                    assert not alias.name.startswith("skillgate_ai")
+                    assert not alias.name.startswith("afinar")
             elif isinstance(node, ast.ImportFrom) and node.module:
-                assert not node.module.startswith("skillgate_ai")
+                assert not node.module.startswith("afinar")
 
 
 def test_new_legacy_name_helpers() -> None:

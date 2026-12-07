@@ -5,9 +5,9 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from skillgate_ai.compat_paths import state_dir_under
-from skillgate_ai.contained_fs import isdir_at, isfile_at
-from skillgate_ai.fs_anchor import FsAnchor
+from afinar.compat_paths import state_dir_under
+from afinar.contained_fs import isdir_at, isfile_at
+from afinar.fs_anchor import FsAnchor
 
 
 def relative_segments_under(base_real: str, target_real: str) -> tuple[str, ...] | None:

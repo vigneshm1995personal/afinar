@@ -5,9 +5,9 @@ from pathlib import Path
 
 import pytest
 
-from skillgate_ai.helper import install_launchd_plist as helper_install_launchd_plist
-from skillgate_ai.launchd import write_launch_agent
-from skillgate_ai.sync import install_launchd_plist as sync_install_launchd_plist
+from afinar.helper import install_launchd_plist as helper_install_launchd_plist
+from afinar.launchd import write_launch_agent
+from afinar.sync import install_launchd_plist as sync_install_launchd_plist
 
 LABEL = "com.example.skillgate.test"
 
@@ -15,7 +15,7 @@ LABEL = "com.example.skillgate.test"
 @pytest.fixture
 def launch_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    monkeypatch.setattr("skillgate_ai.launchd.shutil.which", lambda _: "/opt/bin/skillgate")
+    monkeypatch.setattr("afinar.launchd.shutil.which", lambda _: "/opt/bin/skillgate")
     return tmp_path
 
 
@@ -42,7 +42,7 @@ def test_write_launch_agent_writes_keep_alive_false(launch_home: Path) -> None:
 
 
 def test_helper_plist_bytes_unchanged(launch_home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("skillgate_ai.helper.sys.platform", "darwin")
+    monkeypatch.setattr("afinar.helper.sys.platform", "darwin")
     expected = plistlib.dumps(
         {
             "Label": "com.skillgate-ai.helper",
@@ -55,7 +55,7 @@ def test_helper_plist_bytes_unchanged(launch_home: Path, monkeypatch: pytest.Mon
 
 
 def test_sync_plist_bytes_unchanged(launch_home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("skillgate_ai.sync.sys.platform", "darwin")
+    monkeypatch.setattr("afinar.sync.sys.platform", "darwin")
     expected = plistlib.dumps(
         {
             "Label": "com.skillgate-ai.sync",

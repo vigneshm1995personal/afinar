@@ -34,7 +34,7 @@ def test_judge_503_then_200_is_retried_and_green(
 
 def test_judge_429_honors_retry_after(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     sleeps: list[float] = []
-    monkeypatch.setattr("skillgate_ai.http_retry.sleep", sleeps.append)
+    monkeypatch.setattr("afinar.http_retry.sleep", sleeps.append)
     harness = FakeHarness(skill="memo")
     _root, pack, api = live_check(
         monkeypatch, tmp_path, harness, DecisionAPI([429], retry_after="0")

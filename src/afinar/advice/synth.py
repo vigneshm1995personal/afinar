@@ -2,10 +2,10 @@ from __future__ import annotations
 
 import re
 
-from skillgate_ai.advice.model import _MEAL_NOISE
-from skillgate_ai.advice.text import _clip
-from skillgate_ai.harness import select_skill_from_descriptions, tokenize
-from skillgate_ai.ingest import Skill
+from afinar.advice.model import _MEAL_NOISE
+from afinar.advice.text import _clip
+from afinar.harness import select_skill_from_descriptions, tokenize
+from afinar.ingest import Skill
 
 
 def synthesize_trigger_description(

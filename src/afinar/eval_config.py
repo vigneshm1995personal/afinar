@@ -9,14 +9,14 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from typing import Any
 
-from skillgate_ai.config import (
+from afinar.config import (
     CODEX_REASONING_EFFORTS,
     DEFAULT_CODEX_REASONING_EFFORT,
     LLMConfig,
     normalize_codex_reasoning_effort,
 )
-from skillgate_ai.errors import SkillGateError
-from skillgate_ai.harness import CODEX_CHATGPT_DEFAULT
+from afinar.errors import SkillGateError
+from afinar.harness import CODEX_CHATGPT_DEFAULT
 
 SCHEMA = 1
 CODEX_DEFAULT_MODEL_LABEL = "codex-default"
@@ -281,7 +281,7 @@ def config_fingerprint(run: EvalRunConfig | None) -> str | None:
 
 
 def harness_display_name(pref: str | None, resolved: str | None = None) -> str:
-    from skillgate_ai.config import agent_label
+    from afinar.config import agent_label
 
     key = (pref or resolved or "").strip().lower()
     if key == "auto":
@@ -369,7 +369,7 @@ def customer_config_label(
     if cfg is None:
         return ""
     judge = cfg.judge or {}
-    from skillgate_ai.judge_copy import CHOSEN_LABELS, customer_scorer_name, scored_by_phrase
+    from afinar.judge_copy import CHOSEN_LABELS, customer_scorer_name, scored_by_phrase
 
     provider = str(judge.get("provider") or "").lower()
     if provider and provider != "skip":

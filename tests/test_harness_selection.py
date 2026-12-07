@@ -5,9 +5,9 @@ from pathlib import Path
 
 import pytest
 
-from skillgate_ai.errors import HarnessError
-from skillgate_ai.harness import selection as sel
-from skillgate_ai.ingest import Skill
+from afinar.errors import HarnessError
+from afinar.harness import selection as sel
+from afinar.ingest import Skill
 
 
 def _pdf_skill(tmp_path: Path) -> Skill:

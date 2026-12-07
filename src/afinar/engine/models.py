@@ -5,9 +5,9 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-from skillgate_ai.advice import FixAdvice
-from skillgate_ai.metrics import TaskMetrics
-from skillgate_ai.scorers import Score
+from afinar.advice import FixAdvice
+from afinar.metrics import TaskMetrics
+from afinar.scorers import Score
 
 SKIP_FAILURE = "Skipped by user"
 

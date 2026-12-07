@@ -15,14 +15,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import IO, Protocol, cast
 
-from skillgate_ai.child_io import isolated_kwargs, kill_group
-from skillgate_ai.compat_env import env_str
-from skillgate_ai.compat_paths import WORKSPACE_STATE_DIRNAME, cache_dir_under
-from skillgate_ai.errors import SandboxError, agent_timeout_error
-from skillgate_ai.ingest import Skill
-from skillgate_ai.live import CheckAborted, OutputSink
-from skillgate_ai.pack import copy_skill_pack
-from skillgate_ai.suite import DEFAULT_TASK_TIMEOUT_SEC
+from afinar.child_io import isolated_kwargs, kill_group
+from afinar.compat_env import env_str
+from afinar.compat_paths import WORKSPACE_STATE_DIRNAME, cache_dir_under
+from afinar.errors import SandboxError, agent_timeout_error
+from afinar.ingest import Skill
+from afinar.live import CheckAborted, OutputSink
+from afinar.pack import copy_skill_pack
+from afinar.suite import DEFAULT_TASK_TIMEOUT_SEC
 
 _PIPE_JOIN_SEC = 5.0
 _LIVE_LOCK = threading.Lock()

@@ -10,7 +10,7 @@ import os
 from pathlib import Path
 from typing import Any, Literal
 
-from skillgate_ai.case_pack.models import (
+from afinar.case_pack.models import (
     _JSONISH_RE,
     PIN_NEEDS_EXPECTED,
     CaseFileCopy,
@@ -20,32 +20,32 @@ from skillgate_ai.case_pack.models import (
     PackCase,
     _reject_missing_seed_cases,
 )
-from skillgate_ai.case_pack.store import cases_path, load_case_pack, save_case_pack
-from skillgate_ai.errors import SkillGateError
-from skillgate_ai.metrics import parse_budgets
-from skillgate_ai.pack import (
+from afinar.case_pack.store import cases_path, load_case_pack, save_case_pack
+from afinar.errors import SkillGateError
+from afinar.metrics import parse_budgets
+from afinar.pack import (
     FIXTURE_DIR,
     GOLDEN_DIR,
     copy_into_pack,
     safe_relpath,
     write_pack_file,
 )
-from skillgate_ai.pack_files import (
+from afinar.pack_files import (
     GOLDEN_TAIL_CHARS as GOLDEN_TAIL_CHARS,
 )
-from skillgate_ai.pack_files import (
+from afinar.pack_files import (
     golden_kind,
     resolve_golden_src,
 )
-from skillgate_ai.pack_schema import (
+from afinar.pack_schema import (
     ExtraQuestion as ExtraQuestion,
 )
-from skillgate_ai.pack_schema import (
+from afinar.pack_schema import (
     case_id_slug,
     keep_locked_case,
     parse_judge_block,
 )
-from skillgate_ai.paths import PathTraversalError, contained_path, require_under, skill_pack_root
+from afinar.paths import PathTraversalError, contained_path, require_under, skill_pack_root
 
 
 def pin_checks(skill_path: str | Path, checks: list[dict[str, Any]]) -> CasePack:
@@ -121,7 +121,7 @@ def _skill_name(root: Path) -> str:
     skill_md = root / "SKILL.md"
     if skill_md.is_file():
         try:
-            from skillgate_ai.ingest import ingest_skill
+            from afinar.ingest import ingest_skill
 
             return ingest_skill(root, strict=False).name
         except (SkillGateError, OSError, ValueError):
@@ -156,7 +156,7 @@ def _case_from_check(root: Path, raw: dict[str, Any], skill_name: str) -> PackCa
     case_id = case_id_slug(str(raw.get("id") or "example"))
     should = bool(raw.get("should_trigger", True))
     judge = parse_judge_block(raw.get("judge"))
-    from skillgate_ai.tool_check_schema import parse_tool_checks_block
+    from afinar.tool_check_schema import parse_tool_checks_block
 
     tool_checks = parse_tool_checks_block(raw.get("tool_checks"), level="case")
     file_items = raw.get("files") if isinstance(raw.get("files"), list) else []
@@ -237,8 +237,8 @@ def _persist_input_files(root: Path, files: object, *, case_id: str) -> list[Cas
         if not src:
             continue
         if os.path.isabs(src):
-            from skillgate_ai.pack.pathsafe import _rel_to_skill
-            from skillgate_ai.pack_io import is_pack_file
+            from afinar.pack.pathsafe import _rel_to_skill
+            from afinar.pack_io import is_pack_file
 
             safe_src = require_under(root, src)
             src_rel = _rel_to_skill(root, safe_src)
@@ -262,7 +262,7 @@ def _disk_golden(root: Path, case_id: str, output_path: str | None) -> CaseGolde
     found = resolve_golden_src(root, case_id, None)
     if found is None:
         return None
-    from skillgate_ai.pack.pathsafe import _rel_to_skill
+    from afinar.pack.pathsafe import _rel_to_skill
 
     rel = _rel_to_skill(root, found)
     if rel is None:
@@ -285,8 +285,8 @@ def _persist_golden(
     dest_output = output_path or "output/result.txt"
     found = resolve_golden_src(root, case_id, golden_path)
     if found is not None:
-        from skillgate_ai.pack.pathsafe import _rel_to_skill
-        from skillgate_ai.paths import require_under
+        from afinar.pack.pathsafe import _rel_to_skill
+        from afinar.paths import require_under
 
         try:
             safe_found = require_under(root, found)
@@ -299,7 +299,7 @@ def _persist_golden(
                     return CaseGolden(
                         output_path=dest_output, path=rel_src, kind=golden_kind(safe_found)
                     )
-                from skillgate_ai.pack_io import read_pack_bytes
+                from afinar.pack_io import read_pack_bytes
 
                 suffix = safe_found.suffix or ".txt"
                 rel = f"{GOLDEN_DIR}/{case_id}{suffix}"

@@ -8,9 +8,9 @@ import re
 from pathlib import Path
 from typing import Any, Final, Literal
 
-from skillgate_ai.compat_paths import WORKSPACE_STATE_DIRNAME
-from skillgate_ai.errors import HarnessError
-from skillgate_ai.ingest import Skill, canonical_skill_name
+from afinar.compat_paths import WORKSPACE_STATE_DIRNAME
+from afinar.errors import HarnessError
+from afinar.ingest import Skill, canonical_skill_name
 
 _SKILL_FILE_RE = re.compile(r"[^\s'\"`]+/(?:\.skillgate/|\.claude/)?skills/[^/\s'\"`]+/[^\s'\"`]+")
 
@@ -220,7 +220,7 @@ def _parse_read_paths(transcript: str) -> list[str]:
 
 def _parse_read_paths_from_spans(spans: list[dict] | None) -> list[str]:
     """Skill-folder paths recorded on tool spans (any file under skills/NAME/)."""
-    from skillgate_ai.spans import attr_map
+    from afinar.spans import attr_map
 
     out: list[str] = []
     for span in spans or []:

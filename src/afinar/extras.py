@@ -6,7 +6,7 @@ import importlib
 from types import ModuleType
 from typing import Final
 
-from skillgate_ai.errors import SkillGateError
+from afinar.errors import SkillGateError
 
 EXTRA_MESSAGE: Final = (
     "Missing optional dependency for {feature}. Install with: pip install 'skillgate-ai[{extra}]'"

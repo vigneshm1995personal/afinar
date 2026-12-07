@@ -4,8 +4,8 @@ import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from skillgate_ai.span_facts.patterns import _INVOKE_TOOLS, _WORD, _WRITE_PAYLOAD
-from skillgate_ai.spans import attr_map
+from afinar.span_facts.patterns import _INVOKE_TOOLS, _WORD, _WRITE_PAYLOAD
+from afinar.spans import attr_map
 
 
 def count_tool_calls(

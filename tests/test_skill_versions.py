@@ -8,8 +8,8 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 from typer.testing import CliRunner
 
-from skillgate_ai.api import create_app
-from skillgate_ai.cli import app
+from afinar.api import create_app
+from afinar.cli import app
 
 runner = CliRunner()
 
@@ -53,11 +53,11 @@ def _rh_split_repo(tmp_path: Path) -> tuple[Path, Path, list[str]]:
 
 
 def _client(root: Path, monkeypatch) -> TestClient:
-    monkeypatch.setenv("SKILLGATE_MODE", "local")
-    monkeypatch.setenv("SKILLGATE_ROOT", str(root))
-    monkeypatch.setenv("SKILLGATE_CURSOR_SKILLS", str(root / "cursor-skills"))
-    monkeypatch.setenv("SKILLGATE_CODEX_SKILLS", str(root / "codex-skills"))
-    monkeypatch.setenv("SKILLGATE_CLAUDE_SKILLS", str(root / "claude-skills"))
+    monkeypatch.setenv("AFINAR_MODE", "local")
+    monkeypatch.setenv("AFINAR_ROOT", str(root))
+    monkeypatch.setenv("AFINAR_CURSOR_SKILLS", str(root / "cursor-skills"))
+    monkeypatch.setenv("AFINAR_CODEX_SKILLS", str(root / "codex-skills"))
+    monkeypatch.setenv("AFINAR_CLAUDE_SKILLS", str(root / "claude-skills"))
     return TestClient(create_app(root=root), base_url="http://127.0.0.1:8765")
 
 

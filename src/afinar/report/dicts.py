@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from skillgate_ai.engine import EvalProgress, SuiteReport, TaskProgress, TaskReport
-from skillgate_ai.metrics import suite_metrics_summary
-from skillgate_ai.report.lines import _task_check_answers, _task_happened
-from skillgate_ai.report.scoring import _report_gate, _scoring_endpoint, scored_by_line
+from afinar.engine import EvalProgress, SuiteReport, TaskProgress, TaskReport
+from afinar.metrics import suite_metrics_summary
+from afinar.report.lines import _task_check_answers, _task_happened
+from afinar.report.scoring import _report_gate, _scoring_endpoint, scored_by_line
 
 
 def progress_to_dict(progress: EvalProgress) -> dict:
@@ -116,7 +116,7 @@ def hydrate_report_spans(payload: dict) -> dict:
     Mutates ``payload`` in place and returns it. No-op when spans already present
     or transcript has no reconstructible JSONL events.
     """
-    from skillgate_ai.spans import spans_from_jsonl
+    from afinar.spans import spans_from_jsonl
 
     tasks = payload.get("tasks")
     if not isinstance(tasks, list):

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from skillgate_ai.baseline import (
+from afinar.baseline import (
     BaselineArm,
     BaselineComparison,
     CaseBaselineRow,
@@ -16,8 +16,8 @@ from skillgate_ai.baseline import (
     merge_baseline_into_report,
     run_baseline_comparison,
 )
-from skillgate_ai.engine.models import SuiteReport, TaskReport
-from skillgate_ai.gate import CheckResult
+from afinar.engine.models import SuiteReport, TaskReport
+from afinar.gate import CheckResult
 
 
 def test_load_recorded_baseline_preserves_message(tmp_path: Path) -> None:
@@ -145,7 +145,7 @@ def test_run_baseline_comparison_monkeypatched(tmp_path: Path, monkeypatch) -> N
         )
         return CheckResult(report=report, exit_code=0)
 
-    monkeypatch.setattr("skillgate_ai.baseline.run_check", fake_run_check)
+    monkeypatch.setattr("afinar.baseline.run_check", fake_run_check)
     broken = tmp_path / "broken"
     broken.mkdir()
     comp = run_baseline_comparison(tmp_path, baseline_skill=broken)
@@ -154,7 +154,7 @@ def test_run_baseline_comparison_monkeypatched(tmp_path: Path, monkeypatch) -> N
     assert "delta (skill − none)" in format_baseline_table(comp)
 
     monkeypatch.setattr(
-        "skillgate_ai.baseline.run_check",
+        "afinar.baseline.run_check",
         lambda *_a, **_k: CheckResult(
             report=None,
             exit_code=2,
@@ -202,7 +202,7 @@ def test_run_baseline_zero_activation_message(tmp_path: Path, monkeypatch) -> No
         )
         return CheckResult(report=report, exit_code=0)
 
-    monkeypatch.setattr("skillgate_ai.baseline.run_check", fake_run_check)
+    monkeypatch.setattr("afinar.baseline.run_check", fake_run_check)
     comp = run_baseline_comparison(tmp_path)
     assert comp.exit_code == 1
     assert comp.activation_pct == 0.0
@@ -232,7 +232,7 @@ def test_run_baseline_regression_exit_code(tmp_path: Path, monkeypatch) -> None:
         )
         return CheckResult(report=report, exit_code=0)
 
-    monkeypatch.setattr("skillgate_ai.baseline.run_check", fake_run_check)
+    monkeypatch.setattr("afinar.baseline.run_check", fake_run_check)
     comp = run_baseline_comparison(tmp_path)
     assert comp.exit_code == 1
     assert comp.regression
@@ -259,7 +259,7 @@ def test_analyze_detects_regression_and_activation() -> None:
 
 
 def test_format_baseline_table_includes_delta_column() -> None:
-    from skillgate_ai.baseline import BaselineComparison
+    from afinar.baseline import BaselineComparison
 
     comp = BaselineComparison(
         pack=Path("skills/credit-guard"),
@@ -315,10 +315,10 @@ def test_recorded_credit_guard_example() -> None:
 def test_skill_arm_none_staging(tmp_path: Path) -> None:
     from types import SimpleNamespace
 
-    from skillgate_ai.engine.task import _skill_arm_from_config, _stage_workspace
-    from skillgate_ai.ingest import Skill
-    from skillgate_ai.sandbox import open_sandbox
-    from skillgate_ai.suite import TaskSpec
+    from afinar.engine.task import _skill_arm_from_config, _stage_workspace
+    from afinar.ingest import Skill
+    from afinar.sandbox import open_sandbox
+    from afinar.suite import TaskSpec
 
     skill = Skill(path=tmp_path, name="demo", description="", body="")
     task = TaskSpec(

@@ -8,9 +8,9 @@ from pathlib import Path
 
 from dotenv import dotenv_values
 
-from skillgate_ai.compat_env import env_flag, env_get, env_opt, env_raw, env_str
-from skillgate_ai.errors import MissingLLMKeyError
-from skillgate_ai.judge_bank import DEFAULT_MIN_CONFIDENCE as DEFAULT_JUDGE_MIN_CONFIDENCE
+from afinar.compat_env import env_flag, env_get, env_opt, env_raw, env_str
+from afinar.errors import MissingLLMKeyError
+from afinar.judge_bank import DEFAULT_MIN_CONFIDENCE as DEFAULT_JUDGE_MIN_CONFIDENCE
 
 ROOT_ENV_NAMES = (
     "CURSOR_API_KEY",
@@ -155,7 +155,7 @@ class LLMConfig:
 
     @property
     def has_any_key(self) -> bool:
-        from skillgate_ai.harness import has_startable_agent
+        from afinar.harness import has_startable_agent
 
         return has_startable_agent(self)
 
@@ -174,24 +174,24 @@ class LLMConfig:
 
     @property
     def available_harnesses(self) -> list[str]:
-        from skillgate_ai.harness import startable_agent_kinds
+        from afinar.harness import startable_agent_kinds
 
         return startable_agent_kinds(self)
 
     @property
     def default_harness(self) -> str:
-        from skillgate_ai.harness import auto_live_harness_name
+        from afinar.harness import auto_live_harness_name
 
         return auto_live_harness_name(self)
 
 
 def get_llm_config(root: Path | None = None) -> LLMConfig:
-    from skillgate_ai.keys import resolve_provider_keys
-    from skillgate_ai.paths import project_root
+    from afinar.keys import resolve_provider_keys
+    from afinar.paths import project_root
 
     keys = resolve_provider_keys(root if root is not None else project_root())
     openai_key = keys.get("OPENAI_API_KEY")
-    from skillgate_ai.judge_settings import load_judge_settings
+    from afinar.judge_settings import load_judge_settings
 
     settings = load_judge_settings(root if root is not None else project_root())
     return LLMConfig(
@@ -331,7 +331,7 @@ def missing_key_error(
 
 def no_agent_available_error(cfg: LLMConfig) -> MissingLLMKeyError:
     """Exit 2 when auto cannot pick an agent."""
-    from skillgate_ai.harness.auth import AUTH_NONE, harness_auth_status
+    from afinar.harness.auth import AUTH_NONE, harness_auth_status
 
     rows = harness_auth_status(cfg)
     lines = [NO_KEY_MESSAGE, "", "Checked agent CLIs:"]

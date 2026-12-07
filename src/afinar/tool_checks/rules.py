@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 
-from skillgate_ai.span_facts import _INVOKE_TOOLS
+from afinar.span_facts import _INVOKE_TOOLS
 
 TOOL_CHECK_SCORERS = frozenset({"tool_calls", "consequential_calls"})
 

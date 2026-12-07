@@ -6,8 +6,8 @@ from pathlib import Path
 from conftest import plain_text
 from typer.testing import CliRunner
 
-from skillgate_ai.case_pack import load_case_pack
-from skillgate_ai.errors import SuiteError
+from afinar.case_pack import load_case_pack
+from afinar.errors import SuiteError
 
 runner = CliRunner()
 ROOT = Path(__file__).resolve().parents[1]
@@ -40,7 +40,7 @@ def test_cases_yaml_allows_docker_pack_mount(tmp_path: Path) -> None:
 
 
 def test_cases_yaml_skill_mismatch_cli_prints_once(tmp_path: Path, monkeypatch) -> None:
-    from skillgate_ai.cli import app
+    from afinar.cli import app
 
     pack = tmp_path / "pdf"
     shutil.copytree(ROOT / "skills" / "pdf", pack)
@@ -49,7 +49,7 @@ def test_cases_yaml_skill_mismatch_cli_prints_once(tmp_path: Path, monkeypatch) 
         path.read_text(encoding="utf-8").replace("skill: pdf", "skill: other", 1),
         encoding="utf-8",
     )
-    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
     result = runner.invoke(app, ["check", str(pack)])
     combined = plain_text(result.stdout + result.stderr)
     assert result.exit_code != 0

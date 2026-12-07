@@ -6,11 +6,11 @@ import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from skillgate_ai.judge_bank import CHECK_CELL_ORDER
-from skillgate_ai.judge_spec import JudgeQuestion
-from skillgate_ai.scorers import Score
-from skillgate_ai.tool_check_schema import TaskToolChecks, ToolCallRule
-from skillgate_ai.tool_checks import TOOL_CHECK_SCORERS
+from afinar.judge_bank import CHECK_CELL_ORDER
+from afinar.judge_spec import JudgeQuestion
+from afinar.scorers import Score
+from afinar.tool_check_schema import TaskToolChecks, ToolCallRule
+from afinar.tool_checks import TOOL_CHECK_SCORERS
 
 _GENERIC_WORDS = frozenset(
     {

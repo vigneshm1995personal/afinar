@@ -6,16 +6,16 @@ import logging
 from collections.abc import Callable
 from pathlib import Path
 
-from skillgate_ai.compat_env import env_str
-from skillgate_ai.engine.models import EvalProgress, TaskReport
-from skillgate_ai.engine.run_progress import _emit_progress
-from skillgate_ai.engine.task import task_timeout_sec
-from skillgate_ai.errors import IngestError, SuiteError
-from skillgate_ai.harness import Harness
-from skillgate_ai.ingest import Skill, ingest_skill, ingest_skills
-from skillgate_ai.judge import Judge, default_judge
-from skillgate_ai.path_traversal import PathTraversalError
-from skillgate_ai.suite import SuiteSpec, load_suite
+from afinar.compat_env import env_str
+from afinar.engine.models import EvalProgress, TaskReport
+from afinar.engine.run_progress import _emit_progress
+from afinar.engine.task import task_timeout_sec
+from afinar.errors import IngestError, SuiteError
+from afinar.harness import Harness
+from afinar.ingest import Skill, ingest_skill, ingest_skills
+from afinar.judge import Judge, default_judge
+from afinar.path_traversal import PathTraversalError
+from afinar.suite import SuiteSpec, load_suite
 
 _log = logging.getLogger(__name__)
 
@@ -143,7 +143,7 @@ def _reference_twin(root: Path, skill: Skill | None) -> Skill | None:
             if not twin.resolve().is_relative_to(skill_root):
                 _log.debug("Skipping reference twin %s: outside %s", twin, skill_root)
                 return None
-        from skillgate_ai.paths import pack_access_root
+        from afinar.paths import pack_access_root
 
         pack_access_root(twin)
         return ingest_skill(twin)
@@ -164,7 +164,7 @@ def _resolve_pack_stamp(
         return pack_fingerprint, ids
     if skill_path is None:
         return None, None
-    from skillgate_ai.case_pack import trust_suite_for_skill
+    from afinar.case_pack import trust_suite_for_skill
 
     trust = trust_suite_for_skill(skill_path)
     if trust is None:

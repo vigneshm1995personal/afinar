@@ -20,15 +20,15 @@ CONTRACT_NAMES = frozenset(
 
 FS_CORE_SOURCES = frozenset(
     {
-        "skillgate_ai.path_traversal",
-        "skillgate_ai.fs_anchor",
-        "skillgate_ai.contained_fs",
-        "skillgate_ai.pack_layout",
-        "skillgate_ai.allow_root",
-        "skillgate_ai.pack_io",
-        "skillgate_ai.paths",
-        "skillgate_ai.trusted_roots",
-        "skillgate_ai.agent_roots",
+        "afinar.path_traversal",
+        "afinar.fs_anchor",
+        "afinar.contained_fs",
+        "afinar.pack_layout",
+        "afinar.allow_root",
+        "afinar.pack_io",
+        "afinar.paths",
+        "afinar.trusted_roots",
+        "afinar.agent_roots",
     }
 )
 
@@ -41,7 +41,7 @@ def test_importlinter_contract_names() -> None:
     cfg = _importlinter_config()
     names = {c["name"] for c in cfg["contracts"]}
     assert names == CONTRACT_NAMES
-    assert cfg["root_package"] == "skillgate_ai"
+    assert cfg["root_package"] == "afinar"
 
 
 def test_fs_core_contract_lists_every_fs_module() -> None:
@@ -52,7 +52,7 @@ def test_fs_core_contract_lists_every_fs_module() -> None:
     sources = set(contract["source_modules"])
     forbidden = set(contract["forbidden_modules"])
     assert sources >= FS_CORE_SOURCES
-    assert {"skillgate_ai.deploy", "skillgate_ai.history", "skillgate_ai.mcp"} <= forbidden
+    assert {"afinar.deploy", "afinar.history", "afinar.mcp"} <= forbidden
 
 
 def test_lint_imports_passes() -> None:

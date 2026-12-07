@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-from skillgate_ai.compat_paths import PROJECT_DIRNAMES
+from afinar.compat_paths import PROJECT_DIRNAMES
 
 FIXTURE_DIR = "evals/fixtures"
 GOLDEN_DIR = "evals/goldens"

@@ -6,12 +6,12 @@ from pathlib import Path
 
 import typer
 
-from skillgate_ai.cli.history_format import (
+from afinar.cli.history_format import (
     _print_history_rows,
     _print_history_run,
     _print_skill_versions,
 )
-from skillgate_ai.errors import SkillGateError
+from afinar.errors import SkillGateError
 
 
 def register_history_app(app: typer.Typer) -> typer.Typer:
@@ -25,7 +25,7 @@ def register_history_app(app: typer.Typer) -> typer.Typer:
 
 
 def register_history_callback(history_app: typer.Typer) -> None:
-    from skillgate_ai import cli as _cli
+    from afinar import cli as _cli
 
     def history_cmd(
         ctx: typer.Context,
@@ -35,7 +35,7 @@ def register_history_callback(history_app: typer.Typer) -> None:
         """Show recent check runs for this skill."""
         if ctx.invoked_subcommand:
             return
-        from skillgate_ai.history import load_history
+        from afinar.history import load_history
 
         try:
             dest = _cli._resolve_pack_arg(pack, prefer_cwd_pack=True)
@@ -44,8 +44,8 @@ def register_history_callback(history_app: typer.Typer) -> None:
             _cli.console.print(exc.render())
             raise typer.Exit(exc.exit_code) from None
         if json_out:
-            from skillgate_ai.cli import _emit_json
-            from skillgate_ai.deploy_gate import run_gate_summary
+            from afinar.cli import _emit_json
+            from afinar.deploy_gate import run_gate_summary
 
             _emit_json([{**row, "run_gate": run_gate_summary(row)} for row in rows])
             return
@@ -56,9 +56,9 @@ def register_history_callback(history_app: typer.Typer) -> None:
 
 
 def _find_history_row(run_id: str, pack: Path | None) -> tuple[dict, Path | None]:
-    from skillgate_ai import cli as _cli
-    from skillgate_ai.catalog import catalog_entries
-    from skillgate_ai.history import load_history
+    from afinar import cli as _cli
+    from afinar.catalog import catalog_entries
+    from afinar.history import load_history
 
     row = None
     skill_path = None
@@ -92,7 +92,7 @@ def _find_history_row(run_id: str, pack: Path | None) -> tuple[dict, Path | None
 
 
 def register_history_show(history_app: typer.Typer) -> None:
-    from skillgate_ai import cli as _cli
+    from afinar import cli as _cli
 
     def history_show(
         run_id: str = typer.Argument(..., help="Run id"),
@@ -106,8 +106,8 @@ def register_history_show(history_app: typer.Typer) -> None:
             _cli.console.print(exc.render())
             raise typer.Exit(exc.exit_code) from None
         if json_out:
-            from skillgate_ai.api_payloads import history_row_to_run
-            from skillgate_ai.cli import _emit_json
+            from afinar.api_payloads import history_row_to_run
+            from afinar.cli import _emit_json
 
             _emit_json(history_row_to_run(row, skill_path or Path(".")))
             return

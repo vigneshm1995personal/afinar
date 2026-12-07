@@ -6,11 +6,11 @@ from pathlib import Path
 
 import typer
 
-from skillgate_ai.paths import project_root
+from afinar.paths import project_root
 
 
 def register_compare_show(compare_app: typer.Typer) -> None:
-    from skillgate_ai.cli import _boot, _emit_json, _resolve_pack_arg, console
+    from afinar.cli import _boot, _emit_json, _resolve_pack_arg, console
 
     @compare_app.command("show")
     def compare_show_cmd(
@@ -19,13 +19,13 @@ def register_compare_show(compare_app: typer.Typer) -> None:
         json_out: bool = typer.Option(False, "--json", help="Machine JSON (scrubbed)"),
     ) -> None:
         """Show a compare job."""
-        from skillgate_ai.compare import (
+        from afinar.compare import (
             find_compare,
             find_compare_anywhere,
             scrub_compare_payload,
             scrub_customer_compare_payload,
         )
-        from skillgate_ai.compare_format import format_compare_cli
+        from afinar.compare_format import format_compare_cli
 
         root = _boot()
         path = _resolve_pack_arg(pack) if pack else None
@@ -45,14 +45,14 @@ def register_compare_show(compare_app: typer.Typer) -> None:
 
 
 def register_compare_cancel(compare_app: typer.Typer) -> None:
-    from skillgate_ai.cli import _boot, console
+    from afinar.cli import _boot, console
 
     @compare_app.command("cancel")
     def compare_cancel_cmd(
         compare_id: str = typer.Argument(..., help="Compare id to stop"),
     ) -> None:
         """Cancel an in-flight compare (same as the Compare tab Cancel button)."""
-        from skillgate_ai.compare_control import request_cancel_compare
+        from afinar.compare_control import request_cancel_compare
 
         root = _boot()
         outcome = request_cancel_compare(root, compare_id)
@@ -67,7 +67,7 @@ def register_compare_cancel(compare_app: typer.Typer) -> None:
 
 
 def register_compare_list(compare_app: typer.Typer) -> None:
-    from skillgate_ai.cli import _emit_json, _resolve_pack_arg, console
+    from afinar.cli import _emit_json, _resolve_pack_arg, console
 
     @compare_app.command("list")
     def compare_list_cmd(
@@ -76,7 +76,7 @@ def register_compare_list(compare_app: typer.Typer) -> None:
         json_out: bool = typer.Option(False, "--json", help="Machine JSON (scrubbed)"),
     ) -> None:
         """List recent compare jobs for a pack."""
-        from skillgate_ai.compare import (
+        from afinar.compare import (
             list_compares_merged,
             scrub_compare_payload,
             scrub_customer_compare_payload,

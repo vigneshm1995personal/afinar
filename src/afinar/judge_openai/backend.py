@@ -5,10 +5,10 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any, Protocol
 
-from skillgate_ai.judge_spec import (
+from afinar.judge_spec import (
     JudgeSpec,
 )
-from skillgate_ai.openai_http import (
+from afinar.openai_http import (
     DEFAULT_BASE_URL,
     PostFn,
     post_openai_json,

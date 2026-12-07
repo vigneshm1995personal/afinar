@@ -7,7 +7,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from skillgate_ai.compare.core import (
+from afinar.compare.core import (
     ALLOWED_COMPARE_HARNESS,
     CompareArmSpec,
     CompareError,
@@ -19,16 +19,16 @@ from skillgate_ai.compare.core import (
     _resolve_compare_case_ids,
     arm_label_defaults,
 )
-from skillgate_ai.compare.models import _append_compare_failure, run_models_compare
-from skillgate_ai.compare.payload import (
+from afinar.compare.models import _append_compare_failure, run_models_compare
+from afinar.compare.payload import (
     _arm_stats_from_report,
     _build_cases,
     _case_ids_from_report,
     _skill_pack_hash_from_report,
     _usage_from_report,
 )
-from skillgate_ai.history import append_compare, load_history
-from skillgate_ai.paths import skill_pack_root
+from afinar.history import append_compare, load_history
+from afinar.paths import skill_pack_root
 
 
 def _history_report(pack: Path, run_id: str) -> dict[str, Any]:
@@ -54,7 +54,7 @@ def preflight_versions_compare(
         if len(git_refs) != 2:
             raise CompareError("Pick exactly two git refs.", hint="Use --git twice.")
         if not dry_run:
-            from skillgate_ai.compare_git import find_git_root
+            from afinar.compare_git import find_git_root
 
             find_git_root(pack)
         return
@@ -82,7 +82,7 @@ def preflight_versions_compare(
 
 
 def _git_ref_picker_suggestions(pack: Path) -> list[str]:
-    from skillgate_ai.compare_git import list_skill_git_versions
+    from afinar.compare_git import list_skill_git_versions
 
     return [row["ref"] for row in list_skill_git_versions(pack)]
 
@@ -323,7 +323,7 @@ def _run_versions_compare(
     harness: str | None = None,
 ) -> CompareResult:
     if git_refs and len(git_refs) == 2:
-        from skillgate_ai.compare_git import run_git_versions_compare
+        from afinar.compare_git import run_git_versions_compare
 
         chosen = _normalize_compare_harness(harness) or harness_from_history(pack)
         return run_git_versions_compare(

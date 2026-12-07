@@ -9,12 +9,12 @@ from pathlib import Path
 
 import pytest
 
-from skillgate_ai.demo_files import ensure_demo_pdfs
-from skillgate_ai.engine import SuiteReport, TaskReport
-from skillgate_ai.errors import SkillGateError
-from skillgate_ai.live import reset_controls
-from skillgate_ai.run_registry import RunBusyError, RunRegistry, RunRequest, resolve_harness
-from skillgate_ai.scorers import Score
+from afinar.demo_files import ensure_demo_pdfs
+from afinar.engine import SuiteReport, TaskReport
+from afinar.errors import SkillGateError
+from afinar.live import reset_controls
+from afinar.run_registry import RunBusyError, RunRegistry, RunRequest, resolve_harness
+from afinar.scorers import Score
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -89,9 +89,9 @@ def test_start_returns_id_and_running_seed(tmp_path: Path, monkeypatch: pytest.M
 
     enable_cursor_agent(monkeypatch, tmp_path)
     pack = _pdf_pack(tmp_path)
-    monkeypatch.setattr("skillgate_ai.gate.live_harness_or_error", lambda *_a, **_k: object())
+    monkeypatch.setattr("afinar.gate.live_harness_or_error", lambda *_a, **_k: object())
     monkeypatch.setattr(
-        "skillgate_ai.gate.run_eval",
+        "afinar.gate.run_eval",
         lambda *_a, **_k: _fake_suite(pack),
     )
     reg = RunRegistry(tmp_path)
@@ -108,7 +108,7 @@ def test_seed_record_keys_match_ui_seed(tmp_path: Path, monkeypatch: pytest.Monk
 
     enable_cursor_agent(monkeypatch, tmp_path)
     pack = _pdf_pack(tmp_path)
-    monkeypatch.setattr("skillgate_ai.gate.run_eval", lambda *_a, **_k: _fake_suite(pack))
+    monkeypatch.setattr("afinar.gate.run_eval", lambda *_a, **_k: _fake_suite(pack))
     reg = RunRegistry(tmp_path)
     out = reg.start(RunRequest(skill_path=pack, no_judge=True))
     record = reg.get(out["id"])
@@ -124,7 +124,7 @@ def test_worker_finishes_done_with_mocked_run_eval(
 
     enable_cursor_agent(monkeypatch, tmp_path)
     pack = _pdf_pack(tmp_path)
-    monkeypatch.setattr("skillgate_ai.gate.run_eval", lambda *_a, **_k: _fake_suite(pack))
+    monkeypatch.setattr("afinar.gate.run_eval", lambda *_a, **_k: _fake_suite(pack))
     reg = RunRegistry(tmp_path)
     run_id = reg.start(RunRequest(skill_path=pack, no_judge=True))["id"]
     assert reg.join(run_id, timeout=30.0)
@@ -143,7 +143,7 @@ def test_worker_records_error_on_exception(tmp_path: Path, monkeypatch: pytest.M
     def boom(*_a, **_k):
         raise SkillGateError("worker boom")
 
-    monkeypatch.setattr("skillgate_ai.run_registry.run_check", boom)
+    monkeypatch.setattr("afinar.run_registry.run_check", boom)
     reg = RunRegistry(tmp_path)
     run_id = reg.start(RunRequest(skill_path=pack))["id"]
     assert reg.join(run_id, timeout=30.0)
@@ -186,7 +186,7 @@ def test_injected_shared_lock_does_not_deadlock(
     pack = _pdf_pack(tmp_path)
     lock = threading.Lock()
     monkeypatch.setattr(
-        "skillgate_ai.gate.run_eval",
+        "afinar.gate.run_eval",
         lambda *_a, **_k: _fake_suite(pack),
     )
 
@@ -208,7 +208,7 @@ def test_kill_and_skip_return_false_for_unknown_run() -> None:
 def test_kill_requests_control_on_live_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from conftest import enable_cursor_agent
 
-    from skillgate_ai.live import get_control
+    from afinar.live import get_control
 
     enable_cursor_agent(monkeypatch, tmp_path)
     pack = _pdf_pack(tmp_path)
@@ -218,7 +218,7 @@ def test_kill_requests_control_on_live_run(tmp_path: Path, monkeypatch: pytest.M
         event.wait(timeout=30.0)
         return _fake_suite(pack)
 
-    monkeypatch.setattr("skillgate_ai.gate.run_eval", slow_eval)
+    monkeypatch.setattr("afinar.gate.run_eval", slow_eval)
     reg = RunRegistry(tmp_path)
     run_id = reg.start(RunRequest(skill_path=pack, no_judge=True))["id"]
     assert reg.kill(run_id) is True
@@ -239,7 +239,7 @@ def test_skill_path_resolves_from_worker_spec(tmp_path: Path) -> None:
 
 
 def test_busy_clears_finished_detached_run(tmp_path: Path) -> None:
-    from skillgate_ai.run_status import persist_run_status
+    from afinar.run_status import persist_run_status
 
     pack = _pdf_pack(tmp_path)
     run_id = "busydone0001"
@@ -262,7 +262,7 @@ def test_busy_clears_finished_detached_run(tmp_path: Path) -> None:
 
 
 def test_get_merges_disk_status_for_detached_run(tmp_path: Path) -> None:
-    from skillgate_ai.run_status import persist_run_status, status_path
+    from afinar.run_status import persist_run_status, status_path
 
     pack = tmp_path / "skills" / "pdf"
     pack.mkdir(parents=True)
@@ -326,7 +326,7 @@ def test_resolve_harness_pref_wins_over_requested() -> None:
 
 
 def test_registry_kill_queues_detached_control(tmp_path: Path) -> None:
-    from skillgate_ai.run_status import persist_run_status, read_run_status, status_path
+    from afinar.run_status import persist_run_status, read_run_status, status_path
 
     pack = _pdf_pack(tmp_path)
     run_id = "detkill0001"
@@ -361,7 +361,7 @@ def test_registry_imports_without_fastapi(tmp_path: Path) -> None:
         "            raise ModuleNotFoundError('blocked')\n"
         "        return None\n"
         "sys.meta_path.insert(0, B())\n"
-        "import skillgate_ai.run_registry as rr\n"
+        "import afinar.run_registry as rr\n"
         "print('ok' if hasattr(rr, 'RunRegistry') else 'no')\n"
     )
     import os

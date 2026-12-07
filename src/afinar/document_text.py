@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
-from skillgate_ai.pack_files import GOLDEN_TAIL_CHARS
+from afinar.pack_files import GOLDEN_TAIL_CHARS
 
 _LOG = logging.getLogger(__name__)
 

@@ -5,20 +5,20 @@ from __future__ import annotations
 from pathlib import Path
 from typing import NotRequired, Protocol, TypedDict
 
-from skillgate_ai.agent_roots import (  # noqa: F401, I001 — MCP / legacy callers
+from afinar.agent_roots import (  # noqa: F401, I001 — MCP / legacy callers
     claude_skills_root as claude_skills_root,
 )
-from skillgate_ai.agent_roots import (
+from afinar.agent_roots import (
     codex_skills_root as codex_skills_root,
 )
-from skillgate_ai.agent_roots import (
+from afinar.agent_roots import (
     cursor_skills_root as cursor_skills_root,
 )
-from skillgate_ai.deploy_gate import deploy_allowed, newest_gate_moving_row
-from skillgate_ai.errors import DeployError, IngestError, friendly_os_error
-from skillgate_ai.history import load_history
-from skillgate_ai.ingest import NAME_RE, Skill, folder_slug, ingest_skill
-from skillgate_ai.pack import copy_skill_pack
+from afinar.deploy_gate import deploy_allowed, newest_gate_moving_row
+from afinar.errors import DeployError, IngestError, friendly_os_error
+from afinar.history import load_history
+from afinar.ingest import NAME_RE, Skill, folder_slug, ingest_skill
+from afinar.pack import copy_skill_pack
 
 __all__ = ["deploy_allowed"]
 
@@ -187,9 +187,9 @@ def _gate_moving_passed(pack: Path) -> bool | None:
 
 def latest_check_passed(pack: Path) -> bool | None:
     """Gate history for workspace-trusted packs (sync, local deploy)."""
-    from skillgate_ai.fs_anchor import FsAnchor
-    from skillgate_ai.paths import PathTraversalError
-    from skillgate_ai.trusted_roots import pack_access_root
+    from afinar.fs_anchor import FsAnchor
+    from afinar.paths import PathTraversalError
+    from afinar.trusted_roots import pack_access_root
 
     try:
         anchor, _ = pack_access_root(pack)
@@ -202,8 +202,8 @@ def latest_check_passed(pack: Path) -> bool | None:
 
 def pack_on_disk_check_passed(pack: Path) -> bool | None:
     """Read gate history wherever pack IO is allowed (helper bundle extract)."""
-    from skillgate_ai.paths import PathTraversalError
-    from skillgate_ai.trusted_roots import pack_access_root
+    from afinar.paths import PathTraversalError
+    from afinar.trusted_roots import pack_access_root
 
     try:
         pack_access_root(pack)

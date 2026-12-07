@@ -9,33 +9,33 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from skillgate_ai.case_pack.models import (
+from afinar.case_pack.models import (
     NO_TRIGGER_OUTPUT_WARNING,
     CaseGolden,
     CasePack,
     PackCase,
 )
-from skillgate_ai.case_pack.store import load_case_pack
-from skillgate_ai.errors import SuiteError
-from skillgate_ai.pack import (
+from afinar.case_pack.store import load_case_pack
+from afinar.errors import SuiteError
+from afinar.pack import (
     pack_preview,
 )
-from skillgate_ai.pack_files import (
+from afinar.pack_files import (
     GOLDEN_TAIL_CHARS as GOLDEN_TAIL_CHARS,
 )
-from skillgate_ai.pack_files import (
+from afinar.pack_files import (
     read_capped_text,
     sniff_output_bytes,
 )
-from skillgate_ai.pack_schema import (
+from afinar.pack_schema import (
     ExtraQuestion as ExtraQuestion,
 )
-from skillgate_ai.pack_schema import (
+from afinar.pack_schema import (
     case_id_slug,
     case_is_locked,
 )
-from skillgate_ai.paths import skill_pack_root
-from skillgate_ai.tool_check_schema import merge_tool_checks
+from afinar.paths import skill_pack_root
+from afinar.tool_check_schema import merge_tool_checks
 
 
 def _strip_preview_text(entry: dict[str, Any]) -> dict[str, Any]:
@@ -98,7 +98,7 @@ def dataset_view(skill_path: str | Path, *, include_files: bool = True) -> dict[
         return None
     pack = load_case_pack(root)
     if pack is None:
-        from skillgate_ai.case_pack.pins import _skill_name
+        from afinar.case_pack.pins import _skill_name
 
         return {
             "skill": _skill_name(root),
@@ -107,7 +107,7 @@ def dataset_view(skill_path: str | Path, *, include_files: bool = True) -> dict[
             "files_included": include_files,
             "cases": [],
         }
-    from skillgate_ai.case_pack.suites import pack_fingerprint
+    from afinar.case_pack.suites import pack_fingerprint
 
     pack_tool = (
         pack.tool_checks.to_sparse_dict()
@@ -157,7 +157,7 @@ def case_view(skill_path: str | Path, case_id: str) -> dict[str, Any] | None:
         merged.model_dump(exclude_defaults=True) if merged is not None else None
     )
     entry["warning"] = no_trigger_output_warning(case)
-    from skillgate_ai.case_pack.suites import pack_fingerprint
+    from afinar.case_pack.suites import pack_fingerprint
 
     pack_tool = (
         pack.tool_checks.to_sparse_dict()
@@ -266,7 +266,7 @@ def actual_output_state(
         }
     data = dest.read_bytes()
     sniffed = sniff_output_bytes(data)
-    from skillgate_ai.judge_context import enrich_output_row
+    from afinar.judge_context import enrich_output_row
 
     row: dict[str, Any] = {
         "path": output_path,

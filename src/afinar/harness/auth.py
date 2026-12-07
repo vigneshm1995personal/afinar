@@ -5,13 +5,13 @@ from __future__ import annotations
 import json
 import subprocess
 
-import skillgate_ai.harness.bins as bins
-from skillgate_ai.child_io import isolated_kwargs
-from skillgate_ai.config import (
+import afinar.harness.bins as bins
+from afinar.child_io import isolated_kwargs
+from afinar.config import (
     LLMConfig,
     agent_label,
 )
-from skillgate_ai.harness.base import _AGENT_INSTALL, AUTH_API_KEY, AUTH_CLI_LOGIN, AUTH_NONE
+from afinar.harness.base import _AGENT_INSTALL, AUTH_API_KEY, AUTH_CLI_LOGIN, AUTH_NONE
 
 
 def _codex_auth_key(cfg: LLMConfig) -> str | None:
@@ -103,7 +103,7 @@ def _cursor_session_ok(cfg: LLMConfig) -> bool:
     binary = bins._resolve_agent_bin(cfg.cursor_agent_bin)
     if binary is None:
         return False
-    from skillgate_ai.harness.cursor_env import cursor_runner_child_env
+    from afinar.harness.cursor_env import cursor_runner_child_env
 
     return _probe_cursor_login_status(binary, env=cursor_runner_child_env(cfg))
 

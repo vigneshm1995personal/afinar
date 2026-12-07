@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from skillgate_ai.metrics import (
+from afinar.metrics import (
     REASON_BOTH_OVER,
     CaseBudgets,
     budget_gate_reason,

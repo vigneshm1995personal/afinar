@@ -4,7 +4,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SRC = ROOT / "src" / "skillgate_ai"
+SRC = ROOT / "src" / "afinar"
 
 _EXCEPT_LINE = re.compile(r"except Exception\b")
 _NOQA_BLE = re.compile(r"# noqa: BLE001")
@@ -71,24 +71,24 @@ def test_mypy_strict_overrides_cover_fs_core() -> None:
     data = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     overrides = data["tool"]["mypy"]["overrides"]
     fs_modules = {
-        "skillgate_ai.paths",
-        "skillgate_ai.catalog",
-        "skillgate_ai.sandbox",
-        "skillgate_ai.local_guard",
-        "skillgate_ai.trusted_roots",
-        "skillgate_ai.fs_anchor",
-        "skillgate_ai.contained_fs",
-        "skillgate_ai.pack_layout",
-        "skillgate_ai.pack_io",
-        "skillgate_ai.allow_root",
-        "skillgate_ai.path_traversal",
-        "skillgate_ai.agent_roots",
-        "skillgate_ai.scrub",
+        "afinar.paths",
+        "afinar.catalog",
+        "afinar.sandbox",
+        "afinar.local_guard",
+        "afinar.trusted_roots",
+        "afinar.fs_anchor",
+        "afinar.contained_fs",
+        "afinar.pack_layout",
+        "afinar.pack_io",
+        "afinar.allow_root",
+        "afinar.path_traversal",
+        "afinar.agent_roots",
+        "afinar.scrub",
     }
     match = None
     for block in overrides:
         modules = block.get("module", [])
-        if "skillgate_ai.paths" in modules:
+        if "afinar.paths" in modules:
             match = block
             break
     assert match is not None

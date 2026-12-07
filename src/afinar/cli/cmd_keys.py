@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import typer
 
-import skillgate_ai.cli.base as base
-from skillgate_ai.errors import SkillGateError
+import afinar.cli.base as base
+from afinar.errors import SkillGateError
 
 
 def keys_set(
@@ -28,7 +28,7 @@ def keys_set(
     CLOUDFLARE_API_TOKEN, CUSTOM_DECISION_API_KEY, and AI Gateway key
     (AI_GATEWAY_API_KEY).
     """
-    from skillgate_ai.keys import public_key_name, set_vault_key
+    from afinar.keys import public_key_name, set_vault_key
 
     root = base._boot()
     secret = value
@@ -49,7 +49,7 @@ def keys_clear(
     name: str = typer.Argument(..., help="Key name to remove"),
 ) -> None:
     """Remove a key from `.skillgate/keys`."""
-    from skillgate_ai.keys import clear_vault_key, internal_key_name, public_key_name, read_vault
+    from afinar.keys import clear_vault_key, internal_key_name, public_key_name, read_vault
 
     root = base._boot()
     try:
@@ -66,12 +66,12 @@ def keys_clear(
 
 def keys_list() -> None:
     """Show which keys are set. Never prints values."""
-    from skillgate_ai.keys import key_presence
+    from afinar.keys import key_presence
 
     root = base._boot()
     presence = key_presence(root)
     found = False
-    from skillgate_ai.keys import public_key_name
+    from afinar.keys import public_key_name
 
     for name, meta in presence.items():
         if not meta["set"]:

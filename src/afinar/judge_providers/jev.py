@@ -6,16 +6,16 @@ from collections.abc import Mapping
 from typing import Any
 from urllib.parse import urlparse
 
-from skillgate_ai.judge_context import attach_adherence_context, attach_tool_check_evidence
-from skillgate_ai.judge_openai import (
+from afinar.judge_context import attach_adherence_context, attach_tool_check_evidence
+from afinar.judge_openai import (
     DEFAULT_TIMEOUT_SEC,
     _answers_from_decisions_list,
     _normalize_answers,
     _path_is_recorded,
     _state_text,
 )
-from skillgate_ai.judge_spec import builtin_spec, spec_decisions_questions
-from skillgate_ai.openai_http import PostFn, post_openai_json
+from afinar.judge_spec import builtin_spec, spec_decisions_questions
+from afinar.openai_http import PostFn, post_openai_json
 
 DISPLAY_NAME = "the judge"
 OPENROUTER_DECISIONS_URL = "https://openrouter.ai/api/alpha/decisions"
@@ -217,7 +217,7 @@ def _public_failure(result: Mapping[str, Any]) -> str:
     status = result.get("http_status")
     reason = str(result.get("reason") or "")
     if status in {404, 405}:
-        from skillgate_ai.judge_setup import WRONG_ENDPOINT
+        from afinar.judge_setup import WRONG_ENDPOINT
 
         return WRONG_ENDPOINT
     if status == 401:

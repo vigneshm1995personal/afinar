@@ -6,9 +6,9 @@ import re
 from collections.abc import Mapping
 from typing import Any
 
-from skillgate_ai.errors import SuiteError
-from skillgate_ai.judge_bank import DEFAULT_MIN_CONFIDENCE
-from skillgate_ai.judge_spec.model import (
+from afinar.errors import SuiteError
+from afinar.judge_bank import DEFAULT_MIN_CONFIDENCE
+from afinar.judge_spec.model import (
     CAP_MESSAGE,
     MAX_QUESTIONS,
     QUESTION_ID_RE,
@@ -31,7 +31,7 @@ def resolve_judge_spec(
 ) -> JudgeSpec:
     import dataclasses
 
-    from skillgate_ai.judge_bank import BUILTIN_BLOCK_MIN_CONFIDENCE
+    from afinar.judge_bank import BUILTIN_BLOCK_MIN_CONFIDENCE
 
     on_fail: dict[str, str] = {}
     min_confidence = DEFAULT_MIN_CONFIDENCE

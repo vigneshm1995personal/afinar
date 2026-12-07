@@ -2,16 +2,16 @@
 
 from __future__ import annotations
 
-from skillgate_ai.engine import SuiteReport
-from skillgate_ai.eval_config import customer_run_details
-from skillgate_ai.judge_bank import UNSURE_REVIEW
-from skillgate_ai.report.lines import (
+from afinar.engine import SuiteReport
+from afinar.eval_config import customer_run_details
+from afinar.judge_bank import UNSURE_REVIEW
+from afinar.report.lines import (
     _extra_source_lines,
     _task_fail_line,
     _task_happened,
     _task_warnings,
 )
-from skillgate_ai.report.scoring import _report_gate, scored_by_line
+from afinar.report.scoring import _report_gate, scored_by_line
 
 
 def format_cli(report: SuiteReport) -> str:

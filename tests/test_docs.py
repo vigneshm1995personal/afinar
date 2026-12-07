@@ -94,7 +94,7 @@ def test_release_yml_example_tag_is_current() -> None:
 
 def test_package_and_docs_pin_078() -> None:
     pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
-    init = (ROOT / "src" / "skillgate_ai" / "__init__.py").read_text(encoding="utf-8")
+    init = (ROOT / "src" / "afinar" / "__init__.py").read_text(encoding="utf-8")
     readme = README.read_text(encoding="utf-8")
     quickstart = QUICKSTART.read_text(encoding="utf-8")
     judge = (ROOT / "docs" / "judge.md").read_text(encoding="utf-8")
@@ -238,7 +238,7 @@ def test_readme_maps_cli_labels_to_tools_and_deploy_folders() -> None:
 
 
 def test_readme_examples_toast_matches_install_count() -> None:
-    from skillgate_ai.examples import DATASET_EXAMPLES, _example_files
+    from afinar.examples import DATASET_EXAMPLES, _example_files
 
     total = sum(len(_example_files(ROOT / "skills" / name)) for name in DATASET_EXAMPLES)
     text = README.read_text(encoding="utf-8")
@@ -464,8 +464,8 @@ def test_mcp_docs_list_all_tools() -> None:
 def test_mcp_doc_tools_match_registered_server() -> None:
     pytest = __import__("pytest")
     pytest.importorskip("mcp")
-    from skillgate_ai.mcp.context import McpContext
-    from skillgate_ai.mcp.server import build_server
+    from afinar.mcp.context import McpContext
+    from afinar.mcp.server import build_server
 
     ctx = McpContext.for_root(ROOT)
     registered = {tool.name for tool in build_server(ctx)._tool_manager.list_tools()}

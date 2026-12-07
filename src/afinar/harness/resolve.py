@@ -2,16 +2,16 @@
 
 from __future__ import annotations
 
-import skillgate_ai.harness.auth as auth
-import skillgate_ai.harness.bins as bins
-from skillgate_ai.config import (
+import afinar.harness.auth as auth
+import afinar.harness.bins as bins
+from afinar.config import (
     LLMConfig,
     missing_key_error,
     no_agent_available_error,
 )
-from skillgate_ai.errors import HarnessError, MissingLLMKeyError
-from skillgate_ai.harness.agents import ClaudeCodeHarness, CodexCliHarness, CursorAgentHarness
-from skillgate_ai.harness.base import Harness
+from afinar.errors import HarnessError, MissingLLMKeyError
+from afinar.harness.agents import ClaudeCodeHarness, CodexCliHarness, CursorAgentHarness
+from afinar.harness.base import Harness
 
 
 def harness_is_startable(harness: Harness, cfg: LLMConfig) -> bool:

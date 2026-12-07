@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from skillgate_ai import agent_roots, deploy
-from skillgate_ai.agent_roots import (
+from afinar import agent_roots, deploy
+from afinar.agent_roots import (
     claude_skills_root,
     codex_skills_root,
     cursor_skills_root,
@@ -58,12 +58,12 @@ import os
 import sys
 os.environ["HOME"] = sys.argv[1]
 os.environ["SKILLGATE_CURSOR_SKILLS"] = sys.argv[2]
-from skillgate_ai.fs_anchor import FsAnchor, anchor_base
-from skillgate_ai import trusted_roots, pack_io
+from afinar.fs_anchor import FsAnchor, anchor_base
+from afinar import trusted_roots, pack_io
 
 anchor_base(FsAnchor.AGENT_CURSOR)
 trusted_roots._agent_roots()
-if "skillgate_ai.deploy" in sys.modules:
+if "afinar.deploy" in sys.modules:
     raise SystemExit(1)
 """
     skills = tmp_path / "cursor-skills"

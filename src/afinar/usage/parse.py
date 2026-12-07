@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from typing import Any, TypeVar
 
-from skillgate_ai.usage.model import (
+from afinar.usage.model import (
     _COST_KEYS,
     _IN_KEYS,
     _OUT_KEYS,

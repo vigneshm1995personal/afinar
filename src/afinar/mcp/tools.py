@@ -6,19 +6,19 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any, Literal
 
-from skillgate_ai import __version__
-from skillgate_ai.api_payloads import history_row_to_run, scrub_browser_payload
-from skillgate_ai.case_import import apply_case_import
-from skillgate_ai.case_pack import case_view, dataset_view, skill_has_dataset
-from skillgate_ai.catalog import catalog_entries
-from skillgate_ai.config import get_llm_config, load_env, missing_key_error
-from skillgate_ai.deploy_gate import run_gate_summary
-from skillgate_ai.errors import SkillGateError
-from skillgate_ai.history import latest_eval, load_history
-from skillgate_ai.ingest import ingest_skill
-from skillgate_ai.keys import key_presence
-from skillgate_ai.mcp.context import McpContext, resolve_pack, tool_error_payload
-from skillgate_ai.pack_edit import (
+from afinar import __version__
+from afinar.api_payloads import history_row_to_run, scrub_browser_payload
+from afinar.case_import import apply_case_import
+from afinar.case_pack import case_view, dataset_view, skill_has_dataset
+from afinar.catalog import catalog_entries
+from afinar.config import get_llm_config, load_env, missing_key_error
+from afinar.deploy_gate import run_gate_summary
+from afinar.errors import SkillGateError
+from afinar.history import latest_eval, load_history
+from afinar.ingest import ingest_skill
+from afinar.keys import key_presence
+from afinar.mcp.context import McpContext, resolve_pack, tool_error_payload
+from afinar.pack_edit import (
     _UNSET,
     add_pack_case,
     edit_pack_case,
@@ -26,12 +26,12 @@ from skillgate_ai.pack_edit import (
     set_pack_tool_checks,
     tryout_checks,
 )
-from skillgate_ai.paths import is_skill_pack
-from skillgate_ai.run_lock import BUSY_HINT, project_run_lock
-from skillgate_ai.run_registry import BUSY_MESSAGE, RunBusyError, RunRequest
-from skillgate_ai.run_status import assert_valid_run_id, find_status_file, record_from_status
-from skillgate_ai.scaffold import scaffold_trigger_cases
-from skillgate_ai.workspace import new_skill
+from afinar.paths import is_skill_pack
+from afinar.run_lock import BUSY_HINT, project_run_lock
+from afinar.run_registry import BUSY_MESSAGE, RunBusyError, RunRequest
+from afinar.run_status import assert_valid_run_id, find_status_file, record_from_status
+from afinar.scaffold import scaffold_trigger_cases
+from afinar.workspace import new_skill
 
 _MAX_IMPORT_BYTES = 2 * 1024 * 1024
 
@@ -43,7 +43,7 @@ def _compact(pack: Path) -> dict[str, Any] | None:
 def _requested_case_ids(case_ids: list[str] | None) -> list[str] | None:
     if case_ids is None:
         return None
-    from skillgate_ai.pack_schema import case_id_slug
+    from afinar.pack_schema import case_id_slug
 
     seen: set[str] = set()
     out: list[str] = []
@@ -185,7 +185,7 @@ def dataset_get(ctx: McpContext, *, skill: str, include_files: bool = False) -> 
 
 
 def case_get(ctx: McpContext, *, skill: str, case_id: str) -> dict[str, Any]:
-    from skillgate_ai.pack_schema import case_id_slug
+    from afinar.pack_schema import case_id_slug
 
     pack = resolve_pack(ctx, skill)
     view = case_view(pack, case_id)
@@ -218,7 +218,7 @@ def case_add(
     tool_checks: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     pack = resolve_pack(ctx, skill)
-    from skillgate_ai.case_pack import load_case_pack
+    from afinar.case_pack import load_case_pack
 
     loaded_before = load_case_pack(pack)
     before = {c.id for c in loaded_before.cases} if loaded_before is not None else set()
@@ -239,7 +239,7 @@ def case_add(
     new_ids = after - before
     resolved_id = next(iter(new_ids), None) if new_ids else None
     if resolved_id is None and case_id:
-        from skillgate_ai.pack_schema import case_id_slug
+        from afinar.pack_schema import case_id_slug
 
         resolved_id = case_id_slug(case_id)
     if resolved_id is None:
@@ -260,7 +260,7 @@ def case_edit(
 ) -> dict[str, Any]:
     if all(v is None for v in (prompt, expected, output_path, output_optional, tool_checks)):
         raise SkillGateError("Nothing to change.")
-    from skillgate_ai.pack_schema import case_id_slug
+    from afinar.pack_schema import case_id_slug
 
     pack = resolve_pack(ctx, skill)
     slug = case_id_slug(case_id)
@@ -277,7 +277,7 @@ def case_edit(
 
 
 def case_remove(ctx: McpContext, *, skill: str, case_id: str) -> dict[str, Any]:
-    from skillgate_ai.pack_schema import case_id_slug
+    from afinar.pack_schema import case_id_slug
 
     pack = resolve_pack(ctx, skill)
     slug = case_id_slug(case_id)
@@ -342,7 +342,7 @@ def check_start(
     checks: list[dict[str, Any]] | None = None
     tryout_reason: str | None = "explicit" if tryout else None
     if requested:
-        from skillgate_ai.case_pack import load_case_pack
+        from afinar.case_pack import load_case_pack
 
         loaded = load_case_pack(pack)
         if loaded is None:
@@ -399,7 +399,7 @@ def check_poll(
 ) -> dict[str, Any]:
     import time
 
-    from skillgate_ai.mcp.compact import compact_run_payload
+    from afinar.mcp.compact import compact_run_payload
 
     record = _resolve_run_record(ctx, run_id)
     if wait_seconds is not None:
@@ -455,7 +455,7 @@ def report_get(
     skill: str | None = None,
     include_report: bool = True,
 ) -> dict[str, Any]:
-    from skillgate_ai.mcp.compact import compact_run_payload
+    from afinar.mcp.compact import compact_run_payload
 
     try:
         row, skill_path = _history_row(ctx, run_id, skill)
@@ -495,7 +495,7 @@ def baseline_compare(
     baseline_skill: str | None = None,
     no_judge: bool = False,
 ) -> dict[str, Any]:
-    from skillgate_ai.baseline import run_baseline_comparison
+    from afinar.baseline import run_baseline_comparison
 
     pack = resolve_pack(ctx, skill)
     baseline_path = resolve_pack(ctx, baseline_skill) if baseline_skill else None
@@ -516,7 +516,7 @@ def version_compare(
     skill_version: str | None = None,
     no_judge: bool = False,
 ) -> dict[str, Any]:
-    from skillgate_ai.baseline import run_baseline_comparison
+    from afinar.baseline import run_baseline_comparison
 
     pack = resolve_pack(ctx, skill)
     base = resolve_pack(ctx, baseline_skill)
@@ -536,7 +536,7 @@ def version_compare(
 def doctor(ctx: McpContext) -> dict[str, Any]:
     load_env(ctx.root)
     cfg = get_llm_config(ctx.root)
-    from skillgate_ai.harness import harness_auth_status
+    from afinar.harness import harness_auth_status
 
     agents = harness_auth_status(cfg)
     raw_keys = key_presence(ctx.root)

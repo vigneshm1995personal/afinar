@@ -7,7 +7,7 @@ import sys
 from dataclasses import dataclass
 from typing import TextIO
 
-from skillgate_ai.compat_env import env_raw
+from afinar.compat_env import env_raw
 
 
 @dataclass(frozen=True)

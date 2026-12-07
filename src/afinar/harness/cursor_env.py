@@ -5,9 +5,9 @@ from __future__ import annotations
 import os
 import re
 
-from skillgate_ai.compat_env import child_env
-from skillgate_ai.config import LLMConfig
-from skillgate_ai.sandbox import _sandbox_env
+from afinar.compat_env import child_env
+from afinar.config import LLMConfig
+from afinar.sandbox import _sandbox_env
 
 _SAFE_PASSTHROUGH_EXACT = frozenset(
     {

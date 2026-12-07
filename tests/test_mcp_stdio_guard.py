@@ -20,7 +20,7 @@ def _run_guard_program(body: str, *, input_text: str = "") -> subprocess.Complet
         f"""
         import os, subprocess, sys
         sys.path.insert(0, {SRC!r})
-        from skillgate_ai.mcp.stdio_guard import install
+        from afinar.mcp.stdio_guard import install
         {body}
         """
     )
@@ -104,8 +104,8 @@ def test_serve_uses_private_protocol_streams(tmp_path: Path, monkeypatch) -> Non
     import io
     from contextlib import asynccontextmanager
 
-    from skillgate_ai.mcp import stdio_guard
-    from skillgate_ai.mcp.server import build_server, serve
+    from afinar.mcp import stdio_guard
+    from afinar.mcp.server import build_server, serve
 
     stub_streams = stdio_guard.ProtocolStreams(io.StringIO(), io.StringIO())
     captured: dict[str, object] = {}
@@ -128,7 +128,7 @@ def test_serve_uses_private_protocol_streams(tmp_path: Path, monkeypatch) -> Non
         assert streams is stub_streams
         asyncio.run(fn(server, streams))
 
-    monkeypatch.setattr("skillgate_ai.mcp.stdio_guard.install", fake_install)
+    monkeypatch.setattr("afinar.mcp.stdio_guard.install", fake_install)
     monkeypatch.setattr("mcp.server.stdio.stdio_server", fake_stdio_server)
     monkeypatch.setattr("anyio.run", fake_anyio_run)
 
@@ -139,7 +139,7 @@ def test_serve_uses_private_protocol_streams(tmp_path: Path, monkeypatch) -> Non
         server._mcp_server.run = noop_run  # noqa: SLF001
         return server
 
-    monkeypatch.setattr("skillgate_ai.mcp.server.build_server", _build_with_noop_run)
+    monkeypatch.setattr("afinar.mcp.server.build_server", _build_with_noop_run)
 
     serve(tmp_path)
     assert install_calls == [stub_streams]

@@ -13,12 +13,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, TypedDict
 
-from skillgate_ai.compat_env import env_raw, env_setdefault
-from skillgate_ai.config import LLMConfig, get_llm_config, load_env
-from skillgate_ai.demo_files import ensure_demo_pdfs
-from skillgate_ai.engine import EvalProgress, SuiteReport, run_eval
-from skillgate_ai.errors import SkillGateError, error_payload, timeout_harness_error
-from skillgate_ai.eval_config import (
+from afinar.compat_env import env_raw, env_setdefault
+from afinar.config import LLMConfig, get_llm_config, load_env
+from afinar.demo_files import ensure_demo_pdfs
+from afinar.engine import EvalProgress, SuiteReport, run_eval
+from afinar.errors import SkillGateError, error_payload, timeout_harness_error
+from afinar.eval_config import (
     EvalRunConfig,
     apply_eval_config,
     resolve_eval_config,
@@ -27,13 +27,13 @@ from skillgate_ai.eval_config import (
     with_model,
     with_timeout_effective,
 )
-from skillgate_ai.harness import is_live_harness, live_harness_or_error
-from skillgate_ai.history import append_eval
-from skillgate_ai.judge import SkipJudge, judge_stamp, resolve_judge
-from skillgate_ai.live import RunControl
-from skillgate_ai.pack_schema import _example_marker_slug
-from skillgate_ai.paths import is_skill_pack, project_root, resolve_user_path
-from skillgate_ai.report import report_to_dict
+from afinar.harness import is_live_harness, live_harness_or_error
+from afinar.history import append_eval
+from afinar.judge import SkipJudge, judge_stamp, resolve_judge
+from afinar.live import RunControl
+from afinar.pack_schema import _example_marker_slug
+from afinar.paths import is_skill_pack, project_root, resolve_user_path
+from afinar.report import report_to_dict
 
 
 @dataclass
@@ -64,7 +64,7 @@ def persist_eval(
 ) -> None:
     if pack_root is None or not pack_root.is_dir():
         return
-    from skillgate_ai.scrub import scrub_browser_payload, scrub_config
+    from afinar.scrub import scrub_browser_payload, scrub_config
 
     cfg = config.to_dict() if isinstance(config, EvalRunConfig) else config
     is_tryout = tryout or bool((report or {}).get("tryout"))
@@ -82,13 +82,13 @@ def persist_eval(
 
 def resolve_pack_and_spec(target: Path, root: Path):
     """Return (spec, skill_path, pack_root) for a pack dir or a suite YAML."""
-    from skillgate_ai.case_pack import expand_from_pack
+    from afinar.case_pack import expand_from_pack
 
     path = resolve_user_path(target, root)
     if path.is_dir() and (path / "SKILL.md").is_file():
         return expand_from_pack(path), path, path
     if path.is_file() and path.suffix.lower() in {".yaml", ".yml"}:
-        from skillgate_ai.suite import load_suite
+        from afinar.suite import load_suite
 
         spec, _ = load_suite(path)
         return spec, None, None
@@ -130,7 +130,7 @@ def run_check(
     if suite_path.is_dir() and root is None:
         project = project_root()
     if root is None and not env_raw("ROOT") and suite_path.is_dir():
-        from skillgate_ai.paths import config_root_for
+        from afinar.paths import config_root_for
 
         project = config_root_for(suite_path)
     if root is not None:
@@ -147,7 +147,7 @@ def run_check(
             skill_path = skill or suite_path
             pack_root = suite_path
             if checks:
-                from skillgate_ai.case_pack import suite_from_checks
+                from afinar.case_pack import suite_from_checks
 
                 spec = suite_from_checks(
                     suite_path,
@@ -156,7 +156,7 @@ def run_check(
                     only_listed=tryout or source == "compare",
                 )
             else:
-                from skillgate_ai.case_pack import expand_from_pack
+                from afinar.case_pack import expand_from_pack
 
                 spec = expand_from_pack(suite_path)
         else:
@@ -170,7 +170,7 @@ def run_check(
             error=error_payload(exc),
         )
 
-    from skillgate_ai.run_lock import project_run_lock
+    from afinar.run_lock import project_run_lock
 
     lock = project_run_lock(project)
     try:
@@ -251,7 +251,7 @@ def _execute_check(
         )
         cfg = apply_eval_config(cfg, run_cfg)
         if source == "cli" and skill_path is not None:
-            from skillgate_ai.ingest import ingest_skill
+            from afinar.ingest import ingest_skill
 
             ingest_skill(skill_path, strict=True)
         resolved = live_harness_or_error(harness_pref, cfg)

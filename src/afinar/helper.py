@@ -22,17 +22,17 @@ import zipfile
 from pathlib import Path
 from typing import IO
 
-from skillgate_ai.deploy import get_adapter
-from skillgate_ai.errors import SKILL_CHANGED_MESSAGE, SkillGateError, customer_job_error
-from skillgate_ai.http_retry import (
+from afinar.deploy import get_adapter
+from afinar.errors import SKILL_CHANGED_MESSAGE, SkillGateError, customer_job_error
+from afinar.http_retry import (
     RetryableStatus,
     call_with_retry,
     is_retryable_status,
     retry_after_from_response,
 )
-from skillgate_ai.ingest import ingest_skill
-from skillgate_ai.launchd import launch_agents_dir, skillgate_binary, write_launch_agent
-from skillgate_ai.pack import skill_pack_hash
+from afinar.ingest import ingest_skill
+from afinar.launchd import launch_agents_dir, skillgate_binary, write_launch_agent
+from afinar.pack import skill_pack_hash
 
 CONFIG_DIR = Path.home() / ".config" / "skillgate"
 CONFIG_PATH = CONFIG_DIR / "helper.json"
@@ -302,7 +302,7 @@ def process_job(url: str, config: dict, job: dict) -> dict:
     headers = {"Authorization": f"Bearer {config['token']}"}
     mismatch = _mismatch_result(targets)
     bundle = _http_get(f"{url}/api/helper/bundles/{job_id}", headers=headers)
-    from skillgate_ai.allow_root import set_cli_allow_root
+    from afinar.allow_root import set_cli_allow_root
 
     with tempfile.TemporaryDirectory(prefix="sg-helper-") as td:
         root = Path(td)

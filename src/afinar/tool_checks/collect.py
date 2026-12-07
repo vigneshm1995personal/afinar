@@ -6,11 +6,11 @@ from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from skillgate_ai.span_facts import _parse_calls_log, _span_invokes
-from skillgate_ai.spans import attr_map, spans_from_jsonl
-from skillgate_ai.tool_check_schema import DEFAULT_CALLS_LOG
-from skillgate_ai.tool_checks.aliases import ToolCall, _shell_rule_aliases, tool_aliases
-from skillgate_ai.tool_checks.rules import (
+from afinar.span_facts import _parse_calls_log, _span_invokes
+from afinar.spans import attr_map, spans_from_jsonl
+from afinar.tool_check_schema import DEFAULT_CALLS_LOG
+from afinar.tool_checks.aliases import ToolCall, _shell_rule_aliases, tool_aliases
+from afinar.tool_checks.rules import (
     _ENV_PREFIX,
     _INTERPRETERS,
     _SEP,

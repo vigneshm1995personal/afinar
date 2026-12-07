@@ -7,8 +7,8 @@ import hashlib
 from pathlib import Path
 from typing import Any
 
-from skillgate_ai.contained_fs import iter_pack_files
-from skillgate_ai.pack.constants import (
+from afinar.contained_fs import iter_pack_files
+from afinar.pack.constants import (
     _SKIP_DIR_NAMES,
     _SKIP_FILE_NAMES,
     ASSET_DIR,
@@ -18,9 +18,9 @@ from skillgate_ai.pack.constants import (
     IMAGE_SUFFIXES,
     PDF_DEMO_FIXTURE_NAMES,
 )
-from skillgate_ai.pack.pathsafe import try_resolve_pack_root
-from skillgate_ai.pack.samples import is_authentic_fixture_bytes
-from skillgate_ai.pack_io import is_pack_file, pack_file_size, read_pack_bytes
+from afinar.pack.pathsafe import try_resolve_pack_root
+from afinar.pack.samples import is_authentic_fixture_bytes
+from afinar.pack_io import is_pack_file, pack_file_size, read_pack_bytes
 
 
 def list_pack_files(skill_path: str | Path) -> list[dict[str, Any]]:

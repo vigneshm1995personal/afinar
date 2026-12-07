@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from skillgate_ai.fixture_bind import (
+from afinar.fixture_bind import (
     GateVerdict,
     _has_files,
     _prompt_for_file,
@@ -206,11 +206,11 @@ def test_decide_gate_returns_decision_string() -> None:
 
 
 def test_decide_gate_warnings_when_fingerprint_mismatch(monkeypatch: pytest.MonkeyPatch) -> None:
-    from skillgate_ai import harness
+    from afinar import harness
 
     monkeypatch.setattr(harness, "is_live_harness", lambda name: name == "cursor-agent")
     trust = __import__(
-        "skillgate_ai.case_pack",
+        "afinar.case_pack",
         fromlist=["trust_suite_for_skill"],
     ).trust_suite_for_skill(PDF_SKILL)
     assert trust is not None
@@ -229,7 +229,7 @@ def test_decide_gate_warnings_when_fingerprint_mismatch(monkeypatch: pytest.Monk
 
 
 def test_decide_gate_cleared_when_live_harness_passes(monkeypatch: pytest.MonkeyPatch) -> None:
-    from skillgate_ai import harness
+    from afinar import harness
 
     monkeypatch.setattr(harness, "is_live_harness", lambda name: name == "cursor-agent")
     verdict = decide_gate_result(

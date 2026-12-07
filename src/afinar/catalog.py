@@ -5,12 +5,12 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from skillgate_ai.agent_roots import claude_skills_root, codex_skills_root, cursor_skills_root
-from skillgate_ai.errors import SkillGateError
-from skillgate_ai.ingest import NAME_RE, folder_slug, ingest_skill
-from skillgate_ai.pack import copy_skill_pack as copy_pack
-from skillgate_ai.pack_io import is_pack_file
-from skillgate_ai.paths import (
+from afinar.agent_roots import claude_skills_root, codex_skills_root, cursor_skills_root
+from afinar.errors import SkillGateError
+from afinar.ingest import NAME_RE, folder_slug, ingest_skill
+from afinar.pack import copy_skill_pack as copy_pack
+from afinar.pack_io import is_pack_file
+from afinar.paths import (
     PathTraversalError,
     contained_path,
     is_skill_pack,
@@ -154,8 +154,8 @@ def _immediate_agent_skill(path: Path) -> bool:
     """True when ``path`` is a direct child of a Cursor, Codex, or Claude skills folder."""
     import os
 
-    from skillgate_ai.contained_fs import isdir_at, isfile_at
-    from skillgate_ai.fs_anchor import FsAnchor
+    from afinar.contained_fs import isdir_at, isfile_at
+    from afinar.fs_anchor import FsAnchor
 
     raw = os.path.expanduser(str(path))
     if ".." in Path(raw).parts:
@@ -217,7 +217,7 @@ def find_skill(root: Path, name: str) -> Path:
             try:
                 resolved = require_under(root, text)
             except PathTraversalError as exc:
-                from skillgate_ai.paths import skill_pack_root
+                from afinar.paths import skill_pack_root
 
                 try:
                     agent_path = skill_pack_root(text)

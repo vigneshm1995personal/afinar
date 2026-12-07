@@ -6,9 +6,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from skillgate_ai.catalog import find_skill
-from skillgate_ai.errors import SkillGateError
-from skillgate_ai.run_registry import RunRegistry
+from afinar.catalog import find_skill
+from afinar.errors import SkillGateError
+from afinar.run_registry import RunRegistry
 
 
 @dataclass

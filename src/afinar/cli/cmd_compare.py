@@ -4,12 +4,12 @@ from __future__ import annotations
 
 import typer
 
-from skillgate_ai.cli.compare_jobs import (
+from afinar.cli.compare_jobs import (
     register_compare_cancel,
     register_compare_list,
     register_compare_show,
 )
-from skillgate_ai.cli.compare_run import register_compare_models, register_compare_versions
+from afinar.cli.compare_run import register_compare_models, register_compare_versions
 
 
 def register_compare_commands(app: typer.Typer, *, key_env_help: str) -> None:

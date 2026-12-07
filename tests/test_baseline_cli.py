@@ -5,8 +5,8 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from skillgate_ai.baseline import BaselineArm, BaselineComparison
-from skillgate_ai.cli.tree import app
+from afinar.baseline import BaselineArm, BaselineComparison
+from afinar.cli.tree import app
 
 runner = CliRunner()
 
@@ -29,7 +29,7 @@ def test_check_baseline_prints_no_agent_hint(monkeypatch: pytest.MonkeyPatch) ->
             ),
         )
 
-    monkeypatch.setattr("skillgate_ai.baseline.run_baseline_comparison", _no_agent)
+    monkeypatch.setattr("afinar.baseline.run_baseline_comparison", _no_agent)
     result = runner.invoke(app, ["check", str(pack), "--baseline"])
     assert result.exit_code == 2
     assert "Checked agent CLIs" in result.stdout

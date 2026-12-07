@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typer.testing import CliRunner
 
-from skillgate_ai.cli.base import app
+from afinar.cli.base import app
 
 
 def test_examples_show_credit_guard_recorded() -> None:

@@ -7,8 +7,8 @@ from typing import Any
 
 
 def _print_history_rows(rows: list) -> None:
-    from skillgate_ai import cli as _cli
-    from skillgate_ai.judge_copy import customer_scorer_name, scored_by_phrase
+    from afinar import cli as _cli
+    from afinar.judge_copy import customer_scorer_name, scored_by_phrase
 
     if not rows:
         _cli.console.print("No runs yet.")
@@ -52,15 +52,15 @@ def _print_history_rows(rows: list) -> None:
         ts = str(row.get("ts") or "")
         date = ts[:10] if ts else ""
         date_bit = f"  {date}" if date else ""
-        from skillgate_ai.deploy_gate import row_is_tryout
+        from afinar.deploy_gate import row_is_tryout
 
         tryout_suffix = "  tryout" if row_is_tryout(row, report if report else None) else ""
         _cli.console.print(f"{row.get('run_id')}  {gate}{counts}{date_bit}  {who}{tryout_suffix}")
 
 
 def _print_skill_versions(pack: Path) -> None:
-    from skillgate_ai import cli as _cli
-    from skillgate_ai.compare_git import list_skill_git_versions
+    from afinar import cli as _cli
+    from afinar.compare_git import list_skill_git_versions
 
     versions = list_skill_git_versions(pack)
     _cli.console.print("Versions")
@@ -74,7 +74,7 @@ def _print_skill_versions(pack: Path) -> None:
 
 
 def _print_history_run(row: dict) -> None:
-    from skillgate_ai import cli as _cli
+    from afinar import cli as _cli
 
     raw_report = row.get("report")
     report: dict[str, Any] = raw_report if isinstance(raw_report, dict) else {}

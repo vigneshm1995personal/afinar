@@ -4,16 +4,16 @@ from __future__ import annotations
 
 from typing import Any
 
-from skillgate_ai.extras import UI_FEATURE, MissingExtraError
+from afinar.extras import UI_FEATURE, MissingExtraError
 
 try:
     from fastapi import Body, FastAPI, File, Form, Request, UploadFile
 except ModuleNotFoundError as exc:
     raise MissingExtraError(UI_FEATURE, "ui") from exc
 
-from skillgate_ai.api_models import EvalFixtureBindBody, EvalGenerateBody, EvalPinBody
-from skillgate_ai.api_payloads import fail, skill_payload, state_of
-from skillgate_ai.case_pack import (
+from afinar.api_models import EvalFixtureBindBody, EvalGenerateBody, EvalPinBody
+from afinar.api_payloads import fail, skill_payload, state_of
+from afinar.case_pack import (
     CASES_REL,
     PIN_NEEDS_EXPECTED_HINT,
     checks_from_pack,
@@ -21,11 +21,11 @@ from skillgate_ai.case_pack import (
     load_case_pack,
     pack_judge_dict,
 )
-from skillgate_ai.catalog import find_skill
-from skillgate_ai.errors import SuiteError
-from skillgate_ai.fixture_bind import apply_inherit, expand_from_folder
-from skillgate_ai.pack_io import is_pack_file, read_pack_text
-from skillgate_ai.paths import require_under
+from afinar.catalog import find_skill
+from afinar.errors import SuiteError
+from afinar.fixture_bind import apply_inherit, expand_from_folder
+from afinar.pack_io import is_pack_file, read_pack_text
+from afinar.paths import require_under
 
 
 def register_eval_routes(app: FastAPI) -> None:
@@ -38,7 +38,7 @@ def register_eval_routes(app: FastAPI) -> None:
         if yaml_text:
             import yaml as yaml_mod
 
-            from skillgate_ai.case_pack import CasePack, save_case_pack
+            from afinar.case_pack import CasePack, save_case_pack
 
             raw = yaml_mod.safe_load(yaml_text) or {}
             pack = CasePack.model_validate(raw)
@@ -74,7 +74,7 @@ def register_eval_routes(app: FastAPI) -> None:
         dumped = payload.model_dump(exclude_unset=True)
         warnings: list[str] = []
         try:
-            from skillgate_ai.pack_edit import apply_pin
+            from afinar.pack_edit import apply_pin
 
             pack, warnings = apply_pin(
                 skill_path,
@@ -114,7 +114,7 @@ def register_eval_routes(app: FastAPI) -> None:
         if conflict not in {"fail", "skip", "replace"}:
             fail(400, "on_conflict must be fail, skip, or replace.")
         data = await file.read()
-        from skillgate_ai.case_import import CaseImportError, apply_case_import, plan_case_import
+        from afinar.case_import import CaseImportError, apply_case_import, plan_case_import
 
         try:
             if dry_run or not confirm:

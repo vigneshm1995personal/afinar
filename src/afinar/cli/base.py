@@ -10,11 +10,11 @@ from pathlib import Path
 import typer
 from rich.console import Console
 
-from skillgate_ai import __version__
-from skillgate_ai.config import load_env
-from skillgate_ai.errors import SkillGateError
-from skillgate_ai.keys import bind_key_env, reset_key_env_bindings
-from skillgate_ai.paths import is_skill_pack, project_root, resolve_user_path
+from afinar import __version__
+from afinar.config import load_env
+from afinar.errors import SkillGateError
+from afinar.keys import bind_key_env, reset_key_env_bindings
+from afinar.paths import is_skill_pack, project_root, resolve_user_path
 
 app = typer.Typer(
     add_completion=False,
@@ -106,7 +106,7 @@ def _read_omitted_key() -> str:
 def _resolve_pack_arg(
     pack: Path | None, *, default_pdf: bool = True, prefer_cwd_pack: bool = False
 ) -> Path:
-    from skillgate_ai.paths import nearest_skill_pack
+    from afinar.paths import nearest_skill_pack
 
     root = _boot()
     if pack is not None:

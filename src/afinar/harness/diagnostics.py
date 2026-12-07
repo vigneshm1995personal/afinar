@@ -5,8 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from skillgate_ai.config import LLMConfig
-from skillgate_ai.redact import redact_harness_text, tail_text
+from afinar.config import LLMConfig
+from afinar.redact import redact_harness_text, tail_text
 
 ENV_PRESENCE_KEYS: tuple[str, ...] = (
     "HOME",
@@ -125,11 +125,11 @@ def _cursor_post_auth(capture: AuthFailureCapture) -> tuple[bool | None, bool | 
     binary = capture.cursor_binary
     if not binary:
         return None, None
-    from skillgate_ai.harness.auth import _probe_cursor_login_status
+    from afinar.harness.auth import _probe_cursor_login_status
 
     runner: bool | None = None
     if capture.cfg is not None:
-        from skillgate_ai.harness.cursor_env import cursor_runner_child_env
+        from afinar.harness.cursor_env import cursor_runner_child_env
 
         runner = _probe_cursor_login_status(
             binary, env=cursor_runner_child_env(capture.cfg, task=capture.prompt)

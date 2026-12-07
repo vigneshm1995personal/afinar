@@ -15,8 +15,8 @@ from typing import Any, Literal
 import yaml
 from pydantic import ValidationError
 
-from skillgate_ai.case_pack.dataset import no_trigger_output_warning
-from skillgate_ai.case_pack.models import (
+from afinar.case_pack.dataset import no_trigger_output_warning
+from afinar.case_pack.models import (
     PACK_FINGERPRINT_FIELDS,
     PIN_NEEDS_EXPECTED,
     PIN_NEEDS_EXPECTED_HINT,
@@ -26,23 +26,23 @@ from skillgate_ai.case_pack.models import (
     PackCase,
     TrustSuite,
 )
-from skillgate_ai.case_pack.pins import _case_from_check, _file_copies, _skill_name
-from skillgate_ai.case_pack.store import cases_path, load_case_pack
-from skillgate_ai.errors import SuiteError
-from skillgate_ai.metrics import merge_budgets, parse_budgets
-from skillgate_ai.pack_files import (
+from afinar.case_pack.pins import _case_from_check, _file_copies, _skill_name
+from afinar.case_pack.store import cases_path, load_case_pack
+from afinar.errors import SuiteError
+from afinar.metrics import merge_budgets, parse_budgets
+from afinar.pack_files import (
     GOLDEN_TAIL_CHARS as GOLDEN_TAIL_CHARS,
 )
-from skillgate_ai.pack_schema import (
+from afinar.pack_schema import (
     ExtraQuestion as ExtraQuestion,
 )
-from skillgate_ai.pack_schema import (
+from afinar.pack_schema import (
     case_id_slug,
     case_is_locked,
     keep_locked_case,
 )
-from skillgate_ai.suite import DEFAULT_TASK_TIMEOUT_SEC, SuiteSpec, _normalize_suite
-from skillgate_ai.tool_check_schema import merge_tool_checks
+from afinar.suite import DEFAULT_TASK_TIMEOUT_SEC, SuiteSpec, _normalize_suite
+from afinar.tool_check_schema import merge_tool_checks
 
 NO_CHECKS_MESSAGE = "This Dataset has no checks yet."
 DRAFT_ONLY_MESSAGE = "No checks to run: {drafts} of {total} check(s) are status: draft."
@@ -366,7 +366,7 @@ def _project_root_for_skill(skill_path: Path) -> Path | None:
 
 
 def _bundled_suite_trust(skill_path: Path) -> TrustSuite | None:
-    from skillgate_ai.suite import load_suite
+    from afinar.suite import load_suite
 
     project = _project_root_for_skill(skill_path)
     if project is None:

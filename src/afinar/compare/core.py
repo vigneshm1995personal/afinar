@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from skillgate_ai.errors import SkillGateError
+from afinar.errors import SkillGateError
 
 MAX_ARMS = 4
 
@@ -154,7 +154,7 @@ def validate_compare_plan(
 
 
 def _resolve_compare_case_ids(pack: Path, case_ids: list[str] | None) -> list[str]:
-    from skillgate_ai.case_pack import checks_from_pack, load_case_pack
+    from afinar.case_pack import checks_from_pack, load_case_pack
 
     loaded = load_case_pack(pack)
     if loaded is None:
@@ -176,7 +176,7 @@ def _resolve_compare_case_ids(pack: Path, case_ids: list[str] | None) -> list[st
 
 
 def checks_for_case_ids(pack: Path, case_ids: list[str]) -> list[dict[str, Any]]:
-    from skillgate_ai.case_pack import checks_from_pack, load_case_pack
+    from afinar.case_pack import checks_from_pack, load_case_pack
 
     loaded = load_case_pack(pack)
     if loaded is None:

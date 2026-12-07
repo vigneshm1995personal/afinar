@@ -4,20 +4,20 @@ from __future__ import annotations
 
 import typer
 
-from skillgate_ai.cli.pack_case import (
+from afinar.cli.pack_case import (
     register_case_bind,
     register_case_edit,
     register_case_import,
     register_case_list,
     register_case_remove,
 )
-from skillgate_ai.cli.pack_history import (
+from afinar.cli.pack_history import (
     register_history_app,
     register_history_callback,
     register_history_show,
 )
-from skillgate_ai.cli.pack_judge import register_judge_remove_question, register_judge_set_question
-from skillgate_ai.cli.pack_skill import (
+from afinar.cli.pack_judge import register_judge_remove_question, register_judge_set_question
+from afinar.cli.pack_skill import (
     register_import_command,
     register_skill_app,
     register_skill_paste,

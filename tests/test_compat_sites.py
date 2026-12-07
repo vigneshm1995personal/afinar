@@ -8,15 +8,15 @@ import pytest
 from test_judge import _cfg
 from test_judge_cli import _skill, runner
 
-from skillgate_ai.cli import app
-from skillgate_ai.compat_env import env_override
-from skillgate_ai.config import load_env
-from skillgate_ai.harness.cursor_env import cursor_runner_child_env
-from skillgate_ai.keys import keys_path
-from skillgate_ai.paths import project_root
-from skillgate_ai.project_config import load_project_judge
-from skillgate_ai.sandbox import _user_cache_tmp
-from skillgate_ai.workspace import init_workspace
+from afinar.cli import app
+from afinar.compat_env import env_override
+from afinar.config import load_env
+from afinar.harness.cursor_env import cursor_runner_child_env
+from afinar.keys import keys_path
+from afinar.paths import project_root
+from afinar.project_config import load_project_judge
+from afinar.sandbox import _user_cache_tmp
+from afinar.workspace import init_workspace
 
 
 def test_project_root_prefers_afinar_root(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

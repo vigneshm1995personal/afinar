@@ -6,7 +6,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any, NotRequired, TypedDict
 
-from skillgate_ai.judge_bank import (
+from afinar.judge_bank import (
     CHECK_CELL_LABELS,
     CHECK_CELL_ORDER,
     DEFAULT_MIN_CONFIDENCE,
@@ -21,26 +21,26 @@ from skillgate_ai.judge_bank import (
     majority_vote_answers,
     vote_round_summaries,
 )
-from skillgate_ai.judge_context import workspace_files_for_judge
-from skillgate_ai.judge_images import collect_images
-from skillgate_ai.judge_openai.backend import DEFAULT_TIMEOUT_SEC, DISPLAY_NAME
-from skillgate_ai.judge_openai.payload import (
+from afinar.judge_context import workspace_files_for_judge
+from afinar.judge_images import collect_images
+from afinar.judge_openai.backend import DEFAULT_TIMEOUT_SEC, DISPLAY_NAME
+from afinar.judge_openai.payload import (
     _cell_entry,
     _expected_outcome_text,
     _path_is_recorded,
     _path_not_available_cell,
     _tail,
 )
-from skillgate_ai.judge_providers.decision import DecisionModel, require_decision_model
-from skillgate_ai.judge_spec import (
+from afinar.judge_providers.decision import DecisionModel, require_decision_model
+from afinar.judge_spec import (
     JudgeQuestion,
     JudgeSpec,
     builtin_spec,
     extra_block_failure_map,
     spec_verdict,
 )
-from skillgate_ai.judge_spec.builtin_advisory import BuiltinAdvisory, builtin_advisories
-from skillgate_ai.span_facts import resolve_log_facts
+from afinar.judge_spec.builtin_advisory import BuiltinAdvisory, builtin_advisories
+from afinar.span_facts import resolve_log_facts
 
 
 class ExtraCell(TypedDict):
@@ -228,7 +228,7 @@ class OutcomeJudge:
             else None
         )
         spans = kwargs.get("spans") if isinstance(kwargs.get("spans"), list) else None
-        from skillgate_ai.wording_facts import attach_wording_questions
+        from afinar.wording_facts import attach_wording_questions
 
         skill_text = state.get("skill_instructions") if isinstance(state, Mapping) else None
         resolved = attach_wording_questions(
@@ -562,7 +562,7 @@ def _scoring_endpoint(evaluated: Mapping[str, Any]) -> str | None:
 
 
 def _sum_judge_usage(rounds: list[Mapping[str, Any]]) -> JudgeUsageSum | None:
-    from skillgate_ai.usage import usage_from_mapping
+    from afinar.usage import usage_from_mapping
 
     tokens_in = tokens_out = tokens_total = cost = None
     known = False

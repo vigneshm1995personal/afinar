@@ -7,7 +7,7 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
-from skillgate_ai.extras import UI_FEATURE, MissingExtraError
+from afinar.extras import UI_FEATURE, MissingExtraError
 
 try:
     from fastapi import Body, FastAPI, Request
@@ -16,35 +16,35 @@ try:
 except ModuleNotFoundError as exc:
     raise MissingExtraError(UI_FEATURE, "ui") from exc
 
-from skillgate_ai import __version__
-from skillgate_ai.api_compare import register_compare_routes
-from skillgate_ai.api_evals import register_eval_routes
-from skillgate_ai.api_models import JudgeSettingsBody, SetKeyBody
-from skillgate_ai.api_payloads import (
+from afinar import __version__
+from afinar.api_compare import register_compare_routes
+from afinar.api_evals import register_eval_routes
+from afinar.api_models import JudgeSettingsBody, SetKeyBody
+from afinar.api_payloads import (
     SETTINGS_KEYS,
     AppState,
     fail,
     keys_payload,
     state_of,
 )
-from skillgate_ai.api_runs import register_run_routes
-from skillgate_ai.api_shims import register_hosted_shims
-from skillgate_ai.api_skills import register_skill_routes
-from skillgate_ai.catalog import catalog_entries
-from skillgate_ai.checks_show import register_check_routes
-from skillgate_ai.compat_env import env_raw
-from skillgate_ai.config import (
+from afinar.api_runs import register_run_routes
+from afinar.api_shims import register_hosted_shims
+from afinar.api_skills import register_skill_routes
+from afinar.catalog import catalog_entries
+from afinar.checks_show import register_check_routes
+from afinar.compat_env import env_raw
+from afinar.config import (
     UI_NO_KEY_HINT,
     get_llm_config,
     load_env,
     missing_key_error,
 )
-from skillgate_ai.deploy import deploy_status
-from skillgate_ai.errors import MissingLLMKeyError, SkillGateError
-from skillgate_ai.keys import clear_vault_key, set_vault_key
-from skillgate_ai.local_guard import LocalUIGuard
-from skillgate_ai.mode import current_mode, slots_for
-from skillgate_ai.paths import project_root
+from afinar.deploy import deploy_status
+from afinar.errors import MissingLLMKeyError, SkillGateError
+from afinar.keys import clear_vault_key, set_vault_key
+from afinar.local_guard import LocalUIGuard
+from afinar.mode import current_mode, slots_for
+from afinar.paths import project_root
 
 
 def _package_git_cwd() -> Path:
@@ -73,7 +73,7 @@ def ui_build_id() -> str:
 
 
 def _harness_auth_rows(cfg) -> list[dict[str, Any]]:
-    from skillgate_ai.harness import harness_auth_status
+    from afinar.harness import harness_auth_status
 
     return harness_auth_status(cfg)
 
@@ -130,7 +130,7 @@ def create_app(*, root: Path | None = None, pack: Path | None = None) -> FastAPI
 
 
 def _supported_models_payload() -> dict[str, list[str]]:
-    from skillgate_ai.harness import ClaudeCodeHarness, CodexCliHarness, CursorAgentHarness
+    from afinar.harness import ClaudeCodeHarness, CodexCliHarness, CursorAgentHarness
 
     return {
         "cursor-agent": list(CursorAgentHarness.supported_models),
@@ -178,7 +178,7 @@ def _register_core_routes(app: FastAPI) -> None:
     @app.put("/api/settings/keys/{name}")
     async def set_key(name: str, request: Request, payload: SetKeyBody = Body()) -> dict[str, Any]:
         state = state_of(request)
-        from skillgate_ai.keys import internal_key_name
+        from afinar.keys import internal_key_name
 
         vault_name = internal_key_name(name)
         if vault_name not in SETTINGS_KEYS:
@@ -200,7 +200,7 @@ def _register_core_routes(app: FastAPI) -> None:
 
     @app.post("/api/login/{agent}")
     def start_login(agent: str, request: Request) -> dict[str, Any]:
-        from skillgate_ai.harness import normalize_login_agent, run_official_login
+        from afinar.harness import normalize_login_agent, run_official_login
 
         state = state_of(request)
         load_env(state.root)
@@ -225,7 +225,7 @@ def _register_core_routes(app: FastAPI) -> None:
     @app.delete("/api/settings/keys/{name}")
     def clear_key(name: str, request: Request) -> dict[str, Any]:
         state = state_of(request)
-        from skillgate_ai.keys import internal_key_name
+        from afinar.keys import internal_key_name
 
         vault_name = internal_key_name(name)
         if vault_name not in SETTINGS_KEYS:
@@ -235,7 +235,7 @@ def _register_core_routes(app: FastAPI) -> None:
 
     @app.get("/api/settings/judge")
     def get_judge_settings(request: Request) -> dict[str, Any]:
-        from skillgate_ai.judge_settings import load_judge_settings
+        from afinar.judge_settings import load_judge_settings
 
         state = state_of(request)
         settings = load_judge_settings(state.root)
@@ -246,7 +246,7 @@ def _register_core_routes(app: FastAPI) -> None:
         request: Request,
         payload: JudgeSettingsBody = Body(),
     ) -> dict[str, Any]:
-        from skillgate_ai.judge_settings import save_judge_settings
+        from afinar.judge_settings import save_judge_settings
 
         state = state_of(request)
         dumped = payload.model_dump(exclude_unset=True)
@@ -268,7 +268,7 @@ def _register_core_routes(app: FastAPI) -> None:
 
     @app.post("/api/judge/ping")
     def ping_scoring(request: Request) -> dict[str, Any]:
-        from skillgate_ai.judge import ping_judge
+        from afinar.judge import ping_judge
 
         state = state_of(request)
         try:

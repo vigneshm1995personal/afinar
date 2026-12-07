@@ -6,8 +6,8 @@ import copy
 from collections.abc import Mapping
 from typing import Any
 
-from skillgate_ai.eval_config import customer_config_label
-from skillgate_ai.judge_copy import customer_scorer_name
+from afinar.eval_config import customer_config_label
+from afinar.judge_copy import customer_scorer_name
 
 _BROWSER_DROP = frozenset({"config_label_raw", "check_kind", "provider", "backend", "via_gateway"})
 
@@ -85,7 +85,7 @@ def _scrub_browser(value: Any) -> Any:
 
 
 def _neutral_scored_by(text: str, stamp: Mapping[str, Any] | None) -> str:
-    from skillgate_ai.judge_copy import SCORED_BY_JUDGE, scored_by_phrase
+    from afinar.judge_copy import SCORED_BY_JUDGE, scored_by_phrase
 
     lower = text.lower()
     leaky = (

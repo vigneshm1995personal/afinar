@@ -5,8 +5,8 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from skillgate_ai.cli import app
-from skillgate_ai.compare import CompareError, parse_arm_spec, run_models_compare
+from afinar.cli import app
+from afinar.compare import CompareError, parse_arm_spec, run_models_compare
 
 runner = CliRunner()
 ROOT = Path(__file__).resolve().parents[1]
@@ -27,7 +27,7 @@ def test_parse_arm_spec_requires_colon() -> None:
 
 def test_compare_models_cli_nocolon_arm(tmp_path: Path, monkeypatch) -> None:
     pack = _pack(tmp_path)
-    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
     result = runner.invoke(
         app,
         [
@@ -46,7 +46,7 @@ def test_compare_models_cli_nocolon_arm(tmp_path: Path, monkeypatch) -> None:
 
 def test_compare_models_dry_run_checks_row_not_none_slash(tmp_path: Path, monkeypatch) -> None:
     pack = _pack(tmp_path)
-    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
     result = runner.invoke(
         app,
         [
@@ -66,7 +66,7 @@ def test_compare_models_dry_run_checks_row_not_none_slash(tmp_path: Path, monkey
 
 def test_compare_models_negative_cap_does_not_print_started(tmp_path: Path, monkeypatch) -> None:
     pack = _pack(tmp_path)
-    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
     result = runner.invoke(
         app,
         [
@@ -87,7 +87,7 @@ def test_compare_models_negative_cap_does_not_print_started(tmp_path: Path, monk
 
 def test_compare_models_dry_run_shows_arms_and_case_count(tmp_path: Path, monkeypatch) -> None:
     pack = _pack(tmp_path)
-    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
     result = runner.invoke(
         app,
         [
@@ -111,7 +111,7 @@ def test_compare_models_dry_run_shows_arms_and_case_count(tmp_path: Path, monkey
 
 def test_compare_models_dry_run_rejects_invalid_harness(tmp_path: Path, monkeypatch) -> None:
     pack = _pack(tmp_path)
-    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
     result = runner.invoke(
         app,
         [
@@ -130,7 +130,7 @@ def test_compare_models_dry_run_rejects_invalid_harness(tmp_path: Path, monkeypa
 
 def test_compare_models_dry_run_rejects_negative_spend(tmp_path: Path, monkeypatch) -> None:
     pack = _pack(tmp_path)
-    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
     result = runner.invoke(
         app,
         [
@@ -153,13 +153,13 @@ def test_compare_models_cases_limits_run_check(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     pack = _pack(tmp_path)
-    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
     case_ids = ["extract-hello", "merge-alpha-beta", "rotate-hello"]
     seen_checks: list[list[str]] = []
 
     def fake_run_check(target, **kwargs):
-        from skillgate_ai.engine import SuiteReport, TaskReport
-        from skillgate_ai.gate import CheckResult
+        from afinar.engine import SuiteReport, TaskReport
+        from afinar.gate import CheckResult
 
         checks = kwargs.get("checks") or []
         seen_checks.append([str(c.get("id")) for c in checks])

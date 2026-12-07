@@ -4,9 +4,9 @@ import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from skillgate_ai.scorers import Score
-from skillgate_ai.tool_check_schema import TaskToolChecks, ToolCallRule
-from skillgate_ai.tool_checks.aliases import ToolCall, matches_pattern
+from afinar.scorers import Score
+from afinar.tool_check_schema import TaskToolChecks, ToolCallRule
+from afinar.tool_checks.aliases import ToolCall, matches_pattern
 
 
 def _get_path(data: Mapping[str, Any] | str, path: str) -> Any:

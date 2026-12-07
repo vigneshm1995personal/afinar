@@ -1,5 +1,5 @@
-"""Module entry for python -m skillgate_ai.cli."""
+"""Module entry for python -m afinar.cli."""
 
-from skillgate_ai.cli import app
+from afinar.cli import app
 
 app()

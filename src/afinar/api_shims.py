@@ -4,16 +4,16 @@ from __future__ import annotations
 
 from typing import Any
 
-from skillgate_ai.extras import UI_FEATURE, MissingExtraError
+from afinar.extras import UI_FEATURE, MissingExtraError
 
 try:
     from fastapi import Body, FastAPI, Request
 except ModuleNotFoundError as exc:
     raise MissingExtraError(UI_FEATURE, "ui") from exc
 
-from skillgate_ai.api_models import EvalBaselineBody, PromoteDraftBody
-from skillgate_ai.api_payloads import fail, skill_payload, state_of
-from skillgate_ai.catalog import find_skill
+from afinar.api_models import EvalBaselineBody, PromoteDraftBody
+from afinar.api_payloads import fail, skill_payload, state_of
+from afinar.catalog import find_skill
 
 
 def register_hosted_shims(app: FastAPI) -> None:

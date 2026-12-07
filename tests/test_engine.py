@@ -10,23 +10,23 @@ from typing import Any
 
 import pytest
 
-import skillgate_ai.engine as engine
-from skillgate_ai.case_pack import MISSING_GOLDEN_REASON
-from skillgate_ai.errors import HarnessError, SuiteError, WorkspaceEscapeError
-from skillgate_ai.harness import HarnessResult
-from skillgate_ai.ingest import ingest_skill
-from skillgate_ai.judge import SkipJudge
-from skillgate_ai.judge_bank import (
+import afinar.engine as engine
+from afinar.case_pack import MISSING_GOLDEN_REASON
+from afinar.errors import HarnessError, SuiteError, WorkspaceEscapeError
+from afinar.harness import HarnessResult
+from afinar.ingest import ingest_skill
+from afinar.judge import SkipJudge
+from afinar.judge_bank import (
     CHECK_CELL_ORDER,
     LOW_CONFIDENCE_WARNING,
     PASS_LOCK,
     UNUSABLE_ANSWER,
     canonical_choice,
 )
-from skillgate_ai.live import KILL, CheckAborted
-from skillgate_ai.sandbox import LocalSandbox
-from skillgate_ai.scorers import Score, TriggerEvidence
-from skillgate_ai.suite import FileCopy, FileExpect, RubricCheck, ScorerSpec, SuiteSpec, TaskSpec
+from afinar.live import KILL, CheckAborted
+from afinar.sandbox import LocalSandbox
+from afinar.scorers import Score, TriggerEvidence
+from afinar.suite import FileCopy, FileExpect, RubricCheck, ScorerSpec, SuiteSpec, TaskSpec
 
 KILL_FAILURE = engine.KILL_FAILURE
 SKIP_FAILURE = engine.SKIP_FAILURE
@@ -76,7 +76,7 @@ def allow_trigger(monkeypatch: pytest.MonkeyPatch) -> None:
         del prompt, skill
         return True
 
-    monkeypatch.setattr("skillgate_ai.harness.description_fits_request", _always_fits)
+    monkeypatch.setattr("afinar.harness.description_fits_request", _always_fits)
 
 
 def _rep(passed: bool | None, id: str = "t") -> engine.TaskReport:
@@ -760,7 +760,7 @@ def test_explain_fail_blank_why_ignored() -> None:
 def test_run_task_missing_golden_short_circuits(
     tmp_path: Path, skill_dir: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import skillgate_ai.case_pack as case_pack
+    import afinar.case_pack as case_pack
 
     monkeypatch.setattr(case_pack, "task_missing_golden", lambda *a, **k: True)
     harness = FakeHarness()
@@ -1048,9 +1048,9 @@ def test_run_eval_halts_after_transcript_session_limit(
 ) -> None:
     import shutil
 
-    from skillgate_ai.demo_files import ensure_demo_pdfs
-    from skillgate_ai.gate import run_check
-    from skillgate_ai.history import load_history
+    from afinar.demo_files import ensure_demo_pdfs
+    from afinar.gate import run_check
+    from afinar.history import load_history
 
     transcript = "You've hit your session limit · resets at noon"
     harness = FakeHarness(transcript=transcript)
@@ -1072,9 +1072,9 @@ def test_run_eval_halts_after_transcript_session_limit(
     shutil.copytree(Path(__file__).resolve().parents[1] / "skills" / "pdf", pack)
     ensure_demo_pdfs(pack / "evals" / "fixtures")
     gate_harness = FakeHarness(transcript=transcript)
-    monkeypatch.setattr("skillgate_ai.harness.auth._cursor_ready", lambda _c: True)
-    monkeypatch.setattr("skillgate_ai.gate.live_harness_or_error", lambda *a, **k: gate_harness)
-    monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
+    monkeypatch.setattr("afinar.harness.auth._cursor_ready", lambda _c: True)
+    monkeypatch.setattr("afinar.gate.live_harness_or_error", lambda *a, **k: gate_harness)
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
     result = run_check(pack, source="cli", root=tmp_path, harness="cursor-agent", no_judge=True)
     assert result.exit_code == 2, result.error
     assert len(gate_harness.calls) == 1
@@ -1258,7 +1258,7 @@ def test_run_eval_closes_sandbox_even_when_task_raises(
         boxed.append(sb)
         return sb
 
-    monkeypatch.setattr("skillgate_ai.engine.run.open_sandbox", open_rec)
+    monkeypatch.setattr("afinar.engine.run.open_sandbox", open_rec)
     spec = _spec(_task("t1"))
     with pytest.raises(RuntimeError, match="boom"):
         engine.run_eval(
@@ -1357,7 +1357,7 @@ def test_run_tasks_loop_passes_protected_roots_to_open_sandbox(
         recorded.append((kind, image, kw))
         return RecordingSandbox(LocalSandbox(tmp_path / "ws"))
 
-    monkeypatch.setattr("skillgate_ai.engine.run.open_sandbox", open_rec)
+    monkeypatch.setattr("afinar.engine.run.open_sandbox", open_rec)
     spec = _spec(_task("t1"))
     engine.run_eval(
         harness=FakeHarness(),

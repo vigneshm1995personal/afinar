@@ -4,13 +4,13 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from skillgate_ai.advice import advise_suite
-from skillgate_ai.engine.models import KILL_FAILURE, SuiteReport, TaskReport
-from skillgate_ai.engine.task import _skipped_report
-from skillgate_ai.harness import Harness
-from skillgate_ai.ingest import Skill
-from skillgate_ai.live import RunControl
-from skillgate_ai.suite import SuiteSpec
+from afinar.advice import advise_suite
+from afinar.engine.models import KILL_FAILURE, SuiteReport, TaskReport
+from afinar.engine.task import _skipped_report
+from afinar.harness import Harness
+from afinar.ingest import Skill
+from afinar.live import RunControl
+from afinar.suite import SuiteSpec
 
 
 def _fill_killed(reports: list[TaskReport], spec: SuiteSpec) -> None:

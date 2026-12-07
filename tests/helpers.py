@@ -10,7 +10,7 @@ from pathlib import Path
 
 def trust_cleared_report(skill_path: Path) -> dict:
     """Build a live-green report that matches the skill's trust suite identity."""
-    from skillgate_ai.case_pack import trust_suite_for_skill
+    from afinar.case_pack import trust_suite_for_skill
 
     trust = trust_suite_for_skill(skill_path)
     if trust is None:

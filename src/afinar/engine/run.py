@@ -9,28 +9,28 @@ from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path
 
-from skillgate_ai.engine.models import EvalProgress, SuiteReport, TaskReport
-from skillgate_ai.engine.run_finish import _complete_suite_report as _complete_suite_report
-from skillgate_ai.engine.run_finish import _eval_finish as _eval_finish
-from skillgate_ai.engine.run_finish import _fill_killed as _fill_killed
-from skillgate_ai.engine.run_finish import _sliced_report as _sliced_report
-from skillgate_ai.engine.run_finish import _suite_passed as _suite_passed
-from skillgate_ai.engine.run_progress import _emit_progress as _emit_progress
-from skillgate_ai.engine.run_progress import _eval_progress as _eval_progress
-from skillgate_ai.engine.run_setup import _eval_bootstrap as _eval_bootstrap
-from skillgate_ai.engine.run_setup import _eval_run_preamble as _eval_run_preamble
-from skillgate_ai.engine.run_setup import _load_eval_inputs as _load_eval_inputs
-from skillgate_ai.engine.run_setup import _reference_twin as _reference_twin
-from skillgate_ai.engine.run_setup import _resolve_pack_stamp as _resolve_pack_stamp
-from skillgate_ai.engine.run_setup import _resolve_path as _resolve_path
-from skillgate_ai.engine.task import _run_task
-from skillgate_ai.harness import Harness
-from skillgate_ai.ingest import Skill
-from skillgate_ai.judge import Judge
-from skillgate_ai.live import RunControl
-from skillgate_ai.sandbox import open_sandbox
-from skillgate_ai.suite import SuiteSpec
-from skillgate_ai.workspace_guard import protected_roots_for
+from afinar.engine.models import EvalProgress, SuiteReport, TaskReport
+from afinar.engine.run_finish import _complete_suite_report as _complete_suite_report
+from afinar.engine.run_finish import _eval_finish as _eval_finish
+from afinar.engine.run_finish import _fill_killed as _fill_killed
+from afinar.engine.run_finish import _sliced_report as _sliced_report
+from afinar.engine.run_finish import _suite_passed as _suite_passed
+from afinar.engine.run_progress import _emit_progress as _emit_progress
+from afinar.engine.run_progress import _eval_progress as _eval_progress
+from afinar.engine.run_setup import _eval_bootstrap as _eval_bootstrap
+from afinar.engine.run_setup import _eval_run_preamble as _eval_run_preamble
+from afinar.engine.run_setup import _load_eval_inputs as _load_eval_inputs
+from afinar.engine.run_setup import _reference_twin as _reference_twin
+from afinar.engine.run_setup import _resolve_pack_stamp as _resolve_pack_stamp
+from afinar.engine.run_setup import _resolve_path as _resolve_path
+from afinar.engine.task import _run_task
+from afinar.harness import Harness
+from afinar.ingest import Skill
+from afinar.judge import Judge
+from afinar.live import RunControl
+from afinar.sandbox import open_sandbox
+from afinar.suite import SuiteSpec
+from afinar.workspace_guard import protected_roots_for
 
 
 def _run_tasks_loop(

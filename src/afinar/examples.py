@@ -7,8 +7,8 @@ from importlib.resources import files
 from pathlib import Path
 from typing import Any
 
-from skillgate_ai.compat_paths import PROJECT_DIRNAMES
-from skillgate_ai.errors import SkillGateError
+from afinar.compat_paths import PROJECT_DIRNAMES
+from afinar.errors import SkillGateError
 
 EXAMPLE_NAMES = ("pdf", "pdf-sabotaged")
 DATASET_EXAMPLES = (
@@ -66,7 +66,7 @@ def bundled_example(name: str) -> Path:
             hint="Try `skillgate examples list` or `skillgate example pdf`.",
         )
     try:
-        packaged = files("skillgate_ai").joinpath("examples").joinpath(slug)
+        packaged = files("afinar").joinpath("examples").joinpath(slug)
         path = Path(str(packaged))
         if (path / "SKILL.md").is_file():
             return path
@@ -83,7 +83,7 @@ def bundled_example(name: str) -> Path:
 
 
 def list_examples() -> list[dict[str, str]]:
-    from skillgate_ai.ingest import ingest_skill
+    from afinar.ingest import ingest_skill
 
     rows: list[dict[str, str]] = []
     for name in DATASET_EXAMPLES:

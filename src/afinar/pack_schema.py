@@ -10,7 +10,7 @@ from typing import Any, Literal
 import yaml
 from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 
-from skillgate_ai.errors import SuiteError, friendly_validation_error
+from afinar.errors import SuiteError, friendly_validation_error
 
 SEED_CASE_IDS = {
     "pdf": frozenset(
@@ -68,7 +68,7 @@ class ExtraQuestion(BaseModel):
     @field_validator("on_fail", mode="before")
     @classmethod
     def _on_fail_plain(cls, value: object) -> str:
-        from skillgate_ai.judge_spec import _on_fail_value
+        from afinar.judge_spec import _on_fail_value
 
         try:
             return _on_fail_value(value, default="block")
@@ -97,7 +97,7 @@ class JudgeBlock(BaseModel):
     def _on_fail_map(cls, value: object) -> object:
         if not isinstance(value, dict):
             return value
-        from skillgate_ai.judge_spec import _on_fail_value
+        from afinar.judge_spec import _on_fail_value
 
         try:
             return {str(key): _on_fail_value(item, default="block") for key, item in value.items()}
@@ -138,7 +138,7 @@ def case_id_slug(value: object) -> str:
 def _example_marker_slug(pack_root: Path | None) -> str | None:
     if pack_root is None:
         return None
-    from skillgate_ai.pack_io import is_pack_file, read_pack_text
+    from afinar.pack_io import is_pack_file, read_pack_text
 
     marker_rel = "evals/.skillgate-example"
     if not is_pack_file(pack_root, marker_rel):
@@ -309,7 +309,7 @@ def parse_judge_block(raw: object) -> JudgeBlock | None:
     return None if block.is_empty() else block
 
 
-from skillgate_ai.tool_check_schema import (  # noqa: E402, I001
+from afinar.tool_check_schema import (  # noqa: E402, I001
     CaseToolChecks as CaseToolChecks,
     PackToolChecks as PackToolChecks,
     ToolCallRule as ToolCallRule,

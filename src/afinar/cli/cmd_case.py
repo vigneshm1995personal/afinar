@@ -6,8 +6,8 @@ from pathlib import Path
 
 import typer
 
-import skillgate_ai.cli.base as base
-from skillgate_ai.errors import SkillGateError
+import afinar.cli.base as base
+from afinar.errors import SkillGateError
 
 
 def case_add_cmd(
@@ -30,7 +30,7 @@ def case_add_cmd(
     ),
 ) -> None:
     """Add a check to this skill's Dataset."""
-    from skillgate_ai.pack_edit import add_pack_case
+    from afinar.pack_edit import add_pack_case
 
     try:
         dest = base._resolve_pack_arg(pack)
@@ -51,7 +51,7 @@ def case_add_cmd(
     except ValueError as exc:
         base.console.print(str(exc))
         raise typer.Exit(1) from None
-    from skillgate_ai.pack_schema import case_id_slug
+    from afinar.pack_schema import case_id_slug
 
     added = (
         case_id_slug(case_id)

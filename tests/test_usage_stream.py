@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from skillgate_ai.usage.stream import is_non_content_stream_line, render_stream_line
+from afinar.usage.stream import is_non_content_stream_line, render_stream_line
 
 
 def test_is_non_content_stream_line_rate_limit() -> None:

@@ -8,9 +8,9 @@ import pytest
 
 pytest.importorskip("mcp")
 
-from skillgate_ai.demo_files import ensure_demo_pdfs
-from skillgate_ai.mcp.context import McpContext
-from skillgate_ai.mcp.server import build_server
+from afinar.demo_files import ensure_demo_pdfs
+from afinar.mcp.context import McpContext
+from afinar.mcp.server import build_server
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -108,7 +108,7 @@ def test_stdio_roundtrip_list_tools(tmp_path: Path, monkeypatch: pytest.MonkeyPa
     py_path = os.pathsep.join([str(ROOT / "src"), site.getusersitepackages()])
     params = StdioServerParameters(
         command=sys.executable,
-        args=["-m", "skillgate_ai.cli", "mcp", "--root", str(tmp_path)],
+        args=["-m", "afinar.cli", "mcp", "--root", str(tmp_path)],
         env={**os.environ, "PYTHONPATH": py_path},
     )
 
@@ -212,7 +212,7 @@ def test_stdio_stays_valid_while_harness_abuses_stdio(tmp_path: Path) -> None:
 
     params = StdioServerParameters(
         command=sys.executable,
-        args=["-m", "skillgate_ai.cli", "mcp", "--root", str(tmp_path)],
+        args=["-m", "afinar.cli", "mcp", "--root", str(tmp_path)],
         env=env,
     )
 

@@ -4,13 +4,13 @@ Local Apache-2.0 gate for Agent Skills. One pack on disk + `skillgate check` (ex
 
 ## Stack
 
-- Python ≥ 3.11 (`src/skillgate_ai/`), CLI via Typer (`skillgate` / `skillgate-ai`)
-- Optional local UI: `skillgate ui` (FastAPI `skillgate_ai.server`, needs `skillgate-ai[ui]`; React app from `web/` shipped as `src/skillgate_ai/web_static/`)
+- Python ≥ 3.11 (`src/afinar/`), CLI via Typer (`skillgate` / `skillgate-ai`)
+- Optional local UI: `skillgate ui` (FastAPI `afinar.server`, needs `skillgate-ai[ui]`; React app from `web/` shipped as `src/afinar/web_static/`)
 - Docker image ENTRYPOINT is `skillgate`; default CMD is `check /pack`
 
 ## Layout
 
-- `src/skillgate_ai/` — package (CLI, gate, judges, local UI, sync/helper)
+- `src/afinar/` — package (CLI, gate, judges, local UI, sync/helper)
 - `tests/` — pytest
 - `skills/` — seed packs (`pdf`, `pdf-sabotaged`)
 - `docs/` — quickstart, pack schema, plans

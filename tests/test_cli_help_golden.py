@@ -21,7 +21,7 @@ def _load_capture() -> object:
 def test_cli_help_matches_golden() -> None:
     cap = _load_capture()
     golden = json.loads(GOLDEN.read_text(encoding="utf-8"))
-    from skillgate_ai.cli import app
+    from afinar.cli import app
 
     for key, expected in golden.items():
         path = key.split() if key else []
@@ -31,7 +31,7 @@ def test_cli_help_matches_golden() -> None:
 def test_golden_covers_every_command() -> None:
     cap = _load_capture()
     golden = json.loads(GOLDEN.read_text(encoding="utf-8"))
-    from skillgate_ai.cli import app
+    from afinar.cli import app
 
     paths = {" ".join(p) for p in cap.command_paths(app)}
     assert set(golden) == paths

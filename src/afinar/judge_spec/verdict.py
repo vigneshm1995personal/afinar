@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import Any, overload
 
-from skillgate_ai.judge_bank import (
+from afinar.judge_bank import (
     CHECK_CELL_LABELS,
     CHECK_CELL_ORDER,
     LOW_CONFIDENCE_WARNING,
@@ -17,11 +17,11 @@ from skillgate_ai.judge_bank import (
     extract_confidence,
     outcome_verdict,
 )
-from skillgate_ai.judge_spec.builtin_advisory import (
+from afinar.judge_spec.builtin_advisory import (
     _extra_fail_detail,
     builtin_advisories,
 )
-from skillgate_ai.judge_spec.model import JudgeQuestion, JudgeSpec
+from afinar.judge_spec.model import JudgeQuestion, JudgeSpec
 
 
 def spec_verdict(

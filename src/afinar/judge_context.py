@@ -8,11 +8,11 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any, TypedDict
 
-from skillgate_ai.document_text import extract_document_text
-from skillgate_ai.judge_bank import OUTCOME_SCORING_NOTES
-from skillgate_ai.pack_files import GOLDEN_TAIL_CHARS, read_capped_text
-from skillgate_ai.scorers import Score
-from skillgate_ai.spans import AttrValue, attr_map, spans_from_jsonl
+from afinar.document_text import extract_document_text
+from afinar.judge_bank import OUTCOME_SCORING_NOTES
+from afinar.pack_files import GOLDEN_TAIL_CHARS, read_capped_text
+from afinar.scorers import Score
+from afinar.spans import AttrValue, attr_map, spans_from_jsonl
 
 _TEST_LINE_RE = re.compile(
     r"\b(pytest|vitest|pnpm test|npm test|cargo test|go test|unittest)\b",
@@ -410,8 +410,8 @@ def attach_tool_check_evidence(
     """Append verified tool-check results to blocking yes/no extras."""
     if not questions or not isinstance(state, Mapping):
         return questions
-    from skillgate_ai.scorers import Score
-    from skillgate_ai.tool_evidence import format_verified_tool_checks
+    from afinar.scorers import Score
+    from afinar.tool_evidence import format_verified_tool_checks
 
     raw = state.get("scorer_results")
     if not isinstance(raw, list):

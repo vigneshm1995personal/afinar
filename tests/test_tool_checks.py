@@ -8,9 +8,9 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from skillgate_ai.suite import TaskSpec
-from skillgate_ai.tool_check_schema import TaskToolChecks, ToolCallRule
-from skillgate_ai.tool_checks import (
+from afinar.suite import TaskSpec
+from afinar.tool_check_schema import TaskToolChecks, ToolCallRule
+from afinar.tool_checks import (
     ToolCall,
     collect_tool_calls,
     is_consequential,

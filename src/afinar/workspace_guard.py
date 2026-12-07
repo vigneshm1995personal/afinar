@@ -18,17 +18,17 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
-from skillgate_ai.agent_roots import (
+from afinar.agent_roots import (
     claude_skills_root,
     codex_skills_root,
     cursor_skills_root,
 )
-from skillgate_ai.allow_root import get_cli_allow_root
-from skillgate_ai.errors import WorkspaceEscapeError
-from skillgate_ai.sandbox import WORKSPACE_PREFIX
+from afinar.allow_root import get_cli_allow_root
+from afinar.errors import WorkspaceEscapeError
+from afinar.sandbox import WORKSPACE_PREFIX
 
 if TYPE_CHECKING:
-    from skillgate_ai.ingest import Skill
+    from afinar.ingest import Skill
 
 _HOST_TMP = os.sep + "tmp"
 _HOST_VAR_TMP = os.sep + "var" + os.sep + "tmp"
@@ -334,7 +334,7 @@ def find_workspace_escapes(
     aliases: Sequence[str] = (),
     scratch_roots: Sequence[str] | None = None,
 ) -> list[str]:
-    from skillgate_ai.workspace_guard_transcript import tool_path_accesses
+    from afinar.workspace_guard_transcript import tool_path_accesses
 
     scope = scope_for(
         workspace,

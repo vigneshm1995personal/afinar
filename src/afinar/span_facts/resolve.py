@@ -4,16 +4,16 @@ import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from skillgate_ai.judge_spec import JudgeQuestion, JudgeSpec
-from skillgate_ai.span_facts.asks import (
+from afinar.judge_spec import JudgeQuestion, JudgeSpec
+from afinar.span_facts.asks import (
     _count_is_yes,
     _fact_kind,
     _predicate,
     _primary_file,
     _primary_tool,
 )
-from skillgate_ai.span_facts.patterns import _ANSWER_NO_IF
-from skillgate_ai.span_facts.reply import (
+from afinar.span_facts.patterns import _ANSWER_NO_IF
+from afinar.span_facts.reply import (
     _compute_reply_fact,
     _connector_succeeded,
     _count_from_calls_log,
@@ -23,7 +23,7 @@ from skillgate_ai.span_facts.reply import (
     _reply_text,
     _wanted_status,
 )
-from skillgate_ai.span_facts.tools import count_file_reads, count_tool_calls, tool_results
+from afinar.span_facts.tools import count_file_reads, count_tool_calls, tool_results
 
 
 def resolve_log_facts(
@@ -85,7 +85,7 @@ def _merge_wording_facts(
     outputs: Sequence[Mapping[str, Any]] | str | None,
     skill_instructions: str | None,
 ) -> dict[str, Any]:
-    from skillgate_ai.wording_facts import resolve_wording_facts
+    from afinar.wording_facts import resolve_wording_facts
 
     reply = _reply_text(outputs)
     wording = resolve_wording_facts(

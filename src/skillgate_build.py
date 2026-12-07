@@ -1,7 +1,7 @@
 """Copy the built React UI into the Python package before sdist/wheel.
 
 Editable checkouts serve ``web/dist`` directly. A published wheel must contain
-``skillgate_ai/web_static`` so ``pip install skillgate-ai`` + ``skillgate ui``
+``afinar/web_static`` so ``pip install skillgate-ai`` + ``skillgate ui``
 works without pnpm.
 
 The CLI Docker image copies ``src`` + ``pyproject.toml`` only — no ``web/`` —
@@ -9,7 +9,7 @@ so ``build_py`` must not require the UI there. ``sdist`` (PyPI) still requires i
 
 This module lives next to the package so setuptools cmdclass can import it
 during an isolated ``python -m build``. It is not installed as a public
-module (``packages.find`` only includes ``skillgate_ai*``).
+module (``packages.find`` only includes ``afinar*``).
 """
 
 from __future__ import annotations
@@ -28,10 +28,10 @@ except ImportError:  # pytest / runtime; cmdclass is unused
 
 SRC = Path(__file__).resolve().parent
 ROOT = SRC.parent
-DEFAULT_DEST = SRC / "skillgate_ai" / "web_static"
+DEFAULT_DEST = SRC / "afinar" / "web_static"
 DEFAULT_WEB_DIST = ROOT / "web" / "dist"
 DEFAULT_WEB_DIR = ROOT / "web"
-DEFAULT_EXAMPLES_DEST = SRC / "skillgate_ai" / "examples"
+DEFAULT_EXAMPLES_DEST = SRC / "afinar" / "examples"
 EXAMPLE_NAMES = (
     "pdf",
     "pdf-sabotaged",
@@ -86,7 +86,7 @@ def bundle_web_static(
     elif package_json.is_file() and not pnpm and not dest_ready and not dist_ready and required:
         raise SystemExit(
             "React UI is missing and pnpm is not installed. Install pnpm, or install "
-            "from a wheel that already includes src/skillgate_ai/web_static/."
+            "from a wheel that already includes src/afinar/web_static/."
         )
     if (web_dist / "index.html").is_file():
         if dest.exists():

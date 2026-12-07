@@ -6,7 +6,7 @@ from pathlib import Path
 
 import typer
 
-from skillgate_ai.errors import SkillGateError
+from afinar.errors import SkillGateError
 
 
 def register_skill_app(app: typer.Typer) -> typer.Typer:
@@ -20,7 +20,7 @@ def register_skill_app(app: typer.Typer) -> typer.Typer:
 
 
 def register_import_command(app: typer.Typer) -> None:
-    from skillgate_ai import cli as _cli
+    from afinar import cli as _cli
 
     def import_cmd(
         target: str | None = typer.Argument(
@@ -38,12 +38,12 @@ def register_import_command(app: typer.Typer) -> None:
         """Copy skills from a folder, git URL, agent folder, zip, or SKILL.md."""
         from pathlib import Path as _Path
 
-        from skillgate_ai.paths import config_root_for
+        from afinar.paths import config_root_for
 
         root = config_root_for(_Path.cwd())
         try:
             if target is not None:
-                from skillgate_ai.api_intake import import_path_or_git_result
+                from afinar.api_intake import import_path_or_git_result
 
                 result = import_path_or_git_result(root, target)
                 for row in result.get("imported") or []:
@@ -52,14 +52,14 @@ def register_import_command(app: typer.Typer) -> None:
             if zip_path is not None or markdown is not None:
                 from typing import cast
 
-                from skillgate_ai.api_intake import extract_uploaded_skill
+                from afinar.api_intake import extract_uploaded_skill
 
                 path = cast(Path, zip_path or markdown)  # guarded: one of --zip/--md is set
                 data = path.expanduser().read_bytes()
                 dest = extract_uploaded_skill(root, data, filename=path.name)
                 _cli.console.print(f"Imported {dest}")
                 return
-            from skillgate_ai.catalog import import_from_agent_folders
+            from afinar.catalog import import_from_agent_folders
 
             result = import_from_agent_folders(root, sources=source, only=only)
         except (SkillGateError, OSError) as exc:
@@ -80,7 +80,7 @@ def register_import_command(app: typer.Typer) -> None:
 
 
 def register_skill_write(skill_app: typer.Typer) -> None:
-    from skillgate_ai import cli as _cli
+    from afinar import cli as _cli
 
     def skill_write(
         pack: Path | None = typer.Argument(None, help="Skill pack"),
@@ -90,8 +90,8 @@ def register_skill_write(skill_app: typer.Typer) -> None:
         generate: bool = typer.Option(False, "--generate", help="Write a sample fixture"),
     ) -> None:
         """Write a file in this skill (SKILL.md, fixtures, evals/cases.yaml)."""
-        from skillgate_ai.ingest import ingest_skill
-        from skillgate_ai.pack import CannotSynthesizeFixture, write_pack_file, write_sample_fixture
+        from afinar.ingest import ingest_skill
+        from afinar.pack import CannotSynthesizeFixture, write_pack_file, write_sample_fixture
 
         try:
             dest = _cli._resolve_pack_arg(pack)
@@ -122,13 +122,13 @@ def register_skill_write(skill_app: typer.Typer) -> None:
 
 
 def register_skill_paste(skill_app: typer.Typer) -> None:
-    from skillgate_ai import cli as _cli
+    from afinar import cli as _cli
 
     def skill_paste(
         markdown_file: Path | None = typer.Option(None, "--file", help="SKILL.md to paste"),
     ) -> None:
         """Create a skill from a pasted SKILL.md (same as the UI paste)."""
-        from skillgate_ai.api_intake import write_pasted_skill
+        from afinar.api_intake import write_pasted_skill
 
         root = _cli._boot()
         try:

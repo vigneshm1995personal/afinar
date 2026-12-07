@@ -6,10 +6,10 @@ from pathlib import Path
 
 import typer
 
-import skillgate_ai.cli.base as base
-from skillgate_ai.config import load_env
-from skillgate_ai.errors import SkillGateError
-from skillgate_ai.paths import project_root
+import afinar.cli.base as base
+from afinar.config import load_env
+from afinar.errors import SkillGateError
+from afinar.paths import project_root
 
 
 def ui_cmd(
@@ -21,7 +21,7 @@ def ui_cmd(
     no_browser: bool = typer.Option(False, "--no-browser", help="Do not open a browser"),
 ) -> None:
     """Local React UI. No account. Run needs an agent (`skillgate login` or a key)."""
-    from skillgate_ai.extras import UI_FEATURE, MissingExtraError, require_extra
+    from afinar.extras import UI_FEATURE, MissingExtraError, require_extra
 
     try:
         require_extra("ui", feature=UI_FEATURE)
@@ -29,7 +29,7 @@ def ui_cmd(
         base.console.print(exc.render(), markup=False)
         raise typer.Exit(exc.exit_code) from None
 
-    from skillgate_ai.server import serve_ui
+    from afinar.server import serve_ui
 
     if port < 1 or port > 65535:
         base.console.print("Port must be between 1 and 65535.")

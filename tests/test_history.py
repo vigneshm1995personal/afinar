@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from skillgate_ai.history import append_deploy, append_eval, latest_eval, load_deploys, load_history
+from afinar.history import append_deploy, append_eval, latest_eval, load_deploys, load_history
 
 
 def test_append_and_load(tmp_path: Path) -> None:
@@ -29,7 +29,7 @@ def test_history_filename_uses_local_date(tmp_path: Path, monkeypatch) -> None:
     (pack / "evals" / "history").mkdir(parents=True)
     local = datetime(2026, 10, 10, 21, 0, tzinfo=timezone(timedelta(hours=-4)))
 
-    monkeypatch.setattr("skillgate_ai.history._local_now", lambda: local)
+    monkeypatch.setattr("afinar.history._local_now", lambda: local)
     dest = append_eval(pack, run_id="local-date", passed=True)
     assert dest is not None
     assert dest.name == "20261010.jsonl"

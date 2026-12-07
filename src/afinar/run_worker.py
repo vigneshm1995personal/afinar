@@ -7,10 +7,10 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from skillgate_ai.gate import run_check
-from skillgate_ai.live import create_control, drop_control
-from skillgate_ai.report import progress_to_dict, report_to_dict
-from skillgate_ai.run_status import apply_queued_control, persist_run_status
+from afinar.gate import run_check
+from afinar.live import create_control, drop_control
+from afinar.report import progress_to_dict, report_to_dict
+from afinar.run_status import apply_queued_control, persist_run_status
 
 
 def run_from_request(request: dict[str, Any]) -> int:

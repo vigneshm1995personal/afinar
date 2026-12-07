@@ -19,13 +19,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from skillgate_ai.compat_env import env_raw
-from skillgate_ai.deploy_gate import local_gate
-from skillgate_ai.errors import SkillGateError, error_payload, timeout_harness_error
-from skillgate_ai.gate import run_check
-from skillgate_ai.live import create_control, drop_control, get_control
-from skillgate_ai.report import progress_to_dict, report_to_dict
-from skillgate_ai.run_status import persist_run_status, read_run_status, runs_dir, start_heartbeat
+from afinar.compat_env import env_raw
+from afinar.deploy_gate import local_gate
+from afinar.errors import SkillGateError, error_payload, timeout_harness_error
+from afinar.gate import run_check
+from afinar.live import create_control, drop_control, get_control
+from afinar.report import progress_to_dict, report_to_dict
+from afinar.run_status import persist_run_status, read_run_status, runs_dir, start_heartbeat
 
 RunRecord = dict[str, Any]
 
@@ -52,7 +52,7 @@ class RunRequest:
 
 def attach_stamped_config(record: RunRecord, report: Mapping[str, Any] | None) -> None:
     """Replace the request config with the resolved stamp so UI Result/Metrics match the run."""
-    from skillgate_ai.eval_config import EvalRunConfig, customer_run_details
+    from afinar.eval_config import EvalRunConfig, customer_run_details
 
     stamped = report.get("config") if isinstance(report, dict) else None
     if isinstance(stamped, dict):
@@ -184,7 +184,7 @@ class RunRegistry:
         self._worker_specs[run_id] = spec_path
         # S603: spawn fixed interpreter + run_worker with pack-local spec path
         proc = subprocess.Popen(  # noqa: S603
-            [sys.executable, "-m", "skillgate_ai.run_worker", str(spec_path)],
+            [sys.executable, "-m", "afinar.run_worker", str(spec_path)],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
             start_new_session=True,
@@ -214,7 +214,7 @@ class RunRegistry:
         return None
 
     def _merge_disk_status(self, run_id: str, record: RunRecord | None) -> RunRecord | None:
-        from skillgate_ai.run_status import record_from_status, status_path
+        from afinar.run_status import record_from_status, status_path
 
         pack = self._skill_path_for_run(run_id, record)
         if pack is None:
@@ -245,7 +245,7 @@ class RunRegistry:
         elif record is None:
             pack = self._skill_path_for_run(run_id, None)
             if pack is not None:
-                from skillgate_ai.run_status import record_from_status, status_path
+                from afinar.run_status import record_from_status, status_path
 
                 snapshot = read_run_status(status_path(pack, run_id))
                 if snapshot is not None:
@@ -263,7 +263,7 @@ class RunRegistry:
         pack = self._skill_path_for_run(run_id, record)
         if pack is None:
             return False
-        from skillgate_ai.run_status import queue_control_request
+        from afinar.run_status import queue_control_request
 
         if not queue_control_request(pack, run_id, mode):
             return False

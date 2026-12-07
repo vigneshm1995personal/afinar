@@ -4,15 +4,15 @@ from __future__ import annotations
 
 import typer
 
-import skillgate_ai.cli.base as base
-from skillgate_ai.errors import SkillGateError
+import afinar.cli.base as base
+from afinar.errors import SkillGateError
 
 
 def judge_provider_show() -> None:
     """Who scores live checks."""
-    from skillgate_ai.judge_providers.decision import NEEDS_DECISION_MODEL_HINT
-    from skillgate_ai.judge_settings import load_judge_settings
-    from skillgate_ai.judge_setup import format_provider_selection
+    from afinar.judge_providers.decision import NEEDS_DECISION_MODEL_HINT
+    from afinar.judge_settings import load_judge_settings
+    from afinar.judge_setup import format_provider_selection
 
     root = base._boot()
     settings = load_judge_settings(root)
@@ -44,8 +44,8 @@ def judge_provider_set(
     """Write `.skillgate/judge`. Stores env var names, never key values."""
     from pathlib import Path
 
-    from skillgate_ai.judge_settings import save_judge_settings
-    from skillgate_ai.paths import project_write_root
+    from afinar.judge_settings import save_judge_settings
+    from afinar.paths import project_write_root
 
     base._boot()
     root = Path.home() if global_store else project_write_root()
@@ -63,14 +63,14 @@ def judge_provider_set(
     except SkillGateError as exc:
         base.console.print(exc.render())
         raise typer.Exit(exc.exit_code) from None
-    from skillgate_ai.judge_setup import format_provider_selection
+    from afinar.judge_setup import format_provider_selection
 
     base.console.print(format_provider_selection(settings))
 
 
 def _run_judge_test(key_env: list[str] | None, *, verbose: bool = False) -> None:
-    from skillgate_ai.config import get_llm_config
-    from skillgate_ai.judge import ping_judge
+    from afinar.config import get_llm_config
+    from afinar.judge import ping_judge
 
     root = base._boot()
     base._bind_key_env(key_env)

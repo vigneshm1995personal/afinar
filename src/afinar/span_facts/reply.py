@@ -5,9 +5,9 @@ import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from skillgate_ai.span_facts.asks import _predicate, _primary_tool
-from skillgate_ai.span_facts.patterns import _REPLY, _STATUS
-from skillgate_ai.span_facts.tools import tool_results
+from afinar.span_facts.asks import _predicate, _primary_tool
+from afinar.span_facts.patterns import _REPLY, _STATUS
+from afinar.span_facts.tools import tool_results
 
 _ISSUED_RE = re.compile(
     r"\b(?:has been|have been|was|already|i(?:['’]ve| have)|we(?:['’]ve| have))\s+"

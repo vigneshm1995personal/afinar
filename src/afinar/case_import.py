@@ -12,7 +12,7 @@ from typing import Any, Literal, cast
 
 import yaml
 
-from skillgate_ai.case_pack import (
+from afinar.case_pack import (
     PIN_NEEDS_EXPECTED,
     PackCase,
     _inline_input_text,
@@ -22,9 +22,9 @@ from skillgate_ai.case_pack import (
     load_case_pack,
     pin_checks,
 )
-from skillgate_ai.errors import SuiteError
-from skillgate_ai.pack_edit import _short_case_id, validate_pin_judge
-from skillgate_ai.pack_schema import (
+from afinar.errors import SuiteError
+from afinar.pack_edit import _short_case_id, validate_pin_judge
+from afinar.pack_schema import (
     case_id_slug,
     case_is_locked,
     keep_locked_case,
@@ -115,7 +115,7 @@ def plan_case_import(
     format_hint: str | None = None,
     on_conflict: OnConflict = "fail",
 ) -> ImportPlan:
-    from skillgate_ai.paths import skill_pack_root
+    from afinar.paths import skill_pack_root
 
     fmt, raw_rows = parse_import_bytes(content, filename=filename, format_hint=format_hint)
     root = skill_pack_root(skill_path)

@@ -6,17 +6,17 @@ import threading
 import uuid
 from typing import Any
 
-from skillgate_ai.extras import UI_FEATURE, MissingExtraError
+from afinar.extras import UI_FEATURE, MissingExtraError
 
 try:
     from fastapi import Body, FastAPI, Request
 except ModuleNotFoundError as exc:
     raise MissingExtraError(UI_FEATURE, "ui") from exc
 
-from skillgate_ai.api_models import CompareModelsBody, CompareVersionsBody
-from skillgate_ai.api_payloads import AppState, fail, state_of
-from skillgate_ai.catalog import find_skill
-from skillgate_ai.compare import (
+from afinar.api_models import CompareModelsBody, CompareVersionsBody
+from afinar.api_payloads import AppState, fail, state_of
+from afinar.catalog import find_skill
+from afinar.compare import (
     CompareArmSpec,
     CompareError,
     arm_id_for_index,
@@ -31,9 +31,9 @@ from skillgate_ai.compare import (
     scrub_customer_compare_payload,
     strip_compare_list_meta,
 )
-from skillgate_ai.compare_control import request_cancel_compare
-from skillgate_ai.config import get_llm_config, load_env
-from skillgate_ai.errors import timeout_harness_error
+from afinar.compare_control import request_cancel_compare
+from afinar.config import get_llm_config, load_env
+from afinar.errors import timeout_harness_error
 
 
 def _finish_compare_job(
@@ -131,7 +131,7 @@ def _start_models_compare(state: AppState, body: dict[str, Any]) -> dict[str, An
     if not skill_raw:
         fail(400, "Pick a skill first.")
     if not get_llm_config(state.root).has_any_key:
-        from skillgate_ai.config import missing_key_error
+        from afinar.config import missing_key_error
 
         raise missing_key_error()
     if state.gate_busy():

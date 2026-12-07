@@ -5,11 +5,11 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from skillgate_ai.pack.constants import (
+from afinar.pack.constants import (
     _SAFE_NAME,
     FIXTURE_DIR,
 )
-from skillgate_ai.paths import PathTraversalError, contained_path, skill_pack_root
+from afinar.paths import PathTraversalError, contained_path, skill_pack_root
 
 
 def resolve_pack_root(skill_path: str | Path) -> Path:
@@ -18,8 +18,8 @@ def resolve_pack_root(skill_path: str | Path) -> Path:
         root = skill_pack_root(skill_path)
     except PathTraversalError as exc:
         raise ValueError("Skill folder not found.") from exc
-    from skillgate_ai.contained_fs import isdir_at
-    from skillgate_ai.paths import pack_access_root
+    from afinar.contained_fs import isdir_at
+    from afinar.paths import pack_access_root
 
     try:
         anchor, prefix = pack_access_root(root)
@@ -102,7 +102,7 @@ def _path_under_skill(skill_root: Path, rel: str) -> Path | None:
 def _rel_to_skill(root: Path, path: Path) -> str | None:
     import os
 
-    from skillgate_ai.paths import PathTraversalError, require_under
+    from afinar.paths import PathTraversalError, require_under
 
     try:
         safe = require_under(root, path)

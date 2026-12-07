@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from skillgate_ai.errors import IngestError
-from skillgate_ai.ingest import discover_skills, ingest_skill
+from afinar.errors import IngestError
+from afinar.ingest import discover_skills, ingest_skill
 
 
 def test_good_pdf_skill(project_root: Path) -> None:

@@ -5,11 +5,11 @@ from __future__ import annotations
 import shutil
 from pathlib import Path
 
-from skillgate_ai.case_pack import CasePack, PackCase, load_case_pack, save_case_pack
-from skillgate_ai.compat_paths import PROJECT_DIRNAMES
-from skillgate_ai.errors import IngestError
-from skillgate_ai.ingest import NAME_RE, ingest_skill
-from skillgate_ai.skill_md import default_body, default_description, write_skill_md
+from afinar.case_pack import CasePack, PackCase, load_case_pack, save_case_pack
+from afinar.compat_paths import PROJECT_DIRNAMES
+from afinar.errors import IngestError
+from afinar.ingest import NAME_RE, ingest_skill
+from afinar.skill_md import default_body, default_description, write_skill_md
 
 UNRELATED_PROMPT = "Write a pytest for a FastAPI /health endpoint. Do not touch any PDFs."
 
@@ -54,7 +54,7 @@ def create_pack(
 
 def scaffold_trigger_cases(pack: str | Path) -> CasePack:
     """Two pinned cases: one should-trigger (no golden) and one negative."""
-    from skillgate_ai.paths import skill_pack_root
+    from afinar.paths import skill_pack_root
 
     root = skill_pack_root(pack)
     skill = ingest_skill(root, strict=False)

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from skillgate_ai.compare import scrub_compare_payload
+from afinar.compare import scrub_compare_payload
 
 
 def format_compare_cli(payload: dict[str, Any]) -> str:

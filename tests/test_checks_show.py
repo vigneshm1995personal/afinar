@@ -8,13 +8,13 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 from typer.testing import CliRunner
 
-from skillgate_ai.api import create_app
-from skillgate_ai.case_pack import CasePack, PackCase, save_case_pack, save_pack_judge
-from skillgate_ai.checks_show import format_decisions_question, prompt_for_id
-from skillgate_ai.cli import app
-from skillgate_ai.judge_bank import decisions_questions
-from skillgate_ai.judge_settings import decision_judges
-from skillgate_ai.judge_spec import builtin_spec, parse_extra_question, spec_decisions_questions
+from afinar.api import create_app
+from afinar.case_pack import CasePack, PackCase, save_case_pack, save_pack_judge
+from afinar.checks_show import format_decisions_question, prompt_for_id
+from afinar.cli import app
+from afinar.judge_bank import decisions_questions
+from afinar.judge_settings import decision_judges
+from afinar.judge_spec import builtin_spec, parse_extra_question, spec_decisions_questions
 
 ROOT = Path(__file__).resolve().parents[1]
 runner = CliRunner()
@@ -75,10 +75,10 @@ def test_cli_show_custom_check_uses_the_saved_ask(tmp_path: Path) -> None:
 
 
 def test_api_show_matches_cli(tmp_path: Path, monkeypatch) -> None:
-    monkeypatch.setenv("SKILLGATE_MODE", "local")
-    monkeypatch.setenv("SKILLGATE_CURSOR_SKILLS", str(tmp_path / "cursor"))
-    monkeypatch.setenv("SKILLGATE_CODEX_SKILLS", str(tmp_path / "codex"))
-    monkeypatch.setenv("SKILLGATE_CLAUDE_SKILLS", str(tmp_path / "claude"))
+    monkeypatch.setenv("AFINAR_MODE", "local")
+    monkeypatch.setenv("AFINAR_CURSOR_SKILLS", str(tmp_path / "cursor"))
+    monkeypatch.setenv("AFINAR_CODEX_SKILLS", str(tmp_path / "codex"))
+    monkeypatch.setenv("AFINAR_CLAUDE_SKILLS", str(tmp_path / "claude"))
     client = TestClient(create_app(root=tmp_path), base_url="http://127.0.0.1:8765")
     shown = client.get("/api/checks/task_completion")
     assert shown.status_code == 200
@@ -148,7 +148,7 @@ def test_checks_show_and_judge_show_preview_generated_text_checks(tmp_path: Path
     assert shown.exit_code == 0, shown.stdout + shown.stderr
     assert "I've submitted" in shown.stdout
     assert "USD 0.00" in shown.stdout
-    from skillgate_ai.checks_show import list_check_rows
+    from afinar.checks_show import list_check_rows
 
     rows = list_check_rows(dest)
     wording = next(row for row in rows if row["id"] == "wording")
@@ -172,10 +172,10 @@ def test_decision_judges_exclude_chat_models() -> None:
 
 
 def test_decision_judges_follow_the_engine_allowlist(monkeypatch) -> None:
-    import skillgate_ai.judge as judge
-    import skillgate_ai.judge_providers.decision as decision
-    import skillgate_ai.judge_settings as settings
-    from skillgate_ai.judge_providers.decision import DecisionEndpoint
+    import afinar.judge as judge
+    import afinar.judge_providers.decision as decision
+    import afinar.judge_settings as settings
+    from afinar.judge_providers.decision import DecisionEndpoint
 
     monkeypatch.setattr(judge, "_builtins_ready", True)
     monkeypatch.setattr(

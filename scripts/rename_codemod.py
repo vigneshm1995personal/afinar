@@ -90,6 +90,7 @@ def _has_pragma(text: str, line_no: int) -> bool:
 
 def list_files(root: Path) -> list[Path]:
     if (root / ".git").is_dir():
+        # S603: fixed git argv
         out = subprocess.run(  # noqa: S603
             ["git", "-C", str(root), "ls-files", "-z"],  # noqa: S607
             check=True,
@@ -464,6 +465,7 @@ def r0_stragglers(root: Path, rel_paths: list[str], apply: bool, report: Report)
             continue
         (root / dest).parent.mkdir(parents=True, exist_ok=True)
         if git:
+            # S603: fixed git argv
             subprocess.run(  # noqa: S603
                 ["git", "-C", str(root), "mv", rel, dest],  # noqa: S607
                 check=True,

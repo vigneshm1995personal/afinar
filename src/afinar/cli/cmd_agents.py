@@ -6,10 +6,10 @@ from pathlib import Path
 
 import typer
 
-import skillgate_ai.cli.base as base
-from skillgate_ai import __version__
-from skillgate_ai.errors import SkillGateError
-from skillgate_ai.ingest import ingest_skill
+import afinar.cli.base as base
+from afinar import __version__
+from afinar.errors import SkillGateError
+from afinar.ingest import ingest_skill
 
 
 def version() -> None:
@@ -18,8 +18,8 @@ def version() -> None:
 
 
 def _print_agent_status(*, json_out: bool) -> None:
-    from skillgate_ai.config import get_llm_config
-    from skillgate_ai.harness import format_harness_status, harness_auth_status
+    from afinar.config import get_llm_config
+    from afinar.harness import format_harness_status, harness_auth_status
 
     rows = harness_auth_status(get_llm_config(base._boot()))
     if json_out:
@@ -29,8 +29,8 @@ def _print_agent_status(*, json_out: bool) -> None:
 
 
 def _login_targets(agent: str | None) -> list[str]:
-    from skillgate_ai.config import get_llm_config
-    from skillgate_ai.harness import harness_auth_status, normalize_login_agent
+    from afinar.config import get_llm_config
+    from afinar.harness import harness_auth_status, normalize_login_agent
 
     if agent:
         kind = normalize_login_agent(agent)
@@ -73,8 +73,8 @@ def login(
     ),
 ) -> None:
     """Sign in with an agent using that agent's official login."""
-    from skillgate_ai.config import get_llm_config
-    from skillgate_ai.harness import (
+    from afinar.config import get_llm_config
+    from afinar.harness import (
         AUTH_CLI_LOGIN,
         cursor_auth_kind,
         format_harness_status,
@@ -82,7 +82,7 @@ def login(
         normalize_login_agent,
         run_official_login,
     )
-    from skillgate_ai.harness.auth import claude_auth_kind
+    from afinar.harness.auth import claude_auth_kind
 
     root = base._boot()
     if status:

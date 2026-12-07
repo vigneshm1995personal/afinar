@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from skillgate_ai.cli.base import (
+from afinar.cli.base import (
     _KEY_ENV_HELP,
     app,
     case_app,
@@ -12,27 +12,27 @@ from skillgate_ai.cli.base import (
     judge_provider_app,
     keys_app,
 )
-from skillgate_ai.cli.cmd_agents import doctor, ingest, login, version
-from skillgate_ai.cli.cmd_case import case_add_cmd
-from skillgate_ai.cli.cmd_compare import register_compare_commands
-from skillgate_ai.cli.cmd_delta import delta_cmd
-from skillgate_ai.cli.cmd_deploy import connect, deploy, helper, list_assets, sync
-from skillgate_ai.cli.cmd_gate import check_pack, run_suite
-from skillgate_ai.cli.cmd_judge import (
+from afinar.cli.cmd_agents import doctor, ingest, login, version
+from afinar.cli.cmd_case import case_add_cmd
+from afinar.cli.cmd_compare import register_compare_commands
+from afinar.cli.cmd_delta import delta_cmd
+from afinar.cli.cmd_deploy import connect, deploy, helper, list_assets, sync
+from afinar.cli.cmd_gate import check_pack, run_suite
+from afinar.cli.cmd_judge import (
     checks_show_cmd,
     judge_add_question_cmd,
     judge_reset,
     judge_show,
 )
-from skillgate_ai.cli.cmd_judge_provider import (
+from afinar.cli.cmd_judge_provider import (
     judge_provider_set,
     judge_provider_show,
     judge_provider_test,
     judge_test,
 )
-from skillgate_ai.cli.cmd_keys import keys_clear, keys_list, keys_set
-from skillgate_ai.cli.cmd_mcp import mcp_cmd
-from skillgate_ai.cli.cmd_scaffold import (
+from afinar.cli.cmd_keys import keys_clear, keys_list, keys_set
+from afinar.cli.cmd_mcp import mcp_cmd
+from afinar.cli.cmd_scaffold import (
     example_cmd,
     examples_install_cmd,
     examples_list_cmd,
@@ -40,9 +40,9 @@ from skillgate_ai.cli.cmd_scaffold import (
     init_cmd,
     new_cmd,
 )
-from skillgate_ai.cli.cmd_try import try_cmd
-from skillgate_ai.cli.cmd_ui import ui_cmd
-from skillgate_ai.cli.pack_commands import register_pack_commands
+from afinar.cli.cmd_try import try_cmd
+from afinar.cli.cmd_ui import ui_cmd
+from afinar.cli.pack_commands import register_pack_commands
 
 
 def register_all() -> None:

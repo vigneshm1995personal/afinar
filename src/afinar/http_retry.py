@@ -26,7 +26,7 @@ from tenacity import (
     wait_random_exponential,
 )
 
-from skillgate_ai.compat_env import env_str
+from afinar.compat_env import env_str
 
 DEFAULT_ATTEMPTS = 5
 DEFAULT_MAX_WAIT_SEC = 30.0

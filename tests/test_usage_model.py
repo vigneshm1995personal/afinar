@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from skillgate_ai.usage import (
+from afinar.usage import (
     Usage,
     estimate_usage_cost_usd,
     merge_usage,

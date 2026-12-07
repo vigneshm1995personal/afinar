@@ -2,9 +2,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from skillgate_ai.compare.core import CompareArmSpec
-from skillgate_ai.compare.payload import _dry_run_payload
-from skillgate_ai.compare_format import (
+from afinar.compare.core import CompareArmSpec
+from afinar.compare.payload import _dry_run_payload
+from afinar.compare_format import (
     _arm_column_title,
     _fmt_cost,
     _fmt_duration,

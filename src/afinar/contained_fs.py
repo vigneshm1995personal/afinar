@@ -7,8 +7,8 @@ import os
 from collections.abc import Iterator
 from pathlib import Path
 
-from skillgate_ai.fs_anchor import FsAnchor
-from skillgate_ai.paths import PathTraversalError
+from afinar.fs_anchor import FsAnchor
+from afinar.paths import PathTraversalError
 
 
 def _split_rel(rel: str) -> tuple[str, ...]:
@@ -25,7 +25,7 @@ def _reject_escape_parts(*parts: str) -> None:
 
 
 def _resolve(anchor: FsAnchor, *rel_parts: str) -> str:
-    from skillgate_ai.paths import filesystem_path_under
+    from afinar.paths import filesystem_path_under
 
     _reject_escape_parts(*rel_parts)
     return filesystem_path_under(anchor, *rel_parts)
@@ -132,7 +132,7 @@ def iter_pack_files(
     skip_file_names: set[str] | frozenset[str],
 ) -> Iterator[tuple[str, int]]:
     """Yield ``(pack-relative posix path, size)`` under a skill pack."""
-    from skillgate_ai.paths import pack_access_root
+    from afinar.paths import pack_access_root
 
     anchor, pack_prefix = pack_access_root(skill_path)
     pending: list[tuple[str, ...]] = [()]

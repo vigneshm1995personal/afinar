@@ -5,8 +5,8 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from skillgate_ai.engine import TaskReport
-from skillgate_ai.judge_bank import UNSURE_REVIEW
+from afinar.engine import TaskReport
+from afinar.judge_bank import UNSURE_REVIEW
 
 _GENERIC_FAILS = frozenset(
     {
@@ -19,7 +19,7 @@ _GENERIC_FAILS = frozenset(
 def _task_fail_line(task: TaskReport) -> str:
     judge = task.judge if isinstance(task.judge, dict) else {}
     if isinstance(judge, dict):
-        from skillgate_ai.advice import behavior_fail_line, behavior_question_ids
+        from afinar.advice import behavior_fail_line, behavior_question_ids
 
         questions = behavior_question_ids(judge)
         if questions:
@@ -44,7 +44,7 @@ def _task_fail_line(task: TaskReport) -> str:
 
 
 def _named_builtin_fail(judge: Mapping[str, Any]) -> str | None:
-    from skillgate_ai.judge_bank import (
+    from afinar.judge_bank import (
         CHECK_CELL_LABELS,
         PASS_LOCK,
         canonical_choice,
@@ -180,7 +180,7 @@ def _source_label(source: str | None) -> str | None:
 
 
 def _check_source(cell: Mapping[str, Any] | None, answer: Any, key: str) -> str | None:
-    from skillgate_ai.judge_bank import CHECK_CELL_ORDER, SOFT_CELL_ORDER
+    from afinar.judge_bank import CHECK_CELL_ORDER, SOFT_CELL_ORDER
 
     if key in CHECK_CELL_ORDER or key in SOFT_CELL_ORDER:
         return None
@@ -193,7 +193,7 @@ def _check_source(cell: Mapping[str, Any] | None, answer: Any, key: str) -> str 
 
 
 def _extra_source_lines(task: TaskReport) -> list[str]:
-    from skillgate_ai.judge_bank import CHECK_CELL_ORDER, SOFT_CELL_ORDER
+    from afinar.judge_bank import CHECK_CELL_ORDER, SOFT_CELL_ORDER
 
     judge = task.judge if isinstance(task.judge, dict) else {}
     raw_cells = judge.get("cells")

@@ -3,8 +3,8 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from skillgate_ai.advice.model import BEHAVIOR_FAIL_LEAD, TRIGGER_SECONDARY_NOTE, FixAdvice
-from skillgate_ai.judge_bank import CHECK_CELL_ORDER, SOFT_CELL_ORDER
+from afinar.advice.model import BEHAVIOR_FAIL_LEAD, TRIGGER_SECONDARY_NOTE, FixAdvice
+from afinar.judge_bank import CHECK_CELL_ORDER, SOFT_CELL_ORDER
 
 
 def behavior_fail_line(question: str) -> str:

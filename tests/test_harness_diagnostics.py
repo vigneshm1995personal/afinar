@@ -6,17 +6,17 @@ from pathlib import Path
 import pytest
 from test_judge import _cfg
 
-from skillgate_ai.errors import HarnessError
-from skillgate_ai.harness.agents import CursorAgentHarness
-from skillgate_ai.harness.cursor_env import cursor_runner_child_env
-from skillgate_ai.harness.diagnostics import (
+from afinar.errors import HarnessError
+from afinar.harness.agents import CursorAgentHarness
+from afinar.harness.cursor_env import cursor_runner_child_env
+from afinar.harness.diagnostics import (
     AuthFailureCapture,
     build_auth_diagnostics,
     command_summary,
     env_presence_flags,
 )
-from skillgate_ai.harness.messages import _raise_if_auth_failed
-from skillgate_ai.sandbox import _sandbox_env
+from afinar.harness.messages import _raise_if_auth_failed
+from afinar.sandbox import _sandbox_env
 
 
 def test_env_presence_flags_are_booleans_only() -> None:
@@ -79,7 +79,7 @@ def test_cursor_auth_flip_detection(monkeypatch: pytest.MonkeyPatch) -> None:
         calls.append(True)
         return True
 
-    monkeypatch.setattr("skillgate_ai.harness.auth._probe_cursor_login_status", fake_probe)
+    monkeypatch.setattr("afinar.harness.auth._probe_cursor_login_status", fake_probe)
     capture = AuthFailureCapture(
         harness="cursor-agent",
         returncode=2,
@@ -109,16 +109,16 @@ def test_cursor_run_passes_xdg_in_child_env(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg-config"))
-    monkeypatch.setattr("skillgate_ai.harness.auth._cursor_ready", lambda _c: True)
+    monkeypatch.setattr("afinar.harness.auth._cursor_ready", lambda _c: True)
     monkeypatch.setattr(
-        "skillgate_ai.harness.auth._probe_cursor_login_status",
+        "afinar.harness.auth._probe_cursor_login_status",
         lambda *a, **k: True,
     )
-    monkeypatch.setattr("skillgate_ai.harness.bins._resolve_agent_bin", lambda _p: "/bin/agent")
-    monkeypatch.setattr("skillgate_ai.harness.selection._parse_selected", lambda *a: "pdf")
-    monkeypatch.setattr("skillgate_ai.harness.selection._parse_read_paths", lambda _t: [])
-    monkeypatch.setattr("skillgate_ai.harness.selection._write_selection", lambda *a: None)
-    monkeypatch.setattr("skillgate_ai.harness.selection._read_selection", lambda _w: "pdf")
+    monkeypatch.setattr("afinar.harness.bins._resolve_agent_bin", lambda _p: "/bin/agent")
+    monkeypatch.setattr("afinar.harness.selection._parse_selected", lambda *a: "pdf")
+    monkeypatch.setattr("afinar.harness.selection._parse_read_paths", lambda _t: [])
+    monkeypatch.setattr("afinar.harness.selection._write_selection", lambda *a: None)
+    monkeypatch.setattr("afinar.harness.selection._read_selection", lambda _w: "pdf")
     sandbox = _FakeSandbox(tmp_path / "ws")
     sandbox.workspace.mkdir(parents=True)
 
@@ -165,8 +165,8 @@ def test_cursor_child_env_blocks_secret_cursor_vars(
 def test_cursor_session_ok_uses_runner_child_env(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    from skillgate_ai.harness import auth as auth_mod
-    from skillgate_ai.harness.cursor_env import cursor_runner_child_env
+    from afinar.harness import auth as auth_mod
+    from afinar.harness.cursor_env import cursor_runner_child_env
 
     seen: dict[str, object] = {}
 
@@ -175,7 +175,7 @@ def test_cursor_session_ok_uses_runner_child_env(
         return True
 
     def real_session_ok(cfg):
-        from skillgate_ai.harness import bins
+        from afinar.harness import bins
 
         binary = bins._resolve_agent_bin(cfg.cursor_agent_bin)
         if binary is None:
@@ -184,9 +184,9 @@ def test_cursor_session_ok_uses_runner_child_env(
 
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "xdg-data"))
     monkeypatch.setenv("CURSOR_AUTH_TOKEN", "must-not-leak")
-    monkeypatch.setattr("skillgate_ai.harness.auth._probe_cursor_login_status", fake_probe)
-    monkeypatch.setattr("skillgate_ai.harness.bins._resolve_agent_bin", lambda _p: "/bin/agent")
-    monkeypatch.setattr("skillgate_ai.harness.auth._cursor_session_ok", real_session_ok)
+    monkeypatch.setattr("afinar.harness.auth._probe_cursor_login_status", fake_probe)
+    monkeypatch.setattr("afinar.harness.bins._resolve_agent_bin", lambda _p: "/bin/agent")
+    monkeypatch.setattr("afinar.harness.auth._cursor_session_ok", real_session_ok)
     cfg = _cfg(cursor_api_key=None)
     assert real_session_ok(cfg) is True
     child = seen.get("env")
@@ -201,7 +201,7 @@ def test_raise_if_auth_failed_survives_diagnostics_probe_error(
     def boom(_binary: str, *, env=None) -> bool:
         raise RuntimeError("probe blew up")
 
-    monkeypatch.setattr("skillgate_ai.harness.auth._probe_cursor_login_status", boom)
+    monkeypatch.setattr("afinar.harness.auth._probe_cursor_login_status", boom)
     capture = AuthFailureCapture(
         harness="cursor-agent",
         returncode=2,

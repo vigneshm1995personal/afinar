@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-import skillgate_ai.compat_paths as compat_paths
-from skillgate_ai.compat_paths import (
+import afinar.compat_paths as compat_paths
+from afinar.compat_paths import (
     LEGACY_CACHE_DIRNAME,
     LEGACY_PROJECT_CONFIG,
     LEGACY_PROJECT_DIRNAME,

@@ -23,7 +23,7 @@ async def run_once(harness: str, poll_sec: float) -> dict:
     env["PYTHONPATH"] = str(ROOT / "src")
     params = StdioServerParameters(
         command=sys.executable,
-        args=["-m", "skillgate_ai.cli", "mcp", "--root", str(ROOT)],
+        args=["-m", "afinar.cli", "mcp", "--root", str(ROOT)],
         env=env,
     )
     t0 = time.monotonic()

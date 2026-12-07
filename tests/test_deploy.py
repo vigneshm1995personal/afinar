@@ -7,12 +7,12 @@ import pytest
 from conftest import enable_cursor_agent, plain_text
 from typer.testing import CliRunner
 
-from skillgate_ai.cli import app
-from skillgate_ai.deploy import CursorAdapter, DeployError, latest_check_passed
-from skillgate_ai.errors import friendly_os_error
-from skillgate_ai.history import append_eval
-from skillgate_ai.ingest import ingest_skill
-from skillgate_ai.pack import copy_skill_pack
+from afinar.cli import app
+from afinar.deploy import CursorAdapter, DeployError, latest_check_passed
+from afinar.errors import friendly_os_error
+from afinar.history import append_eval
+from afinar.ingest import ingest_skill
+from afinar.pack import copy_skill_pack
 
 runner = CliRunner()
 ROOT = Path(__file__).resolve().parents[1]
@@ -49,7 +49,7 @@ def test_copy_skill_pack_failed_copy_leaves_existing_install(
     def boom(*_args, **_kwargs):
         raise PermissionError(13, "Permission denied")
 
-    monkeypatch.setattr("skillgate_ai.pack.tree.shutil.copytree", boom)
+    monkeypatch.setattr("afinar.pack.tree.shutil.copytree", boom)
     with pytest.raises(PermissionError):
         copy_skill_pack(source, dest)
     assert marker.is_file()
@@ -85,7 +85,7 @@ def test_deploy_readonly_parent_friendly_error(
     def boom(*_args, **_kwargs):
         raise PermissionError(13, "Permission denied")
 
-    monkeypatch.setattr("skillgate_ai.pack.tree.shutil.copytree", boom)
+    monkeypatch.setattr("afinar.pack.tree.shutil.copytree", boom)
     result = runner.invoke(app, ["deploy", str(pack)])
     assert result.exit_code == 1, result.stdout
     combined = result.stdout + result.stderr
@@ -231,7 +231,7 @@ def test_deploy_targets_comma_list(tmp_path: Path, monkeypatch: pytest.MonkeyPat
     cursor = tmp_path / "cursor-skills"
     codex = tmp_path / "codex-skills"
     monkeypatch.setenv("SKILLGATE_CURSOR_SKILLS", str(cursor))
-    monkeypatch.setenv("SKILLGATE_CODEX_SKILLS", str(codex))
+    monkeypatch.setenv("AFINAR_CODEX_SKILLS", str(codex))
     append_eval(pack, run_id="green", passed=True)
     result = runner.invoke(app, ["deploy", str(pack), "--targets", "cursor,codex"])
     assert result.exit_code == 0, result.stdout

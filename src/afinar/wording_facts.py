@@ -7,7 +7,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from skillgate_ai.judge_spec import JudgeQuestion, JudgeSpec
+from afinar.judge_spec import JudgeQuestion, JudgeSpec
 
 _SKILL_MARK = "--- SKILL.md ---"
 _LABEL = re.compile(
@@ -138,7 +138,7 @@ def resolve_wording_facts(
         covering = [question for question in spec.extras if question.id == "wording"]
     if not covering:
         return {}
-    from skillgate_ai.span_facts import _reply_text
+    from afinar.span_facts import _reply_text
 
     reply = _reply_text(outputs)
     if outputs is not None and not reply:
@@ -238,7 +238,7 @@ def _wording_ask(rules: Sequence[WordingRule]) -> str:
 
 
 def _agent_texts(outputs: Sequence[Mapping[str, Any]] | str | None) -> list[str]:
-    from skillgate_ai.span_facts import _reply_text
+    from afinar.span_facts import _reply_text
 
     reply = _reply_text(outputs)
     if reply.strip():

@@ -4,14 +4,14 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from skillgate_ai.demo_files import write_pdf
-from skillgate_ai.pack.constants import (
+from afinar.demo_files import write_pdf
+from afinar.pack.constants import (
     _IMAGE_MAGICS,
     _PDF_MAGIC,
     _UNSYNTHESIZABLE,
     IMAGE_SUFFIXES,
 )
-from skillgate_ai.pack.pathsafe import implied_fixture_name
+from afinar.pack.pathsafe import implied_fixture_name
 
 
 class CannotSynthesizeFixture(ValueError):

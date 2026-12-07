@@ -4,13 +4,13 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from skillgate_ai.scorers import Score
-from skillgate_ai.suite import TaskSpec
-from skillgate_ai.tool_check_schema import TaskToolChecks, declared_patterns
-from skillgate_ai.tool_checks.assertions import _score_assertions
-from skillgate_ai.tool_checks.collect import collect_tool_calls
-from skillgate_ai.tool_checks.consequential import _score_consequential
-from skillgate_ai.tool_checks.rules import TOOL_CHECK_SCORERS
+from afinar.scorers import Score
+from afinar.suite import TaskSpec
+from afinar.tool_check_schema import TaskToolChecks, declared_patterns
+from afinar.tool_checks.assertions import _score_assertions
+from afinar.tool_checks.collect import collect_tool_calls
+from afinar.tool_checks.consequential import _score_consequential
+from afinar.tool_checks.rules import TOOL_CHECK_SCORERS
 
 
 def score_tool_checks(
@@ -36,7 +36,7 @@ def score_tool_checks(
         scores.append(_score_assertions(checks, calls))
     if not checks.skip_consequential_check:
         scores.append(_score_consequential(checks, calls))
-    from skillgate_ai.scorers import headline_for
+    from afinar.scorers import headline_for
 
     for score in scores:
         score.headline = headline_for(score)

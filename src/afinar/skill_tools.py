@@ -5,7 +5,7 @@ from __future__ import annotations
 import shutil
 from pathlib import Path
 
-from skillgate_ai.ingest import Skill
+from afinar.ingest import Skill
 
 _TOOL_PATTERNS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("pandoc", ("pandoc",)),

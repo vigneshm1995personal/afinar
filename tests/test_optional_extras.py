@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from skillgate_ai.errors import SkillGateError
-from skillgate_ai.extras import (
+from afinar.errors import SkillGateError
+from afinar.extras import (
     EXTRA_MESSAGE,
     PDF_SCORING_FEATURE,
     UI_FEATURE,
@@ -86,7 +86,7 @@ def test_require_extra_unknown_extra_raises_value_error() -> None:
 def test_import_extra_wraps_import_error(monkeypatch: pytest.MonkeyPatch) -> None:
     import importlib
 
-    import skillgate_ai.extras as extras_mod
+    import afinar.extras as extras_mod
 
     real = importlib.import_module
 
@@ -104,8 +104,8 @@ def test_import_extra_wraps_import_error(monkeypatch: pytest.MonkeyPatch) -> Non
 def test_core_cli_imports_without_ui_or_docs_extras(tmp_path: Path) -> None:
     proc = _run_without(
         UI_MODULES + DOCS_MODULES,
-        "import skillgate_ai.cli; from typer.testing import CliRunner; "
-        "from skillgate_ai.cli import app; "
+        "import afinar.cli; from typer.testing import CliRunner; "
+        "from afinar.cli import app; "
         "r=CliRunner().invoke(app, ['--help']); "
         "assert r.exit_code == 0, r.output",
         tmp_path,
@@ -115,17 +115,17 @@ def test_core_cli_imports_without_ui_or_docs_extras(tmp_path: Path) -> None:
 
 def test_core_modules_import_without_extras(tmp_path: Path) -> None:
     mods = (
-        "skillgate_ai.gate",
-        "skillgate_ai.engine",
-        "skillgate_ai.scorers",
-        "skillgate_ai.demo_files",
-        "skillgate_ai.pack",
-        "skillgate_ai.api_payloads",
-        "skillgate_ai.checks_show",
-        "skillgate_ai.compare",
-        "skillgate_ai.history",
-        "skillgate_ai.judge_context",
-        "skillgate_ai.document_text",
+        "afinar.gate",
+        "afinar.engine",
+        "afinar.scorers",
+        "afinar.demo_files",
+        "afinar.pack",
+        "afinar.api_payloads",
+        "afinar.checks_show",
+        "afinar.compare",
+        "afinar.history",
+        "afinar.judge_context",
+        "afinar.document_text",
     )
     code = ";".join(f"import {m}" for m in mods)
     proc = _run_without(UI_MODULES + DOCS_MODULES, code, tmp_path)
@@ -135,7 +135,7 @@ def test_core_modules_import_without_extras(tmp_path: Path) -> None:
 def test_checks_show_cli_runs_without_ui_extra(tmp_path: Path) -> None:
     proc = _run_without(
         UI_MODULES,
-        "from typer.testing import CliRunner; from skillgate_ai.cli import app; "
+        "from typer.testing import CliRunner; from afinar.cli import app; "
         "r=CliRunner().invoke(app, ['checks','show','path_efficiency']); "
         "assert r.exit_code == 0",
         tmp_path,
@@ -146,7 +146,7 @@ def test_checks_show_cli_runs_without_ui_extra(tmp_path: Path) -> None:
 def test_server_import_without_ui_extra_raises_friendly_error(tmp_path: Path) -> None:
     proc = _run_without(
         UI_MODULES,
-        "try:\n import skillgate_ai.server\nexcept Exception as e:\n "
+        "try:\n import afinar.server\nexcept Exception as e:\n "
         "import sys; print(e); sys.exit(0 if 'skillgate-ai[ui]' in str(e) else 1)",
         tmp_path,
     )
@@ -156,7 +156,7 @@ def test_server_import_without_ui_extra_raises_friendly_error(tmp_path: Path) ->
 def test_create_app_without_ui_extra_raises_friendly_error(tmp_path: Path) -> None:
     proc = _run_without(
         UI_MODULES,
-        "try:\n from skillgate_ai.api import create_app\nexcept Exception as e:\n "
+        "try:\n from afinar.api import create_app\nexcept Exception as e:\n "
         "import sys; print(e); sys.exit(0 if 'skillgate-ai[ui]' in str(e) else 1)",
         tmp_path,
     )
@@ -166,7 +166,7 @@ def test_create_app_without_ui_extra_raises_friendly_error(tmp_path: Path) -> No
 def test_ui_command_without_ui_extra_exits_2_with_install_hint(tmp_path: Path) -> None:
     proc = _run_without(
         UI_MODULES,
-        "from typer.testing import CliRunner; from skillgate_ai.cli import app; "
+        "from typer.testing import CliRunner; from afinar.cli import app; "
         "r=CliRunner().invoke(app, ['ui','--no-browser']); "
         "assert r.exit_code == 2; "
         "plain = ' '.join(r.output.split()); "
@@ -179,20 +179,20 @@ def test_ui_command_without_ui_extra_exits_2_with_install_hint(tmp_path: Path) -
 @pytest.mark.parametrize(
     "module",
     [
-        "skillgate_ai.api",
-        "skillgate_ai.api_compare",
-        "skillgate_ai.api_evals",
-        "skillgate_ai.api_runs",
-        "skillgate_ai.api_shims",
-        "skillgate_ai.api_skills",
-        "skillgate_ai.local_guard",
-        "skillgate_ai.server",
+        "afinar.api",
+        "afinar.api_compare",
+        "afinar.api_evals",
+        "afinar.api_runs",
+        "afinar.api_shims",
+        "afinar.api_skills",
+        "afinar.local_guard",
+        "afinar.server",
     ],
 )
 def test_ui_modules_each_raise_friendly_error_without_fastapi(module: str, tmp_path: Path) -> None:
     proc = _run_without(
         UI_MODULES,
-        f"from skillgate_ai.extras import MissingExtraError\n"
+        f"from afinar.extras import MissingExtraError\n"
         f"try:\n import {module}\nexcept MissingExtraError as e:\n "
         "import sys; sys.exit(0 if e.extra == 'ui' else 2)\n"
         "raise SystemExit(9)",
@@ -209,7 +209,7 @@ def test_mcp_extra_declared() -> None:
 
 
 def test_require_extra_mcp_names_extra() -> None:
-    from skillgate_ai.extras import MCP_FEATURE
+    from afinar.extras import MCP_FEATURE
 
     require_extra("mcp", feature=MCP_FEATURE)
 

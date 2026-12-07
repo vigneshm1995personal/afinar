@@ -6,8 +6,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, cast
 
-from skillgate_ai.errors import SkillGateError
-from skillgate_ai.gate import CheckResult, run_check
+from afinar.errors import SkillGateError
+from afinar.gate import CheckResult, run_check
 
 ArmId = Literal["none", "skill", "baseline"]
 
@@ -131,7 +131,7 @@ def run_baseline_comparison(
     checks = None
     tryout = False
     if case_id is not None:
-        from skillgate_ai.pack_edit import tryout_checks
+        from afinar.pack_edit import tryout_checks
 
         text = case_id.strip()
         if not text:

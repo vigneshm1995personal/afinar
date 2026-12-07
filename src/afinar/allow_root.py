@@ -5,8 +5,8 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from skillgate_ai.compat_paths import state_dir_under
-from skillgate_ai.path_traversal import PathTraversalError
+from afinar.compat_paths import state_dir_under
+from afinar.path_traversal import PathTraversalError
 
 ALLOW_ROOT_FILENAME = "allow-root"
 

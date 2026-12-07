@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any, NotRequired, TypedDict
 from urllib.parse import unquote
 
-from skillgate_ai.extras import UI_FEATURE, MissingExtraError
+from afinar.extras import UI_FEATURE, MissingExtraError
 
 try:
     from fastapi import Body, FastAPI, File, Form, Request, UploadFile
@@ -15,13 +15,13 @@ try:
 except ModuleNotFoundError as exc:
     raise MissingExtraError(UI_FEATURE, "ui") from exc
 
-from skillgate_ai.advice import description_from_paste, rewrite_skill_description
-from skillgate_ai.api_intake import (
+from afinar.advice import description_from_paste, rewrite_skill_description
+from afinar.api_intake import (
     extract_uploaded_skill,
     import_path_or_git_result,
     write_pasted_skill,
 )
-from skillgate_ai.api_models import (
+from afinar.api_models import (
     ApplyFixBody,
     DeployBody,
     ImportSkillsBody,
@@ -29,28 +29,28 @@ from skillgate_ai.api_models import (
     PackFileWriteBody,
     PasteSkillBody,
 )
-from skillgate_ai.api_payloads import AppState, fail, history_payload, skill_payload, state_of
-from skillgate_ai.catalog import (
+from afinar.api_payloads import AppState, fail, history_payload, skill_payload, state_of
+from afinar.catalog import (
     agent_source_status,
     catalog_entries,
     find_skill,
     import_from_agent_folders,
     workspace_skills_root,
 )
-from skillgate_ai.config import get_llm_config, missing_key_error
-from skillgate_ai.deploy import get_adapter, require_passing_check
-from skillgate_ai.errors import SkillGateError
-from skillgate_ai.examples import install_examples, list_examples
-from skillgate_ai.history import append_deploy
-from skillgate_ai.ingest import ingest_skill
-from skillgate_ai.pack import (
+from afinar.config import get_llm_config, missing_key_error
+from afinar.deploy import get_adapter, require_passing_check
+from afinar.errors import SkillGateError
+from afinar.examples import install_examples, list_examples
+from afinar.history import append_deploy
+from afinar.ingest import ingest_skill
+from afinar.pack import (
     CannotSynthesizeFixture,
     pack_file_path,
     pack_preview,
     write_pack_file,
     write_sample_fixture,
 )
-from skillgate_ai.paths import require_under
+from afinar.paths import require_under
 
 _PICKER_SOURCE_LABELS = {
     "workspace": "This project",
@@ -281,12 +281,12 @@ def register_skill_routes(app: FastAPI) -> None:
             except SkillGateError:
                 source = None
             if source is not None:
-                from skillgate_ai.contained_fs import isdir_at, iter_pack_files
-                from skillgate_ai.pack_io import read_pack_bytes, write_pack_bytes
-                from skillgate_ai.paths import contained_path
+                from afinar.contained_fs import isdir_at, iter_pack_files
+                from afinar.pack_io import read_pack_bytes, write_pack_bytes
+                from afinar.paths import contained_path
 
                 require_under(source, contained_path(source, "scripts"))
-                from skillgate_ai.paths import pack_access_root
+                from afinar.paths import pack_access_root
 
                 src_anchor, src_prefix = pack_access_root(source)
                 if isdir_at(src_anchor, *src_prefix, "scripts"):
@@ -304,7 +304,7 @@ def register_skill_routes(app: FastAPI) -> None:
 
     @app.get("/api/history")
     def history(request: Request, skill: str | None = None) -> dict[str, Any]:
-        from skillgate_ai.api_payloads import workspace_history
+        from afinar.api_payloads import workspace_history
 
         state = state_of(request)
         if skill:

@@ -6,9 +6,9 @@ from pathlib import Path
 
 from typer.testing import CliRunner
 
-from skillgate_ai.api import create_app
-from skillgate_ai.cli import app
-from skillgate_ai.cli_parity import HOSTED_SHIMS, READ_ROUTE_CLI, WRITE_ROUTE_CLI
+from afinar.api import create_app
+from afinar.cli import app
+from afinar.cli_parity import HOSTED_SHIMS, READ_ROUTE_CLI, WRITE_ROUTE_CLI
 
 WRITE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 DOCS = Path(__file__).resolve().parents[1] / "docs" / "ui.md"
@@ -85,7 +85,7 @@ _JUDGE_FORM_TSX = (
     / "judge-setup-form.tsx"
 )
 _JUDGE_SETUP_TS = Path(__file__).resolve().parents[1] / "web" / "src" / "lib" / "judge-setup.ts"
-_WEB_STATIC = Path(__file__).resolve().parents[1] / "src" / "skillgate_ai" / "web_static"
+_WEB_STATIC = Path(__file__).resolve().parents[1] / "src" / "afinar" / "web_static"
 _OLD_KEY_COPY = (
     "Model keys",
     "Keys stay on this machine",

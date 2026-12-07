@@ -8,23 +8,23 @@ import types
 
 import pytest
 
-import skillgate_ai.spans as spans_mod
-from skillgate_ai.api_payloads import (
+import afinar.spans as spans_mod
+from afinar.api_payloads import (
     AppState,
     history_payload,
     skill_version_rows,
     workspace_history,
 )
-from skillgate_ai.eval_config import EvalRunConfig, with_judge
-from skillgate_ai.judge import SkipJudge, judge_stamp
-from skillgate_ai.judge_context import (
+from afinar.eval_config import EvalRunConfig, with_judge
+from afinar.judge import SkipJudge, judge_stamp
+from afinar.judge_context import (
     build_agent_trajectory,
     parse_command_runs,
     workspace_files_for_judge,
 )
-from skillgate_ai.metrics import evaluate_task_metrics, suite_metrics_summary
-from skillgate_ai.scorers import Score
-from skillgate_ai.spans import attr_map, spans_from_jsonl
+from afinar.metrics import evaluate_task_metrics, suite_metrics_summary
+from afinar.scorers import Score
+from afinar.spans import attr_map, spans_from_jsonl
 
 STDOUT = """{"type":"tool_call","subtype":"started","tool_call":{"shellToolCall":{"args":{"command":"python make.py"}}}}
 {"type":"tool_call","subtype":"started","tool_call":{"readToolCall":{"args":{"path":"skills/pdf/SKILL.md"}}}}
@@ -164,7 +164,7 @@ def test_judge_stamp_golden():
 
 
 def test_api_payloads_golden(tmp_path, monkeypatch):
-    import skillgate_ai.api_payloads as api_payloads_mod
+    import afinar.api_payloads as api_payloads_mod
 
     skill_dir = tmp_path / "demo"
     skill_dir.mkdir()
@@ -185,7 +185,7 @@ def test_api_payloads_golden(tmp_path, monkeypatch):
     )
     monkeypatch.setattr(api_payloads_mod, "pack_gate_decision", lambda path: ("pending", None))
     monkeypatch.setattr(
-        "skillgate_ai.compare_git.list_skill_git_versions",
+        "afinar.compare_git.list_skill_git_versions",
         lambda path: [
             {"ref": "abc1234", "created_at": "2026-01-02T00:00:00Z"},
             {"ref": "def5678", "created_at": ""},

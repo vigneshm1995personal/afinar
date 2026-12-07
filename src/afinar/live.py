@@ -16,9 +16,9 @@ from collections import deque
 from dataclasses import dataclass
 from typing import Any, Protocol
 
-from skillgate_ai.child_io import kill_group, signal_group
-from skillgate_ai.spans import spans_from_jsonl
-from skillgate_ai.usage import (
+from afinar.child_io import kill_group, signal_group
+from afinar.spans import spans_from_jsonl
+from afinar.usage import (
     Usage,
     is_non_content_stream_line,
     merge_usage,
@@ -217,7 +217,7 @@ class RunControl:
             self._output_count += 1
             if text.lstrip().startswith("{") and not is_non_content_stream_line(text):
                 self._jsonl_buf.append(text)
-            from skillgate_ai.harness import auth_failure_message
+            from afinar.harness import auth_failure_message
 
             stdout = "" if stream == "stderr" else text
             stderr = text if stream == "stderr" else ""

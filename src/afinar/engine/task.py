@@ -7,12 +7,12 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from skillgate_ai.advice import FixAdvice, advise_task
-from skillgate_ai.compat_env import env_str
-from skillgate_ai.compat_paths import WORKSPACE_STATE_DIRNAME
-from skillgate_ai.engine.adherence import stabilize_adherence_review
-from skillgate_ai.engine.models import KILL_FAILURE, SKIP_FAILURE, TaskReport
-from skillgate_ai.engine.verdict import (
+from afinar.advice import FixAdvice, advise_task
+from afinar.compat_env import env_str
+from afinar.compat_paths import WORKSPACE_STATE_DIRNAME
+from afinar.engine.adherence import stabilize_adherence_review
+from afinar.engine.models import KILL_FAILURE, SKIP_FAILURE, TaskReport
+from afinar.engine.verdict import (
     _apply_tool_failures,
     _live_verdict,
     _maybe_explain_fail,
@@ -21,12 +21,12 @@ from skillgate_ai.engine.verdict import (
     _run_outcome_judge,
     _why_expected_output,
 )
-from skillgate_ai.errors import (
+from afinar.errors import (
     HarnessError,
     SuiteError,
     timeout_harness_error,
 )
-from skillgate_ai.harness import (
+from afinar.harness import (
     Harness,
     HarnessResult,
     _write_selection,
@@ -34,15 +34,15 @@ from skillgate_ai.harness import (
     is_live_harness,
     usage_limit_message,
 )
-from skillgate_ai.ingest import Skill
-from skillgate_ai.judge import Judge
-from skillgate_ai.live import KILL, CheckAborted, RunControl
-from skillgate_ai.pack import resolve_input_file
-from skillgate_ai.sandbox import Sandbox, prepare_workspace
-from skillgate_ai.scorers import RunArtifacts, Score, score_task
-from skillgate_ai.suite import SuiteSpec, TaskSpec
-from skillgate_ai.tool_checks import score_tool_checks, tool_check_failures
-from skillgate_ai.workspace_guard import guard_harness_run, protected_roots_for
+from afinar.ingest import Skill
+from afinar.judge import Judge
+from afinar.live import KILL, CheckAborted, RunControl
+from afinar.pack import resolve_input_file
+from afinar.sandbox import Sandbox, prepare_workspace
+from afinar.scorers import RunArtifacts, Score, score_task
+from afinar.suite import SuiteSpec, TaskSpec
+from afinar.tool_checks import score_tool_checks, tool_check_failures
+from afinar.workspace_guard import guard_harness_run, protected_roots_for
 
 
 def task_timeout_sec(
@@ -82,7 +82,7 @@ def _seed_skill_selection(workspace: Path, expect_skill: str | None) -> None:
 
 
 def _missing_golden_report(task: TaskSpec, skill_root: Path | None) -> TaskReport | None:
-    from skillgate_ai.case_pack import MISSING_GOLDEN_REASON, task_missing_golden
+    from afinar.case_pack import MISSING_GOLDEN_REASON, task_missing_golden
 
     if skill_root is None or not task_missing_golden(skill_root, task.id):
         return None
@@ -137,7 +137,7 @@ def _stage_workspace(
         staged: list[Skill] = []
     else:
         staged = skills if task.expect_skill is not None else []
-    from skillgate_ai.harness import claude_native_skills_enabled
+    from afinar.harness import claude_native_skills_enabled
 
     prepare_workspace(
         sandbox.workspace,
@@ -156,7 +156,7 @@ def _stage_workspace(
         _write_selection(sandbox.workspace, None)
     else:
         _seed_skill_selection(sandbox.workspace, task.expect_skill)
-    from skillgate_ai.workspace_outputs import snapshot_workspace
+    from afinar.workspace_outputs import snapshot_workspace
 
     file_baseline = snapshot_workspace(sandbox.workspace)
     return copies, file_baseline
@@ -172,7 +172,7 @@ def _raise_if_run_blocked(result: HarnessResult, *, timeout: int) -> HarnessResu
             result.stderr or "",
             result.transcript or "",
         )
-        from skillgate_ai.harness.messages import auth_failure_message
+        from afinar.harness.messages import auth_failure_message
 
         if auth_failure_message(stdout, stderr, transcript):
             hint = "Run `skillgate login`."
@@ -182,8 +182,8 @@ def _raise_if_run_blocked(result: HarnessResult, *, timeout: int) -> HarnessResu
             hint = "Pick an available model, then retry."
         diagnostics = None
         if auth_failure_message(stdout, stderr, transcript):
-            from skillgate_ai.harness.diagnostics import AuthFailureCapture, build_auth_diagnostics
-            from skillgate_ai.sandbox import _sandbox_env
+            from afinar.harness.diagnostics import AuthFailureCapture, build_auth_diagnostics
+            from afinar.sandbox import _sandbox_env
 
             capture = AuthFailureCapture(
                 harness="unknown",
@@ -264,8 +264,8 @@ def _judge_task(
         )
         if isinstance(judged, dict):
             judged = stabilize_adherence_review(judged, scores)
-            from skillgate_ai.case_pack import case_for_task, load_case_pack
-            from skillgate_ai.tool_evidence import reconcile_tool_covered_extras
+            from afinar.case_pack import case_for_task, load_case_pack
+            from afinar.tool_evidence import reconcile_tool_covered_extras
 
             spec = None
             if skill_root is not None:
@@ -315,7 +315,7 @@ def _combined_usage(
     result: HarnessResult,
     run_config: Mapping[str, Any] | None,
 ) -> dict[str, Any] | None:
-    from skillgate_ai.usage import combine_task_usage
+    from afinar.usage import combine_task_usage
 
     cfg_model = (run_config or {}).get("model") if isinstance(run_config, dict) else None
     judge_block = (run_config or {}).get("judge") if isinstance(run_config, dict) else None
@@ -324,7 +324,7 @@ def _combined_usage(
         if isinstance(judge_block, dict) and judge_block.get("model")
         else None
     )
-    from skillgate_ai.harness import AUTH_CLI_LOGIN
+    from afinar.harness import AUTH_CLI_LOGIN
 
     used_model = (result.model or "").strip() or None
     agent_model = used_model or (str(cfg_model).strip() if cfg_model else None)
@@ -375,7 +375,7 @@ def _score_and_judge_task(
     file_baseline: Any,
     run_config: Mapping[str, Any] | None = None,
 ) -> tuple[list[Score], Any, bool | None, list[str], Any, bool, Any]:
-    from skillgate_ai.workspace_outputs import persist_harness_answer
+    from afinar.workspace_outputs import persist_harness_answer
 
     persist_harness_answer(sandbox.workspace, result.stdout or "")
     artifacts = RunArtifacts(
@@ -390,7 +390,7 @@ def _score_and_judge_task(
         *scores,
         *score_tool_checks(task, sandbox.workspace, spans=spans, transcript=result.transcript),
     ]
-    from skillgate_ai.metrics import count_path_steps
+    from afinar.metrics import count_path_steps
 
     steps, errors, had_path = count_path_steps(spans, result.transcript)
     passed, failures, judged, review = _judge_task(
@@ -455,8 +455,8 @@ def _build_task_report(
     review: bool,
     file_baseline: Any,
 ) -> TaskReport:
-    from skillgate_ai.metrics import evaluate_task_metrics
-    from skillgate_ai.workspace_outputs import collect_workspace_outputs
+    from afinar.metrics import evaluate_task_metrics
+    from afinar.workspace_outputs import collect_workspace_outputs
 
     metrics = evaluate_task_metrics(
         task_usage,
@@ -575,7 +575,7 @@ def _run_task(
 
 
 def _skipped_report(task: TaskSpec, reason: str) -> TaskReport:
-    from skillgate_ai.metrics import evaluate_task_metrics
+    from afinar.metrics import evaluate_task_metrics
 
     return TaskReport(
         task_id=task.id,
@@ -591,7 +591,7 @@ def _skipped_report(task: TaskSpec, reason: str) -> TaskReport:
 
 
 def _spans_from_transcript(transcript: str) -> list[Any] | None:
-    from skillgate_ai.spans import spans_from_jsonl
+    from afinar.spans import spans_from_jsonl
 
     spans = spans_from_jsonl(transcript or "")
     return spans or None

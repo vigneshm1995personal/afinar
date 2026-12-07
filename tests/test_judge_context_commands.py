@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from skillgate_ai.judge_context import (
+from afinar.judge_context import (
     attach_adherence_context,
     attach_tool_check_evidence,
     build_agent_trajectory,
@@ -154,7 +154,7 @@ def test_build_agent_trajectory_rebuilds_spans_from_transcript() -> None:
 
 
 def test_parse_command_runs_trims_non_shell_noise() -> None:
-    from skillgate_ai.judge_context import _trim_command_runs
+    from afinar.judge_context import _trim_command_runs
 
     filler = [{"command": "noop", "output": ""} for _ in range(40)]
     important = {"command": "pytest -q tests", "output": "1 passed", "tool": "shell"}

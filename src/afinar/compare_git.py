@@ -11,7 +11,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from skillgate_ai.compare import (
+from afinar.compare import (
     CompareArmSpec,
     CompareError,
     CompareResult,
@@ -20,7 +20,7 @@ from skillgate_ai.compare import (
     _task_map,
     _usage_from_report,
 )
-from skillgate_ai.history import append_compare
+from afinar.history import append_compare
 
 
 def list_skill_git_versions(pack: Path) -> list[dict[str, str]]:
@@ -32,7 +32,7 @@ def list_skill_git_versions(pack: Path) -> list[dict[str, str]]:
         root = find_git_root(pack)
     except CompareError:
         return []
-    from skillgate_ai.paths import PathTraversalError, require_under
+    from afinar.paths import PathTraversalError, require_under
 
     try:
         rel = require_under(root, pack).relative_to(root)
@@ -68,8 +68,8 @@ def list_skill_git_versions(pack: Path) -> list[dict[str, str]]:
 
 
 def find_git_root(pack: Path) -> Path:
-    from skillgate_ai.pack_layout import relative_segments_under
-    from skillgate_ai.paths import (
+    from afinar.pack_layout import relative_segments_under
+    from afinar.paths import (
         FsAnchor,
         filesystem_path_under,
         is_skill_pack,
@@ -77,7 +77,7 @@ def find_git_root(pack: Path) -> Path:
         project_root,
         skill_pack_root,
     )
-    from skillgate_ai.trusted_roots import normalize_pack_target
+    from afinar.trusted_roots import normalize_pack_target
 
     probe = Path(pack)
     if is_skill_pack(probe):
@@ -191,7 +191,7 @@ def run_git_versions_compare(
                 harness_pref=harness,
             )
             runner = run_check_fn
-            from skillgate_ai.compare.models import run_check as default_run
+            from afinar.compare.models import run_check as default_run
 
             fn = runner or default_run
             run_id = uuid.uuid4().hex[:12]
@@ -202,8 +202,8 @@ def run_git_versions_compare(
                 root=root,
                 **spec.to_run_kwargs(),
             )
-            from skillgate_ai.history import append_eval
-            from skillgate_ai.report import report_to_dict
+            from afinar.history import append_eval
+            from afinar.report import report_to_dict
 
             arm_config = {
                 "harness": harness,

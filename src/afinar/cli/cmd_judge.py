@@ -7,8 +7,8 @@ from pathlib import Path
 
 import typer
 
-import skillgate_ai.cli.base as base
-from skillgate_ai.errors import SkillGateError
+import afinar.cli.base as base
+from afinar.errors import SkillGateError
 
 
 def checks_show_cmd(
@@ -16,7 +16,7 @@ def checks_show_cmd(
     pack: Path | None = typer.Option(None, "--pack", help="Skill pack for a custom check"),
 ) -> None:
     """Print the judge prompt for this check."""
-    from skillgate_ai.checks_show import prompt_for_id
+    from afinar.checks_show import prompt_for_id
 
     try:
         dest = base._resolve_pack_arg(pack) if pack is not None else None
@@ -34,9 +34,9 @@ def _case_extra_questions(
     *,
     only: str | None = None,
 ) -> list[tuple[str, list]]:
-    from skillgate_ai.case_pack.models import CasePack
-    from skillgate_ai.judge_spec.model import JudgeQuestion
-    from skillgate_ai.judge_spec.parse import parse_extra_question
+    from afinar.case_pack.models import CasePack
+    from afinar.judge_spec.model import JudgeQuestion
+    from afinar.judge_spec.parse import parse_extra_question
 
     if loaded is None or not isinstance(loaded, CasePack):
         return []
@@ -68,9 +68,9 @@ def judge_show(
     json_out: bool = typer.Option(False, "--json", help="Resolved spec JSON"),
 ) -> None:
     """Print built-in questions, then pack and per-check extras."""
-    from skillgate_ai.case_pack import load_case_pack, pack_judge_dict
-    from skillgate_ai.judge_spec import resolve_judge_spec
-    from skillgate_ai.project_config import load_project_judge
+    from afinar.case_pack import load_case_pack, pack_judge_dict
+    from afinar.judge_spec import resolve_judge_spec
+    from afinar.project_config import load_project_judge
 
     try:
         dest = base._resolve_pack_arg(pack)
@@ -78,7 +78,7 @@ def judge_show(
         case_block = None
         wanted = None
         if case_id:
-            from skillgate_ai.pack_schema import case_id_slug
+            from afinar.pack_schema import case_id_slug
 
             wanted = case_id_slug(case_id)
             found = False
@@ -99,7 +99,7 @@ def judge_show(
         case_rows = _case_extra_questions(loaded, only=wanted if case_id else None)
         case_qids = {q.id for _, qs in case_rows for q in qs}
         pack_extras = [q for q in spec.extras if q.id not in case_qids]
-        from skillgate_ai.wording_facts import (
+        from afinar.wording_facts import (
             attach_wording_questions,
             compile_wording_rules,
             wording_ask,
@@ -178,7 +178,7 @@ def judge_reset(
     pack: Path | None = typer.Argument(None, help="Skill pack"),
 ) -> None:
     """Drop extras and Fail vs warn overrides. Built-ins stay."""
-    from skillgate_ai.case_pack import reset_pack_judge
+    from afinar.case_pack import reset_pack_judge
 
     try:
         dest = base._resolve_pack_arg(pack)
@@ -200,7 +200,7 @@ def judge_add_question_cmd(
     ),
 ) -> None:
     """Add an extra scoring question to this skill."""
-    from skillgate_ai.pack_edit import add_judge_question
+    from afinar.pack_edit import add_judge_question
 
     try:
         dest = base._resolve_pack_arg(pack, default_pdf=False)

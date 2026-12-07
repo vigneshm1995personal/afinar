@@ -7,8 +7,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from typing import Any
 
-from skillgate_ai.errors import SuiteError
-from skillgate_ai.judge_bank import (
+from afinar.errors import SuiteError
+from afinar.judge_bank import (
     BUILTIN_BLOCK_MIN_CONFIDENCE,
     CHECK_CELL_LABELS,
     CHECK_CELL_ORDER,

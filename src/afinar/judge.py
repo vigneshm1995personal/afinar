@@ -5,10 +5,10 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any, NotRequired, Protocol, TypedDict
 
-from skillgate_ai.config import LLMConfig
-from skillgate_ai.errors import MissingLLMKeyError, SkillGateError
-from skillgate_ai.harness import is_live_harness
-from skillgate_ai.judge_copy import DEFAULT_NAME
+from afinar.config import LLMConfig
+from afinar.errors import MissingLLMKeyError, SkillGateError
+from afinar.harness import is_live_harness
+from afinar.judge_copy import DEFAULT_NAME
 
 
 class JudgeStamp(TypedDict):
@@ -88,7 +88,7 @@ def default_judge() -> SkipJudge:
 
 
 def missing_decision_key() -> MissingLLMKeyError:
-    from skillgate_ai.judge_providers.decision import NEEDS_KEY
+    from afinar.judge_providers.decision import NEEDS_KEY
 
     return MissingLLMKeyError(NEEDS_KEY, exit_code=2)
 
@@ -115,7 +115,7 @@ def ensure_builtin_decision_endpoints() -> None:
     global _builtins_ready
     if _builtins_ready:
         return
-    from skillgate_ai.judge_providers.decision import DecisionEndpoint, register_decision_endpoint
+    from afinar.judge_providers.decision import DecisionEndpoint, register_decision_endpoint
 
     register_decision_endpoint(DecisionEndpoint("openai", _openai_from_cfg))
     register_decision_endpoint(DecisionEndpoint("jev", _jev_from_cfg))
@@ -126,7 +126,7 @@ def ensure_builtin_decision_endpoints() -> None:
 
 def resolve_judge(cfg: LLMConfig, *, harness_name: str) -> Judge:
     """Return one registered decision model. A live check with none fails."""
-    from skillgate_ai.judge_providers.decision import (
+    from afinar.judge_providers.decision import (
         CHAT_BACKENDS,
         CHAT_NOT_A_JUDGE,
         NEEDS_DECISION_MODEL,
@@ -188,7 +188,7 @@ def _auto_decision_endpoint(cfg: LLMConfig, harness_name: str) -> str | None:
 
 def _agent_session_judge(cfg: LLMConfig, harness_name: str) -> Judge | None:
     """When the agent is signed in via CLI but no separate judge key is set."""
-    from skillgate_ai.harness.auth import AUTH_CLI_LOGIN, harness_auth_status
+    from afinar.harness.auth import AUTH_CLI_LOGIN, harness_auth_status
 
     if not is_live_harness(harness_name):
         return None
@@ -201,7 +201,7 @@ def _agent_session_judge(cfg: LLMConfig, harness_name: str) -> Judge | None:
     auth = kinds.get(harness_kind, "")
     if auth != AUTH_CLI_LOGIN:
         return None
-    from skillgate_ai.agent_session_judge import AgentSessionJudge
+    from afinar.agent_session_judge import AgentSessionJudge
 
     return AgentSessionJudge()
 
@@ -225,7 +225,7 @@ def _custom_from_cfg(cfg: LLMConfig) -> Judge:
 
 
 def _openai_judge(cfg: LLMConfig, *, chosen: bool) -> Judge:
-    from skillgate_ai.judge_openai import DEFAULT_BASE_URL, make_openai_judge
+    from afinar.judge_openai import DEFAULT_BASE_URL, make_openai_judge
 
     api_key = (cfg.openai_api_key or "").strip()
     if not api_key:
@@ -245,10 +245,10 @@ def _openai_judge(cfg: LLMConfig, *, chosen: bool) -> Judge:
 
 
 def _jev_judge(cfg: LLMConfig, *, chosen: bool) -> Judge:
-    from skillgate_ai.judge_openai import OutcomeJudge
-    from skillgate_ai.judge_providers.decision import NEEDS_BASE_URL
-    from skillgate_ai.judge_providers.jev import JevBackend
-    from skillgate_ai.judge_setup import resolve_base_url, resolve_model
+    from afinar.judge_openai import OutcomeJudge
+    from afinar.judge_providers.decision import NEEDS_BASE_URL
+    from afinar.judge_providers.jev import JevBackend
+    from afinar.judge_setup import resolve_base_url, resolve_model
 
     key = (getattr(cfg, "jev_api_key", None) or "").strip()
     if not key:
@@ -272,18 +272,18 @@ def _jev_judge(cfg: LLMConfig, *, chosen: bool) -> Judge:
 
 
 def _clef_judge(cfg: LLMConfig, *, chosen: bool) -> Judge:
-    from skillgate_ai.judge_openai import OutcomeJudge
-    from skillgate_ai.judge_providers.clef import ClefBackend
+    from afinar.judge_openai import OutcomeJudge
+    from afinar.judge_providers.clef import ClefBackend
 
     key = (getattr(cfg, "clef_api_key", None) or "").strip()
     account = (getattr(cfg, "judge_account_id", None) or "").strip()
     if not key:
         raise missing_decision_key()
     if not account:
-        from skillgate_ai.judge_providers.decision import NEEDS_ACCOUNT
+        from afinar.judge_providers.decision import NEEDS_ACCOUNT
 
         raise SkillGateError(NEEDS_ACCOUNT, exit_code=2)
-    from skillgate_ai.judge_setup import resolve_model
+    from afinar.judge_setup import resolve_model
 
     model = resolve_model("clef", getattr(cfg, "judge_provider_model", None))
     backend = ClefBackend(api_key=key, account_id=account, model=model)
@@ -301,10 +301,10 @@ def _clef_judge(cfg: LLMConfig, *, chosen: bool) -> Judge:
 
 
 def _custom_judge(cfg: LLMConfig, *, chosen: bool) -> Judge:
-    from skillgate_ai.judge_openai import OutcomeJudge
-    from skillgate_ai.judge_providers.decision import NEEDS_BASE_URL
-    from skillgate_ai.judge_providers.jev import JevBackend
-    from skillgate_ai.judge_setup import resolve_base_url, resolve_model
+    from afinar.judge_openai import OutcomeJudge
+    from afinar.judge_providers.decision import NEEDS_BASE_URL
+    from afinar.judge_providers.jev import JevBackend
+    from afinar.judge_setup import resolve_base_url, resolve_model
 
     key = (getattr(cfg, "custom_api_key", None) or "").strip()
     if not key:
@@ -328,8 +328,8 @@ def _custom_judge(cfg: LLMConfig, *, chosen: bool) -> Judge:
 
 
 def ping_judge(cfg: LLMConfig, *, verbose: bool = False) -> dict[str, str | bool]:
-    from skillgate_ai.judge_setup import classify_test_result, configured_key, key_mismatch
-    from skillgate_ai.openai_http import redact_secrets
+    from afinar.judge_setup import classify_test_result, configured_key, key_mismatch
+    from afinar.openai_http import redact_secrets
 
     provider = (getattr(cfg, "judge_provider", None) or "auto").strip().lower() or "auto"
     secret = configured_key(cfg, provider)
@@ -350,7 +350,7 @@ def ping_judge(cfg: LLMConfig, *, verbose: bool = False) -> dict[str, str | bool
         result = backend.ping()
         raw = result if isinstance(result, dict) else {"ok": False, "message": ""}
     else:
-        from skillgate_ai.judge_openai import ping_openai_backend
+        from afinar.judge_openai import ping_openai_backend
 
         if backend is not None and hasattr(backend, "post_json"):
             raw = ping_openai_backend(backend, display_name=display)
@@ -373,7 +373,7 @@ def judge_stamp(judge: Judge | None) -> JudgeStamp:
             "display_name": "Checks",
             "chosen": False,
         }
-    from skillgate_ai.judge_openai import OutcomeJudge
+    from afinar.judge_openai import OutcomeJudge
 
     chosen = bool(getattr(judge, "chosen", False))
     if isinstance(judge, OutcomeJudge):

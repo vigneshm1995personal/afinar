@@ -12,27 +12,27 @@ from typing import Any
 import yaml
 from pydantic import ValidationError
 
-from skillgate_ai.case_pack.models import (
+from afinar.case_pack.models import (
     CASES_REL,
     NO_TRIGGER_OUTPUT_WARNING,
     CasePack,
     _reject_missing_seed_cases,
     _reject_removed_seed_cases,
 )
-from skillgate_ai.errors import SuiteError, friendly_validation_error
-from skillgate_ai.ingest import folder_matches_skill
-from skillgate_ai.pack_files import (
+from afinar.errors import SuiteError, friendly_validation_error
+from afinar.ingest import folder_matches_skill
+from afinar.pack_files import (
     GOLDEN_TAIL_CHARS as GOLDEN_TAIL_CHARS,
 )
-from skillgate_ai.pack_io import is_pack_file, read_pack_text, write_pack_text
-from skillgate_ai.pack_schema import (
+from afinar.pack_io import is_pack_file, read_pack_text, write_pack_text
+from afinar.pack_schema import (
     ExtraQuestion as ExtraQuestion,
 )
-from skillgate_ai.pack_schema import (
+from afinar.pack_schema import (
     merge_judge_block,
     parse_judge_patch,
 )
-from skillgate_ai.paths import pack_file_at, skill_pack_root
+from afinar.paths import pack_file_at, skill_pack_root
 
 
 def pack_judge_dict(pack: CasePack | None) -> dict[str, Any] | None:
@@ -201,6 +201,6 @@ def _validate_pack_on_disk(root: Path, pack: CasePack) -> None:
             and not case.output_optional
             and not is_pack_file(root, case.golden.path)
         ):
-            from skillgate_ai.case_pack.dataset import MISSING_GOLDEN_REASON
+            from afinar.case_pack.dataset import MISSING_GOLDEN_REASON
 
             raise SuiteError(f"{case.id}: {MISSING_GOLDEN_REASON}")

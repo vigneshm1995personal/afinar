@@ -5,11 +5,11 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from skillgate_ai.compare_control import (
+from afinar.compare_control import (
     list_inflight_compares,
 )
-from skillgate_ai.history import load_compares
-from skillgate_ai.paths import require_under
+from afinar.history import load_compares
+from afinar.paths import require_under
 
 
 def find_compare(pack: Path, compare_id: str) -> dict[str, Any] | None:
@@ -20,7 +20,7 @@ def find_compare(pack: Path, compare_id: str) -> dict[str, Any] | None:
 
 
 def find_compare_anywhere(root: Path, compare_id: str) -> tuple[Path, dict[str, Any]] | None:
-    from skillgate_ai.catalog import catalog_entries
+    from afinar.catalog import catalog_entries
 
     for entry in catalog_entries(root):
         path = require_under(root, entry["absolute"])
@@ -41,7 +41,7 @@ def list_compares_merged(
     limit: int = 20,
 ) -> list[dict[str, Any]]:
     """In-flight compares first, then persisted rows (newest first), deduped by id."""
-    from skillgate_ai.paths import require_under
+    from afinar.paths import require_under
 
     pack = require_under(root, pack)
     inflight = [

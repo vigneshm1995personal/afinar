@@ -1,17 +1,17 @@
 from __future__ import annotations
 
-from skillgate_ai.advice.behavior import _behavior_fix, behavior_question_ids
-from skillgate_ai.advice.model import FixAdvice
-from skillgate_ai.advice.synth import _tighten_description, synthesize_trigger_description
-from skillgate_ai.advice.text import (
+from afinar.advice.behavior import _behavior_fix, behavior_question_ids
+from afinar.advice.model import FixAdvice
+from afinar.advice.synth import _tighten_description, synthesize_trigger_description
+from afinar.advice.text import (
     _command_fail_snippet,
     _frontmatter,
     _is_script_failure,
     _suggested_steps,
 )
-from skillgate_ai.ingest import Skill
-from skillgate_ai.scorers import Score
-from skillgate_ai.suite import TaskSpec
+from afinar.ingest import Skill
+from afinar.scorers import Score
+from afinar.suite import TaskSpec
 
 
 def advise_task(

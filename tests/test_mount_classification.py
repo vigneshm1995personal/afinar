@@ -7,10 +7,10 @@ from pathlib import Path
 
 import pytest
 
-from skillgate_ai.allow_root import set_cli_allow_root
-from skillgate_ai.fs_anchor import FsAnchor
-from skillgate_ai.paths import PathTraversalError, config_root_for, contained_path
-from skillgate_ai.trusted_roots import (
+from afinar.allow_root import set_cli_allow_root
+from afinar.fs_anchor import FsAnchor
+from afinar.paths import PathTraversalError, config_root_for, contained_path
+from afinar.trusted_roots import (
     pack_access_root,
     skill_pack_root_from_access,
 )
@@ -118,7 +118,7 @@ def test_standalone_classification_unchanged(
 
 
 def test_layout_classifiers_on_workspace_root(tmp_path: Path) -> None:
-    from skillgate_ai.pack_layout import (
+    from afinar.pack_layout import (
         layout_has_skills_dir,
         layout_is_directory,
         layout_pack_markers,
@@ -142,7 +142,7 @@ def test_layout_classifiers_on_workspace_root(tmp_path: Path) -> None:
 
 
 def test_layout_keys_file_and_rejects_relative_root(tmp_path: Path) -> None:
-    from skillgate_ai.pack_layout import layout_keys_file
+    from afinar.pack_layout import layout_keys_file
 
     ws = tmp_path / "ws"
     ws.mkdir()
@@ -153,7 +153,7 @@ def test_layout_keys_file_and_rejects_relative_root(tmp_path: Path) -> None:
 
 
 def test_discovery_helpers_classify_workspace(tmp_path: Path) -> None:
-    from skillgate_ai.pack_layout import (
+    from afinar.pack_layout import (
         discovery_has_skills_dir,
         discovery_is_directory,
         discovery_keys_file,
@@ -179,7 +179,7 @@ def test_discovery_helpers_classify_workspace(tmp_path: Path) -> None:
 
 
 def test_relative_segments_under_rejects_traversal() -> None:
-    from skillgate_ai.pack_layout import relative_segments_under
+    from afinar.pack_layout import relative_segments_under
 
     base = os.path.realpath("/tmp/ws")
     assert relative_segments_under(base, os.path.join(base, "skills", "pdf")) == ("skills", "pdf")
@@ -188,7 +188,7 @@ def test_relative_segments_under_rejects_traversal() -> None:
 
 
 def test_single_path_segment_name_rejects_traversal_tokens() -> None:
-    from skillgate_ai.pack_layout import single_path_segment_name
+    from afinar.pack_layout import single_path_segment_name
 
     assert single_path_segment_name("skills")
     assert not single_path_segment_name("")
@@ -200,7 +200,7 @@ def test_single_path_segment_name_rejects_traversal_tokens() -> None:
 def test_workspace_has_skills_dir_under_skillgate_env(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from skillgate_ai.pack_layout import workspace_has_skills_dir
+    from afinar.pack_layout import workspace_has_skills_dir
 
     ws = tmp_path / "ws"
     (ws / "skills").mkdir(parents=True)
@@ -210,8 +210,8 @@ def test_workspace_has_skills_dir_under_skillgate_env(
 
 
 def test_classify_mount_at_loose_markers(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from skillgate_ai.fs_anchor import FsAnchor
-    from skillgate_ai.pack_layout import classify_mount_at
+    from afinar.fs_anchor import FsAnchor
+    from afinar.pack_layout import classify_mount_at
 
     ws = tmp_path / "ws"
     # Minimal pack: cases.yaml only (no SKILL.md)
@@ -233,7 +233,7 @@ def test_classify_mount_at_loose_markers(tmp_path: Path, monkeypatch: pytest.Mon
 
 
 def test_fixed_suffix_layout_markers(tmp_path: Path) -> None:
-    from skillgate_ai.pack_layout import (
+    from afinar.pack_layout import (
         layout_has_skills_dir,
         layout_keys_file,
         layout_skill_pack_at_root,

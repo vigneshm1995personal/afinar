@@ -7,22 +7,22 @@ from pathlib import Path
 
 import pytest
 
-from skillgate_ai.agent_session_judge import AgentSessionJudge, _unwrap_cli_json
-from skillgate_ai.baseline import run_baseline_comparison
-from skillgate_ai.engine.run_setup import _reference_twin
-from skillgate_ai.errors import SkillGateError
-from skillgate_ai.ingest import IngestError, ingest_skill
-from skillgate_ai.judge_openai.payload import _answers_from_decisions_list
-from skillgate_ai.mcp.compact import compact_run_payload
-from skillgate_ai.pack_validate import validate_skill_pack_cases
-from skillgate_ai.scorers import score_task_completion
+from afinar.agent_session_judge import AgentSessionJudge, _unwrap_cli_json
+from afinar.baseline import run_baseline_comparison
+from afinar.engine.run_setup import _reference_twin
+from afinar.errors import SkillGateError
+from afinar.ingest import IngestError, ingest_skill
+from afinar.judge_openai.payload import _answers_from_decisions_list
+from afinar.mcp.compact import compact_run_payload
+from afinar.pack_validate import validate_skill_pack_cases
+from afinar.scorers import score_task_completion
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def _fake_suite(dest: Path):
-    from skillgate_ai.engine import SuiteReport, TaskReport
-    from skillgate_ai.scorers import Score
+    from afinar.engine import SuiteReport, TaskReport
+    from afinar.scorers import Score
 
     task = TaskReport(
         task_id="extract-hello",
@@ -51,7 +51,7 @@ def test_reference_twin_skips_when_skill_is_pdf(tmp_path: Path) -> None:
     pdf = tmp_path / "skills" / "pdf"
     pdf.mkdir(parents=True)
     (pdf / "SKILL.md").write_text("---\nname: pdf\ndescription: ref\n---\n", encoding="utf-8")
-    from skillgate_ai.ingest import Skill
+    from afinar.ingest import Skill
 
     skill = Skill(path=pdf, name="pdf", display_name="pdf", description="ref", body="")
     assert _reference_twin(tmp_path, skill) is None
@@ -66,7 +66,7 @@ def test_reference_twin_loads_pdf_under_project_root(tmp_path: Path) -> None:
     mine = root / "skills" / "mine"
     mine.mkdir()
     (mine / "SKILL.md").write_text("---\nname: mine\ndescription: y\n---\n", encoding="utf-8")
-    from skillgate_ai.ingest import Skill
+    from afinar.ingest import Skill
 
     skill = Skill(path=mine, name="mine", display_name="mine", description="y", body="")
     twin = _reference_twin(root, skill)
@@ -83,7 +83,7 @@ def test_reference_twin_does_not_walk_parents(tmp_path: Path) -> None:
     skill_dir = parent / "sub" / "mine"
     skill_dir.mkdir(parents=True)
     (skill_dir / "SKILL.md").write_text("---\nname: mine\ndescription: y\n---\n", encoding="utf-8")
-    from skillgate_ai.ingest import Skill
+    from afinar.ingest import Skill
 
     skill = Skill(path=skill_dir, name="mine", display_name="mine", description="y", body="")
     assert _reference_twin(skill_dir, skill) is None
@@ -274,7 +274,7 @@ def test_ingest_rejects_invalid_cases_yaml(tmp_path: Path) -> None:
 
 
 def test_contains_substring_not_exact(tmp_path: Path) -> None:
-    from skillgate_ai.suite import FileExpect
+    from afinar.suite import FileExpect
 
     out = tmp_path / "out.txt"
     out.write_text("hello world", encoding="utf-8")
@@ -286,11 +286,11 @@ def test_contains_substring_not_exact(tmp_path: Path) -> None:
 def mcp_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     from conftest import enable_cursor_agent
 
-    from skillgate_ai.demo_files import ensure_demo_pdfs
-    from skillgate_ai.mcp.context import McpContext
+    from afinar.demo_files import ensure_demo_pdfs
+    from afinar.mcp.context import McpContext
 
     monkeypatch.setenv("SKILLGATE_ROOT", str(tmp_path))
-    monkeypatch.setenv("SKILLGATE_MCP_INPROC", "1")
+    monkeypatch.setenv("AFINAR_MCP_INPROC", "1")
     dest = tmp_path / "skills" / "pdf"
     shutil.copytree(ROOT / "skills" / "pdf", dest)
     ensure_demo_pdfs(dest / "evals" / "fixtures")
@@ -302,11 +302,11 @@ def mcp_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
 def test_baseline_none_arm_ignores_skill_trigger(tmp_path: Path) -> None:
     from types import SimpleNamespace
 
-    from skillgate_ai.engine.task import _judge_task
-    from skillgate_ai.harness.base import HarnessResult
-    from skillgate_ai.judge import SkipJudge
-    from skillgate_ai.scorers import RunArtifacts, Score, TriggerEvidence
-    from skillgate_ai.suite import TaskSpec
+    from afinar.engine.task import _judge_task
+    from afinar.harness.base import HarnessResult
+    from afinar.judge import SkipJudge
+    from afinar.scorers import RunArtifacts, Score, TriggerEvidence
+    from afinar.suite import TaskSpec
 
     task = TaskSpec(id="t1", prompt="do thing", expect_skill="mine", scorers=[])
     scores = [
@@ -344,7 +344,7 @@ def test_baseline_none_arm_ignores_skill_trigger(tmp_path: Path) -> None:
 def test_judge_provider_show_auto_exits(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from typer.testing import CliRunner
 
-    from skillgate_ai.cli import app
+    from afinar.cli import app
 
     proj = tmp_path / "proj"
     proj.mkdir()
@@ -360,7 +360,7 @@ def test_judge_provider_set_writes_project_skillgate(
 ) -> None:
     from typer.testing import CliRunner
 
-    from skillgate_ai.cli import app
+    from afinar.cli import app
 
     home = tmp_path / "home"
     home.mkdir()
@@ -370,7 +370,7 @@ def test_judge_provider_set_writes_project_skillgate(
     monkeypatch.setenv("HOME", str(home))
     monkeypatch.setenv("SKILLGATE_ROOT", str(proj))
     monkeypatch.chdir(proj)
-    from skillgate_ai.keys import set_vault_key
+    from afinar.keys import set_vault_key
 
     set_vault_key(proj, "OPENAI_API_KEY", "sk-test")
     result = CliRunner().invoke(app, ["judge", "provider", "set", "openai"])
@@ -384,7 +384,7 @@ def test_judge_provider_set_rejects_invalid_provider(
 ) -> None:
     from typer.testing import CliRunner
 
-    from skillgate_ai.cli import app
+    from afinar.cli import app
 
     proj = tmp_path / "proj"
     proj.mkdir()
@@ -396,7 +396,7 @@ def test_judge_provider_set_rejects_invalid_provider(
 
 
 def test_resolve_path_finds_skill_under_root(tmp_path: Path) -> None:
-    from skillgate_ai.engine.run_setup import _resolve_path
+    from afinar.engine.run_setup import _resolve_path
 
     skill = tmp_path / "skills" / "mine"
     skill.mkdir(parents=True)
@@ -410,7 +410,7 @@ def test_judge_provider_set_global_writes_home(
 ) -> None:
     from typer.testing import CliRunner
 
-    from skillgate_ai.cli import app
+    from afinar.cli import app
 
     home = tmp_path / "home"
     home.mkdir()
@@ -420,7 +420,7 @@ def test_judge_provider_set_global_writes_home(
     monkeypatch.setenv("HOME", str(home))
     monkeypatch.setenv("SKILLGATE_ROOT", str(proj))
     monkeypatch.chdir(proj)
-    from skillgate_ai.keys import set_vault_key
+    from afinar.keys import set_vault_key
 
     set_vault_key(proj, "OPENAI_API_KEY", "sk-test")
     result = CliRunner().invoke(app, ["judge", "provider", "set", "openai", "--global"])
@@ -429,8 +429,8 @@ def test_judge_provider_set_global_writes_home(
 
 
 def test_mcp_baseline_compare_smoke(mcp_env, monkeypatch: pytest.MonkeyPatch) -> None:
-    from skillgate_ai.baseline import BaselineArm, BaselineComparison
-    from skillgate_ai.mcp import tools as mcp_tools
+    from afinar.baseline import BaselineArm, BaselineComparison
+    from afinar.mcp import tools as mcp_tools
 
     ctx, _dest = mcp_env
 
@@ -444,7 +444,7 @@ def test_mcp_baseline_compare_smoke(mcp_env, monkeypatch: pytest.MonkeyPatch) ->
             activation_pct=50.0,
         )
 
-    monkeypatch.setattr("skillgate_ai.baseline.run_baseline_comparison", fake_compare)
+    monkeypatch.setattr("afinar.baseline.run_baseline_comparison", fake_compare)
     out = mcp_tools.baseline_compare(ctx, skill="pdf", no_judge=True)
     assert out["ok"] is True
     assert out["exit_code"] == 0
@@ -459,7 +459,7 @@ def test_pack_validate_skips_when_no_cases_file(tmp_path: Path) -> None:
 
 
 def test_run_worker_main_requires_one_arg() -> None:
-    from skillgate_ai.run_worker import main
+    from afinar.run_worker import main
 
     with pytest.raises(SystemExit) as exc:
         main([])
@@ -467,21 +467,21 @@ def test_run_worker_main_requires_one_arg() -> None:
 
 
 def test_run_worker_main_reads_job_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from skillgate_ai.run_worker import main
+    from afinar.run_worker import main
 
     spec = tmp_path / "job.json"
     spec.write_text(
         json.dumps({"run_id": "w", "skill_path": str(tmp_path), "no_judge": True}),
         encoding="utf-8",
     )
-    monkeypatch.setattr("skillgate_ai.run_worker.run_from_request", lambda _r: 0)
+    monkeypatch.setattr("afinar.run_worker.run_from_request", lambda _r: 0)
     with pytest.raises(SystemExit) as exc:
         main([str(spec)])
     assert exc.value.code == 0
 
 
 def test_pack_validate_wraps_suite_error(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from skillgate_ai.errors import SuiteError
+    from afinar.errors import SuiteError
 
     pack = tmp_path / "suite-bad"
     pack.mkdir()
@@ -493,7 +493,7 @@ def test_pack_validate_wraps_suite_error(tmp_path: Path, monkeypatch: pytest.Mon
     def boom(_root):
         raise SuiteError("suite broke", exit_code=2)
 
-    monkeypatch.setattr("skillgate_ai.case_pack.load_case_pack", boom)
+    monkeypatch.setattr("afinar.case_pack.load_case_pack", boom)
     with pytest.raises(IngestError) as exc:
         validate_skill_pack_cases(pack)
     assert exc.value.exit_code == 2
@@ -512,7 +512,7 @@ def test_pack_validate_wraps_skill_gate_error(
     def boom(_root):
         raise SkillGateError("nope", exit_code=2)
 
-    monkeypatch.setattr("skillgate_ai.case_pack.load_case_pack", boom)
+    monkeypatch.setattr("afinar.case_pack.load_case_pack", boom)
     with pytest.raises(IngestError) as exc:
         validate_skill_pack_cases(pack)
     assert exc.value.exit_code == 2
@@ -531,9 +531,9 @@ def test_pack_validate_accepts_good_cases(tmp_path: Path) -> None:
 
 
 def test_run_worker_smoke(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from skillgate_ai.engine.models import SuiteReport
-    from skillgate_ai.gate import CheckResult
-    from skillgate_ai.run_worker import run_from_request
+    from afinar.engine.models import SuiteReport
+    from afinar.gate import CheckResult
+    from afinar.run_worker import run_from_request
 
     pack = tmp_path / "pack"
     pack.mkdir()
@@ -569,7 +569,7 @@ def test_run_worker_smoke(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> No
 
     def fake_run_check(*_a, on_progress=None, **_k):
         if on_progress is not None:
-            from skillgate_ai.engine.models import EvalProgress
+            from afinar.engine.models import EvalProgress
 
             on_progress(
                 EvalProgress(
@@ -585,13 +585,13 @@ def test_run_worker_smoke(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> No
             )
         return CheckResult(exit_code=0, report=empty)
 
-    monkeypatch.setattr("skillgate_ai.run_worker.run_check", fake_run_check)
+    monkeypatch.setattr("afinar.run_worker.run_check", fake_run_check)
     assert run_from_request(json.loads(spec.read_text(encoding="utf-8"))) == 0
 
 
 def test_run_worker_records_error_result(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from skillgate_ai.gate import CheckResult
-    from skillgate_ai.run_worker import run_from_request
+    from afinar.gate import CheckResult
+    from afinar.run_worker import run_from_request
 
     pack = tmp_path / "pack"
     pack.mkdir()
@@ -605,7 +605,7 @@ def test_run_worker_records_error_result(tmp_path: Path, monkeypatch: pytest.Mon
             error={"message": "boom", "hint": None},
         )
 
-    monkeypatch.setattr("skillgate_ai.run_worker.run_check", fake_run_check)
+    monkeypatch.setattr("afinar.run_worker.run_check", fake_run_check)
     assert (
         run_from_request(
             {
@@ -620,8 +620,8 @@ def test_run_worker_records_error_result(tmp_path: Path, monkeypatch: pytest.Mon
 
 
 def test_mcp_version_compare_smoke(mcp_env, monkeypatch: pytest.MonkeyPatch) -> None:
-    from skillgate_ai.baseline import BaselineArm, BaselineComparison
-    from skillgate_ai.mcp import tools as mcp_tools
+    from afinar.baseline import BaselineArm, BaselineComparison
+    from afinar.mcp import tools as mcp_tools
 
     ctx, _dest = mcp_env
 
@@ -638,7 +638,7 @@ def test_mcp_version_compare_smoke(mcp_env, monkeypatch: pytest.MonkeyPatch) -> 
             activation_pct=100.0,
         )
 
-    monkeypatch.setattr("skillgate_ai.baseline.run_baseline_comparison", fake_compare)
+    monkeypatch.setattr("afinar.baseline.run_baseline_comparison", fake_compare)
     out = mcp_tools.version_compare(
         ctx,
         skill="pdf",
@@ -656,8 +656,8 @@ def test_run_check_sets_skillgate_root_when_root_kwarg(
 
     from conftest import enable_cursor_agent
 
-    from skillgate_ai.engine import SuiteReport
-    from skillgate_ai.gate import run_check
+    from afinar.engine import SuiteReport
+    from afinar.gate import run_check
 
     enable_cursor_agent(monkeypatch, tmp_path)
     proj = tmp_path / "proj"
@@ -671,7 +671,7 @@ def test_run_check_sets_skillgate_root_when_root_kwarg(
     )
     monkeypatch.delenv("SKILLGATE_ROOT", raising=False)
     monkeypatch.setattr(
-        "skillgate_ai.gate.run_eval",
+        "afinar.gate.run_eval",
         lambda *_a, **_k: SuiteReport(
             suite="p",
             title="p",
@@ -690,7 +690,7 @@ def test_run_check_sets_skillgate_root_when_root_kwarg(
 def test_baseline_check_no_parent_crash(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from conftest import enable_cursor_agent
 
-    from skillgate_ai.engine import SuiteReport
+    from afinar.engine import SuiteReport
 
     enable_cursor_agent(monkeypatch, tmp_path)
     proj = tmp_path / "proj"
@@ -704,7 +704,7 @@ def test_baseline_check_no_parent_crash(tmp_path: Path, monkeypatch: pytest.Monk
     )
     monkeypatch.setenv("SKILLGATE_ROOT", str(proj))
     monkeypatch.setattr(
-        "skillgate_ai.gate.run_eval",
+        "afinar.gate.run_eval",
         lambda *_a, **_k: SuiteReport(
             suite="xlsx",
             title="xlsx",
@@ -735,9 +735,9 @@ def test_baseline_honors_case_filter(tmp_path: Path, monkeypatch: pytest.MonkeyP
     def fake_run_check(target, **kwargs):
         checks = kwargs.get("checks")
         task_id = str(checks[0]["id"]) if checks else "first"
-        from skillgate_ai.engine.models import SuiteReport, TaskReport
-        from skillgate_ai.gate import CheckResult
-        from skillgate_ai.scorers import Score
+        from afinar.engine.models import SuiteReport, TaskReport
+        from afinar.gate import CheckResult
+        from afinar.scorers import Score
 
         task = TaskReport(
             task_id=task_id,
@@ -760,14 +760,14 @@ def test_baseline_honors_case_filter(tmp_path: Path, monkeypatch: pytest.MonkeyP
             exit_code=0,
         )
 
-    monkeypatch.setattr("skillgate_ai.baseline.run_check", fake_run_check)
+    monkeypatch.setattr("afinar.baseline.run_check", fake_run_check)
     cmp = run_baseline_comparison(pack, no_judge=True, case_id="first")
     assert len(cmp.rows) == 1
     assert cmp.rows[0].case_id == "first"
 
 
 def test_pass_rubric_scored_by_judge() -> None:
-    from skillgate_ai.judge_openai.payload import _expected_outcome_text
+    from afinar.judge_openai.payload import _expected_outcome_text
 
     text = _expected_outcome_text(
         {
@@ -786,8 +786,8 @@ def test_pass_rubric_scored_by_judge() -> None:
 def test_validate_skill_same_as_ingest_cases(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from skillgate_ai.mcp import tools as mcp_tools
-    from skillgate_ai.mcp.context import McpContext
+    from afinar.mcp import tools as mcp_tools
+    from afinar.mcp.context import McpContext
 
     pack = tmp_path / "skills" / "bad"
     pack.mkdir(parents=True)
@@ -805,7 +805,7 @@ def test_validate_skill_same_as_ingest_cases(
 
 
 def test_check_poll_compact_under_8k(mcp_env) -> None:
-    from skillgate_ai.mcp import tools as mcp_tools
+    from afinar.mcp import tools as mcp_tools
 
     ctx, dest = mcp_env
     tasks = [
@@ -834,8 +834,8 @@ def test_check_poll_compact_under_8k(mcp_env) -> None:
 
 
 def test_report_get_full_only_when_requested(mcp_env) -> None:
-    from skillgate_ai.history import append_eval
-    from skillgate_ai.mcp import tools as mcp_tools
+    from afinar.history import append_eval
+    from afinar.mcp import tools as mcp_tools
 
     ctx, dest = mcp_env
     tasks = [{"task_id": "t1", "transcript": "y" * 6000, "passed": True}]
@@ -855,7 +855,7 @@ def test_report_get_full_only_when_requested(mcp_env) -> None:
 def test_check_poll_wait_until_done(mcp_env, monkeypatch: pytest.MonkeyPatch) -> None:
     import itertools
 
-    from skillgate_ai.mcp import tools as mcp_tools
+    from afinar.mcp import tools as mcp_tools
 
     ctx, dest = mcp_env
     run_id = "waitpoll01"
@@ -880,10 +880,10 @@ def test_check_poll_wait_until_done(mcp_env, monkeypatch: pytest.MonkeyPatch) ->
 def test_reference_twin_skips_on_path_traversal(tmp_path, monkeypatch, caplog):
     import logging
 
-    from skillgate_ai.path_traversal import PathTraversalError
+    from afinar.path_traversal import PathTraversalError
 
     monkeypatch.setattr(
-        "skillgate_ai.engine.run_setup.ingest_skill",
+        "afinar.engine.run_setup.ingest_skill",
         lambda *_a, **_k: (_ for _ in ()).throw(PathTraversalError("escape")),
     )
     root = tmp_path / "proj"
@@ -894,10 +894,10 @@ def test_reference_twin_skips_on_path_traversal(tmp_path, monkeypatch, caplog):
     mine = root / "skills" / "mine"
     mine.mkdir()
     (mine / "SKILL.md").write_text("---\nname: mine\ndescription: y\n---\n", encoding="utf-8")
-    from skillgate_ai.ingest import Skill
+    from afinar.ingest import Skill
 
     skill = Skill(path=mine, name="mine", display_name="mine", description="y", body="")
-    caplog.set_level(logging.DEBUG, logger="skillgate_ai.engine.run_setup")
+    caplog.set_level(logging.DEBUG, logger="afinar.engine.run_setup")
     assert _reference_twin(root, skill) is None
     assert any("Skipping reference twin" in r.message for r in caplog.records)
 
@@ -912,17 +912,17 @@ def test_reference_twin_outside_allowed_root_returns_none(tmp_path, monkeypatch)
     twin = tmp_path / "skills" / "pdf"
     twin.mkdir(parents=True)
     (twin / "SKILL.md").write_text("---\nname: pdf\ndescription: ref\n---\n", encoding="utf-8")
-    from skillgate_ai.ingest import ingest_skill
+    from afinar.ingest import ingest_skill
 
     skill = ingest_skill(skill_dir)
     assert _reference_twin(tmp_path, skill) is None
 
 
 def test_ingest_skill_strict_wraps_path_traversal(tmp_path, monkeypatch):
-    from skillgate_ai.path_traversal import PathTraversalError
+    from afinar.path_traversal import PathTraversalError
 
     monkeypatch.setattr(
-        "skillgate_ai.paths.skill_pack_root",
+        "afinar.paths.skill_pack_root",
         lambda *_a, **_k: (_ for _ in ()).throw(PathTraversalError("escape")),
     )
     with pytest.raises(IngestError) as caught:

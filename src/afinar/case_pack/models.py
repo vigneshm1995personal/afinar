@@ -13,26 +13,26 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from skillgate_ai.errors import SuiteError
-from skillgate_ai.metrics import CaseBudgets
-from skillgate_ai.pack import (
+from afinar.errors import SuiteError
+from afinar.metrics import CaseBudgets
+from afinar.pack import (
     GOLDEN_DIR,
 )
-from skillgate_ai.pack_files import (
+from afinar.pack_files import (
     GOLDEN_TAIL_CHARS as GOLDEN_TAIL_CHARS,
 )
-from skillgate_ai.pack_schema import (
+from afinar.pack_schema import (
     SEED_CASE_IDS,
     SEED_LOCK_HINT,
     SEED_LOCK_MESSAGE,
     JudgeBlock,
     reject_missing_seed_cases,
 )
-from skillgate_ai.pack_schema import (
+from afinar.pack_schema import (
     ExtraQuestion as ExtraQuestion,
 )
-from skillgate_ai.suite import SuiteSpec
-from skillgate_ai.tool_check_schema import CaseToolChecks, PackToolChecks
+from afinar.suite import SuiteSpec
+from afinar.tool_check_schema import CaseToolChecks, PackToolChecks
 
 CASES_REL = "evals/cases.yaml"
 

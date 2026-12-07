@@ -4,7 +4,7 @@ import pytest
 
 pytest.importorskip("starlette")
 
-from skillgate_ai.local_guard import hostname_of, origin_is_loopback
+from afinar.local_guard import hostname_of, origin_is_loopback
 
 
 def test_hostname_of_handles_ipv6_and_port() -> None:

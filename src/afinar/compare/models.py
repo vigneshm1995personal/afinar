@@ -8,7 +8,7 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
 
-from skillgate_ai.compare.core import (
+from afinar.compare.core import (
     DEFAULT_MAX_SPEND_USD,
     MIN_ARMS,
     CompareArmSpec,
@@ -19,20 +19,20 @@ from skillgate_ai.compare.core import (
     checks_for_case_ids,
     validate_compare_plan,
 )
-from skillgate_ai.compare.payload import (
+from afinar.compare.payload import (
     _build_cases,
     _dry_run_payload,
     _subtitle_for_arm,
     _task_map,
     _usage_for_task_ids,
 )
-from skillgate_ai.compare_control import (
+from afinar.compare_control import (
     clear_compare_cancel,
     create_compare_control,
 )
-from skillgate_ai.gate import run_check
-from skillgate_ai.history import append_compare
-from skillgate_ai.live import create_control, drop_control
+from afinar.gate import run_check
+from afinar.history import append_compare
+from afinar.live import create_control, drop_control
 
 
 def _append_compare_failure(
@@ -242,7 +242,7 @@ def _run_models_compare(
                 run_checks=run_checks,
                 job_control=job_control,
             )
-            from skillgate_ai.report import report_to_dict
+            from afinar.report import report_to_dict
 
             report = report_to_dict(result.report)
             fp = str(report.get("pack_fingerprint") or "")

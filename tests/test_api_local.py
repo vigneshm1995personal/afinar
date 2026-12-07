@@ -9,17 +9,17 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from skillgate_ai.api import create_app
-from skillgate_ai.api_payloads import (
+from afinar.api import create_app
+from afinar.api_payloads import (
     AppState,
     history_row_to_run,
     local_gate,
     scrub_config,
     workspace_history,
 )
-from skillgate_ai.demo_files import ensure_demo_pdfs
-from skillgate_ai.history import append_eval
-from skillgate_ai.skill_md import write_skill_md
+from afinar.demo_files import ensure_demo_pdfs
+from afinar.history import append_eval
+from afinar.skill_md import write_skill_md
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -32,10 +32,10 @@ def _copy_pack(tmp: Path, name: str = "pdf") -> Path:
 
 
 def _client(tmp: Path, monkeypatch) -> TestClient:
-    monkeypatch.setenv("SKILLGATE_MODE", "local")
-    monkeypatch.setenv("SKILLGATE_CURSOR_SKILLS", str(tmp / "cursor-skills"))
-    monkeypatch.setenv("SKILLGATE_CODEX_SKILLS", str(tmp / "codex-skills"))
-    monkeypatch.setenv("SKILLGATE_CLAUDE_SKILLS", str(tmp / "claude-skills"))
+    monkeypatch.setenv("AFINAR_MODE", "local")
+    monkeypatch.setenv("AFINAR_CURSOR_SKILLS", str(tmp / "cursor-skills"))
+    monkeypatch.setenv("AFINAR_CODEX_SKILLS", str(tmp / "codex-skills"))
+    monkeypatch.setenv("AFINAR_CLAUDE_SKILLS", str(tmp / "claude-skills"))
     app = create_app(root=tmp)
     return TestClient(app, base_url="http://127.0.0.1:8765")
 
@@ -84,7 +84,7 @@ def test_pack_file_outside_skill_is_400(tmp_path: Path, monkeypatch) -> None:
 
 
 def test_status_lists_harness_models(tmp_path: Path, monkeypatch) -> None:
-    from skillgate_ai.harness import (
+    from afinar.harness import (
         ClaudeCodeHarness,
         CodexCliHarness,
         CursorAgentHarness,
@@ -102,10 +102,10 @@ def test_status_lists_harness_models(tmp_path: Path, monkeypatch) -> None:
 
 
 def test_status_includes_build_for_qa(tmp_path: Path, monkeypatch) -> None:
-    monkeypatch.setenv("SKILLGATE_BUILD", "deadbeefcafebabe")
+    monkeypatch.setenv("AFINAR_BUILD", "deadbeefcafebabe")
     client = _client(tmp_path, monkeypatch)
     data = client.get("/api/status").json()
-    from skillgate_ai import __version__
+    from afinar import __version__
 
     assert data["version"] == __version__
     assert data["build"] == "deadbeefcafe"
@@ -237,11 +237,11 @@ def test_import_from_cursor_skills(tmp_path: Path, monkeypatch) -> None:
 
 def test_deploy_copies_into_agent_folder(tmp_path: Path, monkeypatch) -> None:
     pack = _copy_pack(tmp_path)
-    from skillgate_ai.history import append_eval
+    from afinar.history import append_eval
 
     append_eval(pack, run_id="green", passed=True)
     cursor_root = tmp_path / "cursor-skills"
-    monkeypatch.setenv("SKILLGATE_CURSOR_SKILLS", str(cursor_root))
+    monkeypatch.setenv("AFINAR_CURSOR_SKILLS", str(cursor_root))
     from conftest import enable_cursor_agent
 
     enable_cursor_agent(monkeypatch, tmp_path)
@@ -290,9 +290,9 @@ def test_git_deploy_hidden_not_present(tmp_path: Path, monkeypatch) -> None:
 
 
 def test_ui_static_attaches_without_fastapi_error(tmp_path: Path, monkeypatch) -> None:
-    from skillgate_ai.server import attach_static, web_static_dir
+    from afinar.server import attach_static, web_static_dir
 
-    monkeypatch.setenv("SKILLGATE_MODE", "local")
+    monkeypatch.setenv("AFINAR_MODE", "local")
     app = create_app(root=tmp_path)
     attach_static(app)
     client = TestClient(app, base_url="http://127.0.0.1:8765")
@@ -769,7 +769,7 @@ def test_pin_validates_judge_before_writing_cases(tmp_path: Path, monkeypatch) -
 
 def test_pin_merges_pack_judge_extras(tmp_path: Path, monkeypatch) -> None:
     pack = _copy_pack(tmp_path)
-    from skillgate_ai.case_pack import load_case_pack, save_pack_judge
+    from afinar.case_pack import load_case_pack, save_pack_judge
 
     save_pack_judge(
         pack,
@@ -1019,7 +1019,7 @@ def test_login_start_runs_official_login(tmp_path: Path, monkeypatch: pytest.Mon
             "message": f"{agent} is logged in.",
         }
 
-    monkeypatch.setattr("skillgate_ai.harness.run_official_login", fake_login)
+    monkeypatch.setattr("afinar.harness.run_official_login", fake_login)
     client = _client(tmp_path, monkeypatch)
     res = client.post("/api/login/cursor", json={})
     assert res.status_code == 200, res.text
@@ -1045,8 +1045,8 @@ def test_post_run_delegates_to_run_registry(
     checks = gen.json()["checks"]
 
     def fake_suite(*_a, **_k):
-        from skillgate_ai.engine import SuiteReport, TaskReport
-        from skillgate_ai.scorers import Score
+        from afinar.engine import SuiteReport, TaskReport
+        from afinar.scorers import Score
 
         task = TaskReport(
             task_id="should-trigger-1",
@@ -1077,7 +1077,7 @@ def test_post_run_delegates_to_run_registry(
             config={"judge": {"provider": "skip", "display_name": "Checks"}},
         )
 
-    monkeypatch.setattr("skillgate_ai.gate.run_eval", fake_suite)
+    monkeypatch.setattr("afinar.gate.run_eval", fake_suite)
     started = client.post(
         "/api/runs",
         json={"skill": "pdf", "checks": checks, "no_judge": True},

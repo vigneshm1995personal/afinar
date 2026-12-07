@@ -4,15 +4,15 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from skillgate_ai.errors import SkillGateError, SuiteError
+from afinar.errors import SkillGateError, SuiteError
 
 
 def validate_skill_pack_cases(skill_path: str | Path) -> None:
     """Raise IngestError-compatible failures when evals/cases.yaml is present but invalid."""
-    from skillgate_ai.case_pack import load_case_pack
-    from skillgate_ai.ingest import IngestError
-    from skillgate_ai.pack_io import is_pack_file
-    from skillgate_ai.paths import skill_pack_root
+    from afinar.case_pack import load_case_pack
+    from afinar.ingest import IngestError
+    from afinar.pack_io import is_pack_file
+    from afinar.paths import skill_pack_root
 
     root = skill_pack_root(skill_path)
     if not is_pack_file(root, "evals/cases.yaml") and not is_pack_file(root, "evals/cases.yml"):

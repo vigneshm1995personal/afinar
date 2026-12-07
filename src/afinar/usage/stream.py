@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from skillgate_ai.usage.model import (
+from afinar.usage.model import (
     _CODEX_BOOKKEEPING,
     _CURSOR_BOOKKEEPING,
     _NON_CONTENT_EVENTS,

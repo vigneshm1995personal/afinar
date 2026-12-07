@@ -7,9 +7,9 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any, NotRequired, TypedDict
 
-from skillgate_ai.compare.core import CompareArmSpec, _blank
-from skillgate_ai.eval_config import harness_display_name
-from skillgate_ai.pack import skill_pack_hash
+from afinar.compare.core import CompareArmSpec, _blank
+from afinar.eval_config import harness_display_name
+from afinar.pack import skill_pack_hash
 
 
 class CompareCell(TypedDict):
@@ -199,8 +199,8 @@ def scrub_compare_payload(payload: dict[str, Any]) -> dict[str, Any]:
 
 def scrub_customer_compare_payload(payload: dict[str, Any]) -> dict[str, Any]:
     """Compare JSON for CLI --json and browser/API (compare scrub + global browser scrub)."""
-    from skillgate_ai.eval_config import customer_config_label
-    from skillgate_ai.scrub import scrub_browser_payload
+    from afinar.eval_config import customer_config_label
+    from afinar.scrub import scrub_browser_payload
 
     data = scrub_browser_payload(scrub_compare_payload(payload))
     for arm in data.get("arms") or []:

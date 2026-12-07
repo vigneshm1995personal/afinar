@@ -6,10 +6,10 @@ import os
 from collections.abc import Callable
 from pathlib import Path
 
-from skillgate_ai.allow_root import allow_root_realpaths, record_matched_allow_root
-from skillgate_ai.compat_env import env_raw
-from skillgate_ai.fs_anchor import FsAnchor
-from skillgate_ai.paths import PathTraversalError, config_root_for, is_under_root
+from afinar.allow_root import allow_root_realpaths, record_matched_allow_root
+from afinar.compat_env import env_raw
+from afinar.fs_anchor import FsAnchor
+from afinar.paths import PathTraversalError, config_root_for, is_under_root
 
 _OUTSIDE_PACK_ROOT_MSG = (
     "Path is outside the workspace, agent skill folders, config tree, or allow-root. "
@@ -19,7 +19,7 @@ _OUTSIDE_PACK_ROOT_MSG = (
 
 
 def _agent_roots() -> tuple[tuple[Callable[[], Path], FsAnchor], ...]:
-    from skillgate_ai.agent_roots import (
+    from afinar.agent_roots import (
         claude_skills_root,
         codex_skills_root,
         cursor_skills_root,
@@ -33,7 +33,7 @@ def _agent_roots() -> tuple[tuple[Callable[[], Path], FsAnchor], ...]:
 
 
 def workspace_anchor() -> Path:
-    from skillgate_ai.paths import project_root
+    from afinar.paths import project_root
 
     return project_root().resolve()
 
@@ -68,7 +68,7 @@ def _prefix_sibling_of_gate(bound: Path, gate: Path) -> bool:
 def pack_access_root(skill_path: str | Path) -> tuple[FsAnchor, tuple[str, ...]]:
     """Fixed anchor kind plus validated relative segments to the pack root."""
     resolved = normalize_pack_target(skill_path)
-    from skillgate_ai.pack_layout import (
+    from afinar.pack_layout import (
         loose_pack_mount_at,
         relative_segments_under,
         single_path_segment_name,
@@ -97,7 +97,7 @@ def pack_access_root(skill_path: str | Path) -> tuple[FsAnchor, tuple[str, ...]]
                 gate = Path(env_root).resolve()
                 if _prefix_sibling_of_gate(resolved, gate):
                     raise PathTraversalError("Path escapes the allowed root.")
-            from skillgate_ai.contained_fs import isdir_at
+            from afinar.contained_fs import isdir_at
 
             pack_layout_ok = loose_pack_mount_at(FsAnchor.WORKSPACE, *rel) or isdir_at(
                 FsAnchor.WORKSPACE, *rel, "evals"
@@ -112,7 +112,7 @@ def pack_access_root(skill_path: str | Path) -> tuple[FsAnchor, tuple[str, ...]]
     if config_real != workspace_real and is_under_root(resolved, config):
         rel = relative_segments_under(config_real, target)
         if rel is not None:
-            from skillgate_ai.pack_layout import discovery_has_skills_dir, discovery_keys_file
+            from afinar.pack_layout import discovery_has_skills_dir, discovery_keys_file
 
             if discovery_has_skills_dir(config) or discovery_keys_file(config):
                 return FsAnchor.CONFIG, rel
@@ -149,7 +149,7 @@ def pack_access_root(skill_path: str | Path) -> tuple[FsAnchor, tuple[str, ...]]
 
 
 def skill_pack_root_from_access(skill_path: str | Path) -> Path:
-    from skillgate_ai.paths import filesystem_path_under
+    from afinar.paths import filesystem_path_under
 
     anchor, parts = pack_access_root(skill_path)
     if not parts:

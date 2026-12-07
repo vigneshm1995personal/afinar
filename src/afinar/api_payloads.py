@@ -11,31 +11,31 @@ from typing import TYPE_CHECKING, Any, Literal, NoReturn, TypeAlias, TypedDict
 if TYPE_CHECKING:
     from fastapi import Request
 
-from skillgate_ai.case_pack import skill_has_dataset
-from skillgate_ai.catalog import SOURCE_LABELS, catalog_entries
-from skillgate_ai.deploy_gate import (
+from afinar.case_pack import skill_has_dataset
+from afinar.catalog import SOURCE_LABELS, catalog_entries
+from afinar.deploy_gate import (
     local_gate as local_gate,
 )
-from skillgate_ai.deploy_gate import (
+from afinar.deploy_gate import (
     newest_gate_moving_row,
     pack_gate_decision,
     row_is_tryout,
     run_gate_decision,
     run_gate_summary,
 )
-from skillgate_ai.eval_config import customer_config_label
-from skillgate_ai.history import load_deploys, load_history
-from skillgate_ai.ingest import ingest_skill
-from skillgate_ai.pack import browser_files, relevant_eval_fixtures
-from skillgate_ai.paths import is_skill_pack, is_under_root, require_under
-from skillgate_ai.scrub import (  # noqa: F401, I001 — MCP re-exports
+from afinar.eval_config import customer_config_label
+from afinar.history import load_deploys, load_history
+from afinar.ingest import ingest_skill
+from afinar.pack import browser_files, relevant_eval_fixtures
+from afinar.paths import is_skill_pack, is_under_root, require_under
+from afinar.scrub import (  # noqa: F401, I001 — MCP re-exports
     LIVE_AGENT_HARNESSES,
     _neutral_scored_by,
 )
-from skillgate_ai.scrub import (
+from afinar.scrub import (
     scrub_browser_payload as scrub_browser_payload,
 )
-from skillgate_ai.scrub import (
+from afinar.scrub import (
     scrub_config as scrub_config,
 )
 
@@ -83,7 +83,7 @@ def fail(status: int, message: str, hint: str | None = None, **extra: Any) -> No
 
 
 def keys_payload(state: AppState) -> dict[str, Any]:
-    from skillgate_ai.keys import CUSTOMER_SETTINGS_KEYS, key_presence
+    from afinar.keys import CUSTOMER_SETTINGS_KEYS, key_presence
 
     presence = key_presence(state.root)
     names = (
@@ -211,7 +211,7 @@ def _deploy_payload(row: Mapping[str, Any], *, index: int = 0) -> DeployRow:
 
 
 def skill_payload(state: AppState, path: Path) -> dict[str, Any]:
-    from skillgate_ai.paths import require_under
+    from afinar.paths import require_under
 
     path = require_under(state.root, path)
     loaded = ingest_skill(path, strict=False)
@@ -259,7 +259,7 @@ def skill_payload(state: AppState, path: Path) -> dict[str, Any]:
 
 def skill_version_rows(path: Path) -> list[SkillVersionRow]:
     """Versions Compare can use for this skill: one row per git ref."""
-    from skillgate_ai.compare_git import list_skill_git_versions
+    from afinar.compare_git import list_skill_git_versions
 
     rows: list[SkillVersionRow] = []
     for index, item in enumerate(list_skill_git_versions(path)):

@@ -9,7 +9,7 @@ from typing import Any
 
 import yaml
 
-from skillgate_ai.errors import IngestError
+from afinar.errors import IngestError
 
 NAME_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 FRONTMATTER_RE = re.compile(r"\A---[ \t]*\n(.*?\n)---[ \t]*(?:\n|$)", re.DOTALL)
@@ -91,9 +91,9 @@ def folder_slug(folder: Path) -> str:
 
 
 def ingest_skill(path: str | Path, *, strict: bool = True) -> Skill:
-    from skillgate_ai.examples import is_bundled_example_path
-    from skillgate_ai.pack_io import is_pack_file, read_pack_text
-    from skillgate_ai.paths import PathTraversalError, skill_pack_root
+    from afinar.examples import is_bundled_example_path
+    from afinar.pack_io import is_pack_file, read_pack_text
+    from afinar.paths import PathTraversalError, skill_pack_root
 
     if not strict and is_bundled_example_path(Path(path)):
         return _ingest_lenient(Path(path))
@@ -103,8 +103,8 @@ def ingest_skill(path: str | Path, *, strict: bool = True) -> Skill:
         raise IngestError(f"Skill folder not found: {Path(path)}") from exc
     if not strict:
         return _ingest_lenient(folder)
-    from skillgate_ai.contained_fs import isdir_at
-    from skillgate_ai.paths import pack_access_root
+    from afinar.contained_fs import isdir_at
+    from afinar.paths import pack_access_root
 
     try:
         anchor, prefix = pack_access_root(folder)
@@ -160,7 +160,7 @@ def ingest_skill(path: str | Path, *, strict: bool = True) -> Skill:
 
 
 def _require_cases_match(folder: Path) -> None:
-    from skillgate_ai.pack_validate import validate_skill_pack_cases
+    from afinar.pack_validate import validate_skill_pack_cases
 
     validate_skill_pack_cases(folder)
 
@@ -205,8 +205,8 @@ def _ingest_lenient(folder: Path) -> Skill:
     Never raises. Broken SKILL.md is listed with a friendly warning.
     """
     slug = folder_slug(folder) if folder.name else "skill"
-    from skillgate_ai.contained_fs import isdir_at
-    from skillgate_ai.paths import PathTraversalError, pack_access_root
+    from afinar.contained_fs import isdir_at
+    from afinar.paths import PathTraversalError, pack_access_root
 
     try:
         anchor, prefix = pack_access_root(folder)
@@ -222,7 +222,7 @@ def _ingest_lenient(folder: Path) -> Skill:
             body="",
             warning="This skill folder is missing.",
         )
-    from skillgate_ai.pack_io import is_pack_file, read_pack_text
+    from afinar.pack_io import is_pack_file, read_pack_text
 
     if not is_pack_file(folder, "SKILL.md"):
         return Skill(
@@ -317,7 +317,7 @@ def _ingest_lenient(folder: Path) -> Skill:
 
 
 def _attach_tool_warnings(skill: Skill) -> None:
-    from skillgate_ai.skill_tools import missing_tool_warnings
+    from afinar.skill_tools import missing_tool_warnings
 
     extra = missing_tool_warnings(skill)
     if not extra:

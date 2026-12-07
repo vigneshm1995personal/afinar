@@ -18,12 +18,12 @@ import time
 import urllib.parse
 from pathlib import Path
 
-from skillgate_ai.compat_env import env_override
-from skillgate_ai.deploy import adapters, latest_check_passed
-from skillgate_ai.errors import SkillGateError
-from skillgate_ai.ingest import ingest_skill
-from skillgate_ai.launchd import launch_agents_dir, skillgate_binary, write_launch_agent
-from skillgate_ai.pack import copy_skill_pack
+from afinar.compat_env import env_override
+from afinar.deploy import adapters, latest_check_passed
+from afinar.errors import SkillGateError
+from afinar.ingest import ingest_skill
+from afinar.launchd import launch_agents_dir, skillgate_binary, write_launch_agent
+from afinar.pack import copy_skill_pack
 
 DEFAULT_TARGETS = ("cursor", "codex", "claude")
 SYNC_STATE_FILE = ".skillgate-sync.json"

@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from skillgate_ai.live import (
+from afinar.live import (
     KILL,
     SKIP,
     CheckAborted,
@@ -77,7 +77,7 @@ def test_check_aborted_carries_reason() -> None:
 
 
 def test_run_control_registry_and_idle_snapshot() -> None:
-    from skillgate_ai.live import create_control, drop_control, get_control, reset_controls
+    from afinar.live import create_control, drop_control, get_control, reset_controls
 
     reset_controls()
     control = create_control("run-a")
@@ -104,7 +104,7 @@ def test_run_control_terminates_attached_process(monkeypatch: pytest.MonkeyPatch
     def fake_terminate(process: object, _signum: object) -> None:
         terminated.append(process)
 
-    monkeypatch.setattr("skillgate_ai.live.signal_group", fake_terminate)
+    monkeypatch.setattr("afinar.live.signal_group", fake_terminate)
     process = SimpleNamespace(pid=123, poll=lambda: None, terminate=lambda: None)
     control = RunControl("run1")
     control.begin_task("t1")

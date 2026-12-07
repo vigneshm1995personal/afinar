@@ -5,13 +5,13 @@ from __future__ import annotations
 import json
 import re
 
-from skillgate_ai.errors import HarnessError
-from skillgate_ai.harness.base import (
+from afinar.errors import HarnessError
+from afinar.harness.base import (
     _CODEX_REJECTED_MODEL,
     _CODEX_SUPPORTED_MODELS,
     CODEX_CHATGPT_DEFAULT,
 )
-from skillgate_ai.harness.diagnostics import AuthFailureCapture, build_auth_diagnostics
+from afinar.harness.diagnostics import AuthFailureCapture, build_auth_diagnostics
 
 _MODEL_ACCESS_ERROR = re.compile(
     r"(?:"
@@ -70,7 +70,7 @@ def codex_chatgpt_model_hint(
     rejected = (model or "").strip()
     catalog = [item for item in (accepted or []) if item and item != rejected]
     if not catalog:
-        from skillgate_ai.harness.agents import CodexCliHarness
+        from afinar.harness.agents import CodexCliHarness
 
         catalog = [item for item in CodexCliHarness.supported_models if item != rejected]
     models = ", ".join(catalog) if catalog else CODEX_CHATGPT_DEFAULT

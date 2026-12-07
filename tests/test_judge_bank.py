@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from skillgate_ai.judge_bank import (
+from afinar.judge_bank import (
     CHECK_CELL_ORDER,
     LOW_CONFIDENCE_WARNING,
     PASS_LOCK,

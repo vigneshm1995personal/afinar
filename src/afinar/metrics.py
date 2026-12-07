@@ -135,7 +135,7 @@ def count_path_steps(
     # list has no tool/select spans, rebuild from transcript JSONL — same
     # order as countHarnessCommands — before the `$ `/changed fallback.
     if not any(_is_path_span(span) for span in records) and text.strip():
-        from skillgate_ai.spans import spans_from_jsonl
+        from afinar.spans import spans_from_jsonl
 
         rebuilt = spans_from_jsonl(text)
         if any(_is_path_span(span) for span in rebuilt):

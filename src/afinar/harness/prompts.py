@@ -4,12 +4,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import skillgate_ai.harness.bins as bins
-import skillgate_ai.harness.selection as selection
-from skillgate_ai.compat_env import env_flag
-from skillgate_ai.compat_paths import WORKSPACE_STATE_DIRNAME
-from skillgate_ai.harness.selection import _MISSING
-from skillgate_ai.ingest import Skill
+import afinar.harness.bins as bins
+import afinar.harness.selection as selection
+from afinar.compat_env import env_flag
+from afinar.compat_paths import WORKSPACE_STATE_DIRNAME
+from afinar.harness.selection import _MISSING
+from afinar.ingest import Skill
 
 
 def _workspace_trigger_mode(workspace: Path) -> bool:

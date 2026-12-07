@@ -9,13 +9,13 @@ import threading
 from collections.abc import Callable
 from typing import Any
 
-import skillgate_ai.harness.auth as auth
-import skillgate_ai.harness.bins as bins
-from skillgate_ai.config import (
+import afinar.harness.auth as auth
+import afinar.harness.bins as bins
+from afinar.config import (
     LLMConfig,
     agent_label,
 )
-from skillgate_ai.harness.base import _AGENT_INSTALL, _login_timeout_sec
+from afinar.harness.base import _AGENT_INSTALL, _login_timeout_sec
 
 
 def _terminate_process_group(proc: subprocess.Popen[Any]) -> None:

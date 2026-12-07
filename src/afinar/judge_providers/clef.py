@@ -6,17 +6,17 @@ import re
 from collections.abc import Mapping
 from typing import Any
 
-from skillgate_ai.errors import SkillGateError
-from skillgate_ai.judge_openai import (
+from afinar.errors import SkillGateError
+from afinar.judge_openai import (
     DEFAULT_TIMEOUT_SEC,
     _answers_from_decisions_list,
     _normalize_answers,
     _path_is_recorded,
     _state_text,
 )
-from skillgate_ai.judge_providers.jev import _openrouter_questions
-from skillgate_ai.judge_spec import builtin_spec, spec_decisions_questions
-from skillgate_ai.openai_http import PostFn, post_openai_json
+from afinar.judge_providers.jev import _openrouter_questions
+from afinar.judge_spec import builtin_spec, spec_decisions_questions
+from afinar.openai_http import PostFn, post_openai_json
 
 DISPLAY_NAME = "the judge"
 _ACCOUNT_ID = re.compile(r"^[A-Za-z0-9]+$")
@@ -132,7 +132,7 @@ class ClefBackend:
 
 def _require_account(account_id: str) -> str:
     account = (account_id or "").strip()
-    from skillgate_ai.judge_providers.decision import ACCOUNT_ID_FORMAT, NEEDS_ACCOUNT
+    from afinar.judge_providers.decision import ACCOUNT_ID_FORMAT, NEEDS_ACCOUNT
 
     if not account:
         raise SkillGateError(NEEDS_ACCOUNT, exit_code=2)
@@ -148,7 +148,7 @@ def _missing_account(backend: ClefBackend, result: Mapping[str, Any]) -> dict[st
 
 
 def _model_slug(model: str) -> str:
-    from skillgate_ai.judge_setup import resolve_model
+    from afinar.judge_setup import resolve_model
 
     return resolve_model("clef", (model or "").strip() or "clef")
 

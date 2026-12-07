@@ -5,7 +5,7 @@ import subprocess
 import pytest
 from pydantic import BaseModel, Field, ValidationError
 
-from skillgate_ai.errors import (
+from afinar.errors import (
     HarnessError,
     SkillGateError,
     agent_timeout_error,
@@ -69,7 +69,7 @@ def test_friendly_validation_error_formats_pydantic() -> None:
 
 
 def test_friendly_validation_error_case_pack_labels() -> None:
-    from skillgate_ai.case_pack.models import CasePack
+    from afinar.case_pack.models import CasePack
 
     raw = {"schema": 99, "skill": "pdf", "cases": []}
     try:

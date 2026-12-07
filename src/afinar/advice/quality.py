@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 
-from skillgate_ai.harness import tokenize
+from afinar.harness import tokenize
 
 _VAGUE_TOKENS = {
     "answers",

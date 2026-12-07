@@ -9,13 +9,13 @@ import zipfile
 from pathlib import Path
 from typing import Any
 
-from skillgate_ai.catalog import safe_skill_folder_name, workspace_skills_root
-from skillgate_ai.errors import SkillGateError
-from skillgate_ai.ingest import FRONTMATTER_RE, ingest_skill
-from skillgate_ai.pack import copy_skill_pack
-from skillgate_ai.pack_io import is_pack_file, write_pack_bytes, write_pack_text
-from skillgate_ai.paths import PathTraversalError, contained_path, require_under
-from skillgate_ai.scaffold import scaffold_trigger_cases
+from afinar.catalog import safe_skill_folder_name, workspace_skills_root
+from afinar.errors import SkillGateError
+from afinar.ingest import FRONTMATTER_RE, ingest_skill
+from afinar.pack import copy_skill_pack
+from afinar.pack_io import is_pack_file, write_pack_bytes, write_pack_text
+from afinar.paths import PathTraversalError, contained_path, require_under
+from afinar.scaffold import scaffold_trigger_cases
 
 _GIT_URL_RE = re.compile(r"^(https?://|git@|ssh://).+", re.IGNORECASE)
 
@@ -125,7 +125,7 @@ def import_skill_folder(root: Path, source: str | Path) -> Path:
     """Copy a local skill folder into ``<root>/skills/<slug>``."""
     import os
 
-    from skillgate_ai.paths import skill_pack_root
+    from afinar.paths import skill_pack_root
 
     src = skill_pack_root(source)
     if not os.path.isdir(os.fsdecode(src)) or not is_pack_file(src, "SKILL.md"):
@@ -151,7 +151,7 @@ def import_skill_folder(root: Path, source: str | Path) -> Path:
 
 def import_skills_from_git(root: Path, repo_url: str) -> list[Path]:
     """Clone a repo and import skill pack(s) from its root or ``skills/``."""
-    from skillgate_ai.sync import _clone, _reject_symlinks, _skill_names
+    from afinar.sync import _clone, _reject_symlinks, _skill_names
 
     url = (repo_url or "").strip()
     if not looks_like_git_url(url):
@@ -181,7 +181,7 @@ def import_skills_from_git(root: Path, repo_url: str) -> list[Path]:
 
 def import_path_or_git_result(root: Path, target: str) -> dict[str, Any]:
     """CLI/API helper: one folder path or git URL."""
-    from skillgate_ai.catalog import catalog_entries
+    from afinar.catalog import catalog_entries
 
     text = (target or "").strip()
     if not text:

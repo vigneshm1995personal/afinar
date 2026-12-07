@@ -33,7 +33,8 @@ def render_help(app: object, path: list[str], prog_name: str) -> str:
         },
         color=False,
     )
-    assert result.exit_code == 0, result.output
+    if result.exit_code != 0:
+        raise SystemExit(result.output)
     lines = _strip_ansi(result.output).splitlines()
     return "\n".join(line.rstrip() for line in lines) + (
         "\n" if lines and not _strip_ansi(result.output).endswith("\n") else ""
@@ -63,7 +64,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args(argv)
 
-    from skillgate_ai.cli import app
+    from afinar.cli import app
 
     golden: dict[str, str] = {}
     for path in command_paths(app):
@@ -71,8 +72,6 @@ def main(argv: list[str] | None = None) -> int:
         golden[key] = render_help(app, path, "skillgate")
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    for key in sorted(golden):
-        pass  # sort keys on write
     args.out.write_text(
         json.dumps(dict(sorted(golden.items())), indent=2) + "\n",
         encoding="utf-8",
