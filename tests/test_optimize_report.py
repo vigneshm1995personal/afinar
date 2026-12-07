@@ -11,7 +11,7 @@ from optimize_fakes import (
     FakeRunner,
     fail_result,
     pass_result,
-    pass_with_reasoning_judge,
+    reasoning_question_fail_result,
 )
 from optimize_fixtures_util import _expanded_sidecar
 
@@ -292,19 +292,33 @@ def test_report_round_failing_ids_history_final_and_judges(tmp_path) -> None:
     report = outcome.report
     assert report is not None
     rnd0 = report["rounds"][0]
-    assert train_id in rnd0["failing_case_ids"]
-    assert train_id in rnd0["rerun_case_ids"]
+    assert rnd0["failing_case_ids"] == [train_id]
+    assert rnd0["rerun_case_ids"] == [train_id]
     hist = report["case_history"]
-    phases = {
-        ent.get("phase") for cases in hist.values() for entries in cases.values() for ent in entries
+    picked = report["picked_model"]
+    entries = hist[picked][train_id]
+    iters = [e for e in entries if e["phase"] == "iter"]
+    finals = [e for e in entries if e["phase"] == "final"]
+    assert len(iters) == 2
+    assert len(finals) == 1
+    fail_iter = next(e for e in iters if not e["passed"])
+    assert fail_iter["jev_reasons"]
+    assert fail_iter["round"] == 0
+    assert iters[-1]["passed"] and iters[-1]["round"] == 1
+    assert finals[0]["passed"]
+    rex = report["runs_executed"]
+    assert rex["total"] == rex["iteration"] + rex["final"]
+    assert report["final_check"] == {
+        "ran": True,
+        "runs": 1,
+        "passed": True,
+        "failing_case_ids": [],
     }
-    assert "iter" in phases
-    assert "final" in phases
-    assert report["final_check"]["ran"] is True
-    assert report["runs_executed"]["total"] > 0
+    assert rex["old_design_estimate"] == 3 * (len(split.train) + len(split.held_out)) * (1 + 1 + 1)
     md = render_report_md(report)
     for heading in ("## Final check", "## Case history", "## Judge reasons", "## Runs"):
         assert heading in md
+    assert f"old_design_estimate={rex['old_design_estimate']}" in md
 
 
 def test_report_reasoning_results_both_judges(tmp_path) -> None:
@@ -315,7 +329,7 @@ def test_report_reasoning_results_both_judges(tmp_path) -> None:
     split = split_cases(records, holdout=0.3, seed=0)
     train_id = split.train[0].id
     script = _script()
-    script[("*", train_id, 0)] = pass_with_reasoning_judge()
+    script[("*", train_id, 0)] = reasoning_question_fail_result()
     grader = FakeClefGrader(
         reasoning=({"id": "reasoning_1", "clef_passed": False, "clef_reason": "no read in trace"},)
     )
@@ -338,22 +352,19 @@ def test_report_reasoning_results_both_judges(tmp_path) -> None:
     assert report is not None
     blob = json.dumps(report)
     assert "confidence" not in blob
-    reasoning_rows = [
-        row
+    row = next(
+        rq
         for m in report["models"]
         for case in m.get("cases") or ()
         if case.get("case_id") == train_id
         for rep in case.get("repeats") or ()
-        for row in rep.get("reasoning") or ()
-        if row.get("id") == "reasoning_1"
-    ]
-    assert reasoning_rows
-    both = [
-        row
-        for row in reasoning_rows
-        if row.get("jev_passed") is not None and row.get("clef_passed") is not None
-    ]
-    assert both
+        for rq in rep.get("reasoning") or ()
+        if rq.get("id") == "reasoning_1"
+    )
+    assert row["jev_passed"] is False
+    assert row["clef_passed"] is False
+    md = render_report_md(report)
+    assert "reasoning_1 jev=fail clef=fail" in md
 
 
 def test_failed_final_check_picked_row_is_final_check_runs(tmp_path) -> None:

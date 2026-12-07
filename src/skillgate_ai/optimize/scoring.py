@@ -177,6 +177,10 @@ class Scorer:
                 timeout=self.cfg.timeout,
             )
 
+        def invoke_runner_timed(pack: Path, root: Path) -> tuple[CheckResult, float]:
+            started = self.clock()
+            return invoke_runner(pack, root), started
+
         fresh_runs: list[CaseRun] = []
         if pending:
             for start in range(0, len(pending), workers):
@@ -199,7 +203,7 @@ class Scorer:
                     jobs.append((rec, run_index, key, i, pack, root))
                 with eval_env(self.layout, isolate_mcp=self.cfg.isolate_mcp):
                     if workers == 1:
-                        results = [invoke_runner(pack, root) for *_, pack, root in jobs]
+                        timed = [invoke_runner_timed(pack, root) for *_, pack, root in jobs]
                     else:
 
                         def _run_job(
@@ -211,15 +215,14 @@ class Scorer:
                                 Path,
                                 Path,
                             ],
-                        ) -> CheckResult:
+                        ) -> tuple[CheckResult, float]:
                             *_, pack, root = job
-                            return invoke_runner(pack, root)
+                            return invoke_runner_timed(pack, root)
 
-                        results = run_parallel(jobs, len(jobs), _run_job)
+                        timed = run_parallel(jobs, len(jobs), _run_job)
                 batch: list[CaseRun] = []
-                for job, result in zip(jobs, results, strict=True):
+                for job, (result, started) in zip(jobs, timed, strict=True):
                     rec, run_index, key, slot_i, _pack, root = job
-                    started = self.clock()
                     run = self._finish_run(rec, run_index, result, started, model, root=root)
                     finish_run(rec, run_index, run, key, slot_i)
                     batch.append(run)
@@ -310,11 +313,9 @@ class Scorer:
             return
         err = sum(1 for r in runs if r.errored)
         n = len(runs)
-        if n < 4:
-            if n == 2 and err == n:
-                raise SkillGateError("Too many errored runs in batch.", exit_code=2)
-            return
-        if err / n > 0.25:
+        if n >= 2 and err == n:
+            raise SkillGateError("Too many errored runs in batch.", exit_code=2)
+        if n >= 4 and err / n > 0.25:
             raise SkillGateError("Too many errored runs in batch.", exit_code=2)
 
 

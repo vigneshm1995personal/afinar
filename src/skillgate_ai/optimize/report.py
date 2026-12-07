@@ -23,6 +23,33 @@ from skillgate_ai.optimize.scoring import CaseRun
 Label = Literal["PASS", "FAIL", "ABORTED"]
 
 
+def _history_outcome(ent: Mapping[str, object]) -> str:
+    if ent.get("unscored_reason") == "workspace_escape":
+        return "ESC"
+    if ent.get("jev_passed") and ent.get("clef_passed") is False:
+        return "CLEF"
+    if ent.get("passed") and not ent.get("errored"):
+        return "pass"
+    return "FAIL"
+
+
+def _verdict_word(value: object) -> str:
+    if value is True:
+        return "pass"
+    if value is False:
+        return "fail"
+    return "-"
+
+
+def _old_design_estimate(state: Any) -> int:
+    n_cases = len(state.cases)
+    picked_rounds = 0
+    if state.picked_loop is not None:
+        picked_rounds = int(getattr(state.picked_loop, "rounds_evaluated", 0))
+    rungs_scored = sum(1 for mr in state.model_results if not mr.skipped_reason)
+    return 3 * n_cases * (1 + picked_rounds + rungs_scored)
+
+
 def _model_entry(
     mr: ModelResult,
     state: Any,
@@ -170,12 +197,13 @@ def build_report(
     if scorer is not None:
         it = int(scorer.executed.get("iter", 0))
         fin = int(scorer.executed.get("final", 0))
+        old_est = _old_design_estimate(state)
         runs_executed = {
             "iteration": it,
             "final": fin,
             "total": it + fin,
             "cached": scorer.cache_hits,
-            "old_design_estimate": 0,
+            "old_design_estimate": old_est,
         }
     return {
         "schema": "skillgate.optimize/v2",
@@ -312,8 +340,7 @@ def render_report_md(report: Mapping[str, Any]) -> str:
                     continue
                 phase = ent.get("phase", "")
                 rnd = ent.get("round", "")
-                passed = ent.get("passed")
-                tag = "pass" if passed else "FAIL"
+                tag = _history_outcome(ent)
                 lines.append(f"- {label}/{cid} round {rnd}/{phase} {tag}")
     lines.append("")
     lines.append("## Judge reasons")
@@ -326,27 +353,31 @@ def render_report_md(report: Mapping[str, Any]) -> str:
             for rep in case.get("repeats") or ():
                 if not isinstance(rep, dict):
                     continue
-                if rep.get("passed") and rep.get("clef_passed") is not False:
-                    continue
                 cid = case.get("case_id", "")
-                for reason in rep.get("jev_reasons") or ():
-                    lines.append(f"Jev: {cid} {reason}")
-                cr = rep.get("clef_reason") or ""
-                if cr:
-                    lines.append(f"Clef: {cid} {cr}")
+                show_jev = not (rep.get("passed") and rep.get("clef_passed") is not False)
+                if show_jev:
+                    for reason in rep.get("jev_reasons") or ():
+                        lines.append(f"Jev: {cid} {reason}")
+                    cr = rep.get("clef_reason") or ""
+                    if cr:
+                        lines.append(f"Clef: {cid} {cr}")
                 for rq in rep.get("reasoning") or ():
                     if not isinstance(rq, dict):
                         continue
+                    if rq.get("jev_passed") is not False and rq.get("clef_passed") is not False:
+                        continue
                     rid = rq.get("id", "")
-                    jv = rq.get("jev_passed")
-                    cv = rq.get("clef_passed")
-                    lines.append(f"{rid} jev={jv} clef={cv}")
+                    jv = _verdict_word(rq.get("jev_passed"))
+                    cv = _verdict_word(rq.get("clef_passed"))
+                    reason = str(rq.get("jev_reason") or rq.get("clef_reason") or "").strip()
+                    lines.append(f"{rid} jev={jv} clef={cv} {reason}")
     rex = report.get("runs_executed") or {}
     lines.append("")
     lines.append("## Runs")
     lines.append(
         f"iteration={rex.get('iteration')} final={rex.get('final')} "
-        f"cached={rex.get('cached')} total={rex.get('total')}"
+        f"cached={rex.get('cached')} total={rex.get('total')} "
+        f"old_design_estimate={rex.get('old_design_estimate')}"
     )
     lines.append("")
     lines.append("## Warnings")

@@ -534,22 +534,17 @@ def _scoring_fixture(tmp_path, *, parallel: int = 1, budget: float = 50.0, slots
 
 
 def test_parallel_results_in_input_order_and_bounded_concurrency(tmp_path) -> None:
-    import threading
-
     cfg, layout, spend, split, files = _scoring_fixture(tmp_path, parallel=3, slots=3)
     recs = list(split.train)
     assert len(recs) >= 6
     recs = recs[:6]
     script = {("*", rec.id, 0): pass_result() for rec in recs}
-    runner = FakeRunner(
-        script=script,
-        concurrency_limit=3,
-        wave_barrier=threading.Barrier(3),
-    )
+    runner = FakeRunner(script=script, delay_sec=0.05)
     scorer = Scorer(layout, cfg, spend, 1, cfg.pack, runner=runner)
     runs = scorer.score(files, recs, parallel=3, fresh=True)
     assert [r.case_id for r in runs] == [rec.id for rec in recs]
     assert 2 <= runner.max_in_flight <= 3
+    assert runner.concurrency_limit == 0
     roots = {Path(p) for p in runner.roots_seen}
     assert len(roots) == 3
     assert all(str(r).startswith(str(layout.run_root)) for r in roots)
@@ -588,11 +583,11 @@ def test_serial_harness_runs_one_at_a_time(tmp_path) -> None:
     cfg, layout, spend, split, files = _scoring_fixture(tmp_path, parallel=3)
     recs = list(split.train)[:4]
     script = {("*", rec.id, 0): pass_result() for rec in recs}
-    runner = FakeRunner(script=script)
+    runner = FakeRunner(script=script, delay_sec=0.05)
     scorer = Scorer(layout, cfg, spend, 1, cfg.pack, runner=runner)
     workers = effective_parallel(cfg.parallel, harness="ollama", isolate_mcp=cfg.isolate_mcp)
     assert workers == 1
-    scorer.score(files, recs, harness="ollama", fresh=True)
+    scorer.score(files, recs, harness="ollama", parallel=workers, fresh=True)
     assert runner.max_in_flight == 1
 
 
@@ -621,6 +616,45 @@ def test_abort_rule_small_batches(tmp_path, monkeypatch) -> None:
     scorer = Scorer(layout, cfg, spend, 1, cfg.pack, runner=err_runner)
     files = load_editable_set(EXPANDED).files
     scorer.score(files, [split.train[0]], fresh=True)
-    scorer.score(files, list(split.train[1:4]), fresh=True)
     with pytest.raises(SkillGateError):
-        scorer.score(files, list(split.train[4:6]), fresh=True)
+        scorer.score(files, list(split.train[1:3]), fresh=True)
+    with pytest.raises(SkillGateError):
+        scorer.score(files, list(split.train[3:6]), fresh=True)
+
+
+def test_latency_includes_runner_and_clef(tmp_path, monkeypatch) -> None:
+    from optimize_fakes import FakeClefGrader
+
+    cfg, layout, spend, split = _state_parts(tmp_path, monkeypatch)
+    times = [0.0]
+
+    def clock() -> float:
+        return times[0]
+
+    def advancing_runner(pack, **kwargs):
+        del pack, kwargs
+        times[0] += 1.0
+        from optimize_fakes import pass_result
+
+        raw = pass_result()
+        from skillgate_ai.gate import CheckResult
+
+        return CheckResult(report=raw.get("report"), exit_code=int(raw.get("exit_code", 0)))
+
+    class SlowClef(FakeClefGrader):
+        def grade(self, rec, run):
+            times[0] += 0.5
+            return super().grade(rec, run)
+
+    scorer = Scorer(
+        layout,
+        cfg,
+        spend,
+        1,
+        cfg.pack,
+        runner=advancing_runner,
+        grader=SlowClef(),
+        clock=clock,
+    )
+    runs = scorer.score(load_editable_set(EXPANDED).files, list(split.train)[:1], fresh=True)
+    assert runs[0].latency_sec == pytest.approx(1.5)

@@ -283,6 +283,7 @@ def build_config(pack: Path, cli: Mapping[str, Any]) -> OptimizeConfig:
         roles_yaml = load_optimize_yaml(roles_yaml_path)
 
     defaults_block = _mapping(file_cfg.get("defaults")) or _mapping(sidecar.get("defaults"))
+    deprecated_defaults_runs = False
     if cli.get("final_runs") is not None:
         final_runs = _coerce_int(cli.get("final_runs"), 1)
     elif cli.get("runs") is not None:
@@ -291,6 +292,7 @@ def build_config(pack: Path, cli: Mapping[str, Any]) -> OptimizeConfig:
         final_runs = _coerce_int(defaults_block.get("final_runs"), 1)
     elif defaults_block.get("runs") is not None:
         final_runs = _coerce_int(defaults_block.get("runs"), 1)
+        deprecated_defaults_runs = True
     else:
         final_runs = 1
     if final_runs < 1 or final_runs > 10:
@@ -357,6 +359,8 @@ def build_config(pack: Path, cli: Mapping[str, Any]) -> OptimizeConfig:
     warnings: list[str] = []
     if cli.get("runs") is not None:
         warnings.append("--runs is deprecated; use --final-runs")
+    if deprecated_defaults_runs:
+        warnings.append("defaults.runs in optimize config is deprecated; use defaults.final_runs")
     project = default_project_for_pack(pack)
     if project != config_root_for(pack):
         warnings.append("Default output dir uses pack parent (pack is the config root).")

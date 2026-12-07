@@ -65,6 +65,24 @@ def test_final_runs_zero_refused_final_runs_one_allowed(tmp_path) -> None:
     assert cfg.final_runs == 1
 
 
+def test_defaults_runs_in_yaml_warns(tmp_path) -> None:
+    import yaml
+
+    sidecar = EXPANDED / "evals" / "optimize.yaml"
+    data = yaml.safe_load(sidecar.read_text(encoding="utf-8")) or {}
+    defs = dict(data.get("defaults") or {})
+    defs["runs"] = 2
+    data["defaults"] = defs
+    y = tmp_path / "optimize.yaml"
+    y.write_text(yaml.dump(data), encoding="utf-8")
+    cfg = build_cfg(
+        EXPANDED,
+        {"config_file": str(y), "out": str(tmp_path / "o"), "dry_run": True, "budget_usd": 50},
+    )
+    assert cfg.final_runs == 2
+    assert any("defaults.runs" in w for w in cfg.config_warnings)
+
+
 def test_runs_deprecated_maps_to_final_runs(tmp_path) -> None:
     cfg = build_cfg(
         EXPANDED,

@@ -21,7 +21,7 @@ Preflight scans proposer-facing text so held-out distinguishing content cannot r
 
 Environment (when cli/yaml do not set `isolate_mcp`):
 
-- `AFINAR_ISOLATE_MCP` / `SKILLGATE_ISOLATE_MCP` — default on; harness children receive an empty MCP config path via `AFINAR_OPTIMIZE_MCP_CONFIG` (see `harness/cursor_env.py` and `harness/commands.py`).
+- `AFINAR_ISOLATE_MCP` / `SKILLGATE_ISOLATE_MCP` — default on; when on, harness children run with connector isolation (see `harness/cursor_env.py` and `harness/commands.py`).
 
 Parallel case scoring uses eval workspace slots (`layout.eval_slots`, count = `--parallel`). Some harnesses always score serially.
 

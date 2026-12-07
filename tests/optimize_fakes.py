@@ -71,6 +71,19 @@ def pass_with_reasoning_judge(*, cost: float = 0.02, tokens: int = 1500) -> dict
     return out
 
 
+def reasoning_question_fail_result(*, cost: float = 0.02, tokens: int = 1500) -> dict[str, Any]:
+    """Task still passes; reasoning_1 failed per judge blob (Clef may still grade)."""
+    out = pass_result(cost=cost, tokens=tokens)
+    task = out["report"]["tasks"][0]
+    task["passed"] = True
+    judge = dict(task.get("judge") or {})
+    judge["passed"] = True
+    judge["questions"] = {"reasoning_1": {}}
+    judge["extra_failure_ids"] = {"reasoning_1": "no read"}
+    task["judge"] = judge
+    return out
+
+
 def pass_result(*, cost: float = 0.02, tokens: int = 1500) -> dict[str, Any]:
     return {
         "report": {
@@ -180,11 +193,11 @@ class FakeRunner:
         if sem is not None:
             sem.acquire()
         try:
-            if self.delay_sec:
-                time.sleep(self.delay_sec)
             with self.lock:
                 self.in_flight += 1
                 self.max_in_flight = max(self.max_in_flight, self.in_flight)
+            if self.delay_sec:
+                time.sleep(self.delay_sec)
             barrier = self.wave_barrier
             if barrier is not None:
                 barrier.wait(timeout=10)

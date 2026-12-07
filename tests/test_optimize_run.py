@@ -185,23 +185,30 @@ def test_dry_run_plan_run_once_math(tmp_path) -> None:
     plan = outcome.plan
     assert plan is not None
     n = len(plan["train"]) + len(plan["held_out"])
+    m = len(plan["models_to_try"])
     assert plan["agent_runs_baseline"] == n
     assert plan["agent_runs_final"] == n * int(plan["final_runs"])
+    assert plan["agent_runs_max"] == (1 + m) * (
+        n + int(plan["max_rounds"]) * n + n * int(plan["final_runs"])
+    )
+    assert plan["agent_runs_old_design_max"] == 3 * n * (1 + int(plan["max_rounds"]) + m)
 
 
 def test_dry_run_plan_shows_parallel_and_isolation(tmp_path) -> None:
-    outcome = run_optimize(
-        build_cfg(
-            EXPANDED,
-            {
-                "dry_run": True,
-                "budget_usd": 50,
-                "out": str(tmp_path / "p"),
-                "harness": "claude",
-                "parallel": 3,
-            },
-        ),
+    from skillgate_ai.optimize.config import build_config
+
+    cfg = build_config(
+        EXPANDED,
+        {
+            "dry_run": True,
+            "budget_usd": 50,
+            "out": str(tmp_path / "p"),
+            "harness": "claude",
+            "agent_model": "claude-haiku-5-5",
+        },
     )
+    assert cfg.parallel == 3
+    outcome = run_optimize(cfg)
     plan = outcome.plan
     assert plan is not None
     assert plan["parallel"] == 3
