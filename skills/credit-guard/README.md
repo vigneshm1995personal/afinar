@@ -1,6 +1,6 @@
 # credit-guard example
 
-Skill Gate ships this pack to show a **judgment failure** only a skill can fix — not hooks, linters, or CI.
+Afinar AI ships this pack to show a **judgment failure** only a skill can fix — not hooks, linters, or CI.
 
 ## Story
 
@@ -26,9 +26,9 @@ A customer asks for a $40 credit. The broken skill nudges the agent to claim the
 | fixed skill | `versions/fixed/` |
 
 ```bash
-skillgate examples show credit-guard    # recorded table, no agent
-skillgate check skills/credit-guard --baseline
-skillgate delta skills/credit-guard/versions/broken skills/credit-guard --baseline-skill skills/credit-guard/versions/broken
+afinar examples show credit-guard    # recorded table, no agent
+afinar check skills/credit-guard --baseline
+afinar delta skills/credit-guard/versions/broken skills/credit-guard --baseline-skill skills/credit-guard/versions/broken
 ```
 
 Recorded results live in `evals/recorded/baseline-show.json`.

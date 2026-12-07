@@ -4,6 +4,7 @@
 
 - Internal: compat layer for the upcoming rename. `AFINAR_*` env vars are read before `SKILLGATE_*`; `.afinar/`, `afinar.yaml` and `~/.afinar` are used when present. `skillgate init` also gitignores `.afinar/`. No change for existing setups.
 - Rename groundwork: the Python package is now `afinar` and there is a new `afinar` command. `skillgate` / `skillgate-ai` still work and print a one-line notice on stderr (silent for `skillgate mcp`). `import skillgate_ai` still works (same modules) with a `DeprecationWarning`. Projects with neither folder now get `.afinar/` (also `~/.afinar`, cache `afinar`); existing `.skillgate/` folders keep being used.
+- User-facing text is now "Afinar AI": CLI help, errors, the local UI, docs and the plugin say Afinar AI and `afinar <command>`, and docs and site links moved to https://www.afinar-ai.app. The MCP server name and the plugin id are `afinar` (rename `mcp__skillgate__*` permissions to `mcp__afinar__*`; `afinar mcp` also reads `AFINAR_ROOT`). `AfinarError` is the base error class and `SkillGateError` stays as an alias. New logo and favicon. Nothing breaks for existing setups (`skillgate`, `SKILLGATE_*`, `.skillgate/`, `skillgate.yaml` and `plugin/bin/skillgate-mcp` still work). The PyPI name is still `skillgate-ai`.
 
 ## 0.7.21
 
