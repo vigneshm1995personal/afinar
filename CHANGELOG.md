@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Internal: compat layer for the upcoming rename. `AFINAR_*` env vars are read before `SKILLGATE_*`; `.afinar/`, `afinar.yaml` and `~/.afinar` are used when present. `skillgate init` also gitignores `.afinar/`. No change for existing setups.
+
 ## 0.7.21
 
 - Harness isolation: the cursor-agent harness now runs with `--sandbox enabled` scoped to the run workspace. Run workspaces are never created inside the project, pack, or skills folders (falls back to the user cache dir; override with `SKILLGATE_TMPDIR`). After every agent run, Skill Gate checks the tool calls (reads, globs, greps, listings, shell paths, including glob results) for Cursor, Claude Code, and Codex. A run that touched files outside its workspace is not scored: the check exits 2 (cannot run) and lists the paths (`escaped_paths` in `--json`). (#109)

@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import http.client
 import logging
-import os
 import socket
 import ssl
 import urllib.error
@@ -26,6 +25,8 @@ from tenacity import (
     stop_before_delay,
     wait_random_exponential,
 )
+
+from skillgate_ai.compat_env import env_str
 
 DEFAULT_ATTEMPTS = 5
 DEFAULT_MAX_WAIT_SEC = 30.0
@@ -63,19 +64,19 @@ class RetryBudgetExceeded(RetryableStatus):
 
 
 def retry_attempts() -> int:
-    return _env_int("SKILLGATE_HTTP_RETRY_ATTEMPTS", DEFAULT_ATTEMPTS)
+    return _env_int("HTTP_RETRY_ATTEMPTS", DEFAULT_ATTEMPTS)
 
 
 def retry_max_wait() -> float:
-    return _env_float("SKILLGATE_HTTP_RETRY_MAX_WAIT", DEFAULT_MAX_WAIT_SEC)
+    return _env_float("HTTP_RETRY_MAX_WAIT", DEFAULT_MAX_WAIT_SEC)
 
 
 def retry_deadline() -> float:
-    return _env_float("SKILLGATE_HTTP_RETRY_DEADLINE", DEFAULT_DEADLINE_SEC)
+    return _env_float("HTTP_RETRY_DEADLINE", DEFAULT_DEADLINE_SEC)
 
 
 def _env_int(name: str, default: int) -> int:
-    raw = os.environ.get(name, "").strip()
+    raw = env_str(name)
     if not raw:
         return default
     try:
@@ -86,7 +87,7 @@ def _env_int(name: str, default: int) -> int:
 
 
 def _env_float(name: str, default: float) -> float:
-    raw = os.environ.get(name, "").strip()
+    raw = env_str(name)
     if not raw:
         return default
     try:

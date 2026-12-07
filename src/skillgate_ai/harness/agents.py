@@ -7,6 +7,7 @@ import os
 import skillgate_ai.harness.auth as auth
 import skillgate_ai.harness.bins as bins
 import skillgate_ai.harness.selection as selection
+from skillgate_ai.compat_env import child_env
 from skillgate_ai.config import (
     LLMConfig,
     missing_key_error,
@@ -95,20 +96,20 @@ class CursorAgentHarness:
         from skillgate_ai.harness.cursor_env import _cursor_harness_extra, cursor_runner_child_env
         from skillgate_ai.harness.diagnostics import AuthFailureCapture
 
-        env: dict[str, str] = {"SKILLGATE_TASK": prompt}
+        env: dict[str, str] = child_env("TASK", prompt)
         env.update(_cursor_harness_extra(self.cfg))
-        child_env = cursor_runner_child_env(self.cfg, task=prompt)
+        runner_env = cursor_runner_child_env(self.cfg, task=prompt)
         auth_before: bool | None = None
         if not (self.cfg.cursor_api_key or "").strip():
             from skillgate_ai.harness.auth import _probe_cursor_login_status
 
-            auth_before = _probe_cursor_login_status(binary, env=child_env)
+            auth_before = _probe_cursor_login_status(binary, env=runner_env)
         proc = _sandbox_run(sandbox, command, env=env, timeout=timeout_sec)
         capture = AuthFailureCapture(
             harness=self.name,
             returncode=proc.returncode,
             command=command,
-            child_env=child_env,
+            child_env=runner_env,
             prompt=agent_prompt,
             auth_before=auth_before,
             cursor_binary=binary,
@@ -193,7 +194,7 @@ class CodexCliHarness:
         # Leave CODEX_HOME alone so `codex login` (auth.json in that home) is used.
         # A tokenless home drops the subscription, and Codex 0.163 has no flag
         # that moves only the skills directory.
-        env: dict[str, str] = {"SKILLGATE_TASK": prompt}
+        env: dict[str, str] = child_env("TASK", prompt)
         if key:
             env["CODEX_API_KEY"] = key
         codex_home = os.environ.get("CODEX_HOME", "").strip()
@@ -290,7 +291,7 @@ class ClaudeCodeHarness:
             _CLAUDE_PREAMBLE + agent_prompt,
             model=(self.cfg.anthropic_model or "").strip() or None,
         )
-        env: dict[str, str] = {"SKILLGATE_TASK": prompt}
+        env: dict[str, str] = child_env("TASK", prompt)
         if self.cfg.anthropic_api_key:
             env["ANTHROPIC_API_KEY"] = self.cfg.anthropic_api_key
         env = _claude_sandbox_env(sandbox.workspace, env)

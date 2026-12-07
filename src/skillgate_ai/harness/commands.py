@@ -6,6 +6,7 @@ import os
 import subprocess
 from pathlib import Path
 
+from skillgate_ai.compat_paths import WORKSPACE_STATE_DIRNAME
 from skillgate_ai.config import (
     DEFAULT_CODEX_REASONING_EFFORT,
     normalize_codex_reasoning_effort,
@@ -260,7 +261,7 @@ def _claude_sandbox_env(workspace: Path, base: dict[str, str]) -> dict[str, str]
         if config_dir:
             env["CLAUDE_CONFIG_DIR"] = config_dir
         return env
-    home = workspace / ".skillgate" / "claude-home"
+    home = workspace / WORKSPACE_STATE_DIRNAME / "claude-home"
     home.mkdir(parents=True, exist_ok=True)
     env["HOME"] = str(home)
     env["USERPROFILE"] = str(home)

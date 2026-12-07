@@ -6,6 +6,7 @@ import os
 from enum import Enum
 from pathlib import Path
 
+from skillgate_ai.compat_env import env_raw
 from skillgate_ai.path_traversal import PathTraversalError
 
 
@@ -30,7 +31,7 @@ def anchor_base(anchor: FsAnchor) -> str:
             raise PathTraversalError("Path escapes the allowed root.")
         return os.path.realpath(text)
     if anchor is FsAnchor.SKILLGATE_ENV:
-        env = os.environ.get("SKILLGATE_ROOT")
+        env = env_raw("ROOT")
         if not env or ".." in Path(env).parts:
             raise PathTraversalError("Path escapes the allowed root.")
         return os.path.realpath(env)

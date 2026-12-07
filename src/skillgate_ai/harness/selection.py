@@ -8,6 +8,7 @@ import re
 from pathlib import Path
 from typing import Any, Final, Literal
 
+from skillgate_ai.compat_paths import WORKSPACE_STATE_DIRNAME
 from skillgate_ai.errors import HarnessError
 from skillgate_ai.ingest import Skill, canonical_skill_name
 
@@ -15,7 +16,7 @@ _SKILL_FILE_RE = re.compile(r"[^\s'\"`]+/(?:\.skillgate/|\.claude/)?skills/[^/\s
 
 
 def _write_selection(workspace: Path, selected: str | None) -> None:
-    target = workspace / ".skillgate" / "selected.json"
+    target = workspace / WORKSPACE_STATE_DIRNAME / "selected.json"
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(json.dumps({"skill": selected}), encoding="utf-8")
 
@@ -29,7 +30,7 @@ _MISSING: Final = _Missing.MISSING
 
 def _read_selection(workspace: Path) -> str | None | Literal[_Missing.MISSING]:
     """Pre-seeded skill name, ``None`` for null pin, or ``_MISSING`` if absent."""
-    target = workspace / ".skillgate" / "selected.json"
+    target = workspace / WORKSPACE_STATE_DIRNAME / "selected.json"
     if not target.is_file():
         return _MISSING
     try:
@@ -48,7 +49,7 @@ def _read_selection(workspace: Path) -> str | None | Literal[_Missing.MISSING]:
 
 
 def _parse_selected(workspace: Path, transcript: str, skills: list[Skill]) -> str | None:
-    selected_path = workspace / ".skillgate" / "selected.json"
+    selected_path = workspace / WORKSPACE_STATE_DIRNAME / "selected.json"
     if selected_path.is_file():
         try:
             data = json.loads(selected_path.read_text(encoding="utf-8"))

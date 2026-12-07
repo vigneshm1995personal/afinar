@@ -7,6 +7,7 @@ from importlib.resources import files
 from pathlib import Path
 from typing import Any
 
+from skillgate_ai.compat_paths import PROJECT_DIRNAMES
 from skillgate_ai.errors import SkillGateError
 
 EXAMPLE_NAMES = ("pdf", "pdf-sabotaged")
@@ -20,7 +21,7 @@ DATASET_EXAMPLES = (
     "receipt-extractor",
 )
 BUNDLED_EXAMPLES = EXAMPLE_NAMES + DATASET_EXAMPLES
-_SKIP_DIRS = {".git", "__pycache__", ".skillgate"}
+_SKIP_DIRS = {".git", "__pycache__", *PROJECT_DIRNAMES}
 
 
 def is_bundled_example_path(folder: Path) -> bool:
@@ -165,6 +166,6 @@ def copy_example(name: str, dest: str | Path) -> Path:
     shutil.copytree(
         src,
         target,
-        ignore=shutil.ignore_patterns(".git", "__pycache__", ".skillgate", "*.jsonl"),
+        ignore=shutil.ignore_patterns(".git", "__pycache__", *PROJECT_DIRNAMES, "*.jsonl"),
     )
     return target

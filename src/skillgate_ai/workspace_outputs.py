@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from skillgate_ai.case_pack import read_capped_text, sniff_output_bytes
+from skillgate_ai.compat_paths import PROJECT_DIRNAMES
 from skillgate_ai.judge_context import enrich_output_row
 from skillgate_ai.suite import TaskSpec
 
@@ -31,7 +32,7 @@ _SKIP_DIR_NAMES = frozenset(
         "target",
         ".cache",
         "site-packages",
-        ".skillgate",
+        *PROJECT_DIRNAMES,
         ".skillgate-git-home",
         ".pydeps",
         "pydeps",

@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+from skillgate_ai.compat_paths import state_dir_under
 from skillgate_ai.path_traversal import PathTraversalError
 
 ALLOW_ROOT_FILENAME = "allow-root"
@@ -56,7 +57,7 @@ def read_user_allow_root_file() -> str | None:
     home = user_home_for_allow_root()
     if home is None:
         return None
-    path = home / ".skillgate" / ALLOW_ROOT_FILENAME
+    path = state_dir_under(home) / ALLOW_ROOT_FILENAME
     try:
         if not path.is_file():
             return None

@@ -7,13 +7,14 @@ from typing import Any
 
 import yaml
 
+from skillgate_ai.compat_paths import project_config_file
 from skillgate_ai.errors import SuiteError
 
 
 def load_project_judge(root: str | Path | None) -> dict[str, Any] | None:
     if root is None:
         return None
-    path = Path(root).expanduser().resolve() / "skillgate.yaml"
+    path = project_config_file(Path(root).expanduser().resolve())
     if not path.is_file():
         return None
     try:

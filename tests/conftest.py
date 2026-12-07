@@ -74,6 +74,18 @@ def _workspace_env(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPat
 
 
 @pytest.fixture(autouse=True)
+def _no_afinar_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    for key in list(os.environ):
+        if key.startswith("AFINAR_"):
+            monkeypatch.delenv(key, raising=False)
+    from skillgate_ai.compat_env import _reset_legacy_warnings
+
+    _reset_legacy_warnings()
+    yield
+    _reset_legacy_warnings()
+
+
+@pytest.fixture(autouse=True)
 def _no_http_retry_sleep(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("skillgate_ai.http_retry.sleep", lambda _seconds: None)
 

@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-import os
 import re
 from dataclasses import dataclass
 from typing import Protocol
 
+from skillgate_ai.compat_env import env_str
 from skillgate_ai.ingest import Skill
 from skillgate_ai.sandbox import Sandbox
 from skillgate_ai.scorers import TriggerEvidence
@@ -31,7 +31,7 @@ LOGIN_TIMEOUT_ENV = "SKILLGATE_LOGIN_TIMEOUT"
 
 def _login_timeout_sec() -> float:
     """Official-login timeout (seconds), overridable via SKILLGATE_LOGIN_TIMEOUT."""
-    raw = os.environ.get(LOGIN_TIMEOUT_ENV, "").strip()
+    raw = env_str("LOGIN_TIMEOUT")
     if raw:
         try:
             value = float(raw)

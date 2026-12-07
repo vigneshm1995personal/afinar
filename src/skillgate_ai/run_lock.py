@@ -6,6 +6,7 @@ from pathlib import Path
 from types import TracebackType
 from typing import TextIO
 
+from skillgate_ai.compat_paths import state_dir_under
 from skillgate_ai.errors import SkillGateError
 
 try:
@@ -25,7 +26,7 @@ class project_run_lock:
     """
 
     def __init__(self, root: str | Path) -> None:
-        self.path = Path(root).expanduser().resolve() / ".skillgate" / "run.lock"
+        self.path = state_dir_under(Path(root).expanduser().resolve()) / "run.lock"
         self._fd: TextIO | None = None
 
     def __enter__(self) -> project_run_lock:

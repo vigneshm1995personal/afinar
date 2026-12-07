@@ -6,7 +6,6 @@ evals, persists history, and computes the process exit code (0 / 1 / 2).
 
 from __future__ import annotations
 
-import os
 import subprocess
 import uuid
 from collections.abc import Callable, Mapping, Sequence
@@ -14,6 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, TypedDict
 
+from skillgate_ai.compat_env import env_raw, env_setdefault
 from skillgate_ai.config import LLMConfig, get_llm_config, load_env
 from skillgate_ai.demo_files import ensure_demo_pdfs
 from skillgate_ai.engine import EvalProgress, SuiteReport, run_eval
@@ -129,12 +129,12 @@ def run_check(
     suite_path = resolve_user_path(target, project)
     if suite_path.is_dir() and root is None:
         project = project_root()
-    if root is None and not os.environ.get("SKILLGATE_ROOT") and suite_path.is_dir():
+    if root is None and not env_raw("ROOT") and suite_path.is_dir():
         from skillgate_ai.paths import config_root_for
 
         project = config_root_for(suite_path)
     if root is not None:
-        os.environ.setdefault("SKILLGATE_ROOT", str(project.expanduser().resolve()))
+        env_setdefault("ROOT", str(project.expanduser().resolve()))
     load_env(project)
     cfg = get_llm_config(project)
     sandbox_kind = sandbox or cfg.sandbox_pref

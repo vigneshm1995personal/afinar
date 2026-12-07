@@ -18,6 +18,7 @@ import time
 import urllib.parse
 from pathlib import Path
 
+from skillgate_ai.compat_env import env_override
 from skillgate_ai.deploy import adapters, latest_check_passed
 from skillgate_ai.errors import SkillGateError
 from skillgate_ai.ingest import ingest_skill
@@ -209,9 +210,7 @@ def sync_once(
         prefix = path_prefix or "skills"
         for name in names:
             _reject_symlinks(work / prefix / name)
-        prev_root = os.environ.get("SKILLGATE_ROOT")
-        os.environ["SKILLGATE_ROOT"] = str(work)
-        try:
+        with env_override("ROOT", str(work)):
             skipped = [name for name in names if latest_check_passed(work / prefix / name) is False]
             skipped_set = set(skipped)
             roots = target_roots()
@@ -221,11 +220,6 @@ def sync_once(
                 )
                 for target in selected
             }
-        finally:
-            if prev_root is None:
-                os.environ.pop("SKILLGATE_ROOT", None)
-            else:
-                os.environ["SKILLGATE_ROOT"] = prev_root
     return {
         "skills": names,
         "synced": [name for name in names if name not in skipped_set],

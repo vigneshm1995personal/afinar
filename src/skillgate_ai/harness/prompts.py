@@ -2,17 +2,18 @@
 
 from __future__ import annotations
 
-import os
 from pathlib import Path
 
 import skillgate_ai.harness.bins as bins
 import skillgate_ai.harness.selection as selection
+from skillgate_ai.compat_env import env_flag
+from skillgate_ai.compat_paths import WORKSPACE_STATE_DIRNAME
 from skillgate_ai.harness.selection import _MISSING
 from skillgate_ai.ingest import Skill
 
 
 def _workspace_trigger_mode(workspace: Path) -> bool:
-    marker = workspace / ".skillgate" / "mode"
+    marker = workspace / WORKSPACE_STATE_DIRNAME / "mode"
     if not marker.is_file():
         return False
     return marker.read_text(encoding="utf-8").strip() == "trigger"
@@ -108,14 +109,12 @@ def _claude_prompt(
 
 def claude_native_skills_enabled() -> bool:
     """Default on for Claude harness; opt out with SKILLGATE_CLAUDE_NATIVE_SKILLS=0."""
-    raw = os.environ.get("SKILLGATE_CLAUDE_NATIVE_SKILLS", "").strip().lower()
-    return raw not in {"0", "false", "no", "off"}
+    return env_flag("CLAUDE_NATIVE_SKILLS", True)
 
 
 def claude_config_isolation_enabled() -> bool:
     """Opt-in: isolated HOME/CLAUDE_CONFIG_DIR (breaks host CLI login unless you copy creds)."""
-    raw = os.environ.get("SKILLGATE_CLAUDE_ISOLATE_CONFIG", "").strip().lower()
-    return raw in {"1", "true", "yes", "on"}
+    return env_flag("CLAUDE_ISOLATE_CONFIG", False)
 
 
 def _agent_prompt(

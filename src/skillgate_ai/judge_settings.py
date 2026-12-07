@@ -9,9 +9,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, TypeGuard
 
+from skillgate_ai.compat_paths import state_dir_under
 from skillgate_ai.errors import SkillGateError
 from skillgate_ai.judge_setup import option_for, prepare_option_fields
-from skillgate_ai.keys import KEYS_DIRNAME
 from skillgate_ai.paths import project_root
 
 JUDGE_FILENAME = "judge"
@@ -89,7 +89,7 @@ def decision_judges() -> list[dict[str, Any]]:
 
 def judge_settings_path(root: str | Path | None = None) -> Path:
     base = Path(root).expanduser().resolve() if root is not None else project_root()
-    return base / KEYS_DIRNAME / JUDGE_FILENAME
+    return state_dir_under(base) / JUDGE_FILENAME
 
 
 def home_judge_settings_path() -> Path:
