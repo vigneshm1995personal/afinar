@@ -311,7 +311,8 @@ def test_wheels_install_side_by_side(tmp_path: Path) -> None:
         [
             py,
             "-c",
-            "import warnings; warnings.simplefilter('ignore'); import skillgate_ai, afinar; assert skillgate_ai is afinar",
+            "import warnings; warnings.simplefilter('ignore'); "
+            "import skillgate_ai, afinar; assert skillgate_ai is afinar",
         ],
         env={**env, "PYTHONPATH": _pythonpath()},
         capture_output=True,

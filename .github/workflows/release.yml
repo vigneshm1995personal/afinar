@@ -10,7 +10,7 @@
 # missing afinar. Re-run a tag with Actions → release → Run workflow.
 #
 # PyPI and GHCR stay on the 0.x package tags (v0.*.*). v1.x.y and the
-# floating v1 tag are the GitHub Action (uses: vigneshm1995personal/skillgate@v1).
+# floating v1 tag is the GitHub Action vigneshm1995personal/skillgate@v1.
 # Those tags do not publish to PyPI.
 #
 # Publishing runs only in vigneshm1995personal/skillgate or, after the
