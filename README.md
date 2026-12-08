@@ -13,7 +13,7 @@ Evaluate agent skills before you ship them. Local LLM evals that catch regressio
 
 <p align="center">
   <a href="https://pypi.org/project/afinar/"><img alt="PyPI version" src="https://img.shields.io/pypi/v/afinar"></a>
-  <a href="https://pypi.org/project/skillgate-ai/"><img alt="Python versions" src="https://img.shields.io/pypi/pyversions/afinar"></a>
+  <a href="https://pypi.org/project/afinar/"><img alt="Python versions" src="https://img.shields.io/pypi/pyversions/afinar"></a>
   <a href="https://github.com/vigneshm1995personal/skillgate/actions/workflows/gate.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/vigneshm1995personal/skillgate/gate.yml?branch=main&label=CI"></a>
   <a href="https://github.com/vigneshm1995personal/skillgate/blob/main/LICENSE"><img alt="License" src="https://img.shields.io/github/license/vigneshm1995personal/skillgate"></a>
 </p>

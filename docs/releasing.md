@@ -69,3 +69,4 @@ docker inspect ghcr.io/vigneshm1995personal/skillgate:v0.8.0 --format '{{json .C
 - On PyPI, add a second trusted publisher to BOTH `afinar` and `skillgate-ai`: Owner `afinar-ai`, Repository `afinar`, Workflow `release.yml`, Environment `pypi`. Keep the old one until a release from the new repo succeeds.
 - Re-create the `pypi` environment in the transferred repo if it did not move.
 - `release.yml` needs no edit: its repo guard already accepts `afinar-ai/afinar`, and the image becomes `ghcr.io/afinar-ai/afinar`.
+- The old image path stops receiving releases; decide on a final notice tag there (Phase 6).

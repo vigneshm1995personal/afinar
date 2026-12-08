@@ -42,8 +42,8 @@ def check_afinar(dist: Path) -> None:
     legacy = [
         n
         for n in names
-        if n.startswith(("skillgate_ai/", "_skillgate_ai_cli"))
-        or n.endswith("_legacy_cli.py")  # afinar: keep-legacy
+        if n.startswith(("skillgate_ai/", "_skillgate_ai_cli"))  # afinar: keep-legacy
+        or n.endswith("_legacy_cli.py")
     ]
     assert not legacy, f"{wheel.name} ships legacy files: {legacy}"
     assert scripts == {"afinar"}, f"{wheel.name} console scripts: {sorted(scripts)}"
