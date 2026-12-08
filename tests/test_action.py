@@ -145,7 +145,7 @@ def test_release_workflow_does_not_publish_pypi_from_action_tags() -> None:
     assert '- "v0.*.*"' in text
     assert '- "v*.*.*"' not in text
     assert "v1" in text
-    for job in ("pypi", "ghcr"):
+    for job in ("pypi-afinar", "pypi-shim", "ghcr"):
         assert f"{job}:" in text
     assert text.count("startsWith") >= 2
     assert "v0." in text

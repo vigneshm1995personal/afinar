@@ -1,16 +1,20 @@
-# Publish skillgate-ai to PyPI (Trusted Publishing / OIDC) and the CLI
-# image to GHCR. No long-lived PyPI password or API token.
+# Publish afinar and the skillgate-ai compat shim to PyPI (Trusted Publishing /
+# OIDC) and the CLI image to GHCR. No PyPI password or API token is stored.
 #
-# This file must stay named release.yml — that filename is what you enter
-# in the PyPI Trusted Publisher form (see docs/proof/PUBLISH.md).
+# This file must stay named release.yml: that filename and the "pypi"
+# environment are what the PyPI trusted publishers for afinar AND
+# skillgate-ai name. Runbook: docs/releasing.md.
 #
-# First publish: after merging this workflow to main AND registering the
-# pending publisher on pypi.org, run Actions → release → Run workflow
-# with tag v0.4.2. Do not put PYPI_API_TOKEN in repo secrets.
+# Order: pypi-afinar publishes afinar first. pypi-shim and ghcr need it, so a
+# failed afinar publish never ships a skillgate-ai shim that depends on a
+# missing afinar. Re-run a tag with Actions → release → Run workflow.
 #
 # PyPI and GHCR stay on the 0.x package tags (v0.*.*). v1.x.y and the
 # floating v1 tag are the GitHub Action (uses: vigneshm1995personal/skillgate@v1).
-# Those tags do not publish skillgate-ai.
+# Those tags do not publish to PyPI.
+#
+# Publishing runs only in vigneshm1995personal/skillgate or, after the
+# transfer, afinar-ai/afinar. The image is ghcr.io/<owner>/<repo>, lowercased.
 
 name: release
 
@@ -21,7 +25,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Existing git tag to build and publish (e.g. v0.4.2)"
+        description: "Existing git tag to build and publish (e.g. v0.8.0)"
         required: true
         type: string
 
@@ -79,21 +83,54 @@ jobs:
           node-version: "22"
           cache: pnpm
           cache-dependency-path: web/pnpm-lock.yaml
-      - name: Build React UI into the wheel
+      - name: Build afinar (with the React UI) and the skillgate-ai shim
+        env:
+          RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
         run: |
-          uv build
-          ls -la dist
-          python tests/assert_wheel_ui.py
+          uv build --out-dir dist/afinar
+          uv build shim/skillgate-ai --out-dir dist/skillgate-ai
+          ls -la dist/afinar dist/skillgate-ai
+          python tests/assert_wheel_ui.py dist/afinar dist/skillgate-ai
+          version="${RELEASE_TAG#v}"
+          test -f "dist/afinar/afinar-${version}-py3-none-any.whl"
+          test -f "dist/skillgate-ai/skillgate_ai-${version}-py3-none-any.whl"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: dist
-          path: dist/
+          name: dist-afinar
+          path: dist/afinar/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist-skillgate-ai
+          path: dist/skillgate-ai/
 
-  pypi:
+  pypi-afinar:
     needs: build
     runs-on: ubuntu-latest
     if: >-
-      github.repository == 'vigneshm1995personal/skillgate'
+      contains(fromJSON('["vigneshm1995personal/skillgate", "afinar-ai/afinar"]'), github.repository)
+      && ((github.event_name == 'push' && startsWith(github.ref_name, 'v0.'))
+      || (github.event_name == 'workflow_dispatch' && startsWith(github.event.inputs.tag, 'v0.')))
+    environment:
+      name: pypi
+      url: https://pypi.org/p/afinar
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist-afinar
+          path: dist/afinar/
+      - name: Publish afinar to PyPI (OIDC Trusted Publishing)
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          packages-dir: dist/afinar/
+          skip-existing: true
+
+  pypi-shim:
+    needs: [build, pypi-afinar]
+    runs-on: ubuntu-latest
+    if: >-
+      contains(fromJSON('["vigneshm1995personal/skillgate", "afinar-ai/afinar"]'), github.repository)
       && ((github.event_name == 'push' && startsWith(github.ref_name, 'v0.'))
       || (github.event_name == 'workflow_dispatch' && startsWith(github.event.inputs.tag, 'v0.')))
     environment:
@@ -104,25 +141,24 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: dist
-          path: dist/
-      - name: Publish to PyPI (OIDC Trusted Publishing)
+          name: dist-skillgate-ai
+          path: dist/skillgate-ai/
+      - name: Publish the skillgate-ai compat shim to PyPI (OIDC Trusted Publishing)
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
+          packages-dir: dist/skillgate-ai/
           skip-existing: true
 
   ghcr:
-    needs: build
+    needs: [build, pypi-afinar]
     runs-on: ubuntu-latest
     if: >-
-      github.repository == 'vigneshm1995personal/skillgate'
+      contains(fromJSON('["vigneshm1995personal/skillgate", "afinar-ai/afinar"]'), github.repository)
       && ((github.event_name == 'push' && startsWith(github.ref_name, 'v0.'))
       || (github.event_name == 'workflow_dispatch' && startsWith(github.event.inputs.tag, 'v0.')))
     permissions:
       contents: read
       packages: write
-    env:
-      IMAGE: ghcr.io/vigneshm1995personal/skillgate
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -133,8 +169,12 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Build and push runtime image
+        env:
+          RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
         run: |
-          TAG="${{ github.event.inputs.tag || github.ref_name }}"
-          docker build -t "$IMAGE:$TAG" -t "$IMAGE:latest" --target runtime .
-          docker push "$IMAGE:$TAG"
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}"
+          docker build \
+            --label "org.opencontainers.image.source=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" \
+            -t "$IMAGE:$RELEASE_TAG" -t "$IMAGE:latest" --target runtime .
+          docker push "$IMAGE:$RELEASE_TAG"
           docker push "$IMAGE:latest"

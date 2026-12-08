@@ -228,31 +228,30 @@ jobs:
           pulled = [n for n in names if n.lower() in installed]
           sys.exit(f"core install pulled extras: {pulled}" if pulled else 0)
           EOF
-      - run: skillgate --help
       - run: afinar --help
-      - run: skillgate checks show path_efficiency
+      - run: afinar checks show path_efficiency
       # Dest folder must match SKILL.md `name:` (pdf), not example-pdf.
       # This repo has no live secrets, so check stays keyless and must exit 2.
-      # Downstream Action: `skillgate check . --key-env OPENAI_API_KEY` with
+      # Downstream Action: `afinar check . --key-env OPENAI_API_KEY` with
       # env OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}, or set
-      # SKILLGATE_OPENAI_API_KEY (decision B — never ambient OPENAI_API_KEY).
+      # AFINAR_OPENAI_API_KEY (decision B — never ambient OPENAI_API_KEY).
       - name: example under workspace; keyless check exits 2
         run: |
           mkdir -p /tmp/sg-ws/skills
-          export SKILLGATE_ROOT=/tmp/sg-ws
-          skillgate example pdf --dest /tmp/sg-ws/skills/pdf
-          skillgate ingest /tmp/sg-ws/skills/pdf
+          export AFINAR_ROOT=/tmp/sg-ws
+          afinar example pdf --dest /tmp/sg-ws/skills/pdf
+          afinar ingest /tmp/sg-ws/skills/pdf
           set +e
-          skillgate check /tmp/sg-ws/skills/pdf
+          afinar check /tmp/sg-ws/skills/pdf
           test $? -eq 2
       - name: ui without the ui extra exits 2 with the install hint
         run: |
           set +e
-          out=$(skillgate ui --no-browser 2>&1); code=$?
+          out=$(afinar ui --no-browser 2>&1); code=$?
           set -e
           echo "$out"
           test "$code" -eq 2
-          echo "$out" | tr -d '\n' | grep -F "pip install 'skillgate-ai[ui]'"
+          echo "$out" | tr -d '\n' | grep -F "pip install 'afinar[ui]'"
 
   web-build:
     runs-on: ubuntu-latest
@@ -280,20 +279,22 @@ jobs:
           node-version: "22"
           cache: pnpm
           cache-dependency-path: web/pnpm-lock.yaml
-      - name: Build sdist and wheel with React UI
+      - name: Build sdist and wheels (afinar with React UI, skillgate-ai shim)
         run: |
-          uv build
-          python tests/assert_wheel_ui.py
-      - name: pip install wheel and serve UI without pnpm
-        # Intentionally unlocked pip: end-user install canary (matches pip install skillgate-ai[ui]).
+          uv build --out-dir dist/afinar
+          uv build shim/skillgate-ai --out-dir dist/skillgate-ai
+          python tests/assert_wheel_ui.py dist/afinar dist/skillgate-ai
+      - name: pip install wheels and serve UI without pnpm
+        # Intentionally unlocked pip: end-user install canary (afinar[ui] plus the skillgate-ai shim).
         run: |
           python -m venv /tmp/wheelenv
-          /tmp/wheelenv/bin/pip install "$(ls dist/skillgate_ai-*.whl)"[ui]
+          /tmp/wheelenv/bin/pip install "$(ls dist/afinar/afinar-*.whl)"[ui] "$(ls dist/skillgate-ai/skillgate_ai-*.whl)"
           mkdir -p /tmp/emptyws
           /tmp/wheelenv/bin/python -c "from importlib.resources import files; p=files('afinar').joinpath('web_static/index.html'); assert p.is_file(), p"
           /tmp/wheelenv/bin/python -W error::DeprecationWarning -c "import afinar, afinar.cli"
           /tmp/wheelenv/bin/python -c "import warnings; warnings.simplefilter('ignore'); import skillgate_ai, afinar; assert skillgate_ai is afinar"  # afinar: keep-legacy
           /tmp/wheelenv/bin/afinar --help > /dev/null
+          /tmp/wheelenv/bin/skillgate-ai --help > /dev/null
           /tmp/wheelenv/bin/skillgate ui --root /tmp/emptyws --no-browser &
           pid=$!
           for i in 1 2 3 4 5 6 7 8 9 10; do
