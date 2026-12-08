@@ -43,7 +43,8 @@ def _dockerignored(rel: str, patterns: list[str] | None = None) -> bool:
 def test_dockerfile_is_cli_not_serve() -> None:
     text = (ROOT / "Dockerfile").read_text(encoding="utf-8")
     assert text.splitlines()[0] == "# syntax=docker/dockerfile:1"
-    assert 'ENTRYPOINT ["skillgate"]' in text
+    assert 'ENTRYPOINT ["afinar"]' in text
+    assert 'ENTRYPOINT ["skillgate"]' not in text
     assert 'CMD ["check", "/pack"]' in text
     assert "SKILLGATE_ROOT=/pack" in text
     assert "serve" not in text.lower()
