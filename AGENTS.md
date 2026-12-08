@@ -29,10 +29,10 @@ skillgate check skills/pdf
 skillgate check skills/pdf-sabotaged --expect-fail
 ruff check
 ruff format --check
-mypy src
+mypy src shim/skillgate-ai/src
 ```
 
-Lint is mandatory. CI runs `ruff check`, `ruff format --check`, and `mypy src`. Install git hooks with `pre-commit install` (see CONTRIBUTING.md).
+Lint is mandatory. CI runs `ruff check`, `ruff format --check`, and `mypy src shim/skillgate-ai/src`. Install git hooks with `pre-commit install` (see CONTRIBUTING.md).
 
 Docker: `docker build -t skillgate:test --target runtime .` then `docker run --rm -v "$PWD/skills/pdf:/pack" skillgate:test`.
 

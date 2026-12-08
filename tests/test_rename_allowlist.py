@@ -15,7 +15,7 @@ PRAGMA = "afinar: keep-legacy"
 BRAND_RE = re.compile(r"(?i)skillgate")
 
 PKG_ALLOWLIST = (
-    "src/skillgate_ai/**",
+    "shim/skillgate-ai/**",
     "scripts/rename_codemod.py",
     "scripts/extract-from-skillgate-ai.sh",
     "tests/test_rename_*.py",
@@ -30,9 +30,10 @@ PKG_ALLOWLIST = (
 
 FIXED_BRAND_GLOBS = PKG_ALLOWLIST + (
     "tests/rename_allowlist.txt",
+    ".pre-commit-config.yaml",  # mypy args include shim/skillgate-ai/src
+    "CONTRIBUTING.md",  # mypy line includes shim/skillgate-ai/src
     "src/afinar/compat_env.py",
     "src/afinar/compat_paths.py",
-    "src/afinar/_legacy_cli.py",
     "tests/test_compat_*.py",
     "tests/fixtures/**",
     "src/afinar/web_static/assets/*.js",  # Vite bundle: hashed name changes on every build
@@ -41,6 +42,7 @@ FIXED_BRAND_GLOBS = PKG_ALLOWLIST + (
 BRAND_PROSE_RE = re.compile(r"Skill Gate|skill-gate-ai\.app")
 BRAND_PROSE_ALLOWLIST = (
     "LICENSE",  # copyright line is legal text
+    "shim/skillgate-ai/LICENSE",  # byte copy of LICENSE (legal text)
     "CHANGELOG.md",  # history
     "README.md",  # "Afinar AI (formerly Skill Gate)" + "## Renamed from Skill Gate"
     "docs/mcp.md",  # 3-line migration note

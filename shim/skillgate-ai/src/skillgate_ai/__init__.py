@@ -1,6 +1,6 @@
 """Deprecated alias: ``skillgate_ai`` is now ``afinar`` (CHOE-58).
 
-TEMP: PR4 moves this package into the separate ``skillgate-ai`` shim dist.
+Shipped only by the ``skillgate-ai`` compat dist; removed after the sunset.
 """
 
 from __future__ import annotations

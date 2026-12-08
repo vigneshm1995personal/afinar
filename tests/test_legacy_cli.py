@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import shutil
@@ -11,28 +12,22 @@ import pytest
 from conftest import plain_text
 
 ROOT = Path(__file__).resolve().parents[1]
+SHIM_SRC = ROOT / "shim" / "skillgate-ai" / "src"
 GOLDEN = ROOT / "tests" / "golden" / "cli_help.json"
 
 
-def _venv_bin(name: str) -> str | None:
-    return shutil.which(name, path=str(Path(sys.executable).parent))
-
-
 def _legacy_argv(extra: list[str]) -> list[str]:
-    exe = _venv_bin("skillgate")
-    if exe:
-        return [exe, *extra]
     return [
         sys.executable,
         "-c",
         "import sys; sys.argv=['skillgate', *sys.argv[1:]]; "
-        "from afinar._legacy_cli import main; main()",
+        "from _skillgate_ai_cli import main; main()",
         *extra,
     ]
 
 
 def _afinar_argv(extra: list[str]) -> list[str]:
-    exe = _venv_bin("afinar")
+    exe = shutil.which("afinar", path=str(Path(sys.executable).parent))
     if exe:
         return [exe, *extra]
     return [
@@ -61,11 +56,12 @@ def _sub_env() -> dict[str, str]:
     for key in list(env):
         if key.startswith("AFINAR_"):
             del env[key]
+    env["PYTHONPATH"] = os.pathsep.join(p for p in (str(SHIM_SRC), env.get("PYTHONPATH", "")) if p)
     return env
 
 
 def test_should_notify_matrix() -> None:
-    from afinar._legacy_cli import should_notify
+    from _skillgate_ai_cli import should_notify
 
     assert should_notify([]) is True
     assert should_notify(["--help"]) is True
@@ -77,7 +73,7 @@ def test_should_notify_matrix() -> None:
 
 
 def test_legacy_name() -> None:
-    from afinar._legacy_cli import legacy_name
+    from _skillgate_ai_cli import legacy_name
 
     assert legacy_name("/x/skillgate") == "skillgate"
     assert legacy_name("/x/skillgate-ai") == "skillgate-ai"
@@ -85,7 +81,7 @@ def test_legacy_name() -> None:
 
 
 def test_notice_text_exact() -> None:
-    from afinar._legacy_cli import notice_text
+    from _skillgate_ai_cli import notice_text
 
     assert notice_text("skillgate") == (
         "Deprecated: the `skillgate` command is now `afinar`. "
@@ -94,7 +90,7 @@ def test_notice_text_exact() -> None:
 
 
 def test_main_notifies_once_on_stderr(capsys, monkeypatch: pytest.MonkeyPatch) -> None:
-    import afinar._legacy_cli as lc
+    import _skillgate_ai_cli as lc
 
     monkeypatch.setattr(sys, "argv", ["skillgate", "--help"])
     lc._notified = False
@@ -108,7 +104,7 @@ def test_main_notifies_once_on_stderr(capsys, monkeypatch: pytest.MonkeyPatch) -
 
 
 def test_main_silent_for_mcp(capsys, monkeypatch: pytest.MonkeyPatch) -> None:
-    import afinar._legacy_cli as lc
+    import _skillgate_ai_cli as lc
 
     monkeypatch.setattr(sys, "argv", ["skillgate", "mcp"])
     lc._notified = False
@@ -118,7 +114,7 @@ def test_main_silent_for_mcp(capsys, monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_legacy_script_help_subprocess() -> None:
-    import afinar._legacy_cli as lc
+    import _skillgate_ai_cli as lc
 
     golden = json.loads(GOLDEN.read_text(encoding="utf-8"))[""]
     proc = subprocess.run(
@@ -183,3 +179,27 @@ def test_legacy_mcp_stdio_silent(tmp_path: Path) -> None:
     )
     assert proc.stdout == ""
     assert "Deprecated:" not in proc.stderr
+
+
+def test_legacy_cli_module_lives_in_shim() -> None:
+    import _skillgate_ai_cli
+
+    assert Path(_skillgate_ai_cli.__file__).resolve().parent == SHIM_SRC.resolve()
+    assert importlib.util.find_spec("afinar._legacy_cli") is None
+
+
+def test_legacy_cli_does_not_import_the_alias_package() -> None:
+    proc = subprocess.run(
+        [
+            sys.executable,
+            "-W",
+            "error::DeprecationWarning",
+            "-c",
+            "import sys, _skillgate_ai_cli; assert 'skillgate_ai' not in sys.modules",
+        ],
+        cwd=ROOT,
+        env=_sub_env(),
+        capture_output=True,
+        text=True,
+    )
+    assert proc.returncode == 0

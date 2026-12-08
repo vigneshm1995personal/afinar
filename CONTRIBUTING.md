@@ -29,7 +29,7 @@ pytest -q -m integration tests/integration
 ```bash
 ruff check
 ruff format --check
-mypy src
+mypy src shim/skillgate-ai/src
 ```
 
 CI fails if those commands fail. Fix with `ruff check --fix` and `ruff format` (safe fixes only; do not pass `--unsafe-fixes`).

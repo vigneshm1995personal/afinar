@@ -13,12 +13,12 @@ from _support import history_rows
 pytestmark = [
     pytest.mark.integration,
     pytest.mark.skipif(
-        shutil.which("skillgate", path=str(Path(sys.executable).parent)) is None,
-        reason="skillgate entry point not installed in this venv",
+        shutil.which("afinar", path=str(Path(sys.executable).parent)) is None,
+        reason="afinar entry point not installed in this venv",
     ),
 ]
 
-SKILLGATE = shutil.which("skillgate", path=str(Path(sys.executable).parent))
+AFINAR = shutil.which("afinar", path=str(Path(sys.executable).parent))
 
 
 def _env(tmp_path: Path) -> dict[str, str]:
@@ -37,9 +37,9 @@ def _env(tmp_path: Path) -> dict[str, str]:
 def _run(tmp_path: Path, *args: str) -> subprocess.CompletedProcess[str]:
     ws = tmp_path / "ws"
     ws.mkdir(parents=True, exist_ok=True)
-    assert SKILLGATE is not None
+    assert AFINAR is not None
     return subprocess.run(
-        [SKILLGATE, *args],
+        [AFINAR, *args],
         env=_env(tmp_path),
         cwd=ws,
         capture_output=True,

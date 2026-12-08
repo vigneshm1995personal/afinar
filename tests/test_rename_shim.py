@@ -4,6 +4,7 @@ import importlib
 import os
 import subprocess
 import sys
+import tomllib
 import warnings
 from pathlib import Path
 
@@ -11,6 +12,12 @@ import pytest
 from conftest import plain_text
 
 ROOT = Path(__file__).resolve().parents[1]
+SHIM = ROOT / "shim" / "skillgate-ai"
+SHIM_SRC = SHIM / "src"
+
+
+def _pythonpath() -> str:
+    return os.pathsep.join([str(ROOT / "src"), str(SHIM_SRC)])
 
 
 @pytest.fixture(autouse=True)
@@ -78,7 +85,7 @@ def test_unknown_legacy_submodule_raises() -> None:
 
 
 def test_deprecation_warning_once_per_process() -> None:
-    env = {**os.environ, "PYTHONPATH": str(ROOT / "src")}
+    env = {**os.environ, "PYTHONPATH": _pythonpath()}
     proc = subprocess.run(
         [
             sys.executable,
@@ -99,7 +106,7 @@ def test_deprecation_warning_once_per_process() -> None:
 
 
 def test_afinar_import_never_warns() -> None:
-    env = {**os.environ, "PYTHONPATH": str(ROOT / "src")}
+    env = {**os.environ, "PYTHONPATH": _pythonpath()}
     proc = subprocess.run(
         [
             sys.executable,
@@ -120,7 +127,7 @@ def test_afinar_import_never_warns() -> None:
 def test_python_m_legacy_module_help() -> None:
     env = {
         **os.environ,
-        "PYTHONPATH": str(ROOT / "src"),
+        "PYTHONPATH": _pythonpath(),
         "COLUMNS": "100",
         "NO_COLOR": "1",
         "TERM": "dumb",
@@ -140,10 +147,44 @@ def test_python_m_legacy_module_help() -> None:
 
 def test_shim_package_has_only_init() -> None:
     proc = subprocess.run(
-        ["git", "ls-files", "src/skillgate_ai"],
+        ["git", "ls-files", "shim/skillgate-ai/src/skillgate_ai"],
         cwd=ROOT,
         capture_output=True,
         text=True,
         check=True,
     )
-    assert proc.stdout.strip().splitlines() == ["src/skillgate_ai/__init__.py"]
+    assert proc.stdout.strip().splitlines() == ["shim/skillgate-ai/src/skillgate_ai/__init__.py"]
+
+
+def test_shim_tree_is_exact() -> None:
+    expected = sorted(
+        [
+            "shim/skillgate-ai/LICENSE",
+            "shim/skillgate-ai/README.md",
+            "shim/skillgate-ai/pyproject.toml",
+            "shim/skillgate-ai/src/_skillgate_ai_cli.py",
+            "shim/skillgate-ai/src/skillgate_ai/__init__.py",
+        ]
+    )
+    proc = subprocess.run(
+        ["git", "ls-files", "shim/skillgate-ai"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert sorted(proc.stdout.strip().splitlines()) == expected
+
+
+def test_main_src_has_no_legacy_package() -> None:
+    assert not (ROOT / "src" / "skillgate_ai").exists()
+    assert not (ROOT / "src" / "afinar" / "_legacy_cli.py").exists()
+
+
+def test_shim_scripts_target_cli_module() -> None:
+    data = tomllib.loads((SHIM / "pyproject.toml").read_text(encoding="utf-8"))
+    assert data["project"]["scripts"] == {
+        "skillgate": "_skillgate_ai_cli:main",
+        "skillgate-ai": "_skillgate_ai_cli:main",
+    }
+    assert data["tool"]["setuptools"]["packages"] == ["skillgate_ai"]

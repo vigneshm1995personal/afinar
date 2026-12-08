@@ -70,7 +70,7 @@ jobs:
       - run: echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
       - run: ruff check
       - run: ruff format --check
-      - run: mypy src
+      - run: mypy src shim/skillgate-ai/src
       - name: Import layering (import-linter)
         run: lint-imports
 
