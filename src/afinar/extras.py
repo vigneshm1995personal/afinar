@@ -9,7 +9,7 @@ from typing import Final
 from afinar.errors import AfinarError
 
 EXTRA_MESSAGE: Final = (
-    "Missing optional dependency for {feature}. Install with: pip install 'skillgate-ai[{extra}]'"
+    "Missing optional dependency for {feature}. Install with: pip install 'afinar[{extra}]'"
 )
 
 UI_FEATURE: Final = "the local UI (afinar ui)"

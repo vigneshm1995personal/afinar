@@ -25,7 +25,7 @@ def test_mcp_missing_extra_exits_2_on_stderr(monkeypatch: pytest.MonkeyPatch) ->
     monkeypatch.setattr("afinar.extras.require_extra", boom)
     result = runner.invoke(app, ["mcp"])
     assert result.exit_code == 2
-    assert "skillgate-ai[mcp]" in result.output
+    assert "afinar[mcp]" in result.output
     assert result.stdout == ""
 
 

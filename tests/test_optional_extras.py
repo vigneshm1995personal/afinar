@@ -147,7 +147,7 @@ def test_server_import_without_ui_extra_raises_friendly_error(tmp_path: Path) ->
     proc = _run_without(
         UI_MODULES,
         "try:\n import afinar.server\nexcept Exception as e:\n "
-        "import sys; print(e); sys.exit(0 if 'skillgate-ai[ui]' in str(e) else 1)",
+        "import sys; print(e); sys.exit(0 if 'afinar[ui]' in str(e) else 1)",
         tmp_path,
     )
     assert proc.returncode == 0, proc.stdout + proc.stderr
@@ -157,7 +157,7 @@ def test_create_app_without_ui_extra_raises_friendly_error(tmp_path: Path) -> No
     proc = _run_without(
         UI_MODULES,
         "try:\n from afinar.api import create_app\nexcept Exception as e:\n "
-        "import sys; print(e); sys.exit(0 if 'skillgate-ai[ui]' in str(e) else 1)",
+        "import sys; print(e); sys.exit(0 if 'afinar[ui]' in str(e) else 1)",
         tmp_path,
     )
     assert proc.returncode == 0, proc.stdout + proc.stderr
@@ -170,7 +170,7 @@ def test_ui_command_without_ui_extra_exits_2_with_install_hint(tmp_path: Path) -
         "r=CliRunner().invoke(app, ['ui','--no-browser']); "
         "assert r.exit_code == 2; "
         "plain = ' '.join(r.output.split()); "
-        "assert \"pip install 'skillgate-ai[ui]'\" in plain",
+        "assert \"pip install 'afinar[ui]'\" in plain",
         tmp_path,
     )
     assert proc.returncode == 0, proc.stdout + proc.stderr

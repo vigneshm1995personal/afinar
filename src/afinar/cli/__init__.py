@@ -1,4 +1,4 @@
-"""CLI: skillgate / skillgate-ai. Human output first; JSON opt-in."""
+"""CLI: afinar. Human output first; JSON opt-in."""
 
 from __future__ import annotations
 

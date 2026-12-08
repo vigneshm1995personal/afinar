@@ -3,8 +3,8 @@ requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "skillgate-ai"
-version = "0.7.21"
+name = "afinar"
+version = "0.8.0"
 description = "Evaluate agent skills before you ship them: catch regressions, pick the best model on cost vs quality, and deploy to Cursor, Claude and Codex."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -60,10 +60,10 @@ mcp = [
   "mcp>=1.9,<2",
 ]
 all = [
-  "skillgate-ai[ui,docs,mcp]",
+  "afinar[ui,docs,mcp]",
 ]
 dev = [
-  "skillgate-ai[all]",
+  "afinar[all]",
   "pytest>=8.2",
   "pytest-cov>=5.0",
   "pytest-timeout>=2.3",
