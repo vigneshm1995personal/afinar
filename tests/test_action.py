@@ -6,6 +6,7 @@ import importlib.util
 import subprocess
 from pathlib import Path
 
+import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -466,3 +467,88 @@ def test_afinar_prefixed_secrets_are_masked(monkeypatch, tmp_path, capsys) -> No
     assert secret not in (tmp_path / "out.txt").read_text(encoding="utf-8")
     flat = " ".join(" ".join(cmd) for cmd in commands)
     assert secret not in flat
+
+
+@pytest.mark.parametrize(
+    ("version", "dist"),
+    [
+        ("0.7.9", "skillgate-ai"),
+        ("0.7.21", "skillgate-ai"),
+        ("0.7.*", "skillgate-ai"),
+        ("0", "skillgate-ai"),
+        ("0.8.0", "afinar"),
+        ("0.8.0rc1", "afinar"),
+        ("0.10.0", "afinar"),
+        ("1.0.0", "afinar"),
+        ("dev", "afinar"),
+    ],
+)
+def test_dist_for_version_switches_at_0_8(version: str, dist: str) -> None:
+    mod = _load_action_module()
+    assert mod.dist_for_version(version) == dist
+
+
+def test_pip_install_args_uses_afinar_from_0_8() -> None:
+    mod = _load_action_module()
+    assert mod.pip_install_args("0.8.0") == ["afinar[docs]==0.8.0"]
+
+
+def test_install_release_afinar_from_0_8(monkeypatch, capsys) -> None:
+    mod = _load_action_module()
+    seen: list[list[str]] = []
+
+    def fake_run(cmd, check=False):
+        seen.append(cmd)
+        return subprocess.CompletedProcess(cmd, 0)
+
+    monkeypatch.setattr(mod.subprocess, "run", fake_run)
+    mod.install_release("0.8.0")
+    assert seen[0][4] == "afinar[docs]==0.8.0"
+    assert "Installing afinar==0.8.0" in capsys.readouterr().out
+
+
+def test_latest_reads_afinar_index_first(monkeypatch) -> None:
+    import io
+
+    mod = _load_action_module()
+    urls: list[str] = []
+
+    def urlopen(url, timeout=30):
+        urls.append(url)
+        return io.BytesIO(b'{"info": {"version": "0.8.0"}}')
+
+    monkeypatch.setattr(mod.urllib.request, "urlopen", urlopen)
+    assert mod.fetch_latest_version() == "0.8.0"
+    assert urls == [mod.AFINAR_PYPI_JSON]
+
+
+def test_latest_falls_back_to_skillgate_ai_before_first_afinar_release(monkeypatch) -> None:
+    import io
+    import urllib.error
+
+    mod = _load_action_module()
+    urls: list[str] = []
+
+    def urlopen(url, timeout=30):
+        urls.append(url)
+        if url == mod.AFINAR_PYPI_JSON:
+            raise urllib.error.HTTPError(url, 404, "Not Found", None, None)
+        return io.BytesIO(b'{"info": {"version": "0.7.21"}}')
+
+    monkeypatch.setattr(mod.urllib.request, "urlopen", urlopen)
+    assert mod.fetch_latest_version() == "0.7.21"
+    assert mod.pip_install_args("0.7.21") == ["skillgate-ai[docs]==0.7.21"]
+
+
+def test_latest_unreadable_exits_2(monkeypatch, tmp_path) -> None:
+    mod = _load_action_module()
+    monkeypatch.setenv("INPUT_VERSION", "latest")
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(tmp_path / "summary.md"))
+    monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "out.txt"))
+
+    def urlopen(url, timeout=30):
+        raise OSError
+
+    monkeypatch.setattr(mod.urllib.request, "urlopen", urlopen)
+    assert mod.main() == 2
+    assert "Cannot run" in (tmp_path / "summary.md").read_text(encoding="utf-8")
