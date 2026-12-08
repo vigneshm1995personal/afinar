@@ -10,12 +10,12 @@ Dual **Cursor** and **Claude Code** plugin that bundles three agent skills plus 
 ## Prerequisites
 
 ```bash
-pip install "skillgate-ai[mcp]"
+pip install "afinar[mcp]"
 ```
 
-Install `skillgate-ai[mcp]` so the `afinar` CLI is available (typically `~/.local/bin` via pip or pipx). The plugin starts MCP through `bin/afinar-mcp` with `--root .` as the **workspace project root** (the folder that contains your `skills/` directory). Set `AFINAR_ROOT` in the client MCP environment to override.
+Install `afinar[mcp]` so the `afinar` CLI is available (typically `~/.local/bin` via pip or pipx). The plugin starts MCP through `bin/afinar-mcp` with `--root .` as the **workspace project root** (the folder that contains your `skills/` directory). Set `AFINAR_ROOT` in the client MCP environment to override.
 
-If `skillgate` is not on `PATH`, the launcher (`plugin/bin/afinar-mcp`) falls back to **`uvx`**, which fetches and runs the PyPI package `skillgate-ai[mcp]` and then `afinar mcp`. No separate install step is required when `uv` / `uvx` is available.
+If neither `afinar` nor `skillgate` is on `PATH`, the launcher (`plugin/bin/afinar-mcp`) falls back to **`uvx`**, which fetches and runs the PyPI package `afinar[mcp]` and then `afinar mcp`. No separate install step is required when `uv` / `uvx` is available.
 
 ## Components
 

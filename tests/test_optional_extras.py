@@ -235,10 +235,10 @@ def test_readme_and_quickstart_document_extras() -> None:
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     quick = (ROOT / "docs" / "quickstart.md").read_text(encoding="utf-8")
     for needle in (
-        "skillgate-ai[ui]",
-        "skillgate-ai[docs]",
-        "skillgate-ai[mcp]",
-        "skillgate-ai[all]",
+        "afinar[ui]",
+        "afinar[docs]",
+        "afinar[mcp]",
+        "afinar[all]",
     ):
         assert needle in readme
         assert needle in quick

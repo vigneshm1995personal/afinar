@@ -10,12 +10,12 @@ The repository ships a [plugin](../plugin/) directory for the [Cursor plugin dir
 ## Prerequisite
 
 ```bash
-pip install "skillgate-ai[mcp]"
+pip install "afinar[mcp]"
 ```
 
 See also [MCP setup](mcp.md) for tool names and headless `--allowedTools` patterns.
 
-The plugin launcher (`plugin/bin/afinar-mcp`) resolves `afinar` on `PATH` (or `SKILLGATE_BIN`). If nothing suitable is found, it runs **`uvx --from "skillgate-ai[mcp]" afinar mcp`** so MCP can start without a prior global install when `uvx` is available.
+The plugin launcher (`plugin/bin/afinar-mcp`) resolves `afinar` on `PATH` (or `SKILLGATE_BIN`). If nothing suitable is found, it runs **`uvx --from "afinar[mcp]" afinar mcp`** so MCP can start without a prior global install when `uvx` is available.
 
 ## Install from Cursor
 
@@ -55,7 +55,7 @@ For headless `cursor-agent`, pass `--plugin-dir /path/to/skillgate/plugin` when 
 
 ## MCP behavior
 
-The plugin launches MCP via `plugin/bin/afinar-mcp` (resolves `afinar` on `PATH`, optional `uvx` fallback to PyPI `skillgate-ai[mcp]`). Override with env `AFINAR_BIN` (legacy `SKILLGATE_BIN` still read) if needed. Server args: `mcp --root .` where `.` is your workspace root.
+The plugin launches MCP via `plugin/bin/afinar-mcp` (resolves `afinar` on `PATH`, optional `uvx` fallback to PyPI `afinar[mcp]`). Override with env `AFINAR_BIN` (legacy `SKILLGATE_BIN` still read) if needed. Server args: `mcp --root .` where `.` is your workspace root.
 
 Headless Claude (installed plugin) tools are prefixed `mcp__plugin_afinar_afinar__*`. Allow with `--allowedTools "mcp__afinar"` (server-wide) or a specific tool name. The plugin starts MCP via `bin/afinar-mcp`, which resolves an `afinar` build with the `mcp` subcommand (`../.venv/bin` when developing from a git checkout, then `~/.local/bin`, optional `AFINAR_BIN` (legacy `SKILLGATE_BIN`), then `uvx`).
 

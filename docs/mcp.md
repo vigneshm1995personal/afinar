@@ -14,27 +14,27 @@ Seventeen tools are registered (see [Tools](#tools)). Checks need `afinar login`
 ## Install
 
 ```bash
-pip install "skillgate-ai[mcp]"
+pip install "afinar[mcp]"
 ```
 
 | Extra | Adds | Needed for |
 | --- | --- | --- |
-| `pip install "skillgate-ai[mcp]"` | `mcp` | `afinar mcp` |
-| `pip install "skillgate-ai[ui]"` | FastAPI, uvicorn | `afinar ui` |
-| `pip install "skillgate-ai[mcp,ui]"` | mcp + ui | MCP and local UI together |
-| `pip install "skillgate-ai[all]"` | ui, docs, mcp | everything |
+| `pip install "afinar[mcp]"` | `mcp` | `afinar mcp` |
+| `pip install "afinar[ui]"` | FastAPI, uvicorn | `afinar ui` |
+| `pip install "afinar[mcp,ui]"` | mcp + ui | MCP and local UI together |
+| `pip install "afinar[all]"` | ui, docs, mcp | everything |
 
-Without the `mcp` extra, `afinar mcp` prints an install hint for `skillgate-ai[mcp]` and exits with code 2 (message on stderr).
+Without the `mcp` extra, `afinar mcp` prints an install hint for `afinar[mcp]` and exits with code 2 (message on stderr).
 
 **pipx / uvx** (no global venv):
 
 ```bash
-pipx install "skillgate-ai[mcp]"
+pipx install "afinar[mcp]"
 # or:
-uvx --from "skillgate-ai[mcp]" afinar mcp --root /path/to/project
+uvx --from "afinar[mcp]" afinar mcp --root /path/to/project
 ```
 
-The [plugin](../plugin/) launcher `bin/afinar-mcp` falls back to `uvx --from "skillgate-ai[mcp]" afinar mcp` when no local `skillgate` binary supports `mcp`.
+The [plugin](../plugin/) launcher `bin/afinar-mcp` falls back to `uvx --from "afinar[mcp]" afinar mcp` when no local `afinar` or `skillgate` binary supports `mcp`.
 
 ## Start the server
 
@@ -95,7 +95,7 @@ Alternatively, set only `AFINAR_ROOT` (or legacy `SKILLGATE_ROOT`) and omit `--r
 
 If both are set, **`--root` wins** over `AFINAR_ROOT`/`SKILLGATE_ROOT`.
 
-**Cursor plugin:** install the repo plugin (see [plugin.md](plugin.md)). The plugin ships [`plugin/mcp.json`](../plugin/mcp.json) with `"command": "${CURSOR_PLUGIN_ROOT}/bin/afinar-mcp"` and `"args": ["--root", "."]` (workspace root = project with `skills/`). The wrapper [`plugin/bin/afinar-mcp`](../plugin/bin/afinar-mcp) resolves `skillgate` on PATH, optional `AFINAR_BIN` (legacy `SKILLGATE_BIN` still read), repo `../.venv/bin`, or `uvx --from "skillgate-ai[mcp]"`. Override the binary with `AFINAR_BIN` if needed.
+**Cursor plugin:** install the repo plugin (see [plugin.md](plugin.md)). The plugin ships [`plugin/mcp.json`](../plugin/mcp.json) with `"command": "${CURSOR_PLUGIN_ROOT}/bin/afinar-mcp"` and `"args": ["--root", "."]` (workspace root = project with `skills/`). The wrapper [`plugin/bin/afinar-mcp`](../plugin/bin/afinar-mcp) resolves `skillgate` on PATH, optional `AFINAR_BIN` (legacy `SKILLGATE_BIN` still read), repo `../.venv/bin`, or `uvx --from "afinar[mcp]"`. Override the binary with `AFINAR_BIN` if needed.
 
 ### Claude Code
 
@@ -441,7 +441,7 @@ Do not commit API keys into MCP `env` blocks. The server and `doctor` report key
 
 | Symptom | What to check |
 | --- | --- |
-| Server missing in client | Command on PATH; install `skillgate-ai[mcp]`; restart client after config change |
+| Server missing in client | Command on PATH; install `afinar[mcp]`; restart client after config change |
 | Immediate exit 2, stderr mentions `[mcp]` | Reinstall with the mcp extra |
 | `Root … is not a folder` | Fix `--root` / `AFINAR_ROOT` |
 | `can_check: false` in `doctor` | `afinar login` or set provider keys under the project root |
@@ -454,5 +454,5 @@ Do not commit API keys into MCP `env` blocks. The server and `doctor` report key
 ## See also
 
 - [Plugin install (Cursor & Claude Code)](plugin.md)
-- [Local UI](ui.md) — requires `skillgate-ai[ui]` or `[all]`
+- [Local UI](ui.md) — requires `afinar[ui]` or `[all]`
 - [10-minute quickstart](quickstart.md)

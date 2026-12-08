@@ -2,7 +2,7 @@
 
 Optional loopback UI next to the CLI. **No Afinar AI account.** The gate is still `afinar check` exiting 0 or 1.
 
-From PyPI: `pip install 'skillgate-ai[ui]'`. Dev checkout: `pip install -e ".[dev]"` already includes the UI extra.
+From PyPI: `pip install 'afinar[ui]'`. Dev checkout: `pip install -e ".[dev]"` already includes the UI extra.
 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
@@ -47,11 +47,11 @@ The UI is **not** in the image default argv. Do not `EXPOSE` a port.
 afinar ui
 
 # Gate (unchanged)
-docker compose run --rm --no-TTY skillgate
-PACK=./skills/pdf-sabotaged docker compose run --rm --no-TTY skillgate   # exit 1
+docker compose run --rm --no-TTY afinar
+PACK=./skills/pdf-sabotaged docker compose run --rm --no-TTY afinar   # exit 1
 ```
 
-Image `ENTRYPOINT` is `skillgate`; `CMD` is `check /pack`.
+Image `ENTRYPOINT` is `afinar`; `CMD` is `check /pack`.
 
 ## UI / CLI parity
 

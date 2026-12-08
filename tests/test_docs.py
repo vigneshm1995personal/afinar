@@ -14,8 +14,8 @@ INTERNAL = ("SIWV", "Neon", "BYOLLM", "BYO LLM")
 def test_readme_leads_with_pypi_install() -> None:
     text = README.read_text(encoding="utf-8")
     lead = text.split("## 10 minutes")[0]
-    assert "pip install skillgate-ai" in lead
-    idx_pypi = lead.index("pip install skillgate-ai")
+    assert "pip install afinar" in lead
+    idx_pypi = lead.index("pip install afinar")
     if "pip install -e ." in lead:
         assert lead.index("pip install -e .") > idx_pypi
     assert "Until the first PyPI release" not in text
@@ -25,10 +25,10 @@ def test_readme_leads_with_pypi_install() -> None:
 def test_quickstart_leads_with_pypi_install() -> None:
     text = QUICKSTART.read_text(encoding="utf-8")
     install = text.split("## Keys")[0]
-    assert "pip install skillgate-ai" in install
+    assert "pip install afinar" in install
     assert "Python 3.11" in text
     if "pip install -e ." in install:
-        assert install.index("pip install skillgate-ai") < install.index("pip install -e .")
+        assert install.index("pip install afinar") < install.index("pip install -e .")
 
 
 def test_public_docs_drop_internal_words() -> None:
@@ -89,7 +89,7 @@ def test_readme_points_at_docs() -> None:
 def test_release_yml_example_tag_is_current() -> None:
     text = RELEASE.read_text(encoding="utf-8")
     assert "v0.3.0" not in text
-    assert "v0.4.2" in text or "v0.5.0" in text or "v0.5.1" in text or "v0.6.0" in text
+    assert "v0.8.0" in text
 
 
 def test_package_and_docs_pin_078() -> None:
@@ -98,17 +98,17 @@ def test_package_and_docs_pin_078() -> None:
     readme = README.read_text(encoding="utf-8")
     quickstart = QUICKSTART.read_text(encoding="utf-8")
     judge = (ROOT / "docs" / "judge.md").read_text(encoding="utf-8")
-    assert 'version = "0.7.21"' in pyproject
-    assert '__version__ = "0.7.21"' in init
-    assert "pip install skillgate-ai" in readme
-    assert "0.7.21" in readme
-    assert "0.7.12" in readme
+    assert 'version = "0.8.0"' in pyproject
+    assert '__version__ = "0.8.0"' in init
+    assert "pip install afinar" in readme
+    assert "0.8.0" in readme
+    assert "0.7.13 or 0.7.14" in readme
     assert "Until 0.7.12 is published" not in quickstart
     assert "Until 0.7.12 is published" not in judge
-    assert "skillgate-ai==0.7.21" in quickstart
-    assert "skillgate-ai==0.7.21" in judge
-    assert 'version: "0.7.21"' in quickstart or "version: 0.7.21" in quickstart
-    assert 'version: "0.7.21"' in judge
+    assert "afinar==0.8.0" in quickstart
+    assert "afinar==0.8.0" in judge
+    assert 'version: "0.8.0"' in quickstart or "version: 0.8.0" in quickstart
+    assert 'version: "0.8.0"' in judge
     assert "# 10-minute" in quickstart
 
 
@@ -213,7 +213,7 @@ def test_pack_docs_drop_demo_harness() -> None:
 def test_readme_installs_with_venv_or_pipx_and_links_quickstart() -> None:
     text = README.read_text(encoding="utf-8")
     assert "python3 -m venv .venv" in text
-    assert "pipx install skillgate-ai" in text
+    assert "pipx install afinar" in text
     assert "docs/quickstart.md" in text
 
 
@@ -391,11 +391,11 @@ def test_readme_seo_lead_and_why() -> None:
     assert "claude code" in lowered
     assert "cursor" in lowered
     assert "codex" in lowered
-    assert "pip install skillgate-ai" in lead
+    assert "pip install afinar" in lead
     assert "https://www.afinar-ai.app/" in lead
     assert "https://www.afinar-ai.app/docs" in lead
-    assert "pypi/v/skillgate-ai" in lead
-    assert "pypi/pyversions/skillgate-ai" in lead
+    assert "pypi/v/afinar" in lead
+    assert "pypi/pyversions/afinar" in lead
     assert "gate.yml" in lead and "label=CI" in lead
     assert "github/license/vigneshm1995personal/skillgate" in lead
     assert "## Why Afinar AI" in text
@@ -428,8 +428,8 @@ def test_readme_links_are_absolute() -> None:
 
 def test_mcp_docs_explain_ui_extra() -> None:
     text = (ROOT / "docs" / "mcp.md").read_text(encoding="utf-8")
-    assert "skillgate-ai[mcp,ui]" in text
-    assert "skillgate-ai[all]" in text
+    assert "afinar[mcp,ui]" in text
+    assert "afinar[all]" in text
     assert "afinar ui" in text
     assert "[mcp]" in text
 
@@ -505,7 +505,8 @@ def test_readme_has_rename_note() -> None:
         "skillgate.yaml",
         "~/.skillgate",
         "mcp__afinar__",
-        "pip install skillgate-ai",
+        "pip install -U skillgate-ai",
+        "pip install afinar",
     ):
         assert needle in section, needle
     assert "skill-gate-ai.app" not in text
