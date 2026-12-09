@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.8.1
+
+Docs and examples only. No CLI, API or GitHub Action behavior change.
+
+- Docs: `afinar examples install` writes seven skills (`Installed 7 examples (57 files).` in the UI). Quickstart first-run commands now pass the pack: `afinar check . --baseline --skill versions/fixed` and `afinar delta versions/broken . --skill versions/fixed`.
+- Docs: settings paths are correct. New projects write `.afinar/` (an existing `.skillgate/` keeps being used), `afinar judge provider set --global` writes `~/.afinar/judge`, and `afinar keys set` is project-only.
+- Docs: plugin and MCP local-install paths use `/path/to/afinar`. The GitHub Action example uses `name: afinar` and `AFINAR_JEV_API_KEY` (legacy `SKILLGATE_*` names are still read; `AFINAR_*` wins).
+- Examples: the bundled `pdf` and `pdf-sabotaged` packs now use "Hello Afinar AI" and "Meeting notes: ship the Afinar AI demo." (fixtures, goldens and checks). Example `SKILL.md` files list `author: afinar` and say `afinar check`.
+- README, quickstart, judge docs, plugin manifests and the `skillgate-ai` compat package now pin 0.8.1 (`skillgate-ai` 0.8.1 depends on `afinar>=0.8.1,<1`).
+- Release docs: new patch-release section, including moving the floating `v1` Action tag to the release.
+
 ## 0.8.0
 
 - Internal: compat layer for the upcoming rename. `AFINAR_*` env vars are read before `SKILLGATE_*`; `.afinar/`, `afinar.yaml` and `~/.afinar` are used when present. `skillgate init` also gitignores `.afinar/`. No change for existing setups.

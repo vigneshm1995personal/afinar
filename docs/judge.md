@@ -157,20 +157,20 @@ A red names the failing check and includes the judge's reason. Example: `Got the
 - uses: vigneshm1995personal/afinar@v1
   with:
     path: skills/pdf
-    version: "0.8.0"
+    version: "0.8.1"
     judge: jev
   env:
     AFINAR_JEV_API_KEY: ${{ secrets.AFINAR_JEV_API_KEY }}
 ```
 
-Pin `version: "0.8.0"`. Unset `version` only if you accept whatever PyPI lists as latest. The action reads `AFINAR_*` variables and does not print them. It does not switch to another decision model. Do not add a required scoring secret to merge CI.
+Pin `version: "0.8.1"`. Unset `version` only if you accept whatever PyPI lists as latest. The action reads `AFINAR_*` variables and does not print them. It does not switch to another decision model. Do not add a required scoring secret to merge CI.
 
 A manual install still works:
 
 ```yaml
 - uses: actions/setup-python@v5
   with: { python-version: "3.12" }
-- run: pip install afinar==0.8.0
+- run: pip install afinar==0.8.1
 - run: afinar check . --key-env DECISION_MODEL_API_KEY
   env:
     DECISION_MODEL_API_KEY: ${{ secrets.DECISION_MODEL_API_KEY }}

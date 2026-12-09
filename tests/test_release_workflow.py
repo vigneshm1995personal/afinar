@@ -169,3 +169,21 @@ def test_releasing_doc_orders_afinar_before_shim() -> None:
         "yank",
     ):
         assert needle in doc, needle
+
+
+def test_releasing_doc_has_patch_release_and_v1_move() -> None:
+    doc = (ROOT / "docs" / "releasing.md").read_text(encoding="utf-8")
+    start = doc.find("## 7. Patch release (0.8.1 and later)")
+    assert start >= 0
+    section = doc[start:]
+    for needle in (
+        "git tag -a v0.8.1",
+        "git push origin v0.8.1",
+        "git tag -fa v1",
+        "v0.8.1^{}",
+        "git push --force origin refs/tags/v1",
+        "refs/tags/v1",
+        "explicit confirmation",
+    ):
+        assert needle in section, needle
+    assert "git tag -a v0.8.0" in doc[:start]

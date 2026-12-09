@@ -77,3 +77,35 @@ docker inspect ghcr.io/vigneshm1995personal/afinar:vX.Y.Z --format '{{json .Conf
 - PyPI: `afinar` and `skillgate-ai` both have a trusted publisher for Owner `vigneshm1995personal`, Repository `afinar`, Workflow `release.yml`, Environment `pypi`.
 - `release.yml` accepts `vigneshm1995personal/afinar`, `vigneshm1995personal/skillgate` and `afinar-ai/afinar`.
 - GHCR: releases from the renamed repo push `ghcr.io/vigneshm1995personal/afinar` (a new package). Images up to v0.8.0 stay in the `skillgate` package at `ghcr.io/vigneshm1995personal/skillgate`.
+
+## 7. Patch release (0.8.1 and later)
+
+Same workflow as sections 1-3, with the new version. Example for 0.8.1:
+
+```bash
+git switch main && git pull --ff-only
+git log -1 --oneline                      # the merge commit of the release PR
+uv lock --check
+grep -n '^version = ' pyproject.toml shim/skillgate-ai/pyproject.toml   # both 0.8.1
+gh run list --workflow gate.yml --branch main --limit 1                 # green
+
+git tag -a v0.8.1 -m "afinar 0.8.1" <merge-sha>
+git push origin v0.8.1
+gh run watch "$(gh run list --workflow release.yml --limit 1 --json databaseId -q '.[0].databaseId')"
+```
+
+Expected: `pypi-afinar` → `pypi-shim` and `ghcr`. Then verify on clean machines as in section 3 with `0.8.1` (`afinar version` prints 0.8.1; `pip install -U skillgate-ai` gives `skillgate-ai` 0.8.1 and `afinar` 0.8.1). Check that the GHCR package `ghcr.io/vigneshm1995personal/afinar` exists, is public and is linked to this repo. After a release from `vigneshm1995personal/afinar` has published both dists, remove any PyPI trusted publisher that still names Repository `skillgate` on `afinar` and `skillgate-ai`.
+
+### Move the floating Action tag `v1` (owner only, needs explicit confirmation)
+
+`v1` never publishes to PyPI (release.yml only runs for `v0.*.*`). It must point at the released commit so `uses: vigneshm1995personal/afinar@v1` runs the current action:
+
+```bash
+git fetch origin --tags
+git tag -fa v1 -m "Action v1 -> 0.8.1" v0.8.1^{}
+git push --force origin refs/tags/v1
+git ls-remote origin 'refs/tags/v1^{}' 'refs/tags/v0.8.1^{}'   # both lines show the same commit sha
+git show v1:action.yml | head -1                                 # name: Afinar AI
+```
+
+Leave `v1.0.0` where it is. Then run a throwaway workflow in another repo with `uses: vigneshm1995personal/afinar@v1` and no key: the log says `Installing afinar==…`, the summary heading is `Afinar AI`, and the job ends with exit 2 (cannot run).

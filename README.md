@@ -44,8 +44,8 @@ Python 3.11+. On Debian, Ubuntu, and Homebrew Python, `pip install` needs a virt
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate   # Windows: .venv\Scripts\activate
-pip install afinar==0.8.0
-# or: pipx install afinar==0.8.0
+pip install afinar==0.8.1
+# or: pipx install afinar==0.8.1
 afinar examples install
 afinar check skills/json-response
 afinar check skills/json-response-sabotaged
@@ -54,7 +54,7 @@ afinar check skills/json-response --baseline --case flatten-orders
 
 To check a pack **outside** your project workspace (not under `skills/` or agent install dirs), opt in explicitly: `afinar check /path/to/pack --allow-root /path/to/pack` (or a parent directory), or put one absolute path on the first line of `~/.afinar/allow-root`. A pack cannot grant itself access via repo `.env` or `.skillgate/` files.
 
-`afinar examples install` writes seven skills under `skills/`. Files already in that folder stay as they are. `skills/json-response` exits 0 when the live run is green. `skills/json-response-sabotaged` exits 1: the JSON checks fail, and the unrelated check can pass. Both checks exit 2 until an agent is available and a decision model is selected. Use `afinar login` or `afinar keys set` for the agent ([Sign in an agent](#sign-in-an-agent)), and `afinar judge provider set` for the decision model. This repo tracks 0.8.0 (`pip install afinar==0.8.0`). Releases up to 0.7.21 were published as `skillgate-ai`; do not use 0.7.13 or 0.7.14. Clone and `pip install -e .` when hacking on the tool itself. A check that never starts is saved as not scored. `afinar import` of a skill already in this project stops and leaves the files alone. A decision-model key is not an agent login.
+`afinar examples install` writes seven skills under `skills/`. Files already in that folder stay as they are. `skills/json-response` exits 0 when the live run is green. `skills/json-response-sabotaged` exits 1: the JSON checks fail, and the unrelated check can pass. Both checks exit 2 until an agent is available and a decision model is selected. Use `afinar login` or `afinar keys set` for the agent ([Sign in an agent](#sign-in-an-agent)), and `afinar judge provider set` for the decision model. This repo tracks 0.8.1 (`pip install afinar==0.8.1`). Releases up to 0.7.21 were published as `skillgate-ai`; do not use 0.7.13 or 0.7.14. Clone and `pip install -e .` when hacking on the tool itself. A check that never starts is saved as not scored. `afinar import` of a skill already in this project stops and leaves the files alone. A decision-model key is not an agent login.
 
 ### Optional extras
 
@@ -275,7 +275,7 @@ jobs:
           AFINAR_JEV_API_KEY: ${{ secrets.AFINAR_JEV_API_KEY }}
 ```
 
-`path` is a skill pack or a suite file. The default is `skills`. `version` is the `afinar` release to install (a 0.7.x pin installs `skillgate-ai`). Pin `version: "0.8.0"`. Leave `version` unset only if you accept whatever PyPI lists as latest. `judge` is the decision model id. `model`, `base-url`, and `account-id` are optional. `harness` is optional. `args` holds extra flags, such as `--no-judge` or `--expect-fail`. `--no-judge` skips scoring and still needs a signed-in agent.
+`path` is a skill pack or a suite file. The default is `skills`. `version` is the `afinar` release to install (a 0.7.x pin installs `skillgate-ai`). Pin `version: "0.8.1"`. Leave `version` unset only if you accept whatever PyPI lists as latest. `judge` is the decision model id. `model`, `base-url`, and `account-id` are optional. `harness` is optional. `args` holds extra flags, such as `--no-judge` or `--expect-fail`. `--no-judge` skips scoring and still needs a signed-in agent.
 
 Pass keys as `AFINAR_*` environment variables from the caller secrets (for example `AFINAR_JEV_API_KEY`). Legacy `SKILLGATE_*` names are still read; `AFINAR_*` wins when both are set. The action does not print those values. It does not switch to another decision model when `judge` is set.
 
