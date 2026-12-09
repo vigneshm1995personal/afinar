@@ -1,7 +1,7 @@
 {
   "name": "afinar",
   "displayName": "Afinar AI",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "description": "Afinar AI evaluates agent skills locally via MCP: validate packs, edit datasets, run checks, and read reports.",
   "author": {
     "name": "Afinar AI contributors"

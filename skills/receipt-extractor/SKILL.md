@@ -3,7 +3,7 @@ name: receipt-extractor
 description: Extract the merchant, date, and total from a plain-text receipt. Use when the user shares a receipt and wants those fields.
 license: Apache-2.0
 metadata:
-  author: skillgate-ai
+  author: afinar
   version: "0.1"
 ---
 

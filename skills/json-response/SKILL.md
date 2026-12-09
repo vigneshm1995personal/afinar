@@ -3,7 +3,7 @@ name: json-response
 description: Reshape a JSON API response. Flatten nested fields to id, status, and total, and drop empty values. Use when the user has a JSON response.
 license: Apache-2.0
 metadata:
-  author: skillgate-ai
+  author: afinar
   version: "0.1"
 ---
 

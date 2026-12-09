@@ -27,11 +27,11 @@ def ensure_demo_pdfs(fixtures_dir: Path) -> None:
         return
     fixtures_dir.mkdir(parents=True, exist_ok=True)
     specs = {
-        "hello.pdf": "Hello Skill Gate",
+        "hello.pdf": "Hello Afinar AI",
         "invoice.pdf": "Invoice #1042 — Amount due $40",
         "alpha.pdf": "Alpha page",
         "beta.pdf": "Beta page",
-        "notes.pdf": "Meeting notes: ship the skill gate demo.",
+        "notes.pdf": "Meeting notes: ship the Afinar AI demo.",
     }
     for name, text in specs.items():
         path = fixtures_dir / name

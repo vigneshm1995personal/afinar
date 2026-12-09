@@ -9,11 +9,11 @@ Requires **Python 3.11+**.
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate   # Windows: .venv\Scripts\activate
-pip install afinar==0.8.0
+pip install afinar==0.8.1
 afinar version
 ```
 
-(`pip install skillgate` is a different product.) Latest on PyPI is `afinar==0.8.0`. Releases up to 0.7.21 were published as `skillgate-ai` (do not use 0.7.13 or 0.7.14 — they regressed). To hack on this repo, clone it and `pip install -e .`.
+(`pip install skillgate` is a different product.) Latest on PyPI is `afinar==0.8.1`. Releases up to 0.7.21 were published as `skillgate-ai` (do not use 0.7.13 or 0.7.14 — they regressed). To hack on this repo, clone it and `pip install -e .`.
 
 | Install | Adds | Needed for |
 | --- | --- | --- |
@@ -78,7 +78,7 @@ On a **Mac with Claude Code signed in**, you can skip a separate judge key: `afi
 afinar examples show credit-guard          # recorded red/green, no agent
 afinar login claude                          # or cursor | codex
 afinar examples install credit-guard
-cd skills/credit-guard && afinar check --baseline --skill versions/fixed
+cd skills/credit-guard && afinar check . --baseline --skill versions/fixed
 ```
 
 The table lists each case with pass rates for **no skill**, optional **baseline skill**, and **skill**. Exit **1** on regression or when the skill never changes outcomes (0% activation).
@@ -86,7 +86,7 @@ The table lists each case with pass rates for **no skill**, optional **baseline 
 Compare two skill versions:
 
 ```bash
-afinar delta versions/broken .. --skill versions/fixed
+afinar delta versions/broken . --skill versions/fixed
 ```
 
 Try your own skill from Claude Code or Cursor:
@@ -194,7 +194,7 @@ docker compose run --rm --no-TTY afinar example pdf --dest /tmp/pdf
 ## Copy-paste Action
 
 ```yaml
-name: skillgate
+name: afinar
 on: [push, pull_request]
 jobs:
   gate:
@@ -204,13 +204,13 @@ jobs:
       - uses: vigneshm1995personal/afinar@v1
         with:
           path: skills/pdf
-          version: "0.8.0"
+          version: "0.8.1"
           judge: jev
         env:
           AFINAR_JEV_API_KEY: ${{ secrets.AFINAR_JEV_API_KEY }}
 ```
 
-Pin `version: "0.8.0"` on the action. Leave `version` unset only if you accept whatever PyPI lists as latest. Pass keys as `AFINAR_*` variables. Or set `AFINAR_OPENAI_API_KEY` instead of `--key-env`. The `AFINAR_*` key names are the documented CI/Docker path and are always read.
+Pin `version: "0.8.1"` on the action. Leave `version` unset only if you accept whatever PyPI lists as latest. Pass keys as `AFINAR_*` variables. Or set `AFINAR_OPENAI_API_KEY` instead of `--key-env`. The `AFINAR_*` key names are the documented CI/Docker path and are always read.
 
 ## Workspace isolation
 

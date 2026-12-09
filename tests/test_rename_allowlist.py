@@ -59,12 +59,7 @@ BRAND_PROSE_ALLOWLIST = (
     "tests/test_no_trigger_selection.py",  # demo text fixture (A.4)
     "tests/test_packaging_ui.py",  # synthetic index.html at :53,63
     "src/afinar/harness/prompts.py",  # agent prompt text (decision I.1)
-    "src/afinar/demo_files.py",  # demo PDF text (A.4)
     "src/afinar/web_static/assets/*.js",  # bundle carries the placeholders + privacy sentence
-    "skills/pdf/evals/cases.yaml",
-    "skills/pdf/evals/goldens/extract-hello.txt",
-    "skills/pdf-sabotaged/evals/cases.yaml",
-    "skills/pdf-sabotaged/evals/goldens/extract-hello.txt",
     "web/src/components/dashboard/add-check-dialog.tsx",  # placeholder (decision I.2)
     "web/src/components/dashboard/check-list.tsx",  # placeholder (decision I.2)
     "web/src/components/dashboard/promote-check-dialog.tsx",  # placeholder (decision I.2)
@@ -91,7 +86,7 @@ def _allowlist_entries() -> list[str]:
     return lines[1:]
 
 
-BRAND_ALLOWLIST_MAX = 156
+BRAND_ALLOWLIST_MAX = 154
 
 
 def test_no_legacy_package_identifier_outside_allowlist() -> None:

@@ -106,7 +106,7 @@ claude mcp add afinar -- afinar mcp --root /absolute/path/to/your/project
 **Marketplace / plugin** (from a clone of this repo, matching [plugin.md](plugin.md)):
 
 ```bash
-claude plugin marketplace add /path/to/skillgate
+claude plugin marketplace add /path/to/afinar
 claude plugin install afinar@afinar
 ```
 

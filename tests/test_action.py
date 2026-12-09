@@ -116,7 +116,9 @@ def test_action_inputs_match_the_check_command() -> None:
 def test_readme_has_a_copy_paste_workflow() -> None:
     text = README.read_text(encoding="utf-8")
     assert "uses: vigneshm1995personal/afinar@v1" in text
-    assert "SKILLGATE_JEV_API_KEY" in text
+    assert "AFINAR_JEV_API_KEY: ${{ secrets.AFINAR_JEV_API_KEY }}" in text
+    assert "SKILLGATE_JEV_API_KEY" not in text
+    assert "name: afinar\n" in text
     assert "path: skills/pdf" in text
     assert "--no-judge" in text
     assert "exit 2" in text.lower() or "exit 2" in text
@@ -467,6 +469,16 @@ def test_afinar_prefixed_secrets_are_masked(monkeypatch, tmp_path, capsys) -> No
     assert secret not in (tmp_path / "out.txt").read_text(encoding="utf-8")
     flat = " ".join(" ".join(cmd) for cmd in commands)
     assert secret not in flat
+
+
+def test_afinar_jev_key_is_masked_before_any_output(monkeypatch, capfd) -> None:
+    mod = _load_action_module()
+    secret = "sk-test-afinar-jev-value"
+    monkeypatch.setenv("AFINAR_JEV_API_KEY", secret)
+    mod.mask_skillgate_secrets()
+    out = capfd.readouterr().out
+    assert f"::add-mask::{secret}" in out.splitlines()
+    assert mod.redact(f"key={secret}") == "key=***"
 
 
 @pytest.mark.parametrize(

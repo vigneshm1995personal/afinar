@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "skillgate-ai"
-version = "0.8.0"
+version = "0.8.1"
 description = "Deprecated: skillgate-ai is now afinar (Afinar AI). This compat package installs afinar and keeps the skillgate and skillgate-ai commands and the old import name working until the sunset."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -21,14 +21,14 @@ classifiers = [
   "Programming Language :: Python :: 3.13",
 ]
 dependencies = [
-  "afinar>=0.8.0,<1",
+  "afinar>=0.8.1,<1",
 ]
 
 [project.optional-dependencies]
-ui = ["afinar[ui]>=0.8.0,<1"]
-docs = ["afinar[docs]>=0.8.0,<1"]
-mcp = ["afinar[mcp]>=0.8.0,<1"]
-all = ["afinar[all]>=0.8.0,<1"]
+ui = ["afinar[ui]>=0.8.1,<1"]
+docs = ["afinar[docs]>=0.8.1,<1"]
+mcp = ["afinar[mcp]>=0.8.1,<1"]
+all = ["afinar[all]>=0.8.1,<1"]
 
 [project.urls]
 Homepage = "https://www.afinar-ai.app/"

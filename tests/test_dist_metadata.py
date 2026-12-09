@@ -11,7 +11,7 @@ import afinar
 ROOT = Path(__file__).resolve().parents[1]
 SHIM = ROOT / "shim" / "skillgate-ai"
 SHIM_CLI_MODULE = "_skillgate_ai_cli"
-PIN = ">=0.8.0,<1"
+PIN = ">=0.8.1,<1"
 
 
 def _toml(path: Path) -> dict:

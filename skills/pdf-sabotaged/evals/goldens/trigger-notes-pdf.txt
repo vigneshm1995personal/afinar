@@ -1,1 +1,1 @@
-Meeting notes: ship the skill gate demo.
+Meeting notes: ship the Afinar AI demo.

@@ -3,7 +3,7 @@ name: sql-writer
 description: Write a SQL query from a table schema. Use when the user asks for a SQL query or a SELECT against a schema.
 license: Apache-2.0
 metadata:
-  author: skillgate-ai
+  author: afinar
   version: "0.1"
 ---
 

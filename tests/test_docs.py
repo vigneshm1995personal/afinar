@@ -89,26 +89,26 @@ def test_readme_points_at_docs() -> None:
 def test_release_yml_example_tag_is_current() -> None:
     text = RELEASE.read_text(encoding="utf-8")
     assert "v0.3.0" not in text
-    assert "v0.8.0" in text
+    assert "v0.8.1" in text
 
 
-def test_package_and_docs_pin_078() -> None:
+def test_package_and_docs_pin_081() -> None:
     pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
     init = (ROOT / "src" / "afinar" / "__init__.py").read_text(encoding="utf-8")
     readme = README.read_text(encoding="utf-8")
     quickstart = QUICKSTART.read_text(encoding="utf-8")
     judge = (ROOT / "docs" / "judge.md").read_text(encoding="utf-8")
-    assert 'version = "0.8.0"' in pyproject
-    assert '__version__ = "0.8.0"' in init
+    assert 'version = "0.8.1"' in pyproject
+    assert '__version__ = "0.8.1"' in init
     assert "pip install afinar" in readme
-    assert "0.8.0" in readme
+    assert "0.8.1" in readme
     assert "0.7.13 or 0.7.14" in readme
     assert "Until 0.7.12 is published" not in quickstart
     assert "Until 0.7.12 is published" not in judge
-    assert "afinar==0.8.0" in quickstart
-    assert "afinar==0.8.0" in judge
-    assert 'version: "0.8.0"' in quickstart or "version: 0.8.0" in quickstart
-    assert 'version: "0.8.0"' in judge
+    assert "afinar==0.8.1" in quickstart
+    assert "afinar==0.8.1" in judge
+    assert 'version: "0.8.1"' in quickstart or "version: 0.8.1" in quickstart
+    assert 'version: "0.8.1"' in judge
     assert "# 10-minute" in quickstart
 
 
@@ -240,10 +240,19 @@ def test_readme_maps_cli_labels_to_tools_and_deploy_folders() -> None:
 def test_readme_examples_toast_matches_install_count() -> None:
     from afinar.examples import DATASET_EXAMPLES, _example_files
 
-    total = sum(len(_example_files(ROOT / "skills" / name)) for name in DATASET_EXAMPLES)
+    # The wheel's package-data glob skips dotfiles (evals/history/.gitkeep), so a
+    # pip install copies 57 files, not the 63 in this checkout.
+    total = sum(
+        1
+        for name in DATASET_EXAMPLES
+        for rel, _path in _example_files(ROOT / "skills" / name)
+        if not any(part.startswith(".") for part in rel.parts)
+    )
     text = README.read_text(encoding="utf-8")
     count = len(DATASET_EXAMPLES)
-    assert f"Installed {count} examples ({total} files)." in text or "Installed" in text
+    assert (count, total) == (7, 57)
+    assert f"Installed {count} examples ({total} files)." in text
+    assert "writes seven skills under `skills/`" in text
 
 
 def test_openrouter_docs_pipe_openrouter_key_and_explain_jev() -> None:

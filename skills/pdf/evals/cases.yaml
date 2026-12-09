@@ -14,7 +14,7 @@ cases:
       path: evals/goldens/extract-hello.txt
       kind: text
     contains:
-      - Hello Skill Gate
+      - Hello Afinar AI
   - id: merge-alpha-beta
     status: pinned
     prompt: Merge alpha.pdf and beta.pdf into output/merged.pdf

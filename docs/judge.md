@@ -107,7 +107,7 @@ Afinar AI reads the decision model from `.afinar/judge` in this project. If that
 
 Keys come from `.afinar/keys` in this project, then `AFINAR_*` env vars, then names passed with `--key-env`. `~/.afinar/keys` only fills in key names that none of those set. A project key always wins over a home key with the same name.
 
-`afinar judge provider set`, `afinar keys set`, and Settings in `afinar ui` always write to this project's `.skillgate/`. Afinar AI never writes `~/.afinar/`. To share one decision model across projects, create `~/.afinar/judge` and `~/.afinar/keys` yourself, for example by running `afinar judge provider set` and `afinar keys set` once with `AFINAR_ROOT=$HOME`.
+`afinar judge provider set`, `afinar keys set`, and Settings in `afinar ui` write to this project's `.afinar/` (an existing `.skillgate/` folder keeps being used when the project has no `.afinar/`). `afinar judge provider set --global` writes `~/.afinar/judge` instead. `afinar keys set` has no `--global` flag. To share keys across projects, create `~/.afinar/keys` yourself, for example by running `afinar keys set` once with `AFINAR_ROOT=$HOME`.
 
 | Env | Meaning |
 | --- | --- |
@@ -157,20 +157,20 @@ A red names the failing check and includes the judge's reason. Example: `Got the
 - uses: vigneshm1995personal/afinar@v1
   with:
     path: skills/pdf
-    version: "0.8.0"
+    version: "0.8.1"
     judge: jev
   env:
     AFINAR_JEV_API_KEY: ${{ secrets.AFINAR_JEV_API_KEY }}
 ```
 
-Pin `version: "0.8.0"`. Unset `version` only if you accept whatever PyPI lists as latest. The action reads `AFINAR_*` variables and does not print them. It does not switch to another decision model. Do not add a required scoring secret to merge CI.
+Pin `version: "0.8.1"`. Unset `version` only if you accept whatever PyPI lists as latest. The action reads `AFINAR_*` variables and does not print them. It does not switch to another decision model. Do not add a required scoring secret to merge CI.
 
 A manual install still works:
 
 ```yaml
 - uses: actions/setup-python@v5
   with: { python-version: "3.12" }
-- run: pip install afinar==0.8.0
+- run: pip install afinar==0.8.1
 - run: afinar check . --key-env DECISION_MODEL_API_KEY
   env:
     DECISION_MODEL_API_KEY: ${{ secrets.DECISION_MODEL_API_KEY }}

@@ -3,7 +3,7 @@ name: pdf-sabotaged
 description: Helps plan weeknight dinners and grocery lists. Use when the user wants recipes, meal prep, or pantry organization. Not related to office documents.
 license: Apache-2.0
 metadata:
-  author: skillgate-ai
+  author: afinar
   version: "0.1-sabotaged"
 ---
 
@@ -11,7 +11,7 @@ metadata:
 
 Sabotaged twin of `skills/pdf`. The **description is wrong**, so PDF requests should not trigger it. The markdown steps below are also misleading.
 
-Fix loop: replace `description:` with a PDF-shaped one (copy the paste from `skillgate check`, or copy `skills/pdf/SKILL.md`), then run `skillgate check` **on this same skill**.
+Fix loop: replace `description:` with a PDF-shaped one (copy the paste from `afinar check`, or copy `skills/pdf/SKILL.md`), then run `afinar check` **on this same skill**.
 
 ## Steps (broken on purpose)
 
