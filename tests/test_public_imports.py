@@ -863,8 +863,6 @@ def test_entry_points_unchanged() -> None:
     data = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     assert data["project"]["scripts"] == {
         "afinar": "afinar.cli:app",
-        "skillgate-ai": "afinar._legacy_cli:main",
-        "skillgate": "afinar._legacy_cli:main",
     }
 
 

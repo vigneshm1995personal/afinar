@@ -1,6 +1,6 @@
 ---
 name: afinar-setup
-description: Use when setting up Afinar AI in a project — check MCP health with doctor, validate SKILL.md packs, or scaffold a new skill or starter eval cases. Requires pip install "skillgate-ai[mcp]".
+description: Use when setting up Afinar AI in a project — check MCP health with doctor, validate SKILL.md packs, or scaffold a new skill or starter eval cases. Requires pip install "afinar[mcp]".
 license: Apache-2.0
 metadata:
   author: afinar
@@ -12,7 +12,7 @@ metadata:
 Install the MCP extra once per machine:
 
 ```bash
-pip install "skillgate-ai[mcp]"
+pip install "afinar[mcp]"
 ```
 
 The **afinar** MCP server runs `afinar mcp --root .` against the **workspace root** (where `skills/` lives). Override with client env `AFINAR_ROOT` if needed.

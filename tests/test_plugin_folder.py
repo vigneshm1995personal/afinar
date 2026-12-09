@@ -128,7 +128,8 @@ def test_afinar_mcp_wrapper_prefers_path_not_secrets() -> None:
     text = (PLUGIN / "bin" / "afinar-mcp").read_text(encoding="utf-8")
     assert "AFINAR_BIN" in text
     assert "SKILLGATE_BIN" in text
-    assert '--from "skillgate-ai[mcp]" afinar mcp' in text
+    assert '--from "afinar[mcp]" afinar mcp' in text
+    assert "skillgate-ai[mcp]" not in text
     assert ".skillgate" not in text
     assert "sk-" not in text
 

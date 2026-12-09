@@ -1,6 +1,6 @@
-"""TEMP: legacy `skillgate` / `skillgate-ai` console scripts (CHOE-58).
+"""Legacy `skillgate` / `skillgate-ai` console scripts (skillgate-ai compat dist, CHOE-58).
 
-PR4 moves this into the skillgate-ai shim dist. One notice line on stderr, never stdout.
+One notice line on stderr, never stdout. Silent for `mcp`.
 """
 
 from __future__ import annotations

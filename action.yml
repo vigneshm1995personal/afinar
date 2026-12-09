@@ -11,7 +11,7 @@ inputs:
     required: false
     default: skills
   version:
-    description: skillgate-ai release to install. Defaults to the latest release.
+    description: afinar release to install (0.7.x pins install skillgate-ai). Defaults to the latest release.
     required: false
     default: latest
   judge:

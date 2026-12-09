@@ -78,7 +78,7 @@ def bundled_example(name: str) -> Path:
         return repo
     raise AfinarError(
         f"Example `{slug}` is not in this install.",
-        hint="Reinstall skillgate-ai, or run from a clone of the repo.",
+        hint="Reinstall afinar, or run from a clone of the repo.",
     )
 
 

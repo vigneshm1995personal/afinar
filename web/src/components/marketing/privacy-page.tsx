@@ -49,7 +49,7 @@ export function PrivacyPage() {
             <li>
               If neither <code>afinar</code> nor <code>skillgate</code> is on your
               PATH, the plugin launcher may run <code>uvx</code> to download and
-              execute the <code>skillgate-ai[mcp]</code> package from PyPI. That
+              execute the <code>afinar[mcp]</code> package from PyPI. That
               is a package fetch to PyPI, not Afinar AI telemetry.
             </li>
           </ul>

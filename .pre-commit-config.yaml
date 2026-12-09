@@ -17,7 +17,7 @@ repos:
     rev: v2.4.1
     hooks:
       - id: mypy
-        args: [src]
+        args: [src, shim/skillgate-ai/src]
         pass_filenames: false
         additional_dependencies: []
   - repo: local

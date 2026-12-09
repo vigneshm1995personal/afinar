@@ -3,8 +3,8 @@ requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "skillgate-ai"
-version = "0.7.21"
+name = "afinar"
+version = "0.8.0"
 description = "Evaluate agent skills before you ship them: catch regressions, pick the best model on cost vs quality, and deploy to Cursor, Claude and Codex."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -60,10 +60,10 @@ mcp = [
   "mcp>=1.9,<2",
 ]
 all = [
-  "skillgate-ai[ui,docs,mcp]",
+  "afinar[ui,docs,mcp]",
 ]
 dev = [
-  "skillgate-ai[all]",
+  "afinar[all]",
   "pytest>=8.2",
   "pytest-cov>=5.0",
   "pytest-timeout>=2.3",
@@ -83,13 +83,10 @@ Changelog = "https://github.com/vigneshm1995personal/skillgate/blob/main/CHANGEL
 
 [project.scripts]
 afinar = "afinar.cli:app"
-# TEMP (CHOE-58 PR4 moves these two to the skillgate-ai shim dist).
-skillgate-ai = "afinar._legacy_cli:main"
-skillgate = "afinar._legacy_cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
-include = ["afinar*", "skillgate_ai*"]
+include = ["afinar*"]
 
 [tool.setuptools]
 include-package-data = true
@@ -107,7 +104,7 @@ afinar = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["src", "tests"]
+pythonpath = ["src", "tests", "shim/skillgate-ai/src"]
 timeout = 120
 markers = [
     "slow: integration tests (git install, etc.)",
@@ -115,6 +112,7 @@ markers = [
 ]
 
 [tool.ruff]
+src = [".", "src", "shim/skillgate-ai/src"]
 line-length = 100
 target-version = "py311"
 
@@ -132,7 +130,7 @@ select = ["E", "W", "F", "I", "UP", "B", "SIM", "BLE", "S"]
 "src/afinar/api_runs.py" = ["B008"]
 "src/afinar/api_compare.py" = ["B008"]
 "src/afinar/api_shims.py" = ["B008"]
-"src/skillgate_ai/__init__.py" = ["E402"]
+"shim/skillgate-ai/src/skillgate_ai/__init__.py" = ["E402"]
 # setuptools cmdclass names must match the setuptools command classes.
 "src/skillgate_build.py" = ["N801"]
 # Fixture copy / JS-in-Python strings that cannot wrap without changing values.
@@ -156,7 +154,7 @@ ignore_missing_imports = true
 check_untyped_defs = true
 warn_unused_ignores = true
 pretty = true
-mypy_path = "src"
+mypy_path = "src:shim/skillgate-ai/src"
 explicit_package_bases = true
 exclude = [
   '(?x)(src/afinar/examples/)',
@@ -179,7 +177,7 @@ module = [
   "afinar.path_traversal",
   "afinar.agent_roots",
   "afinar.scrub",
-  "afinar._legacy_cli",
+  "_skillgate_ai_cli",
 ]
 disallow_any_generics = true
 disallow_untyped_defs = true

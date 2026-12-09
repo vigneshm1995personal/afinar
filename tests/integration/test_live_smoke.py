@@ -32,15 +32,15 @@ def test_live_check_pdf_single_case(tmp_path: Path) -> None:
 
     if not get_llm_config(Path(raw)).has_any_key:
         pytest.skip("no agent key in SKILLGATE_LIVE_SMOKE_ROOT")
-    skillgate = shutil.which("skillgate", path=str(Path(sys.executable).parent))
-    if skillgate is None:
-        pytest.skip("skillgate not installed in venv")
+    afinar = shutil.which("afinar", path=str(Path(sys.executable).parent))
+    if afinar is None:
+        pytest.skip("afinar not installed in venv")
     pack = tmp_path / "pdf"
     shutil.copytree(ROOT / "skills" / "pdf", pack)
     before = len(history_rows(pack))
     env = {k: v for k, v in os.environ.items() if v} | {"SKILLGATE_ROOT": raw}
     proc = subprocess.run(
-        [skillgate, "check", str(pack), "--case", "extract-hello", "--json"],
+        [afinar, "check", str(pack), "--case", "extract-hello", "--json"],
         env=env,
         capture_output=True,
         text=True,

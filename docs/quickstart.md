@@ -9,20 +9,20 @@ Requires **Python 3.11+**.
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate   # Windows: .venv\Scripts\activate
-pip install skillgate-ai==0.7.21
+pip install afinar==0.8.0
 afinar version
 ```
 
-(`pip install skillgate` is a different product.) Latest on PyPI is `skillgate-ai==0.7.21` (same behavior as 0.7.12; do not use 0.7.13 or 0.7.14 — they regressed). To hack on this repo, clone it and `pip install -e .`.
+(`pip install skillgate` is a different product.) Latest on PyPI is `afinar==0.8.0`. Releases up to 0.7.21 were published as `skillgate-ai` (do not use 0.7.13 or 0.7.14 — they regressed). To hack on this repo, clone it and `pip install -e .`.
 
 | Install | Adds | Needed for |
 | --- | --- | --- |
-| `pip install 'skillgate-ai[ui]'` | FastAPI, uvicorn, python-multipart | `afinar ui` |
-| `pip install 'skillgate-ai[docs]'` | pypdf, python-docx, openpyxl, reportlab | PDF checks, demo PDFs, document text for the decision model |
-| `pip install 'skillgate-ai[mcp]'` | mcp | `afinar mcp` ([MCP guide](mcp.md)) |
-| `pip install 'skillgate-ai[all]'` | ui, docs, mcp | everything |
+| `pip install 'afinar[ui]'` | FastAPI, uvicorn, python-multipart | `afinar ui` |
+| `pip install 'afinar[docs]'` | pypdf, python-docx, openpyxl, reportlab | PDF checks, demo PDFs, document text for the decision model |
+| `pip install 'afinar[mcp]'` | mcp | `afinar mcp` ([MCP guide](mcp.md)) |
+| `pip install 'afinar[all]'` | ui, docs, mcp | everything |
 
-Skill scripts run with that same Python — install the skill’s own packages there too. For Afinar AI PDF scoring and the pdf example fixtures, use `pip install 'skillgate-ai[docs]'` (or `[all]`).
+Skill scripts run with that same Python — install the skill’s own packages there too. For Afinar AI PDF scoring and the pdf example fixtures, use `pip install 'afinar[docs]'` (or `[all]`).
 
 ## Example datasets
 
@@ -183,7 +183,7 @@ afinar deploy skills/pdf --targets cursor,codex
 
 ## Docker (optional)
 
-Multi-stage image, non-root UID 1001, `ENTRYPOINT ["skillgate"]`, `CMD ["check", "/pack"]`. Keyless `check` exits 2. Clone this repo first (`compose.yaml` lives here):
+Multi-stage image, non-root UID 1001, `ENTRYPOINT ["afinar"]`, `CMD ["check", "/pack"]`. Keyless `check` exits 2. Clone this repo first (`compose.yaml` lives here):
 
 ```bash
 git clone https://github.com/vigneshm1995personal/skillgate.git
@@ -204,13 +204,13 @@ jobs:
       - uses: vigneshm1995personal/skillgate@v1
         with:
           path: skills/pdf
-          version: "0.7.21"
+          version: "0.8.0"
           judge: jev
         env:
           AFINAR_JEV_API_KEY: ${{ secrets.AFINAR_JEV_API_KEY }}
 ```
 
-Pin `version: "0.7.21"` on the action (same behavior as 0.7.12; do not use 0.7.13 or 0.7.14). Leave `version` unset only if you accept whatever PyPI lists as latest. Pass keys as `AFINAR_*` variables. Or set `AFINAR_OPENAI_API_KEY` instead of `--key-env`. The `AFINAR_*` key names are the documented CI/Docker path and are always read.
+Pin `version: "0.8.0"` on the action. Leave `version` unset only if you accept whatever PyPI lists as latest. Pass keys as `AFINAR_*` variables. Or set `AFINAR_OPENAI_API_KEY` instead of `--key-env`. The `AFINAR_*` key names are the documented CI/Docker path and are always read.
 
 ## Workspace isolation
 

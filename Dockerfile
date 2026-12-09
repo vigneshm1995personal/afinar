@@ -39,7 +39,7 @@ COPY --from=build --link --chown=1001:1001 /opt/venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH" \
     SKILLGATE_ROOT=/pack
 USER appuser
-ENTRYPOINT ["skillgate"]
+ENTRYPOINT ["afinar"]
 CMD ["check", "/pack"]
 
 # --- Runtime stage ---
@@ -57,8 +57,8 @@ ENV PATH="/opt/venv/bin:$PATH" \
 USER appuser
 
 LABEL org.opencontainers.image.source=https://github.com/vigneshm1995personal/skillgate
-LABEL org.opencontainers.image.title="skillgate"
-LABEL org.opencontainers.image.description="Local skill gate CLI: skillgate check /pack"
+LABEL org.opencontainers.image.title="afinar"
+LABEL org.opencontainers.image.description="Afinar AI CLI: afinar check /pack"
 
-ENTRYPOINT ["skillgate"]
+ENTRYPOINT ["afinar"]
 CMD ["check", "/pack"]

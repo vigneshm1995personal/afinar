@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Launch the Afinar AI MCP server when the CLI is not on Claude/Cursor's minimal PATH.
-# Order: `afinar` builds, then a legacy `skillgate` build, then uvx (PyPI dist is still skillgate-ai).
+# Order: `afinar` builds, then a legacy `skillgate` build, then uvx (PyPI dist `afinar`).
 set -euo pipefail
 
 supports_mcp() {
@@ -52,8 +52,8 @@ for uvx_candidate in \
   fi
 done
 if [[ -n "$uvx_bin" ]]; then
-  exec "$uvx_bin" --from "skillgate-ai[mcp]" afinar mcp "$@"
+  exec "$uvx_bin" --from "afinar[mcp]" afinar mcp "$@"
 fi
 
-echo 'No afinar with MCP support found. Install: pip install "skillgate-ai[mcp]"' >&2
+echo 'No afinar with MCP support found. Install: pip install "afinar[mcp]"' >&2
 exit 127

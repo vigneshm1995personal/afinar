@@ -12,19 +12,19 @@ Afinar AI (formerly Skill Gate)
 Evaluate agent skills before you ship them. Local LLM evals that catch regressions, compare models on cost vs quality, and deploy to Claude Code, Cursor, and Codex.
 
 <p align="center">
-  <a href="https://pypi.org/project/skillgate-ai/"><img alt="PyPI version" src="https://img.shields.io/pypi/v/skillgate-ai"></a>
-  <a href="https://pypi.org/project/skillgate-ai/"><img alt="Python versions" src="https://img.shields.io/pypi/pyversions/skillgate-ai"></a>
+  <a href="https://pypi.org/project/afinar/"><img alt="PyPI version" src="https://img.shields.io/pypi/v/afinar"></a>
+  <a href="https://pypi.org/project/afinar/"><img alt="Python versions" src="https://img.shields.io/pypi/pyversions/afinar"></a>
   <a href="https://github.com/vigneshm1995personal/skillgate/actions/workflows/gate.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/vigneshm1995personal/skillgate/gate.yml?branch=main&label=CI"></a>
   <a href="https://github.com/vigneshm1995personal/skillgate/blob/main/LICENSE"><img alt="License" src="https://img.shields.io/github/license/vigneshm1995personal/skillgate"></a>
 </p>
 
 ```bash
-pip install skillgate-ai
+pip install afinar
 ```
 
 Site: [afinar-ai.app](https://www.afinar-ai.app/) · Docs: [Documentation](https://www.afinar-ai.app/docs) · Source: [GitHub](https://github.com/vigneshm1995personal/skillgate)
 
-Afinar AI checks an agent skill that lives in a folder on your machine. A pack is `SKILL.md` plus `evals/`. `afinar check` exits 0 when the run passes, 1 when it fails, and 2 when it cannot run. Live checks are scored only by a decision model you select. Requires Python 3.11+. The package name is `skillgate-ai` (`pip install skillgate` is a different project).
+Afinar AI checks an agent skill that lives in a folder on your machine. A pack is `SKILL.md` plus `evals/`. `afinar check` exits 0 when the run passes, 1 when it fails, and 2 when it cannot run. Live checks are scored only by a decision model you select. Requires Python 3.11+. The package name is `afinar` (`pip install skillgate` is a different project).
 
 <p align="center">
   <img alt="Local UI on the pdf example, before a live check" src="https://raw.githubusercontent.com/vigneshm1995personal/skillgate/main/docs/screenshots/readme-hero-light.png" width="880">
@@ -44,8 +44,8 @@ Python 3.11+. On Debian, Ubuntu, and Homebrew Python, `pip install` needs a virt
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate   # Windows: .venv\Scripts\activate
-pip install skillgate-ai==0.7.21
-# or: pipx install skillgate-ai==0.7.21
+pip install afinar==0.8.0
+# or: pipx install afinar==0.8.0
 afinar examples install
 afinar check skills/json-response
 afinar check skills/json-response-sabotaged
@@ -54,27 +54,27 @@ afinar check skills/json-response --baseline --case flatten-orders
 
 To check a pack **outside** your project workspace (not under `skills/` or agent install dirs), opt in explicitly: `afinar check /path/to/pack --allow-root /path/to/pack` (or a parent directory), or put one absolute path on the first line of `~/.afinar/allow-root`. A pack cannot grant itself access via repo `.env` or `.skillgate/` files.
 
-`afinar examples install` writes six skills under `skills/`. Files already in that folder stay as they are. `skills/json-response` exits 0 when the live run is green. `skills/json-response-sabotaged` exits 1: the JSON checks fail, and the unrelated check can pass. Both checks exit 2 until an agent is available and a decision model is selected. Use `afinar login` or `afinar keys set` for the agent ([Sign in an agent](#sign-in-an-agent)), and `afinar judge provider set` for the decision model. This repo tracks 0.7.21. PyPI latest is `skillgate-ai==0.7.21` (same behavior as 0.7.12; do not use 0.7.13 or 0.7.14). Clone and `pip install -e .` when hacking on the tool itself. A check that never starts is saved as not scored. `afinar import` of a skill already in this project stops and leaves the files alone. A decision-model key is not an agent login.
+`afinar examples install` writes six skills under `skills/`. Files already in that folder stay as they are. `skills/json-response` exits 0 when the live run is green. `skills/json-response-sabotaged` exits 1: the JSON checks fail, and the unrelated check can pass. Both checks exit 2 until an agent is available and a decision model is selected. Use `afinar login` or `afinar keys set` for the agent ([Sign in an agent](#sign-in-an-agent)), and `afinar judge provider set` for the decision model. This repo tracks 0.8.0 (`pip install afinar==0.8.0`). Releases up to 0.7.21 were published as `skillgate-ai`; do not use 0.7.13 or 0.7.14. Clone and `pip install -e .` when hacking on the tool itself. A check that never starts is saved as not scored. `afinar import` of a skill already in this project stops and leaves the files alone. A decision-model key is not an agent login.
 
 ### Optional extras
 
 | Install | Adds | Needed for |
 | --- | --- | --- |
-| `pip install 'skillgate-ai[ui]'` | FastAPI, uvicorn, python-multipart | `afinar ui` |
-| `pip install 'skillgate-ai[docs]'` | pypdf, python-docx, openpyxl, reportlab | PDF checks, demo PDFs, document text for the decision model |
-| `pip install 'skillgate-ai[mcp]'` | mcp | `afinar mcp` (stdio MCP tools; [MCP setup](https://github.com/vigneshm1995personal/skillgate/blob/main/docs/mcp.md)) |
-| `pip install 'skillgate-ai[all]'` | ui, docs, mcp | everything |
+| `pip install 'afinar[ui]'` | FastAPI, uvicorn, python-multipart | `afinar ui` |
+| `pip install 'afinar[docs]'` | pypdf, python-docx, openpyxl, reportlab | PDF checks, demo PDFs, document text for the decision model |
+| `pip install 'afinar[mcp]'` | mcp | `afinar mcp` (stdio MCP tools; [MCP setup](https://github.com/vigneshm1995personal/skillgate/blob/main/docs/mcp.md)) |
+| `pip install 'afinar[all]'` | ui, docs, mcp | everything |
 
 **MCP for agents:** install `[mcp]`, run `afinar mcp`, wire your editor — full tool reference and client snippets in [MCP setup](https://github.com/vigneshm1995personal/skillgate/blob/main/docs/mcp.md) ([plugin install](https://github.com/vigneshm1995personal/skillgate/blob/main/docs/plugin.md)).
 
 When a feature needs an extra that is not installed, Afinar AI exits **2** with:
 
-`Missing optional dependency for {feature}. Install with: pip install 'skillgate-ai[{extra}]'`
+`Missing optional dependency for {feature}. Install with: pip install 'afinar[{extra}]'`
 
 The same steps in the local UI:
 
 ```bash
-pip install 'skillgate-ai[ui]'
+pip install 'afinar[ui]'
 afinar ui
 ```
 
@@ -252,10 +252,10 @@ Clone this repo first (`compose.yaml` lives here), then:
 ```bash
 git clone https://github.com/vigneshm1995personal/skillgate.git
 cd skillgate
-docker compose run --rm --no-TTY skillgate
+docker compose run --rm --no-TTY afinar
 ```
 
-The image entrypoint is `skillgate`. The default command is `check /pack`. With no pack mounted, that path is missing and the command exits 2.
+The image entrypoint is `afinar`. The default command is `check /pack`. With no pack mounted, that path is missing and the command exits 2.
 
 ## GitHub Action
 
@@ -275,7 +275,7 @@ jobs:
           SKILLGATE_JEV_API_KEY: ${{ secrets.SKILLGATE_JEV_API_KEY }}
 ```
 
-`path` is a skill pack or a suite file. The default is `skills`. `version` is the `skillgate-ai` release to install. Pin `version: "0.7.21"` (same behavior as 0.7.12; do not use 0.7.13 or 0.7.14). Leave `version` unset only if you accept whatever PyPI lists as latest. `judge` is the decision model id. `model`, `base-url`, and `account-id` are optional. `harness` is optional. `args` holds extra flags, such as `--no-judge` or `--expect-fail`. `--no-judge` skips scoring and still needs a signed-in agent.
+`path` is a skill pack or a suite file. The default is `skills`. `version` is the `afinar` release to install (a 0.7.x pin installs `skillgate-ai`). Pin `version: "0.8.0"`. Leave `version` unset only if you accept whatever PyPI lists as latest. `judge` is the decision model id. `model`, `base-url`, and `account-id` are optional. `harness` is optional. `args` holds extra flags, such as `--no-judge` or `--expect-fail`. `--no-judge` skips scoring and still needs a signed-in agent.
 
 Pass keys as `SKILLGATE_*` environment variables from the caller secrets. The action does not print those values. It does not switch to another decision model when `judge` is set.
 
@@ -290,7 +290,7 @@ Skill Gate is now Afinar AI. Existing setups keep working:
 - Environment variables are `AFINAR_*`. `SKILLGATE_*` names are still read; `AFINAR_*` wins when both are set.
 - Existing `.skillgate/` folders, `skillgate.yaml` and `~/.skillgate` are still read and written. New projects get `.afinar/`, `afinar.yaml` and `~/.afinar`.
 - The MCP server key and the plugin id are now `afinar`. Rename `mcp__skillgate__*` tool permissions to `mcp__afinar__*` and re-add the plugin ([plugin install](https://github.com/vigneshm1995personal/skillgate/blob/main/docs/plugin.md)).
-- The install name is still `pip install skillgate-ai` until the next release.
+- The PyPI package is now `afinar`: use `pip install afinar`. `pip install -U skillgate-ai` still works: from 0.8.0 it installs a compat package that depends on `afinar` and keeps the `skillgate` and `skillgate-ai` commands and the old import name until the sunset date.
 
 
 ## Documentation

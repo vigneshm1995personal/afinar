@@ -36,12 +36,18 @@ from afinar.http_retry import (
     retry_after_from_response,
 )
 from afinar.ingest import ingest_skill
-from afinar.launchd import launch_agents_dir, skillgate_binary, write_launch_agent
+from afinar.launchd import (
+    Runner,
+    afinar_binary,
+    launch_agents_dir,
+    migrate_legacy_agent,
+    write_launch_agent,
+)
 from afinar.pack import skill_pack_hash
 
 CONFIG_DIR = Path.home() / ".config" / "skillgate"
 CONFIG_PATH = CONFIG_DIR / "helper.json"
-LAUNCH_AGENT_LABEL = "com.skillgate-ai.helper"
+LAUNCH_AGENT_LABEL = "com.afinar.helper"
 _MAX_BUNDLE_BYTES = 100 * 1024 * 1024
 _MAX_BUNDLE_FILES = 2000
 _UNREACHABLE = "Couldn't reach Afinar AI. Try again."
@@ -378,13 +384,15 @@ def run_helper(config: dict, *, once: bool = False, sleep_sec: int = 5) -> None:
         time.sleep(max(1, sleep_sec))
 
 
-def install_launchd_plist() -> Path:
+def install_launchd_plist(*, runner: Runner | None = None) -> Path:
     """Write a macOS LaunchAgent that runs ``afinar helper`` hands-off."""
     if sys.platform != "darwin":
         raise AfinarError("LaunchAgent autostart is macOS-only.")
+    launch_dir = launch_agents_dir()
+    migrate_legacy_agent(launch_dir, LAUNCH_AGENT_LABEL, runner=runner)
     return write_launch_agent(
-        launch_agents_dir(),
+        launch_dir,
         label=LAUNCH_AGENT_LABEL,
-        program_arguments=[skillgate_binary(), "helper"],
+        program_arguments=[afinar_binary(), "helper"],
         keep_alive=False,
     )

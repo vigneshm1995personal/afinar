@@ -22,12 +22,18 @@ from afinar.compat_env import env_override
 from afinar.deploy import adapters, latest_check_passed
 from afinar.errors import AfinarError
 from afinar.ingest import ingest_skill
-from afinar.launchd import launch_agents_dir, skillgate_binary, write_launch_agent
+from afinar.launchd import (
+    Runner,
+    afinar_binary,
+    launch_agents_dir,
+    migrate_legacy_agent,
+    write_launch_agent,
+)
 from afinar.pack import copy_skill_pack
 
 DEFAULT_TARGETS = ("cursor", "codex", "claude")
 SYNC_STATE_FILE = ".skillgate-sync.json"
-LAUNCH_AGENT_LABEL = "com.skillgate-ai.sync"
+LAUNCH_AGENT_LABEL = "com.afinar.sync"
 
 
 def target_roots() -> dict[str, Path]:
@@ -250,6 +256,7 @@ def install_launchd_plist(
     *,
     targets: list[str] | tuple[str, ...] | None = None,
     interval: int = 0,
+    runner: Runner | None = None,
 ) -> Path:
     """Write a macOS LaunchAgent that runs ``afinar sync`` hands-off."""
     if sys.platform != "darwin":
@@ -257,13 +264,15 @@ def install_launchd_plist(
     selected = normalize_targets(list(targets) if targets else default_targets())
     if not repo_url or not repo_url.strip():
         raise AfinarError("A skills repo URL is required for sync autostart.")
-    program = [skillgate_binary(), "sync", "--repo", repo_url.strip()]
+    program = [afinar_binary(), "sync", "--repo", repo_url.strip()]
     if selected:
         program += ["--targets", ",".join(selected)]
     if interval > 0:
         program += ["--interval", str(interval)]
+    launch_dir = launch_agents_dir()
+    migrate_legacy_agent(launch_dir, LAUNCH_AGENT_LABEL, runner=runner)
     return write_launch_agent(
-        launch_agents_dir(),
+        launch_dir,
         label=LAUNCH_AGENT_LABEL,
         program_arguments=program,
     )

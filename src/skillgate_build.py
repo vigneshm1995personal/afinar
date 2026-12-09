@@ -1,7 +1,7 @@
 """Copy the built React UI into the Python package before sdist/wheel.
 
 Editable checkouts serve ``web/dist`` directly. A published wheel must contain
-``afinar/web_static`` so ``pip install skillgate-ai`` + ``skillgate ui``
+``afinar/web_static`` so ``pip install afinar`` + ``afinar ui``
 works without pnpm.
 
 The CLI Docker image copies ``src`` + ``pyproject.toml`` only — no ``web/`` —

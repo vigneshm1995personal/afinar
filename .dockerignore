@@ -19,7 +19,7 @@ docs/
 *.md
 !README.md
 !LICENSE
-# Example packs must stay in the image (`COPY skills` + `skillgate example`).
+# Example packs must stay in the image (`COPY skills` + `afinar example`).
 !skills/
 !skills/**
 
@@ -29,6 +29,9 @@ compose.yaml
 docker-compose*.yml
 docker-compose*.yaml
 .dockerignore
+
+# skillgate-ai compat shim: published to PyPI separately, never in the image
+shim/
 
 # Environment and secrets
 **/.npmrc

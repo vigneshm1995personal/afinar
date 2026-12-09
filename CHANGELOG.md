@@ -1,10 +1,23 @@
 # Changelog
 
-## Unreleased
+## 0.8.0
 
 - Internal: compat layer for the upcoming rename. `AFINAR_*` env vars are read before `SKILLGATE_*`; `.afinar/`, `afinar.yaml` and `~/.afinar` are used when present. `skillgate init` also gitignores `.afinar/`. No change for existing setups.
 - Rename groundwork: the Python package is now `afinar` and there is a new `afinar` command. `skillgate` / `skillgate-ai` still work and print a one-line notice on stderr (silent for `skillgate mcp`). `import skillgate_ai` still works (same modules) with a `DeprecationWarning`. Projects with neither folder now get `.afinar/` (also `~/.afinar`, cache `afinar`); existing `.skillgate/` folders keep being used.
 - User-facing text is now "Afinar AI": CLI help, errors, the local UI, docs and the plugin say Afinar AI and `afinar <command>`, and docs and site links moved to https://www.afinar-ai.app. The MCP server name and the plugin id are `afinar` (rename `mcp__skillgate__*` permissions to `mcp__afinar__*`; `afinar mcp` also reads `AFINAR_ROOT`). `AfinarError` is the base error class and `SkillGateError` stays as an alias. New logo and favicon. Nothing breaks for existing setups (`skillgate`, `SKILLGATE_*`, `.skillgate/`, `skillgate.yaml` and `plugin/bin/skillgate-mcp` still work). The PyPI name is still `skillgate-ai`.
+- **PyPI name changes: the package is now `afinar`.** Install with `pip install afinar` (extras: `afinar[ui]`, `afinar[docs]`, `afinar[mcp]`, `afinar[all]`). The command is `afinar` and the Python import is `afinar`. The `afinar` package does not install a `skillgate` command (`pip install skillgate` is a different project).
+- `skillgate-ai` 0.8.0 is a compat package: it depends on `afinar` (`>=0.8.0,<1`), forwards the `ui`/`docs`/`mcp`/`all` extras, and ships only the `skillgate` and `skillgate-ai` commands (one-line notice on stderr, silent for `skillgate mcp`) and the `import skillgate_ai` alias (one `DeprecationWarning`). `pip install -U skillgate-ai` upgrades cleanly from 0.7.x. The legacy commands, the `skillgate_ai` import, `SKILLGATE_*` env names and the `.skillgate/` / `skillgate.yaml` / `~/.skillgate` fallbacks stop working after 2027-03; the `skillgate-ai` package itself stays on PyPI for at least 12 months.
+- Env and folders: `AFINAR_*` is read first and `SKILLGATE_*` is still read. New projects get `.afinar/`, `afinar.yaml` and `~/.afinar`; existing legacy folders are still read and written.
+- macOS LaunchAgents: `afinar helper --install-launchd` and `afinar sync --install-launchd` now write `com.afinar.helper` / `com.afinar.sync` running `afinar`, and remove the old `com.skillgate-ai.helper` / `com.skillgate-ai.sync` agent (one notice line). The new agent starts at next login.
+- Docker: the image entrypoint is `afinar` (`docker run … check /pack` is unchanged); the image no longer contains a `skillgate` command. Compose services are `afinar` and `afinar-dev`.
+- GitHub Action: `version: latest` and `version: 0.8.0`+ install `afinar`; pinned 0.7.x versions still install `skillgate-ai`.
+- Release: one `v0.*` tag publishes `afinar` first, then the `skillgate-ai` compat package, then the GHCR image.
+- Migration in five lines:
+  1. pip: `pip uninstall skillgate-ai && pip install afinar` (or `pip install -U skillgate-ai` to keep the old commands for now).
+  2. uv tool: `uv tool uninstall skillgate-ai && uv tool install "afinar[mcp]"` (`uv tool upgrade skillgate-ai` keeps only `skillgate`).
+  3. MCP: change the server key and command from `skillgate` to `afinar`, and rename `mcp__skillgate__*` permissions to `mcp__afinar__*`.
+  4. Plugin: re-add the marketplace and run `claude plugin install afinar@afinar`.
+  5. GitHub Action: pin `version: "0.8.0"` and pass secrets as `AFINAR_*`.
 
 ## 0.7.21
 

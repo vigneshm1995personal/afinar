@@ -11,6 +11,94 @@ resolution-markers = [
 ]
 
 [[package]]
+name = "afinar"
+version = "0.8.0"
+source = { editable = "." }
+dependencies = [
+    { name = "httpx" },
+    { name = "pydantic" },
+    { name = "python-dotenv" },
+    { name = "pyyaml" },
+    { name = "rich" },
+    { name = "tenacity" },
+    { name = "typer" },
+]
+
+[package.optional-dependencies]
+all = [
+    { name = "fastapi" },
+    { name = "mcp" },
+    { name = "openpyxl" },
+    { name = "pypdf" },
+    { name = "python-docx" },
+    { name = "python-multipart" },
+    { name = "reportlab" },
+    { name = "uvicorn" },
+]
+dev = [
+    { name = "fastapi" },
+    { name = "import-linter" },
+    { name = "mcp" },
+    { name = "mypy" },
+    { name = "openpyxl" },
+    { name = "pip-audit" },
+    { name = "pre-commit" },
+    { name = "pypdf" },
+    { name = "pytest" },
+    { name = "pytest-cov" },
+    { name = "pytest-timeout" },
+    { name = "python-docx" },
+    { name = "python-multipart" },
+    { name = "reportlab" },
+    { name = "ruff" },
+    { name = "uvicorn" },
+]
+docs = [
+    { name = "openpyxl" },
+    { name = "pypdf" },
+    { name = "python-docx" },
+    { name = "reportlab" },
+]
+mcp = [
+    { name = "mcp" },
+]
+ui = [
+    { name = "fastapi" },
+    { name = "python-multipart" },
+    { name = "uvicorn" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "afinar", extras = ["all"], marker = "extra == 'dev'" },
+    { name = "afinar", extras = ["ui", "docs", "mcp"], marker = "extra == 'all'" },
+    { name = "fastapi", marker = "extra == 'ui'", specifier = ">=0.115" },
+    { name = "httpx", specifier = ">=0.27" },
+    { name = "import-linter", marker = "extra == 'dev'", specifier = ">=2.1" },
+    { name = "mcp", marker = "extra == 'mcp'", specifier = ">=1.9,<2" },
+    { name = "mypy", marker = "extra == 'dev'", specifier = ">=1.10" },
+    { name = "openpyxl", marker = "extra == 'docs'", specifier = ">=3.1" },
+    { name = "pip-audit", marker = "extra == 'dev'", specifier = ">=2.7" },
+    { name = "pre-commit", marker = "extra == 'dev'", specifier = ">=4.0" },
+    { name = "pydantic", specifier = ">=2.7" },
+    { name = "pypdf", marker = "extra == 'docs'", specifier = ">=4.2" },
+    { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.2" },
+    { name = "pytest-cov", marker = "extra == 'dev'", specifier = ">=5.0" },
+    { name = "pytest-timeout", marker = "extra == 'dev'", specifier = ">=2.3" },
+    { name = "python-docx", marker = "extra == 'docs'", specifier = ">=1.1" },
+    { name = "python-dotenv", specifier = ">=1.0" },
+    { name = "python-multipart", marker = "extra == 'ui'", specifier = ">=0.0.9" },
+    { name = "pyyaml", specifier = ">=6.0" },
+    { name = "reportlab", marker = "extra == 'docs'", specifier = ">=4.2" },
+    { name = "rich", specifier = ">=13.7" },
+    { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.5" },
+    { name = "tenacity", specifier = ">=8.2" },
+    { name = "typer", specifier = ">=0.12" },
+    { name = "uvicorn", marker = "extra == 'ui'", specifier = ">=0.30" },
+]
+provides-extras = ["ui", "docs", "mcp", "all", "dev"]
+
+[[package]]
 name = "annotated-doc"
 version = "0.0.7"
 source = { registry = "https://pypi.org/simple" }
@@ -2236,94 +2324,6 @@ sdist = { url = "https://files.pythonhosted.org/packages/58/15/8b3609fd3830ef7b2
 wheels = [
     { url = "https://files.pythonhosted.org/packages/e0/f9/0595336914c5619e5f28a1fb793285925a8cd4b432c9da0a987836c7f822/shellingham-1.5.4-py2.py3-none-any.whl", hash = "sha256:7ecfff8f2fd72616f7481040475a65b2bf8af90a56c89140852d1120324e8686", size = 9755, upload-time = "2023-10-24T04:13:38.866Z" },
 ]
-
-[[package]]
-name = "skillgate-ai"
-version = "0.7.21"
-source = { editable = "." }
-dependencies = [
-    { name = "httpx" },
-    { name = "pydantic" },
-    { name = "python-dotenv" },
-    { name = "pyyaml" },
-    { name = "rich" },
-    { name = "tenacity" },
-    { name = "typer" },
-]
-
-[package.optional-dependencies]
-all = [
-    { name = "fastapi" },
-    { name = "mcp" },
-    { name = "openpyxl" },
-    { name = "pypdf" },
-    { name = "python-docx" },
-    { name = "python-multipart" },
-    { name = "reportlab" },
-    { name = "uvicorn" },
-]
-dev = [
-    { name = "fastapi" },
-    { name = "import-linter" },
-    { name = "mcp" },
-    { name = "mypy" },
-    { name = "openpyxl" },
-    { name = "pip-audit" },
-    { name = "pre-commit" },
-    { name = "pypdf" },
-    { name = "pytest" },
-    { name = "pytest-cov" },
-    { name = "pytest-timeout" },
-    { name = "python-docx" },
-    { name = "python-multipart" },
-    { name = "reportlab" },
-    { name = "ruff" },
-    { name = "uvicorn" },
-]
-docs = [
-    { name = "openpyxl" },
-    { name = "pypdf" },
-    { name = "python-docx" },
-    { name = "reportlab" },
-]
-mcp = [
-    { name = "mcp" },
-]
-ui = [
-    { name = "fastapi" },
-    { name = "python-multipart" },
-    { name = "uvicorn" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "fastapi", marker = "extra == 'ui'", specifier = ">=0.115" },
-    { name = "httpx", specifier = ">=0.27" },
-    { name = "import-linter", marker = "extra == 'dev'", specifier = ">=2.1" },
-    { name = "mcp", marker = "extra == 'mcp'", specifier = ">=1.9,<2" },
-    { name = "mypy", marker = "extra == 'dev'", specifier = ">=1.10" },
-    { name = "openpyxl", marker = "extra == 'docs'", specifier = ">=3.1" },
-    { name = "pip-audit", marker = "extra == 'dev'", specifier = ">=2.7" },
-    { name = "pre-commit", marker = "extra == 'dev'", specifier = ">=4.0" },
-    { name = "pydantic", specifier = ">=2.7" },
-    { name = "pypdf", marker = "extra == 'docs'", specifier = ">=4.2" },
-    { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.2" },
-    { name = "pytest-cov", marker = "extra == 'dev'", specifier = ">=5.0" },
-    { name = "pytest-timeout", marker = "extra == 'dev'", specifier = ">=2.3" },
-    { name = "python-docx", marker = "extra == 'docs'", specifier = ">=1.1" },
-    { name = "python-dotenv", specifier = ">=1.0" },
-    { name = "python-multipart", marker = "extra == 'ui'", specifier = ">=0.0.9" },
-    { name = "pyyaml", specifier = ">=6.0" },
-    { name = "reportlab", marker = "extra == 'docs'", specifier = ">=4.2" },
-    { name = "rich", specifier = ">=13.7" },
-    { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.5" },
-    { name = "skillgate-ai", extras = ["all"], marker = "extra == 'dev'" },
-    { name = "skillgate-ai", extras = ["ui", "docs", "mcp"], marker = "extra == 'all'" },
-    { name = "tenacity", specifier = ">=8.2" },
-    { name = "typer", specifier = ">=0.12" },
-    { name = "uvicorn", marker = "extra == 'ui'", specifier = ">=0.30" },
-]
-provides-extras = ["ui", "docs", "mcp", "all", "dev"]
 
 [[package]]
 name = "sortedcontainers"

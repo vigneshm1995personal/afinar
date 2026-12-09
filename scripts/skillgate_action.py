@@ -1,4 +1,4 @@
-"""Install skillgate-ai and run ``afinar check`` for the composite action.
+"""Install afinar (``skillgate-ai`` for 0.7.x pins) and run ``afinar check`` for the action.
 
 On older pinned releases that only ship ``skillgate``, ``skillgate check`` is used instead.
 
@@ -18,7 +18,10 @@ import subprocess
 import sys
 import urllib.request
 
-PYPI_JSON = "https://pypi.org/pypi/skillgate-ai/json"
+AFINAR_PYPI_JSON = "https://pypi.org/pypi/afinar/json"
+LEGACY_PYPI_JSON = "https://pypi.org/pypi/skillgate-ai/json"
+FIRST_AFINAR_RELEASE = (0, 8)
+_RELEASE = re.compile(r"^(\d+)(?:\.(\d+))?")
 _VERSION = re.compile(r"^[0-9A-Za-z][0-9A-Za-z.*+!_-]*$")
 _SECRET_MARKERS = ("KEY", "TOKEN", "SECRET", "PASSWORD")
 _CHAT = frozenset({"chat", "completions", "responses", "structured"})
@@ -59,24 +62,35 @@ def resolve_version(raw: str) -> str:
     if version in {"", "latest"}:
         version = fetch_latest_version()
     if not _VERSION.fullmatch(version):
-        raise ActionError(f"Invalid skillgate-ai version: {version!r}.")
+        raise ActionError(f"Invalid afinar version: {version!r}.")
     return version
 
 
 def fetch_latest_version() -> str:
-    try:
-        with urllib.request.urlopen(PYPI_JSON, timeout=30) as response:  # noqa: S310 - constant https PyPI URL
-            payload = json.load(response)
-        version = str(payload["info"]["version"]).strip()
-    except (OSError, ValueError, KeyError, TypeError) as exc:
-        raise ActionError("Could not read the latest skillgate-ai release.") from exc
-    if not _VERSION.fullmatch(version):
-        raise ActionError("Could not read the latest skillgate-ai release.")
-    return version
+    """Latest `afinar`; before the first `afinar` upload, the latest `skillgate-ai`."""
+    for url in (AFINAR_PYPI_JSON, LEGACY_PYPI_JSON):
+        try:
+            with urllib.request.urlopen(url, timeout=30) as response:  # noqa: S310 - constant https PyPI URL
+                payload = json.load(response)
+            version = str(payload["info"]["version"]).strip()
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+        if _VERSION.fullmatch(version):
+            return version
+    raise ActionError("Could not read the latest afinar release.")
+
+
+def dist_for_version(version: str) -> str:
+    """`afinar` from 0.8.0 on; earlier releases were only published as `skillgate-ai`."""
+    match = _RELEASE.match(version)
+    if match is None:
+        return "afinar"
+    release = (int(match.group(1)), int(match.group(2) or 0))
+    return "afinar" if release >= FIRST_AFINAR_RELEASE else "skillgate-ai"
 
 
 def pip_install_args(version: str) -> list[str]:
-    return [f"skillgate-ai[docs]=={version}"]
+    return [f"{dist_for_version(version)}[docs]=={version}"]
 
 
 def cli_binary() -> str:
@@ -86,10 +100,10 @@ def cli_binary() -> str:
 
 def install_release(version: str) -> None:
     cmd = [sys.executable, "-m", "pip", "install", *pip_install_args(version)]
-    print(f"Installing skillgate-ai=={version}", flush=True)
+    print(f"Installing {dist_for_version(version)}=={version}", flush=True)
     completed = subprocess.run(cmd, check=False)  # noqa: S603 - argv list; sys.executable -m pip with a validated version
     if completed.returncode != 0:
-        raise ActionError(f"Could not install skillgate-ai=={version}.")
+        raise ActionError(f"Could not install {dist_for_version(version)}=={version}.")
 
 
 def reject_judge(judge: str) -> str | None:
