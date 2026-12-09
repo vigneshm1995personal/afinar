@@ -379,3 +379,12 @@ def test_check_all_draft_pack_exits_2(tmp_path: Path, monkeypatch: pytest.Monkey
     json_result = runner.invoke(app, ["check", str(pack), "--json"])
     assert json_result.exit_code == 2
     assert "error" in json_result.stdout
+
+
+def test_check_without_agent_prints_no_agent_message_once(project_root: Path) -> None:
+    _prepare(project_root)
+    result = runner.invoke(app, ["check", str(project_root / "skills" / "pdf")])
+    out = plain_text(result.stdout + result.stderr)
+    assert result.exit_code == 2, out
+    assert out.count("No agent is available to run checks.") == 1, out
+    assert "Checked agent CLIs" in out

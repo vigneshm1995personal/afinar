@@ -7,6 +7,7 @@ from pathlib import Path
 import typer
 
 from afinar.errors import AfinarError
+from afinar.path_traversal import PathTraversalError
 
 
 def register_skill_app(app: typer.Typer) -> typer.Typer:
@@ -43,9 +44,20 @@ def register_import_command(app: typer.Typer) -> None:
         root = config_root_for(_Path.cwd())
         try:
             if target is not None:
-                from afinar.api_intake import import_path_or_git_result
+                from afinar.allow_root import temporary_allow_root
+                from afinar.api_intake import import_path_or_git_result, looks_like_git_url
 
-                result = import_path_or_git_result(root, target)
+                if looks_like_git_url(target):
+                    result = import_path_or_git_result(root, target)
+                else:
+                    src = _Path(target).expanduser().resolve()
+                    if not (src / "SKILL.md").is_file():
+                        raise AfinarError(
+                            "Pass a skill folder that contains SKILL.md.",
+                            hint="Example: afinar import ./my-skill",
+                        )
+                    with temporary_allow_root(src):
+                        result = import_path_or_git_result(root, str(src))
                 for row in result.get("imported") or []:
                     _cli.console.print(f"imported  {row.get('slug') or row.get('name')}")
                 return
@@ -62,6 +74,9 @@ def register_import_command(app: typer.Typer) -> None:
             from afinar.catalog import import_from_agent_folders
 
             result = import_from_agent_folders(root, sources=source, only=only)
+        except PathTraversalError as exc:
+            _cli.console.print(str(exc), markup=False)
+            raise typer.Exit(2) from None
         except (AfinarError, OSError) as exc:
             message = str(exc) if not isinstance(exc, AfinarError) else exc.render()
             _cli.console.print(message)

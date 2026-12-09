@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import io
 import re
 import tempfile
@@ -9,6 +10,7 @@ import zipfile
 from pathlib import Path
 from typing import Any
 
+from afinar.allow_root import temporary_allow_root
 from afinar.catalog import safe_skill_folder_name, workspace_skills_root
 from afinar.errors import AfinarError
 from afinar.ingest import FRONTMATTER_RE, ingest_skill
@@ -121,7 +123,7 @@ def extract_uploaded_skill(root: Path, data: bytes, *, filename: str) -> Path:
     return dest
 
 
-def import_skill_folder(root: Path, source: str | Path) -> Path:
+def import_skill_folder(root: Path, source: str | Path, *, slug: str | None = None) -> Path:
     """Copy a local skill folder into ``<root>/skills/<slug>``."""
     import os
 
@@ -134,7 +136,7 @@ def import_skill_folder(root: Path, source: str | Path) -> Path:
             hint="Example: afinar import ./my-skill",
         )
     loaded = ingest_skill(src, strict=False)
-    slug = safe_skill_folder_name(loaded.name or src.name)
+    slug = safe_skill_folder_name(slug or loaded.name or src.name)
     parent = require_under(root, workspace_skills_root(root))
     parent.mkdir(parents=True, exist_ok=True)
     dest = require_under(parent, parent / slug)
@@ -149,6 +151,22 @@ def import_skill_folder(root: Path, source: str | Path) -> Path:
     return dest
 
 
+def _repo_basename(url: str) -> str:
+    text = url.strip().rstrip("/")
+    if text.endswith(".git"):
+        text = text[: -len(".git")]
+    return text.rsplit("/", 1)[-1].rsplit(":", 1)[-1]
+
+
+def _repo_root_slug(work: Path, url: str) -> str:
+    """Slug for a repo-root SKILL.md: frontmatter name, else repo name (never the temp dir)."""
+    declared = ingest_skill(work, strict=False).display_name
+    if declared and declared != work.name:
+        with contextlib.suppress(AfinarError):
+            return safe_skill_folder_name(declared)
+    return safe_skill_folder_name(_repo_basename(url))
+
+
 def import_skills_from_git(root: Path, repo_url: str) -> list[Path]:
     """Clone a repo and import skill pack(s) from its root or ``skills/``."""
     from afinar.sync import _clone, _reject_symlinks, _skill_names
@@ -159,12 +177,15 @@ def import_skills_from_git(root: Path, repo_url: str) -> list[Path]:
             "Pass a git URL to clone.",
             hint="Example: afinar import https://github.com/org/skills.git",
         )
-    with tempfile.TemporaryDirectory(prefix="sg-import-") as td:
+    with (
+        tempfile.TemporaryDirectory(prefix="sg-import-") as td,
+        temporary_allow_root(Path(td).resolve()),
+    ):
         work = Path(td)
         _clone(url, work)
         if is_pack_file(work, "SKILL.md"):
             _reject_symlinks(work)
-            return [import_skill_folder(root, work)]
+            return [import_skill_folder(root, work, slug=_repo_root_slug(work, url))]
         names = _skill_names(work, "skills")
         if not names:
             raise AfinarError(

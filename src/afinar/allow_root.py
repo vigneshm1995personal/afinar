@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import contextlib
 import os
+from collections.abc import Iterator
 from pathlib import Path
 
 from afinar.compat_paths import state_dir_under
@@ -92,3 +94,15 @@ def record_matched_allow_root(realpath: str) -> None:
 
 def matched_allow_root_base() -> str | None:
     return _matched_allow_root
+
+
+@contextlib.contextmanager
+def temporary_allow_root(path: str | Path) -> Iterator[None]:
+    """Grant ``path`` as the CLI allow-root for one block, then restore the previous grant."""
+    global _cli_allow_root, _matched_allow_root
+    prev_root, prev_matched = _cli_allow_root, _matched_allow_root
+    set_cli_allow_root(path)
+    try:
+        yield
+    finally:
+        _cli_allow_root, _matched_allow_root = prev_root, prev_matched

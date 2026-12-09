@@ -12,6 +12,7 @@ import afinar.cli.base as base
 from afinar.cli.gate_output import _exit_with_error, _finish_gate
 from afinar.errors import AfinarError, timeout_harness_error
 from afinar.gate import run_check
+from afinar.path_traversal import PathTraversalError
 from afinar.paths import project_root, resolve_user_path
 
 
@@ -74,6 +75,8 @@ def _run_baseline_gate(
         )
     except AfinarError as exc:
         _exit_with_error(exc, machine=machine)
+    except PathTraversalError as exc:
+        _exit_with_error(AfinarError(str(exc), exit_code=2), machine=machine)
     table = format_baseline_table(comp)
     if machine:
         payload = comp.to_dict()
@@ -122,7 +125,7 @@ def _run_gate(
     from afinar.allow_root import set_cli_allow_root
 
     if allow_root is not None:
-        set_cli_allow_root(allow_root)
+        set_cli_allow_root(allow_root.expanduser().resolve())
     if baseline or baseline_skill is not None:
         _run_baseline_gate(
             target=target,
@@ -166,6 +169,8 @@ def _run_gate(
         if blocked is None:
             raise
         _exit_with_error(blocked, machine=machine)
+    except PathTraversalError as exc:
+        _exit_with_error(AfinarError(str(exc), exit_code=2), machine=machine)
     _finish_gate(result, machine=machine, summary=summary, verbose=verbose)
 
 
