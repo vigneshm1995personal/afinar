@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
@@ -9,7 +10,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 RELEASE = ROOT / ".github" / "workflows" / "release.yml"
-REPOS = ("vigneshm1995personal/skillgate", "afinar-ai/afinar")
+REPOS = ("vigneshm1995personal/afinar", "vigneshm1995personal/skillgate", "afinar-ai/afinar")
 PYPI_JOBS = ("pypi-afinar", "pypi-shim")
 PINS = (
     "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
@@ -112,6 +113,17 @@ def test_publish_jobs_accept_both_repository_names() -> None:
             assert f'"{repo}"' in cond, (name, repo)
         assert "startsWith(github.ref_name, 'v0.')" in cond, name
     assert "github.repository ==" not in _text()
+
+
+def test_publish_jobs_accept_renamed_repository() -> None:
+    for name in ("pypi-afinar", "pypi-shim", "ghcr"):
+        cond = _jobs()[name]["if"]
+        match = re.search(r"fromJSON\('(\[[^']*\])'\)", cond)
+        assert match, name
+        assert json.loads(match.group(1)) == list(REPOS), name
+    text = _text()
+    assert "vigneshm1995personal/afinar@v1" in text
+    assert "vigneshm1995personal/skillgate@v1" not in text
 
 
 def test_ghcr_image_derives_from_repository() -> None:

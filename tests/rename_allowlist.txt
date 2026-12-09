@@ -143,9 +143,7 @@ web/package.json
 web/src/App.tsx
 web/src/components/dashboard/eval-page.tsx
 web/src/components/dashboard/settings-page.tsx
-web/src/components/marketing/marketing-footer.tsx
 web/src/components/marketing/privacy-page.tsx
-web/src/components/marketing/terms-page.tsx
 web/src/index.ts
 web/src/lib/check-results.test.ts
 web/src/lib/check-results.ts

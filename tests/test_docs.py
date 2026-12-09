@@ -374,10 +374,10 @@ def test_pyproject_pypi_metadata() -> None:
     urls = project["urls"]
     assert urls["Homepage"] == "https://www.afinar-ai.app/"
     assert urls["Documentation"] == "https://www.afinar-ai.app/docs"
-    assert urls["Source"] == "https://github.com/vigneshm1995personal/skillgate"
-    assert urls["Issues"] == "https://github.com/vigneshm1995personal/skillgate/issues"
+    assert urls["Source"] == "https://github.com/vigneshm1995personal/afinar"
+    assert urls["Issues"] == "https://github.com/vigneshm1995personal/afinar/issues"
     assert urls["Changelog"] == (
-        "https://github.com/vigneshm1995personal/skillgate/blob/main/CHANGELOG.md"
+        "https://github.com/vigneshm1995personal/afinar/blob/main/CHANGELOG.md"
     )
 
 
@@ -397,7 +397,7 @@ def test_readme_seo_lead_and_why() -> None:
     assert "pypi/v/afinar" in lead
     assert "pypi/pyversions/afinar" in lead
     assert "gate.yml" in lead and "label=CI" in lead
-    assert "github/license/vigneshm1995personal/skillgate" in lead
+    assert "github/license/vigneshm1995personal/afinar" in lead
     assert "## Why Afinar AI" in text
     why_start = text.find("## Why Afinar AI")
     why = text[why_start : text.find("\n## ", why_start + 1)]
@@ -510,3 +510,58 @@ def test_readme_has_rename_note() -> None:
     ):
         assert needle in section, needle
     assert "skill-gate-ai.app" not in text
+
+
+OLD_REPO = "vigneshm1995personal/skillgate"
+NEW_REPO = "vigneshm1995personal/afinar"
+RENAMED_REPO_FILES = (
+    "pyproject.toml",
+    "docs/judge.md",
+    "docs/quickstart.md",
+    "plugin/README.md",
+    "plugin/.claude-plugin/plugin.json",
+    "plugin/.cursor-plugin/plugin.json",
+    "shim/skillgate-ai/pyproject.toml",
+    "shim/skillgate-ai/README.md",
+    "Dockerfile",
+    "web/src/components/marketing/marketing-footer.tsx",
+    "web/src/components/marketing/terms-page.tsx",
+)
+
+
+def test_current_files_use_renamed_repo_path() -> None:
+    for rel in RENAMED_REPO_FILES:
+        text = (ROOT / rel).read_text(encoding="utf-8")
+        assert OLD_REPO not in text, rel
+        assert NEW_REPO in text, rel
+
+
+def test_action_docs_use_renamed_repo() -> None:
+    for path in (QUICKSTART, ROOT / "docs" / "judge.md"):
+        text = path.read_text(encoding="utf-8")
+        assert f"uses: {NEW_REPO}@v1" in text, path.name
+        assert f"uses: {OLD_REPO}@v1" not in text, path.name
+
+
+def test_readme_action_points_at_renamed_repo() -> None:
+    text = README.read_text(encoding="utf-8")
+    start = text.index("## GitHub Action")
+    end = text.index("## Renamed from Skill Gate")
+    section = text[start:end]
+    block = section.split("```yaml", 1)[1].split("```", 1)[0]
+    assert f"- uses: {NEW_REPO}@v1" in block
+    assert OLD_REPO not in block
+    after_block = section.split("```yaml", 1)[1].split("```", 1)[1]
+    tick = chr(96)
+    assert (
+        f"Change {tick}uses: {OLD_REPO}@v1{tick} to {tick}uses: {NEW_REPO}@v1{tick}" in after_block
+    )
+    assert "still redirects" in after_block
+    assert text.count(OLD_REPO) == 1
+
+
+def test_docker_clone_enters_afinar_folder() -> None:
+    for path in (README, QUICKSTART):
+        text = path.read_text(encoding="utf-8")
+        assert f"git clone https://github.com/{NEW_REPO}.git\ncd afinar\n" in text, path.name
+        assert "cd skillgate" not in text, path.name

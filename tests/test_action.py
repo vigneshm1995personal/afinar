@@ -115,7 +115,7 @@ def test_action_inputs_match_the_check_command() -> None:
 
 def test_readme_has_a_copy_paste_workflow() -> None:
     text = README.read_text(encoding="utf-8")
-    assert "uses: vigneshm1995personal/skillgate@v1" in text
+    assert "uses: vigneshm1995personal/afinar@v1" in text
     assert "SKILLGATE_JEV_API_KEY" in text
     assert "path: skills/pdf" in text
     assert "--no-judge" in text

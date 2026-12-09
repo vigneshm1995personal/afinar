@@ -12,7 +12,7 @@ One `v0.*.*` tag runs `.github/workflows/release.yml`: `gate` → `build` → `p
 | G2 | PyPI: logged in to the account that owns `skillgate-ai`; pending publisher for `afinar` registered | every publish |
 | G3 | npm org and names | nothing in this repo: `web/package.json` is private and no workflow publishes to npm |
 
-G2, pending publisher: pypi.org → Your account → Publishing → Add a new pending publisher → GitHub. PyPI Project Name `afinar`, Owner `vigneshm1995personal`, Repository name `skillgate`, Workflow name `release.yml`, Environment name `pypi`. Then open https://pypi.org/manage/project/skillgate-ai/settings/publishing/ and confirm the existing publisher has the same Owner, Repository, Workflow and Environment.
+G2, pending publisher: pypi.org → Your account → Publishing → Add a new pending publisher → GitHub. PyPI Project Name `afinar`, Owner `vigneshm1995personal`, Repository name `afinar`, Workflow name `release.yml`, Environment name `pypi`. Then open https://pypi.org/manage/project/skillgate-ai/settings/publishing/ and confirm a publisher with the same Owner, Repository, Workflow and Environment exists there too. (0.8.0 was published while the repo was still named `skillgate`; see section 6.)
 
 A pending publisher does not reserve the name. Tag soon after registering it.
 
@@ -35,7 +35,7 @@ git push origin v0.8.0
 gh run watch "$(gh run list --workflow release.yml --limit 1 --json databaseId -q '.[0].databaseId')"
 ```
 
-Expected order: `pypi-afinar` succeeds (creates the `afinar` project), then `pypi-shim` (uploads `skillgate-ai` 0.8.0) and `ghcr` (`ghcr.io/vigneshm1995personal/skillgate:v0.8.0` and `:latest`).
+Expected order: `pypi-afinar` succeeds (creates the `afinar` project), then `pypi-shim` (uploads `skillgate-ai` 0.8.0) and `ghcr` (`ghcr.io/vigneshm1995personal/afinar:<tag>` and `:latest`; v0.8.0 and older were pushed to `ghcr.io/vigneshm1995personal/skillgate` before the rename).
 
 A tag pushed before G2 fails at `pypi-afinar` with `invalid-publisher`; nothing is published. Register the publisher, then re-run: Actions → release → Run workflow, tag `v0.8.0`. `skip-existing` makes re-runs safe.
 
@@ -53,8 +53,8 @@ python3 -m venv /tmp/sg && /tmp/sg/bin/pip install "skillgate-ai==0.7.21"
 /tmp/sg/bin/skillgate mcp --help 2>&1 >/dev/null | grep -c Deprecated   # 0
 /tmp/sg/bin/python -W error::DeprecationWarning -c "import afinar"
 
-docker pull ghcr.io/vigneshm1995personal/skillgate:v0.8.0
-docker inspect ghcr.io/vigneshm1995personal/skillgate:v0.8.0 --format '{{json .Config.Entrypoint}}'   # ["afinar"]
+docker pull ghcr.io/vigneshm1995personal/afinar:vX.Y.Z   # the tag you just released (v0.8.0 is only under .../skillgate)
+docker inspect ghcr.io/vigneshm1995personal/afinar:vX.Y.Z --format '{{json .Config.Entrypoint}}'   # ["afinar"]
 ```
 
 ## 4. If something fails
@@ -70,3 +70,10 @@ docker inspect ghcr.io/vigneshm1995personal/skillgate:v0.8.0 --format '{{json .C
 - Re-create the `pypi` environment in the transferred repo if it did not move.
 - `release.yml` needs no edit: its repo guard already accepts `afinar-ai/afinar`, and the image becomes `ghcr.io/afinar-ai/afinar`.
 - The old image path stops receiving releases; decide on a final notice tag there (Phase 6).
+
+## 6. In-place rename (vigneshm1995personal/skillgate → vigneshm1995personal/afinar, done)
+
+- GitHub renamed the repo in place and redirects old URLs, including `uses: vigneshm1995personal/skillgate@v1`.
+- PyPI: `afinar` and `skillgate-ai` both have a trusted publisher for Owner `vigneshm1995personal`, Repository `afinar`, Workflow `release.yml`, Environment `pypi`.
+- `release.yml` accepts `vigneshm1995personal/afinar`, `vigneshm1995personal/skillgate` and `afinar-ai/afinar`.
+- GHCR: releases from the renamed repo push `ghcr.io/vigneshm1995personal/afinar` (a new package). Images up to v0.8.0 stay in the `skillgate` package at `ghcr.io/vigneshm1995personal/skillgate`.

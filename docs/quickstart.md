@@ -137,7 +137,7 @@ afinar ui                 # http://127.0.0.1:8765 — no account
 4. Click **Run**. With the three cases loaded, the label is `Run 3 cases`. Until you sign in or add a key, the line above the button is `Next: sign in or add a key in Settings, then press Run.` A live check also needs a decision model. With none selected, the check exits 2.
 5. Open `json-response-sabotaged` and press **Run** again. The JSON checks fail. The unrelated check can pass.
 
-Same `run_check` engine as the CLI. See [ui.md](https://github.com/vigneshm1995personal/skillgate/blob/main/docs/ui.md). The Docker image still runs `afinar check /pack`; do not treat the UI as `serve`.
+Same `run_check` engine as the CLI. See [ui.md](https://github.com/vigneshm1995personal/afinar/blob/main/docs/ui.md). The Docker image still runs `afinar check /pack`; do not treat the UI as `serve`.
 
 ## The pdf example
 
@@ -186,8 +186,8 @@ afinar deploy skills/pdf --targets cursor,codex
 Multi-stage image, non-root UID 1001, `ENTRYPOINT ["afinar"]`, `CMD ["check", "/pack"]`. Keyless `check` exits 2. Clone this repo first (`compose.yaml` lives here):
 
 ```bash
-git clone https://github.com/vigneshm1995personal/skillgate.git
-cd skillgate
+git clone https://github.com/vigneshm1995personal/afinar.git
+cd afinar
 docker compose run --rm --no-TTY afinar example pdf --dest /tmp/pdf
 ```
 
@@ -201,7 +201,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: vigneshm1995personal/skillgate@v1
+      - uses: vigneshm1995personal/afinar@v1
         with:
           path: skills/pdf
           version: "0.8.0"

@@ -10,11 +10,12 @@
 # missing afinar. Re-run a tag with Actions → release → Run workflow.
 #
 # PyPI and GHCR stay on the 0.x package tags (v0.*.*). v1.x.y and the
-# floating v1 tag is the GitHub Action vigneshm1995personal/skillgate@v1.
+# floating v1 tag is the GitHub Action vigneshm1995personal/afinar@v1.
 # Those tags do not publish to PyPI.
 #
-# Publishing runs only in vigneshm1995personal/skillgate or, after the
-# transfer, afinar-ai/afinar. The image is ghcr.io/<owner>/<repo>, lowercased.
+# Publishing runs only in vigneshm1995personal/afinar (renamed in place from
+# vigneshm1995personal/skillgate, which stays accepted) or, after the transfer,
+# afinar-ai/afinar. The image is ghcr.io/<owner>/<repo>, lowercased.
 
 name: release
 
@@ -107,7 +108,7 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     if: >-
-      contains(fromJSON('["vigneshm1995personal/skillgate", "afinar-ai/afinar"]'), github.repository)
+      contains(fromJSON('["vigneshm1995personal/afinar", "vigneshm1995personal/skillgate", "afinar-ai/afinar"]'), github.repository)
       && ((github.event_name == 'push' && startsWith(github.ref_name, 'v0.'))
       || (github.event_name == 'workflow_dispatch' && startsWith(github.event.inputs.tag, 'v0.')))
     environment:
@@ -130,7 +131,7 @@ jobs:
     needs: [build, pypi-afinar]
     runs-on: ubuntu-latest
     if: >-
-      contains(fromJSON('["vigneshm1995personal/skillgate", "afinar-ai/afinar"]'), github.repository)
+      contains(fromJSON('["vigneshm1995personal/afinar", "vigneshm1995personal/skillgate", "afinar-ai/afinar"]'), github.repository)
       && ((github.event_name == 'push' && startsWith(github.ref_name, 'v0.'))
       || (github.event_name == 'workflow_dispatch' && startsWith(github.event.inputs.tag, 'v0.')))
     environment:
@@ -153,7 +154,7 @@ jobs:
     needs: [build, pypi-afinar]
     runs-on: ubuntu-latest
     if: >-
-      contains(fromJSON('["vigneshm1995personal/skillgate", "afinar-ai/afinar"]'), github.repository)
+      contains(fromJSON('["vigneshm1995personal/afinar", "vigneshm1995personal/skillgate", "afinar-ai/afinar"]'), github.repository)
       && ((github.event_name == 'push' && startsWith(github.ref_name, 'v0.'))
       || (github.event_name == 'workflow_dispatch' && startsWith(github.event.inputs.tag, 'v0.')))
     permissions:

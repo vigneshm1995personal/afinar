@@ -1,6 +1,6 @@
 import styles from "./landing-page.module.css"
 
-const GITHUB = "https://github.com/vigneshm1995personal/skillgate"
+const GITHUB = "https://github.com/vigneshm1995personal/afinar"
 
 export function MarketingFooter() {
   return (
