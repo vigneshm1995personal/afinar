@@ -29,7 +29,7 @@ If neither `afinar` nor `skillgate` is on `PATH`, the launcher (`plugin/bin/afin
 Full install instructions: [docs/plugin.md](../docs/plugin.md) in the repository root.
 
 ```bash
-claude plugin marketplace add https://github.com/vigneshm1995personal/skillgate
+claude plugin marketplace add https://github.com/vigneshm1995personal/afinar
 claude plugin install afinar@afinar
 ```
 

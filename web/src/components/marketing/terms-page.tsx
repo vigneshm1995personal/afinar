@@ -5,7 +5,7 @@ import styles from "./landing-page.module.css"
 import legal from "./legal-page.module.css"
 
 const CONTACT = "mailto:vignesh.dranzer@gmail.com"
-const LICENSE = "https://github.com/vigneshm1995personal/skillgate/blob/main/LICENSE"
+const LICENSE = "https://github.com/vigneshm1995personal/afinar/blob/main/LICENSE"
 
 export function TermsPage() {
   return (

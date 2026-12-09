@@ -154,7 +154,7 @@ A red names the failing check and includes the judge's reason. Example: `Got the
 ## GitHub Action (optional secret)
 
 ```yaml
-- uses: vigneshm1995personal/skillgate@v1
+- uses: vigneshm1995personal/afinar@v1
   with:
     path: skills/pdf
     version: "0.8.0"

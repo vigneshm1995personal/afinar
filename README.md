@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/vigneshm1995personal/skillgate/main/web/public/sg-mark-dark.svg">
-    <img alt="Afinar AI" src="https://raw.githubusercontent.com/vigneshm1995personal/skillgate/main/web/public/sg-mark-light.svg" width="96" height="96">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/vigneshm1995personal/afinar/main/web/public/sg-mark-dark.svg">
+    <img alt="Afinar AI" src="https://raw.githubusercontent.com/vigneshm1995personal/afinar/main/web/public/sg-mark-light.svg" width="96" height="96">
   </picture>
 </p>
 
@@ -14,20 +14,20 @@ Evaluate agent skills before you ship them. Local LLM evals that catch regressio
 <p align="center">
   <a href="https://pypi.org/project/afinar/"><img alt="PyPI version" src="https://img.shields.io/pypi/v/afinar"></a>
   <a href="https://pypi.org/project/afinar/"><img alt="Python versions" src="https://img.shields.io/pypi/pyversions/afinar"></a>
-  <a href="https://github.com/vigneshm1995personal/skillgate/actions/workflows/gate.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/vigneshm1995personal/skillgate/gate.yml?branch=main&label=CI"></a>
-  <a href="https://github.com/vigneshm1995personal/skillgate/blob/main/LICENSE"><img alt="License" src="https://img.shields.io/github/license/vigneshm1995personal/skillgate"></a>
+  <a href="https://github.com/vigneshm1995personal/afinar/actions/workflows/gate.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/vigneshm1995personal/afinar/gate.yml?branch=main&label=CI"></a>
+  <a href="https://github.com/vigneshm1995personal/afinar/blob/main/LICENSE"><img alt="License" src="https://img.shields.io/github/license/vigneshm1995personal/afinar"></a>
 </p>
 
 ```bash
 pip install afinar
 ```
 
-Site: [afinar-ai.app](https://www.afinar-ai.app/) · Docs: [Documentation](https://www.afinar-ai.app/docs) · Source: [GitHub](https://github.com/vigneshm1995personal/skillgate)
+Site: [afinar-ai.app](https://www.afinar-ai.app/) · Docs: [Documentation](https://www.afinar-ai.app/docs) · Source: [GitHub](https://github.com/vigneshm1995personal/afinar)
 
 Afinar AI checks an agent skill that lives in a folder on your machine. A pack is `SKILL.md` plus `evals/`. `afinar check` exits 0 when the run passes, 1 when it fails, and 2 when it cannot run. Live checks are scored only by a decision model you select. Requires Python 3.11+. The package name is `afinar` (`pip install skillgate` is a different project).
 
 <p align="center">
-  <img alt="Local UI on the pdf example, before a live check" src="https://raw.githubusercontent.com/vigneshm1995personal/skillgate/main/docs/screenshots/readme-hero-light.png" width="880">
+  <img alt="Local UI on the pdf example, before a live check" src="https://raw.githubusercontent.com/vigneshm1995personal/afinar/main/docs/screenshots/readme-hero-light.png" width="880">
 </p>
 
 ## Why Afinar AI
@@ -39,7 +39,7 @@ Afinar AI checks an agent skill that lives in a folder on your machine. A pack i
 
 ## Quickstart
 
-Python 3.11+. On Debian, Ubuntu, and Homebrew Python, `pip install` needs a virtualenv or pipx (PEP 668). Longer walkthrough: [10-minute quickstart](https://github.com/vigneshm1995personal/skillgate/blob/main/docs/quickstart.md).
+Python 3.11+. On Debian, Ubuntu, and Homebrew Python, `pip install` needs a virtualenv or pipx (PEP 668). Longer walkthrough: [10-minute quickstart](https://github.com/vigneshm1995personal/afinar/blob/main/docs/quickstart.md).
 
 ```bash
 python3 -m venv .venv
@@ -62,10 +62,10 @@ To check a pack **outside** your project workspace (not under `skills/` or agent
 | --- | --- | --- |
 | `pip install 'afinar[ui]'` | FastAPI, uvicorn, python-multipart | `afinar ui` |
 | `pip install 'afinar[docs]'` | pypdf, python-docx, openpyxl, reportlab | PDF checks, demo PDFs, document text for the decision model |
-| `pip install 'afinar[mcp]'` | mcp | `afinar mcp` (stdio MCP tools; [MCP setup](https://github.com/vigneshm1995personal/skillgate/blob/main/docs/mcp.md)) |
+| `pip install 'afinar[mcp]'` | mcp | `afinar mcp` (stdio MCP tools; [MCP setup](https://github.com/vigneshm1995personal/afinar/blob/main/docs/mcp.md)) |
 | `pip install 'afinar[all]'` | ui, docs, mcp | everything |
 
-**MCP for agents:** install `[mcp]`, run `afinar mcp`, wire your editor — full tool reference and client snippets in [MCP setup](https://github.com/vigneshm1995personal/skillgate/blob/main/docs/mcp.md) ([plugin install](https://github.com/vigneshm1995personal/skillgate/blob/main/docs/plugin.md)).
+**MCP for agents:** install `[mcp]`, run `afinar mcp`, wire your editor — full tool reference and client snippets in [MCP setup](https://github.com/vigneshm1995personal/afinar/blob/main/docs/mcp.md) ([plugin install](https://github.com/vigneshm1995personal/afinar/blob/main/docs/plugin.md)).
 
 When a feature needs an extra that is not installed, Afinar AI exits **2** with:
 
@@ -102,7 +102,7 @@ printf '%s\n' "$CURSOR_API_KEY" | afinar keys set CURSOR_API_KEY
 
 A decision model scores each live check, and one is required. Each option below takes one key and only the fields listed. `afinar keys set` prompts, or reads the value from stdin. Do not put the key on the command line.
 
-Afinar AI reads `.afinar/judge` in this project first, then `~/.afinar/judge` when the project has no model picked. Keys use the project vault first, then `SKILLGATE_*` / `--key-env`, with `~/.afinar/keys` filling gaps only. Writes go to the project by default; add `--global` on `afinar judge provider set` to save judge settings under `~/.afinar/judge` instead. See [Where settings are read from](https://github.com/vigneshm1995personal/skillgate/blob/main/docs/judge.md#where-settings-are-read-from).
+Afinar AI reads `.afinar/judge` in this project first, then `~/.afinar/judge` when the project has no model picked. Keys use the project vault first, then `SKILLGATE_*` / `--key-env`, with `~/.afinar/keys` filling gaps only. Writes go to the project by default; add `--global` on `afinar judge provider set` to save judge settings under `~/.afinar/judge` instead. See [Where settings are read from](https://github.com/vigneshm1995personal/afinar/blob/main/docs/judge.md#where-settings-are-read-from).
 
 ### OpenRouter
 
@@ -194,7 +194,7 @@ afinar judge test
 - Deploy copies skill files after a passing check
 - Local UI with `afinar ui`
 - Compare two versions of the same dataset
-- Baseline and version compares (`afinar check PACK --baseline`, `--baseline --case ID`) and MCP tools `baseline_compare` / `version_compare` (see [MCP setup](https://github.com/vigneshm1995personal/skillgate/blob/main/docs/mcp.md))
+- Baseline and version compares (`afinar check PACK --baseline`, `--baseline --case ID`) and MCP tools `baseline_compare` / `version_compare` (see [MCP setup](https://github.com/vigneshm1995personal/afinar/blob/main/docs/mcp.md))
 - Dataset `contains` checks are **substring** matches (not whole-file exact); optional per-case `pass_rubric` is included in judge scoring text when set
 
 ## Usage
@@ -218,7 +218,7 @@ afinar compare versions skills/pdf --dry-run
 afinar ui
 ```
 
-`--expect-fail` exits 0 only when the live run is red. `afinar deploy` copies the skill files after this pack already has a passing check. It does not run check for you. Deploy stays blocked until an agent is available, even after a green check. The folder for each agent is listed under [Sign in an agent](#sign-in-an-agent). `afinar ui` serves the local UI at http://127.0.0.1:8765. `afinar mcp` serves tools over MCP ([docs](https://github.com/vigneshm1995personal/skillgate/blob/main/docs/mcp.md)). A version compare takes two `--run` ids or two `--git` refs. `afinar example NAME` writes `skills/NAME`. `afinar judge add-question` needs a skill pack. `afinar case remove` keeps the original checks of the bundled examples.
+`--expect-fail` exits 0 only when the live run is red. `afinar deploy` copies the skill files after this pack already has a passing check. It does not run check for you. Deploy stays blocked until an agent is available, even after a green check. The folder for each agent is listed under [Sign in an agent](#sign-in-an-agent). `afinar ui` serves the local UI at http://127.0.0.1:8765. `afinar mcp` serves tools over MCP ([docs](https://github.com/vigneshm1995personal/afinar/blob/main/docs/mcp.md)). A version compare takes two `--run` ids or two `--git` refs. `afinar example NAME` writes `skills/NAME`. `afinar judge add-question` needs a skill pack. `afinar case remove` keeps the original checks of the bundled examples.
 
 Create a workspace and a skill:
 
@@ -231,7 +231,7 @@ afinar new notes-helper
 
 A dataset is `evals/cases.yaml` plus small files in `evals/fixtures/` and expected files in `evals/goldens/`. The folder name, the `name` in `SKILL.md`, and `skill` in `cases.yaml` are the same string. Start with 3 to 6 pinned cases: one behavior, one edge, and one unrelated prompt (`should_trigger: false`). Keep the expected sentence out of the prompt. If the right answer is an escalation or refusal, put that in the golden: built-in checks grade against that expected outcome, so doing it is Fully completed. The examples do this: `json-response` flattens an API body, `readme-writer` turns a brief into a README, `log-summarizer` counts errors, `sql-writer` writes a query from a schema (and refuses a missing column), and `receipt-extractor` reads a fictional receipt. `json-response-sabotaged` uses the same JSON cases and fails them.
 
-A red names the failing check and includes the judge's reason (`Got the job done? …`). When a blocking answer's confidence is below 0.5, the judge is re-asked up to 3 times and the majority wins. Blocking checks are **Got the job done?**, **Got it right?**, **Followed the rules?**, **Used the right evidence/actions?**, and **Delivered a good result?** (`How it ran` is warn-only). Individual votes are in `tasks[].judge.votes` (`afinar check --json` or `afinar history show RUN --json`). `--no-judge` still needs a signed-in agent. List run ids with `afinar history --pack skills/json-response`, then `afinar history show RUN --pack skills/json-response` reprints a saved named red offline. Details: [Bring your own judge](https://github.com/vigneshm1995personal/skillgate/blob/main/docs/judge.md).
+A red names the failing check and includes the judge's reason (`Got the job done? …`). When a blocking answer's confidence is below 0.5, the judge is re-asked up to 3 times and the majority wins. Blocking checks are **Got the job done?**, **Got it right?**, **Followed the rules?**, **Used the right evidence/actions?**, and **Delivered a good result?** (`How it ran` is warn-only). Individual votes are in `tasks[].judge.votes` (`afinar check --json` or `afinar history show RUN --json`). `--no-judge` still needs a signed-in agent. List run ids with `afinar history --pack skills/json-response`, then `afinar history show RUN --pack skills/json-response` reprints a saved named red offline. Details: [Bring your own judge](https://github.com/vigneshm1995personal/afinar/blob/main/docs/judge.md).
 
 Check a dataset on disk, then run it:
 
@@ -243,15 +243,15 @@ afinar check skills/json-response
 
 In the UI, open the skill from Skill Repository and click **Evaluate this skill**, then **Run**.
 
-The full guide, with a copy-paste pack and the mistakes that reject a dataset, is [Writing a dataset](https://github.com/vigneshm1995personal/skillgate/blob/main/docs/writing-a-dataset.md). The same page is on the docs site: [Writing a dataset](https://www.afinar-ai.app/docs/writing-a-dataset).
+The full guide, with a copy-paste pack and the mistakes that reject a dataset, is [Writing a dataset](https://github.com/vigneshm1995personal/afinar/blob/main/docs/writing-a-dataset.md). The same page is on the docs site: [Writing a dataset](https://www.afinar-ai.app/docs/writing-a-dataset).
 
 ## Docker
 
 Clone this repo first (`compose.yaml` lives here), then:
 
 ```bash
-git clone https://github.com/vigneshm1995personal/skillgate.git
-cd skillgate
+git clone https://github.com/vigneshm1995personal/afinar.git
+cd afinar
 docker compose run --rm --no-TTY afinar
 ```
 
@@ -267,7 +267,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: vigneshm1995personal/skillgate@v1
+      - uses: vigneshm1995personal/afinar@v1
         with:
           path: skills/pdf
           judge: jev
@@ -281,6 +281,8 @@ Pass keys as `SKILLGATE_*` environment variables from the caller secrets. The ac
 
 Exit 0 passes, exit 1 fails, and exit 2 means the check cannot run. The job summary records that result.
 
+**Repository moved:** this repo is now `vigneshm1995personal/afinar`. Change `uses: vigneshm1995personal/skillgate@v1` to `uses: vigneshm1995personal/afinar@v1` in your workflows; the old path still redirects for now.
+
 ## Renamed from Skill Gate
 
 Skill Gate is now Afinar AI. Existing setups keep working:
@@ -289,13 +291,13 @@ Skill Gate is now Afinar AI. Existing setups keep working:
 - Releases up to 0.7.21 only ship `skillgate`; with those, run `skillgate` wherever these docs say `afinar`.
 - Environment variables are `AFINAR_*`. `SKILLGATE_*` names are still read; `AFINAR_*` wins when both are set.
 - Existing `.skillgate/` folders, `skillgate.yaml` and `~/.skillgate` are still read and written. New projects get `.afinar/`, `afinar.yaml` and `~/.afinar`.
-- The MCP server key and the plugin id are now `afinar`. Rename `mcp__skillgate__*` tool permissions to `mcp__afinar__*` and re-add the plugin ([plugin install](https://github.com/vigneshm1995personal/skillgate/blob/main/docs/plugin.md)).
+- The MCP server key and the plugin id are now `afinar`. Rename `mcp__skillgate__*` tool permissions to `mcp__afinar__*` and re-add the plugin ([plugin install](https://github.com/vigneshm1995personal/afinar/blob/main/docs/plugin.md)).
 - The PyPI package is now `afinar`: use `pip install afinar`. `pip install -U skillgate-ai` still works: from 0.8.0 it installs a compat package that depends on `afinar` and keeps the `skillgate` and `skillgate-ai` commands and the old import name until the sunset date.
 
 
 ## Documentation
 
-[Documentation](https://www.afinar-ai.app/docs) · [Plugin install (skills + MCP)](https://github.com/vigneshm1995personal/skillgate/blob/main/docs/plugin.md)
+[Documentation](https://www.afinar-ai.app/docs) · [Plugin install (skills + MCP)](https://github.com/vigneshm1995personal/afinar/blob/main/docs/plugin.md)
 
 ## Contributing
 
@@ -303,4 +305,4 @@ Issues and pull requests are welcome.
 
 ## License
 
-Apache License 2.0. See [LICENSE](https://github.com/vigneshm1995personal/skillgate/blob/main/LICENSE).
+Apache License 2.0. See [LICENSE](https://github.com/vigneshm1995personal/afinar/blob/main/LICENSE).

@@ -33,9 +33,9 @@ all = ["afinar[all]>=0.8.0,<1"]
 [project.urls]
 Homepage = "https://www.afinar-ai.app/"
 Documentation = "https://www.afinar-ai.app/docs"
-Source = "https://github.com/vigneshm1995personal/skillgate"
-Issues = "https://github.com/vigneshm1995personal/skillgate/issues"
-Changelog = "https://github.com/vigneshm1995personal/skillgate/blob/main/CHANGELOG.md"
+Source = "https://github.com/vigneshm1995personal/afinar"
+Issues = "https://github.com/vigneshm1995personal/afinar/issues"
+Changelog = "https://github.com/vigneshm1995personal/afinar/blob/main/CHANGELOG.md"
 
 [project.scripts]
 skillgate = "_skillgate_ai_cli:main"

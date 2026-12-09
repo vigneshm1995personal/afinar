@@ -25,4 +25,4 @@ With uv: `uv tool uninstall skillgate-ai && uv tool install "afinar[mcp]"`.
 
 `pip install skillgate` is a different project and is not related to Afinar AI.
 
-Source and changelog: https://github.com/vigneshm1995personal/skillgate (CHANGELOG.md, 0.8.0). License: Apache-2.0.
+Source and changelog: https://github.com/vigneshm1995personal/afinar (CHANGELOG.md, 0.8.0). License: Apache-2.0.

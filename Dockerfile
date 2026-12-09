@@ -56,7 +56,7 @@ ENV PATH="/opt/venv/bin:$PATH" \
 
 USER appuser
 
-LABEL org.opencontainers.image.source=https://github.com/vigneshm1995personal/skillgate
+LABEL org.opencontainers.image.source=https://github.com/vigneshm1995personal/afinar
 LABEL org.opencontainers.image.title="afinar"
 LABEL org.opencontainers.image.description="Afinar AI CLI: afinar check /pack"
 

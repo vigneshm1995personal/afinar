@@ -169,7 +169,7 @@ def test_plugin_manifests_brand() -> None:
         assert manifest["author"]["name"] == "Afinar AI contributors"
         assert "afinar" in manifest["keywords"]
         assert "skillgate-ai" in manifest["keywords"]
-        assert manifest["repository"] == "https://github.com/vigneshm1995personal/skillgate"
+        assert manifest["repository"] == "https://github.com/vigneshm1995personal/afinar"
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="bash launcher")

@@ -91,7 +91,7 @@ def _allowlist_entries() -> list[str]:
     return lines[1:]
 
 
-BRAND_ALLOWLIST_MAX = 158
+BRAND_ALLOWLIST_MAX = 156
 
 
 def test_no_legacy_package_identifier_outside_allowlist() -> None:
