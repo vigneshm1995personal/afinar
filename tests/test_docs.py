@@ -240,10 +240,19 @@ def test_readme_maps_cli_labels_to_tools_and_deploy_folders() -> None:
 def test_readme_examples_toast_matches_install_count() -> None:
     from afinar.examples import DATASET_EXAMPLES, _example_files
 
-    total = sum(len(_example_files(ROOT / "skills" / name)) for name in DATASET_EXAMPLES)
+    # The wheel's package-data glob skips dotfiles (evals/history/.gitkeep), so a
+    # pip install copies 57 files, not the 63 in this checkout.
+    total = sum(
+        1
+        for name in DATASET_EXAMPLES
+        for rel, _path in _example_files(ROOT / "skills" / name)
+        if not any(part.startswith(".") for part in rel.parts)
+    )
     text = README.read_text(encoding="utf-8")
     count = len(DATASET_EXAMPLES)
-    assert f"Installed {count} examples ({total} files)." in text or "Installed" in text
+    assert (count, total) == (7, 57)
+    assert f"Installed {count} examples ({total} files)." in text
+    assert "writes seven skills under `skills/`" in text
 
 
 def test_openrouter_docs_pipe_openrouter_key_and_explain_jev() -> None:

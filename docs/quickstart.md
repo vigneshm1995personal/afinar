@@ -78,7 +78,7 @@ On a **Mac with Claude Code signed in**, you can skip a separate judge key: `afi
 afinar examples show credit-guard          # recorded red/green, no agent
 afinar login claude                          # or cursor | codex
 afinar examples install credit-guard
-cd skills/credit-guard && afinar check --baseline --skill versions/fixed
+cd skills/credit-guard && afinar check . --baseline --skill versions/fixed
 ```
 
 The table lists each case with pass rates for **no skill**, optional **baseline skill**, and **skill**. Exit **1** on regression or when the skill never changes outcomes (0% activation).
@@ -86,7 +86,7 @@ The table lists each case with pass rates for **no skill**, optional **baseline 
 Compare two skill versions:
 
 ```bash
-afinar delta versions/broken .. --skill versions/fixed
+afinar delta versions/broken . --skill versions/fixed
 ```
 
 Try your own skill from Claude Code or Cursor:
@@ -194,7 +194,7 @@ docker compose run --rm --no-TTY afinar example pdf --dest /tmp/pdf
 ## Copy-paste Action
 
 ```yaml
-name: skillgate
+name: afinar
 on: [push, pull_request]
 jobs:
   gate:

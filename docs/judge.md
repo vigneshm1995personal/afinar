@@ -107,7 +107,7 @@ Afinar AI reads the decision model from `.afinar/judge` in this project. If that
 
 Keys come from `.afinar/keys` in this project, then `AFINAR_*` env vars, then names passed with `--key-env`. `~/.afinar/keys` only fills in key names that none of those set. A project key always wins over a home key with the same name.
 
-`afinar judge provider set`, `afinar keys set`, and Settings in `afinar ui` always write to this project's `.skillgate/`. Afinar AI never writes `~/.afinar/`. To share one decision model across projects, create `~/.afinar/judge` and `~/.afinar/keys` yourself, for example by running `afinar judge provider set` and `afinar keys set` once with `AFINAR_ROOT=$HOME`.
+`afinar judge provider set`, `afinar keys set`, and Settings in `afinar ui` write to this project's `.afinar/` (an existing `.skillgate/` folder keeps being used when the project has no `.afinar/`). `afinar judge provider set --global` writes `~/.afinar/judge` instead. `afinar keys set` has no `--global` flag. To share keys across projects, create `~/.afinar/keys` yourself, for example by running `afinar keys set` once with `AFINAR_ROOT=$HOME`.
 
 | Env | Meaning |
 | --- | --- |

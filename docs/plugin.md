@@ -28,7 +28,7 @@ The plugin launcher (`plugin/bin/afinar-mcp`) resolves `afinar` on `PATH` (or `S
 From a clone of this repo:
 
 ```bash
-claude plugin marketplace add /path/to/skillgate
+claude plugin marketplace add /path/to/afinar
 claude plugin install afinar@afinar
 ```
 
@@ -39,8 +39,8 @@ The marketplace name is `afinar` (see [`.claude-plugin/marketplace.json`](../.cl
 Validate and load from disk:
 
 ```bash
-claude plugin validate /path/to/skillgate/plugin
-claude plugin marketplace add /path/to/skillgate
+claude plugin validate /path/to/afinar/plugin
+claude plugin marketplace add /path/to/afinar
 claude plugin install afinar@afinar
 ```
 
@@ -51,7 +51,7 @@ Confirm with `claude plugin list` and `/mcp` (server **afinar**).
 1. Use **Plugins** UI to add the git repo or local folder that contains `.cursor-plugin/marketplace.json`.
 2. Enable **afinar**. Skills and MCP follow `plugin/.cursor-plugin/plugin.json`.
 
-For headless `cursor-agent`, pass `--plugin-dir /path/to/skillgate/plugin` when your build supports it.
+For headless `cursor-agent`, pass `--plugin-dir /path/to/afinar/plugin` when your build supports it.
 
 ## MCP behavior
 
