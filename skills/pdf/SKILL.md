@@ -3,7 +3,7 @@ name: pdf
 description: Process PDF files — extract text, merge or split documents, rotate pages, and create new PDFs with Python (pypdf, reportlab). Use this skill whenever the user mentions a .pdf file, invoices, combining documents, extracting text from a PDF, or asking to produce a PDF.
 license: Apache-2.0
 metadata:
-  author: skillgate-ai
+  author: afinar
   version: "0.1"
 ---
 

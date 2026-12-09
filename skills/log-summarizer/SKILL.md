@@ -3,7 +3,7 @@ name: log-summarizer
 description: Summarize application logs. Count errors and warnings and name each error code. Use when the user pastes a log or asks for a log summary.
 license: Apache-2.0
 metadata:
-  author: skillgate-ai
+  author: afinar
   version: "0.1"
 ---
 

@@ -23,13 +23,11 @@ plugin/.cursor-plugin/plugin.json
 plugin/README.md
 plugin/bin/afinar-mcp
 scripts/skillgate_action.py
-skills/json-response-sabotaged/SKILL.md
 skills/json-response-sabotaged/scripts/agent_entry.py
 skills/json-response/SKILL.md
 skills/json-response/scripts/agent_entry.py
 skills/log-summarizer/SKILL.md
 skills/log-summarizer/scripts/agent_entry.py
-skills/pdf-sabotaged/SKILL.md
 skills/pdf-sabotaged/scripts/agent_entry.py
 skills/pdf/SKILL.md
 skills/pdf/scripts/agent_entry.py

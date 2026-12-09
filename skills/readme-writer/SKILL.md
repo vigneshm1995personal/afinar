@@ -3,7 +3,7 @@ name: readme-writer
 description: Write a README in Markdown from a short project brief. Use when the user asks for a README with install steps and usage.
 license: Apache-2.0
 metadata:
-  author: skillgate-ai
+  author: afinar
   version: "0.1"
 ---
 
