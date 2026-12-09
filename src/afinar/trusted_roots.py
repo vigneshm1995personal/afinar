@@ -113,7 +113,16 @@ def pack_access_root(skill_path: str | Path) -> tuple[FsAnchor, tuple[str, ...]]
             pack_layout_ok = loose_pack_mount_at(FsAnchor.WORKSPACE, *rel) or isdir_at(
                 FsAnchor.WORKSPACE, *rel, "evals"
             )
-            under_skills = _rel_under_workspace_skills(rel) and pack_layout_ok
+            # A new, still-empty skills/<name>/ may be populated (import / paste / zip
+            # create it, then write SKILL.md). Only that exact depth is opened; deeper
+            # dirs, non-skills dirs and anything outside the workspace are unchanged.
+            new_pack_dir = (
+                len(rel) == 2
+                and rel[0] == "skills"
+                and single_path_segment_name(rel[1])
+                and isdir_at(FsAnchor.WORKSPACE, *rel)
+            )
+            under_skills = (_rel_under_workspace_skills(rel) and pack_layout_ok) or new_pack_dir
             shallow_pack = len(rel) <= 2 and pack_layout_ok
             if under_skills or shallow_pack:
                 return FsAnchor.WORKSPACE, rel
