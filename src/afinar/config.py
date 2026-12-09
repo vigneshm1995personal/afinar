@@ -334,7 +334,7 @@ def no_agent_available_error(cfg: LLMConfig) -> MissingLLMKeyError:
     from afinar.harness.auth import AUTH_NONE, harness_auth_status
 
     rows = harness_auth_status(cfg)
-    lines = [NO_KEY_MESSAGE, "", "Checked agent CLIs:"]
+    lines = ["Checked agent CLIs:"]
     for row in rows:
         name = str(row.get("name") or "")
         if not row.get("installed"):

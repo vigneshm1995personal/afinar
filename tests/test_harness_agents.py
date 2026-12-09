@@ -94,6 +94,15 @@ def test_codex_harness_approves_headless() -> None:
     assert "skills.bundled.enabled=false" in overrides
 
 
+def test_no_agent_hint_does_not_repeat_message() -> None:
+    from afinar.config import NO_KEY_MESSAGE
+
+    err = no_agent_available_error(_cfg())
+    assert err.message == NO_KEY_MESSAGE
+    assert NO_KEY_MESSAGE not in (err.hint or "")
+    assert (err.hint or "").startswith("Checked agent CLIs:")
+
+
 def test_user_pdf_skill_name_does_not_require_seed_cases(tmp_path) -> None:
     from afinar.case_pack import CasePack, save_case_pack
     from afinar.pack_schema import reject_missing_seed_cases
