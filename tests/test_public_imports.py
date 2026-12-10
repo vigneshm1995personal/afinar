@@ -764,6 +764,7 @@ TOP_COMMANDS = (
     "example",
     "ui",
     "mcp",
+    "lint",
     "import",
     "keys",
     "examples",
@@ -793,7 +794,7 @@ SUB_COMMANDS: dict[str, tuple[str, ...]] = {
     "history": ("show",),
     "compare": ("models", "versions", "show", "cancel", "list"),
 }
-CLI_SURFACE_SHA256 = "3ffc8bac705c03662cebd6f13497dccef1e0a7ff7ca0058df79011b914ce9856"
+CLI_SURFACE_SHA256 = "1d8a7787fa34e51744c195449eec857622a061b90c140e80beb16b1fe95f9586"
 
 _ALL = [(m, n) for m, names in REGISTRY.items() for n in names]
 _ALL += [(m, n) for m, names in PASS_THROUGH.items() for n in names]

@@ -49,6 +49,8 @@ cases:
 
 Paths in `files[].src` and `golden.path` are **relative to the skill folder**.
 
+Optional `tags:` on a case is a list of lowercase strings (for example `trap`, `missing-input`). Empty tags are omitted when saving.
+
 ## Optional output file
 
 Set `output_optional: true` when a check can pass with no output file. You give the judge `contains` as reference text. The file and the reply can omit that sentence.
