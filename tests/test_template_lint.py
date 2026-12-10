@@ -21,6 +21,23 @@ def _write_skill(tmp_path: Path, body: str, *, name: str = "demo") -> Path:
     return root
 
 
+def _skill_lines(root: Path) -> dict[int, str]:
+    lines = (root / "SKILL.md").read_text(encoding="utf-8").splitlines()
+    return {i + 1: line for i, line in enumerate(lines)}
+
+
+def _line_in_section(lines: dict[int, str], line_no: int, heading: str) -> bool:
+    target = heading.lower()
+    current: str | None = None
+    for n in sorted(lines):
+        if n > line_no:
+            break
+        stripped = lines[n].strip()
+        if stripped.startswith("## "):
+            current = stripped[3:].strip().lower()
+    return current == target
+
+
 def test_lint_tl01_placeholder_example_value(tmp_path: Path) -> None:
     root = tmp_path / "skill"
     root.mkdir()
@@ -111,10 +128,13 @@ def test_lint_tl04_requires_template_section(tmp_path: Path) -> None:
         "## Output format\nRoot cause: The cache was cold."
     )
     root = _write_skill(tmp_path, body)
-    all_f = lint_skill(root)
-    tl04_bg = [f for f in all_f if f.rule_id == "TL04" and "Background" in f.excerpt]
-    assert not tl04_bg
-    assert any(f.rule_id == "TL04" for f in all_f)
+    line_map = _skill_lines(root)
+    findings = lint_skill(root)
+    tl04 = [f for f in findings if f.rule_id == "TL04"]
+    bg_lines = {f.line for f in tl04 if _line_in_section(line_map, f.line, "Background")}
+    of_lines = {f.line for f in tl04 if _line_in_section(line_map, f.line, "Output format")}
+    assert not bg_lines
+    assert of_lines
 
 
 def test_lint_clean_skill_no_findings(tmp_path: Path) -> None:
@@ -136,9 +156,12 @@ def test_lint_ignores_binary_and_non_text(tmp_path: Path) -> None:
     outside = tmp_path / "outside.md"
     outside.write_text("bad", encoding="utf-8")
     link = root / "templates" / "link.md"
-    if sys.platform == "win32":
-        pytest.skip("symlink skipped on Windows")
-    link.symlink_to(outside)
+    try:
+        link.symlink_to(outside)
+    except OSError:
+        if sys.platform == "win32":
+            pytest.skip("symlink not supported")
+        raise
     assert lint_skill(root) == []
 
 
@@ -146,14 +169,15 @@ def test_lint_skips_frontmatter(tmp_path: Path) -> None:
     root = tmp_path / "fm"
     root.mkdir()
     (root / "SKILL.md").write_text(
-        '---\ndescription: e.g. "42%" and 0:00\n---\n\nLine with 99% in body.\n',
+        '---\ndescription: e.g. "42%" and 0:00\n---\n\nChapters: [e.g. "99% growth"]\n',
         encoding="utf-8",
     )
     findings = lint_skill(root)
     assert not any("42%" in f.excerpt for f in findings)
-    body = [f for f in findings if f.line >= 5]
-    if body:
-        assert body[0].line == 5
+    skill_findings = [f for f in findings if f.file == "SKILL.md"]
+    assert len(skill_findings) == 1
+    assert skill_findings[0].line == 5
+    assert skill_findings[0].rule_id == "TL01"
 
 
 def test_lint_rules_filter_and_unknown(tmp_path: Path) -> None:
@@ -178,12 +202,30 @@ def test_lint_sorted_and_deduped(tmp_path: Path) -> None:
 def test_lint_evidence_fixtures_flag_failure_slots(tmp_path: Path) -> None:
     yt = tmp_path / "yt"
     shutil.copytree(FIXTURES / "yt-description-writer", yt)
-    yt_findings = lint_skill(yt)
-    assert any(f.slot_name in {"chapter", "chapters"} for f in yt_findings)
+    yt_by_key = {(f.rule_id, f.line): f for f in lint_skill(yt) if f.file == "SKILL.md"}
+
+    assert ("TL03", 12) in yt_by_key
+    assert yt_by_key[("TL03", 12)].slot_name == "chapter"
+
+    assert ("TL01", 16) in yt_by_key
+    assert yt_by_key[("TL01", 16)].slot_name == "chapters"
+
+    assert ("TL04", 16) in yt_by_key
+    assert yt_by_key[("TL04", 16)].slot_name == "chapters"
+
+    assert ("TL02", 21) in yt_by_key
+    assert yt_by_key[("TL02", 21)].rule_id == "TL02"
+
     pm = tmp_path / "pm"
     shutil.copytree(FIXTURES / "postmortem-writing", pm)
-    pm_findings = lint_skill(pm)
-    assert any(f.slot_name == "root cause" for f in pm_findings)
+    pm_skill = [f for f in lint_skill(pm) if f.file == "SKILL.md"]
+    tl03_pm = [f for f in pm_skill if f.rule_id == "TL03"]
+    assert len(tl03_pm) == 1
+    assert tl03_pm[0].line == 11
+    assert tl03_pm[0].slot_name == "quote"
+
+    pm_all = lint_skill(pm)
+    assert any(f.slot_name == "root cause" for f in pm_all)
 
 
 def test_lint_is_deterministic_no_network(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

@@ -9,7 +9,12 @@ import typer
 import afinar.cli.base as base
 from afinar.errors import AfinarError
 from afinar.ingest import ingest_skill, slugify_skill_name
-from afinar.lint.drafts import DRAFTS_FILENAME, draft_missing_input_cases, render_drafts_yaml
+from afinar.lint.drafts import (
+    DRAFTS_FILENAME,
+    DRAFTS_REL_DIR,
+    draft_missing_input_cases,
+    render_drafts_yaml,
+)
 from afinar.lint.template_lint import RULE_IDS, lint_skill
 
 
@@ -75,7 +80,7 @@ def lint_cmd(
     if draft_cases:
         name, description = _skill_meta(root)
         cases = draft_missing_input_cases(findings, name, skill_description=description)
-        dest_dir = out.expanduser().resolve() if out else root / "evals" / "drafts"
+        dest_dir = out.expanduser().resolve() if out else (root / DRAFTS_REL_DIR)
         try:
             dest_dir.mkdir(parents=True, exist_ok=True)
             dest = dest_dir / DRAFTS_FILENAME
