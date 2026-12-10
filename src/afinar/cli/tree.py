@@ -31,6 +31,7 @@ from afinar.cli.cmd_judge_provider import (
     judge_test,
 )
 from afinar.cli.cmd_keys import keys_clear, keys_list, keys_set
+from afinar.cli.cmd_lint import lint_cmd
 from afinar.cli.cmd_mcp import mcp_cmd
 from afinar.cli.cmd_scaffold import (
     example_cmd,
@@ -80,6 +81,7 @@ def register_all() -> None:
     judge_provider_app.command("test")(judge_provider_test)
     app.command("ui")(ui_cmd)
     app.command("mcp")(mcp_cmd)
+    app.command("lint")(lint_cmd)
     register_pack_commands(app, case_app, judge_app)
     register_compare_commands(app, key_env_help=_KEY_ENV_HELP)
     register_verdict_commands(app)

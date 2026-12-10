@@ -101,6 +101,20 @@ class PackCase(BaseModel):
     tool_checks: CaseToolChecks | None = None
     trigger_mode: bool = False
     output_optional: bool = False
+    tags: list[str] = Field(default_factory=list)
+
+    @field_validator("tags", mode="before")
+    @classmethod
+    def _tags_list(cls, value: object) -> list[str]:
+        if value is None:
+            return []
+        items = [value] if isinstance(value, str) else value if isinstance(value, list) else []
+        seen: list[str] = []
+        for item in items:
+            tag = str(item).strip().lower()
+            if tag and tag not in seen:
+                seen.append(tag)
+        return seen
 
     @field_validator("output_optional", mode="before")
     @classmethod
