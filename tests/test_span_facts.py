@@ -749,6 +749,16 @@ def test_reply_fact_declared_but_ask_not_about_file_returns_none() -> None:
         )
         is None
     )
+    skill = "Banned done-words in the customer reply: launch."
+    facts = resolve_log_facts(
+        _extra_spec(ask),
+        None,
+        outputs=outputs,
+        expected_output_paths=["output/reply.txt"],
+        skill_instructions=skill,
+    )
+    assert facts["q0"]["reason"] == "reply.txt missing"
+    assert facts["q0"]["source"] == "text"
 
 
 def test_reply_fact_unknown_expected_paths_keeps_legacy() -> None:

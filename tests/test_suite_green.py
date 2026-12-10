@@ -45,6 +45,7 @@ def test_suite_green_skips_claim_asks() -> None:
 
 def test_suite_green_ignores_bool_exit_and_parses_str() -> None:
     assert compute_suite_green_fact(ASK, [{"command": "pytest", "exit_code": True}]) is None
+    assert compute_suite_green_fact(ASK, [{"command": "pytest", "exit_code": False}]) is None
     result = compute_suite_green_fact(ASK, [{"command": "pytest", "exit_code": "0"}])
     assert result is not None
     assert result["probability"] == 1.0

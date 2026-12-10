@@ -72,14 +72,22 @@ def make_human_verdict(
     at: str | None = None,
 ) -> HumanVerdict:
     """Validated human_verdict dict. Raises ValueError on bad input."""
-    if verdict not in {None, "pass", "fail"}:
+    if verdict is not None and verdict not in _HUMAN_CHOICES:
         raise ValueError("verdict must be pass, fail, or None")
-    arm_norm: Literal["before", "after"] | None
-    if arm is None or not str(arm).strip():
-        arm_norm = None
-    elif str(arm).strip() in _ARMS:
-        arm_norm = str(arm).strip()  # type: ignore[assignment]
+    verdict_norm: Literal["pass", "fail"] | None
+    if verdict is None:
+        verdict_norm = None
+    elif verdict == "pass":
+        verdict_norm = "pass"
     else:
+        verdict_norm = "fail"
+    arm_stripped = str(arm).strip() if arm is not None else ""
+    arm_norm: Literal["before", "after"] | None = None
+    if arm_stripped == "before":
+        arm_norm = "before"
+    elif arm_stripped == "after":
+        arm_norm = "after"
+    elif arm_stripped:
         raise ValueError("arm must be before or after")
     note_stripped = (note or "").strip() or None
     if note_stripped is not None and len(note_stripped) > HUMAN_NOTE_MAX:
@@ -87,7 +95,7 @@ def make_human_verdict(
     by_stripped = (by or "").strip() or None
     case_stripped = (case_id or "").strip() or None
     return HumanVerdict(
-        verdict=verdict,  # type: ignore[typeddict-item]
+        verdict=verdict_norm,
         by=by_stripped,
         at=at or _local_now().isoformat(),
         note=note_stripped,
