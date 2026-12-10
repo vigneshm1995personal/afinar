@@ -619,5 +619,3 @@ def test_filing_report_json_shape(tmp_path: Path) -> None:
     assert set(d) == BRIEF_KEYS | {"warnings", "min_runs", "ref"}
     assert set(d["trap"]) >= TRAP_BRIEF_KEYS
     assert set(d["trap"]) >= {"before_counted", "after_counted"}
-
-
