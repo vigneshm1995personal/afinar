@@ -24,5 +24,5 @@ afinar filing-ready skills/pdf --ref owner/repo#42
 | Code | Meaning |
 |------|---------|
 | 0 | Ready to file |
-| 1 | Not ready (see reasons on stderr or in `--json`) |
+| 1 | Not ready (see printed reasons, or `--json`) |
 | 2 | Bad input (invalid pack, flags, or unknown run/case id) |

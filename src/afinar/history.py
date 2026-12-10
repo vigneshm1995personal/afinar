@@ -193,7 +193,7 @@ def load_history(pack_root: str | Path, *, limit: int = 50) -> list[dict[str, An
     return rows
 
 
-def load_all_history(pack_root: str | Path) -> list[dict[str, Any]]:
+def load_all_history(pack_root: str | Path):
     """Every eval row (newest-last). Same filtering and scrubbing as ``load_history``."""
     return load_history(pack_root, limit=0)
 

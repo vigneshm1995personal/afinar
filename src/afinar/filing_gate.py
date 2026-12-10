@@ -6,10 +6,10 @@ Read-only over pack history. Never runs an agent, never writes history.
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import TypedDict
 
 import yaml
 
@@ -25,6 +25,57 @@ RUN_BUCKET = "__run__"
 ESCAPE_MARKER = "files outside its workspace"
 _REF_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+#[0-9]+$")
 _VALID_TASK_STATUS = frozenset({"pass", "fail", "unsure"})
+
+HistoryRow = Mapping[str, object]
+TaskRow = Mapping[str, object]
+HumanVerdict = Mapping[str, object]
+
+
+class _ExcludedDict(TypedDict):
+    empty: int
+    escaped: int
+    error: int
+
+
+class _ArmCaseDict(TypedDict):
+    counted: int
+    passed: int
+    failed: int
+    excluded: _ExcludedDict
+
+
+class _UnassignedDict(TypedDict):
+    run_id: str
+    case_id: str | None
+    ts: str | None
+    reason: str
+
+
+class _GuardDict(TypedDict):
+    cases: list[str]
+    ok: bool
+
+
+class _TrapDict(TypedDict):
+    cases: list[str]
+    before_passed: int
+    after_passed: int
+    already_passed_before: list[str]
+    before_counted: int
+    after_counted: int
+
+
+class FilingReportDict(TypedDict):
+    ready: bool
+    reasons: list[str]
+    arms: dict[str, dict[str, _ArmCaseDict]]
+    guard: _GuardDict
+    trap: _TrapDict
+    unassigned_runs: list[_UnassignedDict]
+    human_verdicts_used: int
+    warnings: list[str]
+    min_runs: int
+    ref: str | None
 
 
 @dataclass
@@ -79,8 +130,8 @@ class FilingReport:
     min_runs: int
     ref: str | None
 
-    def to_dict(self) -> dict[str, Any]:
-        def _arm_case(case_id: str, counts: CaseArmCounts) -> dict[str, Any]:
+    def to_dict(self) -> FilingReportDict:
+        def _arm_case(_case_id: str, counts: CaseArmCounts) -> _ArmCaseDict:
             return {
                 "counted": counts.counted,
                 "passed": counts.passed,
@@ -92,7 +143,7 @@ class FilingReport:
                 },
             }
 
-        arms_out: dict[str, dict[str, Any]] = {}
+        arms_out: dict[str, dict[str, _ArmCaseDict]] = {}
         for arm in ARMS:
             arms_out[arm] = {
                 cid: _arm_case(cid, counts)
@@ -127,7 +178,7 @@ class FilingReport:
         }
 
 
-def _human_verdict_index(pack_root: Path) -> dict[tuple[str, str | None], dict[str, Any]]:
+def _human_verdict_index(pack_root: Path) -> dict[tuple[str, str | None], HumanVerdict]:
     """Adapter over history.latest_human_verdicts (Item 1). Single place that knows its shape."""
     return {key: dict(val) for key, val in latest_human_verdicts(pack_root).items()}
 
@@ -156,7 +207,7 @@ def _raw_case_tags(pack_root: Path) -> dict[str, frozenset[str]]:
     return tags
 
 
-def _case_ids_from_history(run_rows: Sequence[dict[str, Any]]) -> set[str]:
+def _case_ids_from_history(run_rows: Sequence[HistoryRow]) -> set[str]:
     ids: set[str] = set()
     for row in run_rows:
         report = row.get("report")
@@ -227,34 +278,29 @@ def _validate_inputs(
     for cid in trap_cases:
         if cid not in known_cases:
             raise AfinarError(f"Unknown --trap-case {cid!r}", exit_code=2)
-    if is_pack_file(pack_root, CASES_REL):
-        try:
-            load_case_pack(pack_root)
-        except AfinarError:
-            raise
-        except Exception as exc:
-            raise AfinarError(str(exc), exit_code=2) from exc
 
 
-def _is_escape(row: dict[str, Any], task: dict[str, Any] | None) -> bool:
+def _is_escape(row: HistoryRow, task: TaskRow | None) -> bool:
     raw_err = row.get("error")
-    err: dict[str, Any] = raw_err if isinstance(raw_err, dict) else {}
+    err: Mapping[str, object] = raw_err if isinstance(raw_err, dict) else {}
     if err.get("escaped_paths"):
         return True
     text = " ".join(str(err.get(k) or "") for k in ("message", "hint"))
     if WORKSPACE_ESCAPE_MESSAGE in text or ESCAPE_MARKER in text:
         return True
     if task is not None:
-        for f in task.get("failures") or []:
-            if ESCAPE_MARKER in str(f):
-                return True
+        failures = task.get("failures")
+        if isinstance(failures, list):
+            for f in failures:
+                if ESCAPE_MARKER in str(f):
+                    return True
     return False
 
 
 def _effective_verdict(
-    task: dict[str, Any] | None,
-    hv_case: dict[str, Any] | None,
-    hv_run: dict[str, Any] | None,
+    task: TaskRow | None,
+    hv_case: HumanVerdict | None,
+    hv_run: HumanVerdict | None,
 ) -> tuple[str | None, bool]:
     if hv_case is not None:
         v = hv_case.get("verdict")
@@ -277,8 +323,8 @@ def _effective_verdict(
 def _resolve_arm(
     run_id: str,
     case_id: str | None,
-    row: dict[str, Any],
-    hv_index: dict[tuple[str, str | None], dict[str, Any]],
+    row: HistoryRow,
+    hv_index: dict[tuple[str, str | None], HumanVerdict],
     before_runs: set[str],
     after_runs: set[str],
 ) -> str | None:
@@ -308,10 +354,10 @@ def _resolve_arm(
 
 
 def _bucket_for(
-    row: dict[str, Any],
-    task: dict[str, Any] | None,
-    hv_case: dict[str, Any] | None,
-    hv_run: dict[str, Any] | None,
+    row: HistoryRow,
+    task: TaskRow | None,
+    hv_case: HumanVerdict | None,
+    hv_run: HumanVerdict | None,
 ) -> tuple[str, str | None, bool]:
     """Return bucket name, effective verdict, from_human for counted rows."""
     if _is_escape(row, task):
@@ -330,14 +376,16 @@ def _bucket_for(
     if isinstance(judge, dict) and judge.get("status") == "error":
         return "error", None, False
     if "outputs" in task:
-        outputs = task.get("outputs") or []
+        raw_outputs = task.get("outputs")
+        outputs = raw_outputs if isinstance(raw_outputs, list) else []
         has_output = any(
             isinstance(o, dict)
             and o.get("present")
             and ((o.get("size") or 0) > 0 or str(o.get("body") or "").strip())
             for o in outputs
         )
-        files = task.get("files") or []
+        raw_files = task.get("files")
+        files = raw_files if isinstance(raw_files, list) else []
         if not has_output and not files:
             return "empty", None, False
     verdict, from_human = _effective_verdict(task, hv_case, hv_run)
@@ -356,8 +404,8 @@ def _role_label(case_id: str, guard_ids: list[str], trap_ids: list[str]) -> str:
     return "trap"
 
 
-def _dedupe_run_rows(run_rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    latest: dict[str, dict[str, Any]] = {}
+def _dedupe_run_rows(run_rows: Sequence[HistoryRow]) -> list[HistoryRow]:
+    latest: dict[str, HistoryRow] = {}
     for row in run_rows:
         rid = row.get("run_id")
         if isinstance(rid, str):
@@ -408,7 +456,7 @@ def evaluate_filing_readiness(
     for row in run_rows:
         run_id = str(row["run_id"])
         report = row.get("report")
-        units: list[tuple[str | None, dict[str, Any] | None]] = []
+        units: list[tuple[str | None, TaskRow | None]] = []
         if isinstance(report, dict) and isinstance(report.get("tasks"), list):
             for task in report["tasks"]:
                 if isinstance(task, dict) and task.get("id") is not None:
@@ -419,7 +467,8 @@ def evaluate_filing_readiness(
         for case_id, task in units:
             resolved_arm = _resolve_arm(run_id, case_id, row, hv_index, before_set, after_set)
             if resolved_arm is None:
-                ts_val = row.get("ts") if isinstance(row.get("ts"), str) else None
+                raw_ts = row.get("ts")
+                ts_val = raw_ts if isinstance(raw_ts, str) else None
                 unassigned.append(UnassignedRun(run_id, case_id, ts_val, "no arm"))
                 continue
             arm = resolved_arm

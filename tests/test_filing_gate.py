@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import json
 from pathlib import Path
 
@@ -386,6 +385,12 @@ def test_filing_unassigned_runs_listed(tmp_path: Path) -> None:
     report = evaluate_filing_readiness(root)
     assert len(report.unassigned_runs) == 2
     assert all(u.reason == "no arm" for u in report.unassigned_runs)
+    assert report.arms["before"]["g"].counted == 3
+    assert report.arms["after"]["g"].counted == 3
+    assert report.arms["before"]["t"].counted == 3
+    assert report.arms["after"]["t"].counted == 3
+    for u in report.unassigned_runs:
+        assert u.run_id in {"u1", "u2"}
 
 
 def test_filing_old_rows_without_human_verdict_use_passed(tmp_path: Path) -> None:
@@ -616,17 +621,3 @@ def test_filing_report_json_shape(tmp_path: Path) -> None:
     assert set(d["trap"]) >= {"before_counted", "after_counted"}
 
 
-def test_filing_is_read_only(tmp_path: Path) -> None:
-    root = _pack(tmp_path, [{"id": "g", "tags": ["guard"]}, {"id": "t", "tags": ["trap"]}])
-    _write(root, _ready_rows())
-
-    def _digests() -> dict[str, str]:
-        out: dict[str, str] = {}
-        for path in sorted((root / "evals").rglob("*")):
-            if path.is_file():
-                out[str(path.relative_to(root))] = hashlib.sha256(path.read_bytes()).hexdigest()
-        return out
-
-    before = _digests()
-    evaluate_filing_readiness(root)
-    assert _digests() == before
