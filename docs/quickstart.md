@@ -212,6 +212,25 @@ jobs:
 
 Pin `version: "0.8.1"` on the action. Leave `version` unset only if you accept whatever PyPI lists as latest. Pass keys as `AFINAR_*` variables. Or set `AFINAR_OPENAI_API_KEY` instead of `--key-env`. The `AFINAR_*` key names are the documented CI/Docker path and are always read.
 
+## Template lint (local)
+
+`afinar lint` scans `SKILL.md` and text under `templates/`, `references/`, and `assets/` for patterns that invite invented facts (no LLM, no network):
+
+| Rule | What it flags |
+|------|----------------|
+| TL01 | Placeholders or prose with example values (quotes, numbers, times) |
+| TL02 | Example blocks that contain concrete values |
+| TL03 | Unguarded “add/include chapters/quotes/stats…” steps |
+| TL04 | Template field labels filled with sample values |
+
+```bash
+afinar lint path/to/skill          # exit 0 clean, 1 if findings, 2 on bad path/rule
+afinar lint path/to/skill --json
+afinar lint path/to/skill --draft-cases   # writes evals/drafts/cases.draft.yaml only
+```
+
+Review draft cases by hand before moving anything into `evals/cases.yaml`. Pack cases may include optional `tags` (for example `trap`, `missing-input`); empty tags are omitted when saving.
+
 ## Workspace isolation
 
 If the agent reads, globs, or shells paths outside its run workspace, `afinar check` exits **2** (cannot run) and lists the paths. This applies even with `--expect-fail`; the run is not scored.

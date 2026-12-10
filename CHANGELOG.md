@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- CLI: `afinar lint` scans SKILL.md and template files for slots that invite made-up facts (rules TL01–TL04). Optional `--draft-cases` writes trap drafts to `evals/drafts/cases.draft.yaml` without touching `evals/cases.yaml`.
+- Case packs: `PackCase` now supports an optional `tags` list (normalized on load; omitted from YAML when empty).
+
 ## 0.8.1
 
 Docs and examples only. No CLI, API or GitHub Action behavior change.
