@@ -70,6 +70,18 @@ def _score_rows(scores: list[Score]) -> list[ScorerRow]:
     return rows
 
 
+def _declared_output_paths(task: TaskSpec, golden_payload: Mapping[str, Any] | None) -> list[str]:
+    """Output files this task declares. Feeds reply.txt narrowing in log facts."""
+    from afinar.workspace_outputs import expected_output_paths
+
+    paths = list(expected_output_paths(task))
+    if isinstance(golden_payload, Mapping):
+        extra = str(golden_payload.get("output_path") or "").replace("\\", "/").strip()
+        if extra and extra not in paths:
+            paths.append(extra)
+    return paths
+
+
 def _run_outcome_judge(
     task: TaskSpec,
     artifacts: RunArtifacts,
@@ -153,6 +165,7 @@ def _run_outcome_judge(
         skill_instructions=instructions,
         agent_trajectory=trajectory,
         spans=spans,
+        expected_output_paths=_declared_output_paths(task, golden_payload),
     )
     mismatch = expected_output_mismatch_reason(
         golden=golden_payload if isinstance(golden_payload, dict) else None,

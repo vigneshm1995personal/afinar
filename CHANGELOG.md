@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Judge: narrow the missing `reply.txt` log fact to cases that declare `output/reply.txt` (or equivalent); wording checks can use other `output/` files when reply is not declared.
+- Judge: suite-green log facts answer test-pass questions from recorded test-runner exit codes when available.
+- CLI: `afinar verdict set|clear|list` appends human verdict rows to pack history without changing judge `passed` / gate.
+
 ## 0.8.1
 
 Docs and examples only. No CLI, API or GitHub Action behavior change.

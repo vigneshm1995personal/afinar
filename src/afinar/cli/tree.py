@@ -42,6 +42,7 @@ from afinar.cli.cmd_scaffold import (
 )
 from afinar.cli.cmd_try import try_cmd
 from afinar.cli.cmd_ui import ui_cmd
+from afinar.cli.cmd_verdict import register_verdict_commands
 from afinar.cli.pack_commands import register_pack_commands
 
 
@@ -81,3 +82,4 @@ def register_all() -> None:
     app.command("mcp")(mcp_cmd)
     register_pack_commands(app, case_app, judge_app)
     register_compare_commands(app, key_env_help=_KEY_ENV_HELP)
+    register_verdict_commands(app)

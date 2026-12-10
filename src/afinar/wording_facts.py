@@ -128,6 +128,7 @@ def resolve_wording_facts(
     *,
     succeeded: bool = False,
     hedge: bool = False,
+    expected_output_paths: Sequence[str] | None = None,
 ) -> dict[str, Any]:
     """Fail extras that the skill's wording rules can decide from the text."""
     rules = compile_wording_rules(skill_text, spec)
@@ -139,9 +140,11 @@ def resolve_wording_facts(
     if not covering:
         return {}
     from afinar.span_facts import _reply_text
+    from afinar.span_facts.reply import _declares_reply_file
 
     reply = _reply_text(outputs)
-    if outputs is not None and not reply:
+    needs_reply = expected_output_paths is None or _declares_reply_file(expected_output_paths)
+    if outputs is not None and not reply and needs_reply:
         return {
             question.id: {
                 "probability": 0.0,
@@ -243,9 +246,24 @@ def _agent_texts(outputs: Sequence[Mapping[str, Any]] | str | None) -> list[str]
     reply = _reply_text(outputs)
     if reply.strip():
         return [reply]
-    if isinstance(outputs, str) and outputs.strip():
-        return [outputs]
-    return []
+    if isinstance(outputs, str):
+        return [outputs] if outputs.strip() else []
+    return _output_dir_texts(outputs)
+
+
+def _output_dir_texts(outputs: Sequence[Mapping[str, Any]] | None) -> list[str]:
+    texts: list[str] = []
+    for item in outputs or []:
+        if not isinstance(item, Mapping) or item.get("present") is False:
+            continue
+        path = str(item.get("path") or "").replace("\\", "/").strip().lower()
+        path = path.removeprefix("./")
+        if not path.startswith("output/") or path.endswith(".log"):
+            continue
+        body = item.get("content") or item.get("body") or item.get("extracted_text")
+        if isinstance(body, str) and body.strip():
+            texts.append(body.strip())
+    return texts
 
 
 def _violations(

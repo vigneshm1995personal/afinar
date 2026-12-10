@@ -41,6 +41,7 @@ from afinar.judge_spec import (
 )
 from afinar.judge_spec.builtin_advisory import BuiltinAdvisory, builtin_advisories
 from afinar.span_facts import resolve_log_facts
+from afinar.span_facts.resolve import coerce_expected_output_paths
 
 
 class ExtraCell(TypedDict):
@@ -228,6 +229,7 @@ class OutcomeJudge:
             else None
         )
         spans = kwargs.get("spans") if isinstance(kwargs.get("spans"), list) else None
+        expected_paths = coerce_expected_output_paths(kwargs.get("expected_output_paths"))
         from afinar.wording_facts import attach_wording_questions
 
         skill_text = state.get("skill_instructions") if isinstance(state, Mapping) else None
@@ -240,6 +242,7 @@ class OutcomeJudge:
             trajectory=trajectory,
             outputs=files,
             skill_instructions=skill_text if isinstance(skill_text, str) else None,
+            expected_output_paths=expected_paths,
         )
         ask_spec = resolved
         if facts:
