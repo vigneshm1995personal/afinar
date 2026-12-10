@@ -224,8 +224,10 @@ def test_lint_evidence_fixtures_flag_failure_slots(tmp_path: Path) -> None:
     assert tl03_pm[0].line == 11
     assert tl03_pm[0].slot_name == "quote"
 
-    pm_all = lint_skill(pm)
-    assert any(f.slot_name == "root cause" for f in pm_all)
+    pm_tpl = [f for f in lint_skill(pm) if f.file == "templates/postmortem.md"]
+    root_cause = [f for f in pm_tpl if f.rule_id == "TL04" and f.slot_name == "root cause"]
+    assert len(root_cause) == 1
+    assert root_cause[0].line == 3
 
 
 def test_lint_is_deterministic_no_network(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

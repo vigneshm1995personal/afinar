@@ -90,7 +90,7 @@ def tl02_block_lines(
         return block, i
 
     if first.startswith(("    ", "\t")):
-        block: list[tuple[int, str]] = []
+        block = []
         while i < len(lines):
             ln = lines[i]
             if ln.strip() and not ln.startswith(("    ", "\t")):

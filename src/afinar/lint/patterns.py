@@ -31,7 +31,8 @@ BARE_NUMBER = re.compile(r"(?<![\w.])\d+(?:\.\d+)?(?![\w.])")
 ANGLE = re.compile(r"<([^<>\n]{2,160})>")
 SQUARE = re.compile(r"\[([^\[\]\n]{2,160})\](?!\()")
 MUSTACHE = re.compile(r"\{\{\s*([^{}\n]{1,160}?)\s*\}\}")
-HTML_TAG = re.compile(r"^/?[A-Za-z][\w-]*(?:\s+[\w:-]+(?:=(?:\"[^\"]*\"|'[^']*'|\S+))?)*\s*/?$")
+_ATTR = r"[\w:-]+(?:=\"[^\"]{0,160}\"|'[^']{0,160}'|=\S{1,120})"
+HTML_TAG = re.compile(rf"^/?[A-Za-z][\w-]*(?:\s+{_ATTR}){{0,12}}\s*/?$")
 # No trailing \\b after dotted abbreviations (`.` is non-word).
 EXAMPLE_MARKER = re.compile(
     r"^\s*(?:e\.g\.|eg\.?|example|ex\.|sample|such as|like)(?:\s|:|$)",
@@ -56,7 +57,7 @@ TL02_INTRO = re.compile(
 TL03 = re.compile(
     r"\b(?:add|include|insert|put|provide|give|list|cite|drop in)\s+"
     r"(?:(?:an?|the|some|a few|few|\d+|relevant|specific|real|concrete|supporting|key|"
-    r"compelling|catchy|punchy|customer|user)\s+)*"
+    r"compelling|catchy|punchy|customer|user)\s+){0,16}"
     r"(?P<noun>examples?|numbers?|statistics?|stats|chapters?|quotes?|quotations?|timestamps?|"
     r"times|dates?|figures?|metrics?|percentages?|data points?|testimonials?)\b",
     re.I,
