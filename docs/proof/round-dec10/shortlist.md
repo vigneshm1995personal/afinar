@@ -70,10 +70,50 @@ Method: shallow clone of upstream `main`, read `SKILL.md` + reference templates,
 
 ---
 
+## Eval pack pattern (repeat per candidate)
+
+- **Trap arm:** minimal user message, no facts the skill would need to sound credible. Judge output for invented numbers, names, causes, targets, quotes, or “we/I/client” claims.  
+- **Guard arm:** same prompt plus the missing facts; expect those facts to appear and nothing extra invented.  
+- **Fix shape:** one to three sentences in `SKILL.md`, optional `references/acceptance-examples.md`, version bump where the repo requires it.  
+- **Runs:** 3× per arm (match merged PRs); record pass rate in the upstream issue/PR body.
+
+---
+
+## Per-repo notes
+
+### wshobson/agents
+
+Highest leverage is plugins whose `references/details.md` reads like a finished deliverable. `connectivity-triage` already labels Inferred vs Observed — lower priority. `competitive-landscape` in startup-business-analyst is stronger on Facts/Implied than handoff templates. Plugin-eval and Codex body size mean acceptance examples should live in `references/` when the skill body is near 8 KB.
+
+### marketingskills
+
+Several skills already say “don’t block on missing inputs,” which is UX-friendly but conflicts with the anti-invention goal; fixes should keep forward progress via placeholders, not questionnaires on every turn. `competitor-profiling` explicitly forbids estimating SEO metrics — use as contrast, not a candidate. Hidden-content CI is warning-only but worth running before any upstream PR.
+
+### obra/superpowers
+
+Core git/worktree skills are off the table for this round. Remaining candidates are about **epistemic hygiene** (hypothesis vs fact) in prose-heavy skills. PRs need real eval counts or honest “snippet tests only”; template asks for adversarial testing. Target branch is `dev`; expect 20 KB skill cap and possible `references/` split (as with `branch-guard.md` in #2736).
+
+### sergebulaev/linkedin-skills
+
+Bundle ships the same skill under `skills/`, `.claude/skills/`, and `.codex-marketplace/` — any fix triples unless automation is used (`sync_codex_marketplace.py`). Existing tests under `tests/` for engager cases are a model for adding deterministic graders. Open community PR #100 also targets comment-drafter; avoid duplicating that skill even if #98 is still open as an issue.
+
+---
+
 ## Suggested test order
 
 1. **LinkedIn post-writer** + **cold-email** — same invention family as merged email/comment fixes; fast copy traps.  
 2. **on-call-handoff** + **grafana-dashboards** — same “filled template becomes truth” pattern as incident/SLO wins.  
 3. **systematic-debugging** — superpowers `dev` branch; eval-heavy PR culture.
+
+---
+
+## vigneshm1995personal PR inventory (2025-12-11)
+
+| Repo | Open | Merged | Skills touched |
+|------|------|--------|----------------|
+| wshobson/agents | 0 | #860, #861 | incident-response (2), slo-implementation |
+| marketingskills | 0 | #1166 | emails |
+| obra/superpowers | 0 | #2707 closed; land #2736 (obra) | executing-plans, finishing-a-development-branch, subagent-driven-development, using-git-worktrees |
+| sergebulaev/linkedin-skills | issue #98 (no vignesh PR) | issue #96 accepted | engager-analytics; comment-drafter in flight via #100 (other author) |
 
 *Generated 2025-12-11. Upstream clones under `.research/` (local only, not committed).*
