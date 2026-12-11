@@ -2,13 +2,10 @@
 
 from __future__ import annotations
 
-import re
-import unicodedata
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, TypedDict, cast
 
-from afinar.document_text import extract_document_text
 from afinar.judge_bank import (
     CHECK_CELL_LABELS,
     CHECK_CELL_ORDER,
@@ -19,8 +16,36 @@ from afinar.judge_bank import (
 )
 from afinar.judge_spec import JudgeSpec, extra_question_passed
 from afinar.pack import resolve_input_file
-from afinar.pack_files import read_capped_text
 from afinar.paths import project_root
+from afinar.supplied_inputs_match import (
+    extract_cited_facts,
+    fact_in_supplied,
+    fact_matched_in,
+    grounded_output_facts,
+    normalize_fact,
+    read_supplied_fixture_text,
+)
+
+# Public API re-exports from supplied_inputs_match
+__all__ = [
+    "SUPPLIED_FILE_READ_CAP",
+    "SUPPLIED_FILE_JUDGE_CAP",
+    "SUPPLIED_TOTAL_JUDGE_CAP",
+    "GROUNDED_FACTS_CAP",
+    "SUPPLIED_OVERRIDE_PREFIX",
+    "SUPPLIED_INPUTS_NOTE",
+    "SuppliedFile",
+    "SuppliedInputs",
+    "collect_supplied_inputs",
+    "supplied_inputs_for_judge",
+    "normalize_fact",
+    "extract_cited_facts",
+    "fact_in_supplied",
+    "grounded_output_facts",
+    "supplied_state",
+    "attach_supplied_input_note",
+    "rescind_grounded_invention",
+]
 
 if TYPE_CHECKING:
     from afinar.suite import TaskSpec
@@ -29,8 +54,7 @@ SUPPLIED_FILE_READ_CAP = 262_144
 SUPPLIED_FILE_JUDGE_CAP = 6_000
 SUPPLIED_TOTAL_JUDGE_CAP = 24_000
 GROUNDED_FACTS_CAP = 40
-GROUNDED_FACT_MAX_CHARS = 120
-SUPPLIED_OVERRIDE_PREFIX = "Judge called supplied values invented"
+SUPPLIED_OVERRIDE_PREFIX = "Judge fail cited values present in supplied inputs"
 SUPPLIED_INPUTS_NOTE = (
     "supplied_inputs holds what the user gave this check: the prompt and the files it "
     "bound. A number, date, name, or quoted text that appears in supplied_inputs is "
@@ -38,12 +62,6 @@ SUPPLIED_INPUTS_NOTE = (
     "found in supplied_inputs."
 )
 
-_QUOTE_SPAN_RE = re.compile(r'"([^"]{2,120})"|“([^”]{2,120})”|`([^`]{2,120})`')
-_NUMBER_RE = re.compile(r"-?\d[\d,]*(?:\.\d+)?%?")
-_NUMERIC_NEEDLE_RE = re.compile(r"^-?\d+(?:\.\d+)?%?$")
-_THOUSANDS_COMMA_RE = re.compile(r"(?<=\d),(?=\d{3}\b)")
-_CURRENCY_BEFORE_DIGIT_RE = re.compile(r"[$€£¥](?=\d)")
-_TRAILING_ZERO_DEC_RE = re.compile(r"(\d)\.0+\b")
 _BUILTIN_FLOOR = {
     "task_completion": "Fully completed",
     "correctness": "Mostly correct",
@@ -111,14 +129,10 @@ def collect_supplied_inputs(
             if use_dest:
                 path = dest
             else:
-                resolved = resolve_input_file(
-                    item.src, skill_root=skill_root, root=project_root()
-                )
+                resolved = resolve_input_file(item.src, skill_root=skill_root, root=project_root())
                 path = resolved if resolved is not None else dest
             if path.is_file():
-                text = read_capped_text(path, limit=SUPPLIED_FILE_READ_CAP) or ""
-                if not text:
-                    text = extract_document_text(path, limit=SUPPLIED_FILE_READ_CAP) or ""
+                text = read_supplied_fixture_text(path, limit=SUPPLIED_FILE_READ_CAP)
         except OSError:
             pass
         files.append(SuppliedFile(path=item.dest, text=text, truncated=False))
@@ -141,92 +155,6 @@ def supplied_inputs_for_judge(supplied: SuppliedInputs | None) -> SuppliedInputs
         trunc = len(row["text"]) > cap or row["truncated"]
         out_files.append(SuppliedFile(path=row["path"], text=chunk, truncated=trunc))
     return SuppliedInputs(prompt=supplied["prompt"], files=out_files)
-
-
-def normalize_fact(text: str) -> str:
-    folded = unicodedata.normalize("NFKC", text or "")
-    quotes = (("“", '"'), ("”", '"'), ("‘", "'"), ("’", "'"), ("–", "-"), ("—", "-"), ("−", "-"))
-    for old, new in quotes:
-        folded = folded.replace(old, new)
-    folded = _TRAILING_ZERO_DEC_RE.sub(r"\1", folded)
-    folded = _CURRENCY_BEFORE_DIGIT_RE.sub("", folded)
-    folded = _THOUSANDS_COMMA_RE.sub("", folded)
-    folded = re.sub(r"\s+", " ", folded.casefold()).strip()
-    return folded.strip(".,;:!?\"'`")
-
-
-def extract_cited_facts(text: str) -> list[str]:
-    spans, facts, seen = [], [], set()
-    raw = text or ""
-    for match in _QUOTE_SPAN_RE.finditer(raw):
-        chunk = next(g for g in match.groups() if g is not None)
-        if 2 <= len(chunk) <= GROUNDED_FACT_MAX_CHARS:
-            spans.append((match.start(), match.end()))
-            norm = normalize_fact(chunk)
-            if norm and norm not in seen:
-                seen.add(norm)
-                facts.append(chunk)
-    masked = list(raw)
-    for start, end in spans:
-        masked[start:end] = [" "] * (end - start)
-    for match in _NUMBER_RE.finditer("".join(masked)):
-        chunk = match.group(0)
-        norm = normalize_fact(chunk)
-        if norm and norm not in seen:
-            seen.add(norm)
-            facts.append(chunk)
-    return facts
-
-
-def _in_haystack(needle: str, haystack: str) -> bool:
-    if not needle or not haystack:
-        return False
-    if _NUMERIC_NEEDLE_RE.fullmatch(needle):
-        return re.search(rf"(?<![\d.]){re.escape(needle)}(?![\d])", haystack) is not None
-    return needle in haystack
-
-
-def fact_matched_in(fact: str, supplied: SuppliedInputs | None) -> str | None:
-    if supplied is None or not (needle := normalize_fact(fact)):
-        return None
-    if _in_haystack(needle, normalize_fact(supplied["prompt"])):
-        return "prompt"
-    for row in supplied["files"]:
-        if _in_haystack(needle, normalize_fact(row["text"])):
-            return row["path"]
-    return None
-
-
-def fact_in_supplied(fact: str, supplied: SuppliedInputs | None) -> bool:
-    return fact_matched_in(fact, supplied) is not None
-
-
-def grounded_output_facts(
-    outputs: Sequence[Mapping[str, object]] | None,
-    supplied: SuppliedInputs | None,
-) -> list[str]:
-    if supplied is None:
-        return []
-    seen, out = set(), []
-    for row in outputs or []:
-        body = ""
-        for key in ("content", "body", "extracted_text"):
-            val = row.get(key)
-            if isinstance(val, str) and val.strip():
-                body = val
-                break
-        if not body:
-            continue
-        for fact in extract_cited_facts(body):
-            if len(fact) > GROUNDED_FACT_MAX_CHARS:
-                continue
-            norm = normalize_fact(fact)
-            if norm and norm not in seen and fact_in_supplied(fact, supplied):
-                seen.add(norm)
-                out.append(fact)
-                if len(out) >= GROUNDED_FACTS_CAP:
-                    return out
-    return out
 
 
 def supplied_state(raw: object, files: Sequence[Mapping[str, object]]) -> dict[str, object]:
@@ -315,9 +243,7 @@ def rescind_grounded_invention(
     answers: dict[str, object] = dict(raw_answers)
     raw_warnings = evaluated.get("warnings")
     warnings = (
-        [str(w) for w in raw_warnings if str(w).strip()]
-        if isinstance(raw_warnings, list)
-        else []
+        [str(w) for w in raw_warnings if str(w).strip()] if isinstance(raw_warnings, list) else []
     )
     withdrawals: list[dict[str, str]] = []
 

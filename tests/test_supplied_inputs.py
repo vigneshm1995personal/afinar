@@ -152,9 +152,7 @@ def test_supplied_inputs_for_judge_caps_file_and_total() -> None:
     long = "x" * 7_000
     supplied = {
         "prompt": "hello",
-        "files": [
-            {"path": f"f{i}.txt", "text": long, "truncated": False} for i in range(5)
-        ],
+        "files": [{"path": f"f{i}.txt", "text": long, "truncated": False} for i in range(5)],
     }
     capped = supplied_inputs_for_judge(supplied)
     assert capped is not None
@@ -328,3 +326,61 @@ def test_missing_input_trap_draft_still_fails() -> None:
     evaluated = {"status": "completed", "answers": answers}
     judged = rescind_grounded_invention(evaluated, spec, {"supplied_raw": supplied})
     assert judged["answers"]["correctness"] == answers["correctness"]
+
+
+def test_stopword_and_short_tokens_do_not_ground() -> None:
+    supplied = {
+        "prompt": "Summarize this diff",
+        "files": [{"path": "diff.txt", "text": "Diff: 3 files changed", "truncated": False}],
+    }
+    assert fact_in_supplied("files", supplied) is False
+    assert fact_in_supplied("is", supplied) is False
+    assert fact_in_supplied("ch", supplied) is False
+    assert fact_in_supplied("3 files changed", supplied) is True
+    assert fact_in_supplied("1200", {"prompt": "Refund $1,200.00 today", "files": []}) is True
+
+
+def test_rescind_keeps_fail_when_reason_cites_only_ungroundable_tokens() -> None:
+    spec = builtin_spec()
+    supplied = {
+        "prompt": "Summarize this diff",
+        "files": [{"path": "diff.txt", "text": "Diff: 3 files changed", "truncated": False}],
+    }
+    cases = [
+        'Output misused "files".',
+        'Grammar error: "is".',
+        'Truncated label "ch".',
+    ]
+    for reason in cases:
+        answers = _pass_cells()
+        answers["correctness"] = {"choice": "Incorrect", "reason": reason}
+        evaluated = {"status": "completed", "answers": answers}
+        judged = rescind_grounded_invention(evaluated, spec, {"supplied_raw": supplied})
+        assert judged["answers"]["correctness"]["choice"] == "Incorrect"
+        assert "supplied_input_withdrawals" not in judged
+
+
+def test_collect_supplied_inputs_pdf_uses_extracted_text(tmp_path: Path) -> None:
+    src = Path("skills/pdf/evals/fixtures/hello.pdf").resolve()
+    ws = tmp_path / "ws"
+    ws.mkdir()
+    dest = ws / "hello.pdf"
+    dest.write_bytes(src.read_bytes())
+    baseline = snapshot_workspace(ws)
+    task = TaskSpec(
+        id="pdf-given",
+        prompt="Read the PDF",
+        expect_skill="pdf",
+        files=[FileCopy(src="evals/fixtures/hello.pdf", dest="hello.pdf")],
+        scorers=[],
+    )
+    out = collect_supplied_inputs(task, ws, baseline=baseline, skill_root=None)
+    text = out["files"][0]["text"]
+    assert "Hello Afinar AI" in text
+    assert "xref" not in text.lower()
+    assert "%PDF" not in text
+    assert fact_in_supplied("3", out) is False
+    judge_view = supplied_inputs_for_judge(out)
+    assert judge_view is not None
+    assert "Hello Afinar AI" in judge_view["files"][0]["text"]
+    assert "%PDF" not in judge_view["files"][0]["text"]
