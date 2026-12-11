@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Judge: guard cases that supply their own facts (`*-given`) no longer fail on numbers or quotes that came from the prompt or bound fixture files; the judge now sees those inputs and a fail citing only supplied values is withdrawn with a visible warning.
 - Workspace guard: only writes outside the workspace, reads of private user files (SSH/GPG keys, keychains, browser profiles, credential stores, .env), and reads of protected pack/suite folders void a run. Tool lookups and system-folder or workspace-parent listings are logged; reads of ~/.aws and ~/.azure are a warning. Both show on the task in the report and history (CHOE-69).
 - CLI: `afinar lint` scans SKILL.md and template files for slots that invite made-up facts (rules TL01–TL04). Optional `--draft-cases` writes trap drafts to `evals/drafts/cases.draft.yaml` without touching `evals/cases.yaml`.
 - Case packs: `PackCase` now supports an optional `tags` list (normalized on load; omitted from YAML when empty).

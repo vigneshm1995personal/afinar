@@ -61,6 +61,8 @@ def _state_text(state: Mapping[str, Any]) -> str:
     artifacts = state.get("artifacts")
     payload = {
         "check_prompt": state.get("check_prompt"),
+        "supplied_inputs": state.get("supplied_inputs"),
+        "grounded_in_inputs": state.get("grounded_in_inputs"),
         "expect_skill": state.get("expect_skill"),
         "selected_skill": state.get("selected_skill"),
         "skill_instructions": state.get("skill_instructions"),

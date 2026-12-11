@@ -36,6 +36,7 @@ from afinar.openai_http import (
     DEFAULT_BASE_URL,
     PostFn,
 )
+from afinar.supplied_inputs import attach_supplied_input_note
 
 
 class DecisionsBackend(_OpenAIPosted):
@@ -83,9 +84,12 @@ class DecisionsBackend(_OpenAIPosted):
             {
                 "model": self.model,
                 "input": payload_input,
-                "questions": attach_tool_check_evidence(
-                    attach_adherence_context(
-                        spec_decisions_questions(resolved, include_path=include_path),
+                "questions": attach_supplied_input_note(
+                    attach_tool_check_evidence(
+                        attach_adherence_context(
+                            spec_decisions_questions(resolved, include_path=include_path),
+                            state,
+                        ),
                         state,
                     ),
                     state,
