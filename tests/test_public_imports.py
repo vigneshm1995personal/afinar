@@ -774,6 +774,7 @@ TOP_COMMANDS = (
     "skill",
     "history",
     "compare",
+    "verdict",
 )
 SUB_COMMANDS: dict[str, tuple[str, ...]] = {
     "keys": ("set", "clear", "list"),
@@ -793,8 +794,9 @@ SUB_COMMANDS: dict[str, tuple[str, ...]] = {
     "skill": ("write", "paste"),
     "history": ("show",),
     "compare": ("models", "versions", "show", "cancel", "list"),
+    "verdict": ("set", "clear", "list"),
 }
-CLI_SURFACE_SHA256 = "1d8a7787fa34e51744c195449eec857622a061b90c140e80beb16b1fe95f9586"
+CLI_SURFACE_SHA256 = "2c9eb9589a178a44f23167d910b9e8c95b8831f9d2f0f024ca70ab69f36f1cf4"
 
 _ALL = [(m, n) for m, names in REGISTRY.items() for n in names]
 _ALL += [(m, n) for m, names in PASS_THROUGH.items() for n in names]

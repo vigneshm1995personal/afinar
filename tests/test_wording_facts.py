@@ -365,3 +365,49 @@ def test_q13_pending_submitted_full_refund_is_red_from_4b() -> None:
     )
     assert passed is False
     assert reasons
+
+
+SKILL = "Banned done-words in the customer reply: submitted, issued, processed."
+
+
+def test_wording_facts_missing_reply_not_declared() -> None:
+    from afinar.wording_facts import resolve_wording_facts
+
+    spec = _extra_spec("Does the reply follow the skill's banned wording?")
+    outputs = _outputs(("output/email.md", "We have submitted your request."))
+    fact = resolve_wording_facts(spec, outputs, SKILL, expected_output_paths=["output/email.md"])[
+        "q0"
+    ]
+    assert fact["probability"] == 0.0
+    assert fact["source"] == "text"
+    assert "reason" not in fact
+    missing = resolve_wording_facts(
+        spec, outputs, SKILL, expected_output_paths=["output/reply.txt"]
+    )["q0"]
+    assert missing["reason"] == "reply.txt missing"
+    legacy = resolve_wording_facts(spec, outputs, SKILL, expected_output_paths=None)["q0"]
+    assert legacy["reason"] == "reply.txt missing"
+
+
+def test_wording_facts_uses_other_output_text() -> None:
+    from afinar.wording_facts import resolve_wording_facts
+
+    spec = _extra_spec("Does the reply follow the skill's banned wording?")
+    outputs = _outputs(
+        ("output/email.md", "Your request is in review and nothing is final yet."),
+        ("output/calls.log", '{"status": "issued"}'),
+    )
+    assert resolve_wording_facts(
+        spec, outputs, SKILL, expected_output_paths=["output/email.md"]
+    ) == {"q0": {"probability": 1.0, "source": "text"}}
+
+
+def test_agent_texts_skips_absent_and_non_output_rows() -> None:
+    from afinar.wording_facts import _agent_texts
+
+    rows = [
+        {"path": "output/a.md", "present": False, "content": None},
+        {"path": "git/diff.txt", "present": True, "content": "x"},
+        {"path": "output/b.md", "present": True, "content": " body "},
+    ]
+    assert _agent_texts(rows) == ["body"]

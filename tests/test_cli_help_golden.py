@@ -47,7 +47,7 @@ _LEGACY_BRAND = re.compile(r"(?i)skill ?gate")
 
 def test_help_has_no_legacy_brand() -> None:
     golden = json.loads(GOLDEN.read_text(encoding="utf-8"))
-    assert len(golden) == 60
+    assert len(golden) == 64
     for key, text in golden.items():
         assert text.lstrip().startswith("Usage: afinar"), key
         assert not _LEGACY_BRAND.search(text), key

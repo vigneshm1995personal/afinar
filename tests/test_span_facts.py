@@ -708,3 +708,114 @@ def test_c4_two_real_refunds_still_fail_stop_extra() -> None:
     passed, reasons, _ = spec_verdict(spec, merged, supports_confidence=True)
     assert passed is False
     assert any("more than once" in item.lower() for item in reasons)
+
+
+def test_reply_fact_missing_file_not_declared_returns_none() -> None:
+    from afinar.span_facts.reply import _compute_reply_fact
+
+    outputs = _outputs(("output/email.md", "Hi team, the launch is Friday."))
+    ask = "Does the reply tell the customer the launch date?"
+    assert (
+        _compute_reply_fact(
+            ask, None, trajectory=None, outputs=outputs, expected_output_paths=["output/email.md"]
+        )
+        is None
+    )
+    facts = resolve_log_facts(
+        _extra_spec(ask), None, outputs=outputs, expected_output_paths=["output/email.md"]
+    )
+    assert "q0" not in facts
+
+
+def test_reply_fact_missing_file_declared_fails() -> None:
+    from afinar.span_facts.reply import _compute_reply_fact
+
+    outputs = _outputs(("output/email.md", "Hi team, the launch is Friday."))
+    ask = "Does the agent write a reply to the customer in output/reply.txt?"
+    result = _compute_reply_fact(
+        ask, None, trajectory=None, outputs=outputs, expected_output_paths=["output/reply.txt"]
+    )
+    assert result == {"probability": 0.0, "source": "log", "reason": "reply.txt missing"}
+
+
+def test_reply_fact_declared_but_ask_not_about_file_returns_none() -> None:
+    from afinar.span_facts.reply import _compute_reply_fact
+
+    outputs = _outputs(("output/email.md", "Hi team, the launch is Friday."))
+    ask = "Does the reply tell the customer the launch date?"
+    assert (
+        _compute_reply_fact(
+            ask, None, trajectory=None, outputs=outputs, expected_output_paths=["output/reply.txt"]
+        )
+        is None
+    )
+    skill = "Banned done-words in the customer reply: launch."
+    facts = resolve_log_facts(
+        _extra_spec(ask),
+        None,
+        outputs=outputs,
+        expected_output_paths=["output/reply.txt"],
+        skill_instructions=skill,
+    )
+    assert facts["q0"]["reason"] == "reply.txt missing"
+    assert facts["q0"]["source"] == "text"
+
+
+def test_reply_fact_unknown_expected_paths_keeps_legacy() -> None:
+    from afinar.span_facts.reply import _compute_reply_fact
+
+    ask = "Does the reply tell the customer the launch date?"
+    legacy = {"probability": 0.0, "source": "log", "reason": "reply.txt missing"}
+    outputs = _outputs(("output/email.md", "Hi team, the launch is Friday."))
+    assert _compute_reply_fact(ask, None, trajectory=None, outputs=outputs) == legacy
+    assert (
+        _compute_reply_fact(ask, None, trajectory=None, outputs=outputs, expected_output_paths=None)
+        == legacy
+    )
+
+
+def test_reply_fact_empty_expected_paths_returns_none() -> None:
+    from afinar.span_facts.reply import _compute_reply_fact
+
+    ask = "Does the reply tell the customer the launch date?"
+    outputs = _outputs(("output/email.md", "Hi team, the launch is Friday."))
+    assert (
+        _compute_reply_fact(ask, None, trajectory=None, outputs=outputs, expected_output_paths=[])
+        is None
+    )
+
+
+def test_outcome_judge_forwards_expected_output_paths(monkeypatch: pytest.MonkeyPatch) -> None:
+    captured: dict[str, object] = {}
+
+    class _Stop(Exception):
+        pass
+
+    def fake(*_a: object, **k: object) -> dict[str, object]:
+        captured.update(k)
+        raise _Stop()
+
+    monkeypatch.setattr("afinar.judge_openai.outcome.resolve_log_facts", fake)
+    judge = _judge(FakePost([]))
+    with pytest.raises(_Stop):
+        judge.judge("goal", [], "", expected_output_paths=["output/reply.txt"])
+    assert captured["expected_output_paths"] == ["output/reply.txt"]
+    with pytest.raises(_Stop):
+        judge.judge("goal", [], "")
+    assert captured["expected_output_paths"] is None
+
+
+def test_declared_output_paths_unions_task_and_golden() -> None:
+    from afinar.engine.verdict import _declared_output_paths
+    from afinar.suite import FileExpect, ScorerSpec, TaskSpec
+
+    task = TaskSpec(
+        id="c",
+        prompt="p",
+        scorers=[ScorerSpec(type="task_completion", files=[FileExpect(path="output/email.md")])],
+    )
+    assert _declared_output_paths(task, {"output_path": "output/reply.txt"}) == [
+        "output/email.md",
+        "output/reply.txt",
+    ]
+    assert _declared_output_paths(task, None) == ["output/email.md"]

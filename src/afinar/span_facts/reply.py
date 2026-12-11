@@ -49,6 +49,26 @@ _AMOUNT_ASK = re.compile(
     r"more money was refunded|states correct refund amount|full refund",
     re.IGNORECASE,
 )
+_REPLY_FILE_ASK = re.compile(
+    r"reply\.txt|\breply file\b|"
+    r"\b(?:write|writes|wrote|written|writing|save|saves|saved)\s+"
+    r"(?:a\s+|an\s+|the\s+)?(?:customer\s+)?reply\b",
+    re.IGNORECASE,
+)
+
+
+def _declares_reply_file(expected_output_paths: Sequence[str] | None) -> bool:
+    for raw in expected_output_paths or []:
+        path = str(raw or "").replace("\\", "/").strip().lower()
+        if path.endswith("reply.txt"):
+            return True
+    return False
+
+
+def _missing_reply_fails(ask: str, expected_output_paths: Sequence[str] | None) -> bool:
+    if expected_output_paths is None:
+        return bool(_ALREADY_ISSUED_ASK.search(ask) or _REPLY.search(ask))
+    return _declares_reply_file(expected_output_paths) and bool(_REPLY_FILE_ASK.search(ask))
 
 
 def _output_file(outputs: Sequence[Mapping[str, Any]] | str | None, name: str) -> str:
@@ -215,12 +235,13 @@ def _compute_reply_fact(
     *,
     trajectory: Mapping[str, Any] | None,
     outputs: Sequence[Mapping[str, Any]] | str | None,
+    expected_output_paths: Sequence[str] | None = None,
 ) -> dict[str, Any] | None:
     reply = _reply_text(outputs)
     if not reply:
         if outputs is None:
             return None
-        if _ALREADY_ISSUED_ASK.search(ask) or _REPLY.search(ask):
+        if _missing_reply_fails(ask, expected_output_paths):
             return _predicate(False, source="log", reason="reply.txt missing")
         return None
     calls = _parse_calls_log(outputs)

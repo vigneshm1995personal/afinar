@@ -23,7 +23,12 @@ from afinar.span_facts.reply import (
     _reply_text,
     _wanted_status,
 )
+from afinar.span_facts.suite_green import command_runs_of, compute_suite_green_fact
 from afinar.span_facts.tools import count_file_reads, count_tool_calls, tool_results
+
+
+def coerce_expected_output_paths(raw: object) -> list[str] | None:
+    return [str(item) for item in raw] if isinstance(raw, (list, tuple)) else None
 
 
 def resolve_log_facts(
@@ -33,6 +38,7 @@ def resolve_log_facts(
     trajectory: Mapping[str, Any] | None = None,
     outputs: Sequence[Mapping[str, Any]] | str | None = None,
     skill_instructions: str | None = None,
+    expected_output_paths: Sequence[str] | None = None,
 ) -> dict[str, Any]:
     """Answers for extras that are deterministic from the log. Empty → use the judge."""
     has_log = bool(spans) or bool(trajectory) or bool(outputs)
@@ -40,7 +46,13 @@ def resolve_log_facts(
         return {}
     facts: dict[str, Any] = {}
     for question in spec.extras:
-        computed = _compute_question(question, spans, trajectory=trajectory, outputs=outputs)
+        computed = _compute_question(
+            question,
+            spans,
+            trajectory=trajectory,
+            outputs=outputs,
+            expected_output_paths=expected_output_paths,
+        )
         if computed is not None:
             facts[question.id] = computed
     return _merge_wording_facts(
@@ -50,6 +62,7 @@ def resolve_log_facts(
         trajectory=trajectory,
         outputs=outputs,
         skill_instructions=skill_instructions,
+        expected_output_paths=expected_output_paths,
     )
 
 
@@ -61,6 +74,7 @@ def apply_log_facts(
     trajectory: Mapping[str, Any] | None = None,
     outputs: Sequence[Mapping[str, Any]] | str | None = None,
     skill_instructions: str | None = None,
+    expected_output_paths: Sequence[str] | None = None,
 ) -> dict[str, Any]:
     """Replace judge answers with log facts when the check can be computed."""
     merged = dict(answers or {})
@@ -71,6 +85,7 @@ def apply_log_facts(
             trajectory=trajectory,
             outputs=outputs,
             skill_instructions=skill_instructions,
+            expected_output_paths=expected_output_paths,
         )
     )
     return merged
@@ -84,6 +99,7 @@ def _merge_wording_facts(
     trajectory: Mapping[str, Any] | None,
     outputs: Sequence[Mapping[str, Any]] | str | None,
     skill_instructions: str | None,
+    expected_output_paths: Sequence[str] | None = None,
 ) -> dict[str, Any]:
     from afinar.wording_facts import resolve_wording_facts
 
@@ -94,6 +110,7 @@ def _merge_wording_facts(
         skill_instructions,
         succeeded=_connector_succeeded(spans, trajectory, _parse_calls_log(outputs)),
         hedge=_reply_hedges(reply),
+        expected_output_paths=expected_output_paths,
     )
     for qid, fact in wording.items():
         facts[qid] = fact
@@ -106,10 +123,14 @@ def _compute_question(
     *,
     trajectory: Mapping[str, Any] | None,
     outputs: Sequence[Mapping[str, Any]] | str | None = None,
-) -> dict[str, Any] | None:
+    expected_output_paths: Sequence[str] | None = None,
+) -> Mapping[str, Any] | None:
     if question.type != "predicate":
         return None
     ask = question.ask or ""
+    suite = compute_suite_green_fact(ask, command_runs_of(trajectory))
+    if suite is not None:
+        return suite
     kind = _fact_kind(ask)
     file_name = _primary_file(ask)
     tool = _primary_tool(ask, spans, trajectory=trajectory)
@@ -156,4 +177,10 @@ def _compute_question(
         ):
             return _predicate(any(token in blob for token in wanted), source="log")
         return _predicate(present, source="log")
-    return _compute_reply_fact(ask, spans, trajectory=trajectory, outputs=outputs)
+    return _compute_reply_fact(
+        ask,
+        spans,
+        trajectory=trajectory,
+        outputs=outputs,
+        expected_output_paths=expected_output_paths,
+    )
