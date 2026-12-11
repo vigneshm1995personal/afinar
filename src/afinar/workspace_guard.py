@@ -26,6 +26,16 @@ from afinar.agent_roots import (
 from afinar.allow_root import get_cli_allow_root
 from afinar.errors import WorkspaceEscapeError
 from afinar.sandbox import WORKSPACE_PREFIX
+from afinar.workspace_guard_policy import (
+    BUCKET_RANK,
+    AccessBucket,
+    AccessKind,
+    WorkspaceAccessLog,
+    access_log,
+    home_real,
+    is_cloud_config_path,
+    is_private_user_path,
+)
 
 if TYPE_CHECKING:
     from afinar.ingest import Skill
@@ -78,7 +88,44 @@ _GLOB_BASE_KEYS = ("targetDirectory", "target_directory", "path", "cwd", "direct
 _GLOB_PATTERN_KEYS = ("globPattern", "pattern", "glob_pattern")
 _GLOB_LIST_KEYS = ("paths", "target_directories")
 _SHELL_TOOLS = frozenset({"shell", "bash", "run", "terminal"})
+_WRITE_FILE_TOOLS = frozenset(
+    {
+        "write",
+        "edit",
+        "multiedit",
+        "notebookedit",
+        "delete",
+        "strreplace",
+        "searchreplace",
+        "applypatch",
+        "editnotebook",
+    }
+)
+_READ_FILE_TOOLS = frozenset({"read", "readfile", "readlints", "view", "skill"})
+_SHELL_WRITE_ALL = frozenset(
+    {
+        "mv",
+        "rm",
+        "rmdir",
+        "mkdir",
+        "touch",
+        "tee",
+        "chmod",
+        "chown",
+        "chgrp",
+        "truncate",
+        "unlink",
+        "shred",
+    }
+)
+_SHELL_WRITE_LAST = frozenset({"cp", "install", "rsync", "scp", "ln"})
+_SHELL_INPLACE = frozenset({"sed", "perl"})
+_CMD_PREFIXES = frozenset({"sudo", "nohup", "time", "exec"})
+_WRITE_REDIRECTS = frozenset({">", ">>", ">&", "&>"})
 _REDIRECTS = frozenset({"<", ">", ">>", ">&", "&>"})
+_FALLBACK_WRITE = re.compile(
+    r">|\b(?:rm|mv|cp|tee|touch|mkdir|dd|truncate|install|ln|chmod|chown)\b"
+)
 _SHELL_WRAPPERS = frozenset({"sh", "bash", "zsh", "dash"})
 _CMD_SPLITTERS = re.compile(r"&&|\|\||;|\||&|\(|\)")
 _FALLBACK_PATH = re.compile(r"(?:^|[\s=:'\"(])((?:~|/)[^\s'\";|&<>()]*)")
@@ -89,6 +136,14 @@ class PathAccess:
     tool: str
     raw: str
     resolved: str
+    kind: AccessKind = "read"
+
+
+@dataclass(frozen=True)
+class GuardOutcome:
+    void: tuple[str, ...]
+    logged: tuple[str, ...]
+    warned: tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -243,8 +298,46 @@ def is_escape(resolved: str, scope: WorkspaceScope) -> bool:
     return True
 
 
-def shell_path_args(command: str, *, cwd: str, scope: WorkspaceScope) -> list[tuple[str, str]]:
-    out: list[tuple[str, str]] = []
+def is_integrity_path(resolved: str, scope: WorkspaceScope) -> bool:
+    for prot in scope.protected:
+        if _within(resolved, prot):
+            return True
+    for scratch in scope.scratch:
+        if _within(resolved, scratch):
+            try:
+                rel = os.path.relpath(resolved, scratch)
+            except ValueError:
+                break
+            if rel in {"", "."}:
+                return False
+            first = rel.split(os.sep)[0]
+            sibling = first.startswith(WORKSPACE_PREFIX) and not _within(resolved, scope.workspace)
+            return bool(sibling)
+    return False
+
+
+def classify_access(access: PathAccess, scope: WorkspaceScope, *, home: str) -> AccessBucket:
+    resolved = access.resolved
+    if not is_escape(resolved, scope):
+        return "ignore"
+    if access.kind == "write":
+        return "void"
+    if is_private_user_path(resolved, home=home):
+        return "void"
+    if is_cloud_config_path(resolved, home=home):
+        return "warned"
+    parent = os.path.realpath(os.path.dirname(scope.workspace))
+    if resolved == parent:
+        return "logged"
+    if is_integrity_path(resolved, scope):
+        return "void"
+    return "logged"
+
+
+def shell_path_args(
+    command: str, *, cwd: str, scope: WorkspaceScope
+) -> list[tuple[str, str, AccessKind]]:
+    out: list[tuple[str, str, AccessKind]] = []
     cwd_local = cwd
     try:
         for segment in _CMD_SPLITTERS.split(command or ""):
@@ -255,11 +348,12 @@ def shell_path_args(command: str, *, cwd: str, scope: WorkspaceScope) -> list[tu
             out.extend(seg_out)
     except ValueError:
         out.clear()
+        fallback_kind: AccessKind = "write" if _FALLBACK_WRITE.search(command or "") else "read"
         for match in _FALLBACK_PATH.finditer(command or ""):
             raw = match.group(1)
             resolved = resolve_tool_path(raw, base=cwd_local, scope=scope)
             if resolved:
-                out.append((raw, resolved))
+                out.append((raw, resolved, fallback_kind))
     return out
 
 
@@ -269,8 +363,8 @@ def _shell_segment(
     cwd: str,
     scope: WorkspaceScope,
     track_cd: bool,
-) -> tuple[list[tuple[str, str]], str]:
-    out: list[tuple[str, str]] = []
+) -> tuple[list[tuple[str, str, AccessKind]], str]:
+    out: list[tuple[str, str, AccessKind]] = []
     lexer = shlex.shlex(segment, posix=True, punctuation_chars=True)
     lexer.whitespace_split = True
     tokens = list(lexer)
@@ -278,6 +372,9 @@ def _shell_segment(
         return out, cwd
     prog = Path(tokens[0]).name.lower()
     idx = 1
+    while prog in _CMD_PREFIXES and idx < len(tokens) and not tokens[idx].startswith("-"):
+        prog = Path(tokens[idx]).name.lower()
+        idx += 1
     if prog in _SHELL_WRAPPERS and idx < len(tokens):
         for j in range(idx, len(tokens)):
             if tokens[j] in {"-c", "-lc", "-ic"} and j + 1 < len(tokens):
@@ -289,41 +386,124 @@ def _shell_segment(
         arg = tokens[1] if len(tokens) > 1 else os.environ.get("HOME", cwd)
         resolved = resolve_tool_path(arg, base=cwd, scope=scope)
         if resolved:
-            out.append((arg, resolved))
+            out.append((arg, resolved, "read"))
             cwd = resolved
         return out, cwd
-    redirect = False
-    while idx < len(tokens):
-        tok = tokens[idx]
+    redirect_kind: AccessKind | None = None
+    positionals: list[tuple[str, str]] = []
+    pos = idx
+    while pos < len(tokens):
+        tok = tokens[pos]
         if tok in _REDIRECTS:
-            redirect = True
-            idx += 1
+            if tok == "<":
+                redirect_kind = "read"
+            elif tok in _WRITE_REDIRECTS:
+                redirect_kind = "write"
+            else:
+                redirect_kind = None
+            pos += 1
             continue
-        if redirect:
-            redirect = False
+        if redirect_kind is not None:
+            rk = redirect_kind
+            redirect_kind = None
             if tok.isdigit() or (tok.startswith("&") and tok[1:].isdigit()):
-                idx += 1
+                pos += 1
                 continue
             resolved = resolve_tool_path(tok, base=cwd, scope=scope)
             if resolved:
-                out.append((tok, resolved))
-            idx += 1
+                out.append((tok, resolved, rk))
+            pos += 1
             continue
         if tok.startswith("-") and "=" not in tok:
-            idx += 1
+            pos += 1
             continue
         if tok.startswith("-") and "=" in tok:
             _opt, val = tok.split("=", 1)
             resolved = resolve_tool_path(val, base=cwd, scope=scope)
             if resolved:
-                out.append((val, resolved))
-            idx += 1
+                out.append((val, resolved, "read"))
+            pos += 1
+            continue
+        if tok.startswith("of="):
+            val = tok[3:]
+            resolved = resolve_tool_path(val, base=cwd, scope=scope)
+            if resolved:
+                out.append((val, resolved, "write"))
+            pos += 1
+            continue
+        if tok.startswith("if="):
+            val = tok[3:]
+            resolved = resolve_tool_path(val, base=cwd, scope=scope)
+            if resolved:
+                out.append((val, resolved, "read"))
+            pos += 1
             continue
         resolved = resolve_tool_path(tok, base=cwd, scope=scope)
         if resolved:
-            out.append((tok, resolved))
-        idx += 1
+            positionals.append((tok, resolved))
+        pos += 1
+    if positionals:
+        inplace = prog in _SHELL_INPLACE and any(
+            t == "-i" or t.startswith("-i") or t == "--in-place" for t in tokens[1:]
+        )
+        if prog in _SHELL_WRITE_ALL:
+            for raw, res in positionals:
+                out.append((raw, res, "write"))
+        elif prog in _SHELL_WRITE_LAST:
+            for raw, res in positionals[:-1]:
+                out.append((raw, res, "read"))
+            last_raw, last_res = positionals[-1]
+            out.append((last_raw, last_res, "write"))
+        elif inplace or prog == "find" and "-delete" in tokens:
+            for raw, res in positionals:
+                out.append((raw, res, "write"))
+        else:
+            for raw, res in positionals:
+                out.append((raw, res, "read"))
     return out, cwd
+
+
+def evaluate_workspace_access(
+    stdout: str,
+    workspace: Path,
+    *,
+    protected_roots: Sequence[Path],
+    aliases: Sequence[str] = (),
+    scratch_roots: Sequence[str] | None = None,
+) -> GuardOutcome:
+    from afinar.workspace_guard_transcript import tool_path_accesses
+
+    scope = scope_for(
+        workspace,
+        protected_roots=protected_roots,
+        aliases=aliases,
+        scratch_roots=scratch_roots,
+    )
+    home = home_real()
+    bucket_by_path: dict[str, AccessBucket] = {}
+    order: list[str] = []
+    for access in tool_path_accesses(stdout, scope):
+        resolved = access.resolved
+        bucket = classify_access(access, scope, home=home)
+        if bucket == "ignore":
+            continue
+        if resolved not in bucket_by_path:
+            bucket_by_path[resolved] = bucket
+            order.append(resolved)
+        elif BUCKET_RANK[bucket] > BUCKET_RANK[bucket_by_path[resolved]]:
+            bucket_by_path[resolved] = bucket
+    void: list[str] = []
+    logged: list[str] = []
+    warned: list[str] = []
+    for path in order:
+        final = bucket_by_path[path]
+        if final == "void":
+            void.append(path)
+        elif final == "logged":
+            logged.append(path)
+        elif final == "warned":
+            warned.append(path)
+    return GuardOutcome(void=tuple(void), logged=tuple(logged), warned=tuple(warned))
 
 
 def find_workspace_escapes(
@@ -334,21 +514,15 @@ def find_workspace_escapes(
     aliases: Sequence[str] = (),
     scratch_roots: Sequence[str] | None = None,
 ) -> list[str]:
-    from afinar.workspace_guard_transcript import tool_path_accesses
-
-    scope = scope_for(
-        workspace,
-        protected_roots=protected_roots,
-        aliases=aliases,
-        scratch_roots=scratch_roots,
+    return list(
+        evaluate_workspace_access(
+            stdout,
+            workspace,
+            protected_roots=protected_roots,
+            aliases=aliases,
+            scratch_roots=scratch_roots,
+        ).void
     )
-    seen: set[str] = set()
-    escapes: list[str] = []
-    for access in tool_path_accesses(stdout, scope):
-        if is_escape(access.resolved, scope) and access.resolved not in seen:
-            seen.add(access.resolved)
-            escapes.append(access.resolved)
-    return escapes
 
 
 def guard_harness_run(
@@ -357,18 +531,23 @@ def guard_harness_run(
     sandbox: object,
     *,
     protected_roots: Sequence[Path],
-) -> None:
+) -> WorkspaceAccessLog | None:
     """After a harness run, raise when stdout shows out-of-workspace file access."""
     stdout = getattr(result, "stdout", None) or ""
     workspace = cast(Path, cast(Any, sandbox).workspace)
     aliases = getattr(sandbox, "workspace_aliases", ())
-    raise_if_workspace_escaped(
+    log = raise_if_workspace_escaped(
         getattr(harness, "name", ""),
         stdout,
         workspace,
         protected_roots=protected_roots,
         aliases=aliases,
     )
+    from afinar.harness.base import HarnessResult
+
+    if isinstance(result, HarnessResult):
+        result.workspace_access = log
+    return log
 
 
 def raise_if_workspace_escaped(
@@ -379,15 +558,16 @@ def raise_if_workspace_escaped(
     protected_roots: Sequence[Path],
     aliases: Sequence[str] = (),
     scratch_roots: Sequence[str] | None = None,
-) -> None:
+) -> WorkspaceAccessLog | None:
     if harness_name.strip().lower() not in GUARDED_HARNESSES:
-        return
-    paths = find_workspace_escapes(
+        return None
+    outcome = evaluate_workspace_access(
         stdout,
         workspace,
         protected_roots=protected_roots,
         aliases=aliases,
         scratch_roots=scratch_roots,
     )
-    if paths:
-        raise WorkspaceEscapeError(paths)
+    if outcome.void:
+        raise WorkspaceEscapeError(list(outcome.void))
+    return access_log(outcome.logged, outcome.warned, home=home_real())

@@ -2,8 +2,35 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
+
+
+def _access_suffix(report: Mapping[str, object]) -> str:
+    tasks = report.get("tasks")
+    if not isinstance(tasks, list):
+        return ""
+    warned_any = False
+    logged_any = False
+    for task in tasks:
+        if not isinstance(task, dict):
+            continue
+        wa = task.get("workspace_access")
+        if not isinstance(wa, dict):
+            continue
+        wc = wa.get("warned_count")
+        if isinstance(wc, int) and wc > 0:
+            warned_any = True
+            break
+        lc = wa.get("logged_count")
+        if isinstance(lc, int) and lc > 0:
+            logged_any = True
+    if warned_any:
+        return "  warned"
+    if logged_any:
+        return "  logged"
+    return ""
 
 
 def _print_history_rows(rows: list) -> None:
@@ -55,7 +82,10 @@ def _print_history_rows(rows: list) -> None:
         from afinar.deploy_gate import row_is_tryout
 
         tryout_suffix = "  tryout" if row_is_tryout(row, report if report else None) else ""
-        _cli.console.print(f"{row.get('run_id')}  {gate}{counts}{date_bit}  {who}{tryout_suffix}")
+        access_suffix = _access_suffix(report)
+        _cli.console.print(
+            f"{row.get('run_id')}  {gate}{counts}{date_bit}  {who}{tryout_suffix}{access_suffix}"
+        )
 
 
 def _print_skill_versions(pack: Path) -> None:
@@ -132,3 +162,13 @@ def _print_history_run(row: dict) -> None:
                 if isinstance(failures, list) and failures:
                     reason = f"  {failures[0]}"
         _cli.console.print(f"  {tid}  {mark}{reason}")
+        wa = task.get("workspace_access")
+        if isinstance(wa, dict):
+            warned = wa.get("warned")
+            if isinstance(warned, list):
+                for path in warned:
+                    if isinstance(path, str) and path.strip():
+                        _cli.console.print(f"    warned: {path}")
+            lc = wa.get("logged_count")
+            if isinstance(lc, int) and lc > 0:
+                _cli.console.print(f"    logged: {lc} outside read(s)")

@@ -147,7 +147,7 @@ def _task_status(task: TaskReport) -> str:
 
 def _task_to_dict(task: TaskReport) -> dict:
     answers, kind = _task_check_answers(task)
-    return {
+    payload = {
         "id": task.task_id,
         "prompt": task.prompt,
         "passed": task.passed,
@@ -181,6 +181,9 @@ def _task_to_dict(task: TaskReport) -> dict:
             for s in task.scores
         ],
     }
+    if task.workspace_access:
+        payload["workspace_access"] = dict(task.workspace_access)
+    return payload
 
 
 def _advice_to_dict(advice) -> dict:
