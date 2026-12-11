@@ -4,6 +4,7 @@
 
 - CLI: `afinar lint` scans SKILL.md and template files for slots that invite made-up facts (rules TL01–TL04). Optional `--draft-cases` writes trap drafts to `evals/drafts/cases.draft.yaml` without touching `evals/cases.yaml`.
 - Case packs: `PackCase` now supports an optional `tags` list (normalized on load; omitted from YAML when empty).
+- CLI: `afinar filing-ready` reads pack history and reports whether before/after guard/trap evidence is strong enough to file upstream (read-only; exit 0/1/2).
 - Judge: narrow the missing `reply.txt` log fact to cases that declare `output/reply.txt` (or equivalent); wording checks can use other `output/` files when reply is not declared.
 - Judge: suite-green log facts answer test-pass questions from recorded test-runner exit codes when available.
 - CLI: `afinar verdict set|clear|list` appends human verdict rows to pack history without changing judge `passed` / gate.

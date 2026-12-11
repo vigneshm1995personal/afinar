@@ -1,0 +1,106 @@
+"""CLI: afinar filing-ready — is the before/after evidence good enough to file upstream?"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import typer
+
+import afinar.cli.base as base
+from afinar.cli.gate_output import _exit_with_error
+from afinar.errors import AfinarError
+from afinar.filing_gate import RUN_BUCKET, FilingReport, evaluate_filing_readiness
+from afinar.paths import project_root, resolve_user_path
+
+
+def _print_text_report(report: FilingReport) -> None:
+    base.console.print(f"Filing ready: {'yes' if report.ready else 'no'}", markup=False)
+    if report.reasons:
+        base.console.print("Reasons:", markup=False)
+        for reason in report.reasons:
+            base.console.print(f"  - {reason}", markup=False)
+    if report.warnings:
+        base.console.print("Warnings:", markup=False)
+        for warning in report.warnings:
+            base.console.print(f"  - {warning}", markup=False)
+    rows: list[tuple[str, str, int, int, int, int, int, int]] = []
+    for arm in ("before", "after"):
+        for case_id in sorted(report.arms.get(arm, {})):
+            counts = report.arms[arm][case_id]
+            if case_id == RUN_BUCKET:
+                ex = counts.excluded
+                if ex.empty == ex.escaped == ex.error == 0 and counts.counted == 0:
+                    continue
+            rows.append(
+                (
+                    case_id,
+                    arm,
+                    counts.counted,
+                    counts.passed,
+                    counts.failed,
+                    counts.excluded.empty,
+                    counts.excluded.escaped,
+                    counts.excluded.error,
+                )
+            )
+    if rows:
+        base.console.print(
+            "case                arm     counted  pass  fail  empty  escaped  error",
+            markup=False,
+        )
+        for case_id, arm, counted, passed, failed, empty, escaped, error in rows:
+            base.console.print(
+                f"{case_id:<19} {arm:<7} {counted:<8} {passed:<5} {failed:<5} "
+                f"{empty:<6} {escaped:<8} {error}",
+                markup=False,
+            )
+    if report.unassigned_runs:
+        base.console.print(
+            f"Unassigned runs: {len(report.unassigned_runs)} "
+            "(pass --before-run/--after-run or set the arm with `afinar verdict set --arm`)",
+            markup=False,
+        )
+    base.console.print(f"Human verdicts used: {report.human_verdicts_used}", markup=False)
+
+
+def filing_ready_cmd(
+    pack: Path = typer.Argument(..., help="Skill pack with evals/history"),
+    ref: str | None = typer.Option(
+        None, "--ref", help="Upstream target, owner/repo#N (echoed in the report)"
+    ),
+    min_runs: int = typer.Option(
+        3, "--min-runs", help="Counted runs needed per arm for each guard and trap case"
+    ),
+    guard_case: list[str] | None = typer.Option(
+        None, "--guard-case", help="Treat this case id as a guard (repeatable)"
+    ),
+    trap_case: list[str] | None = typer.Option(
+        None, "--trap-case", help="Treat this case id as a trap (repeatable)"
+    ),
+    before_run: list[str] | None = typer.Option(
+        None, "--before-run", help="Run id tested the old skill (repeatable)"
+    ),
+    after_run: list[str] | None = typer.Option(
+        None, "--after-run", help="Run id tested the new skill (repeatable)"
+    ),
+    json_out: bool = typer.Option(False, "--json", help="Machine JSON"),
+) -> None:
+    """Exit 0 when filing-ready, 1 when not ready, 2 on bad input. Read-only."""
+    dest = resolve_user_path(pack, project_root())
+    try:
+        report = evaluate_filing_readiness(
+            dest,
+            ref=ref,
+            min_runs=min_runs,
+            guard_cases=guard_case or [],
+            trap_cases=trap_case or [],
+            before_runs=before_run or [],
+            after_runs=after_run or [],
+        )
+    except AfinarError as exc:
+        _exit_with_error(exc, machine=json_out)
+    if json_out:
+        base._emit_json(report.to_dict())
+    else:
+        _print_text_report(report)
+    raise typer.Exit(0 if report.ready else 1)

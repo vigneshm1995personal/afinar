@@ -766,6 +766,7 @@ TOP_COMMANDS = (
     "mcp",
     "lint",
     "import",
+    "filing-ready",
     "keys",
     "examples",
     "judge",
@@ -796,7 +797,7 @@ SUB_COMMANDS: dict[str, tuple[str, ...]] = {
     "compare": ("models", "versions", "show", "cancel", "list"),
     "verdict": ("set", "clear", "list"),
 }
-CLI_SURFACE_SHA256 = "2c9eb9589a178a44f23167d910b9e8c95b8831f9d2f0f024ca70ab69f36f1cf4"
+CLI_SURFACE_SHA256 = "4b8bb5e71e06bd7e0eea1a700c58d298ba8dcf79ea365727ae7dc38b9178bbf5"
 
 _ALL = [(m, n) for m, names in REGISTRY.items() for n in names]
 _ALL += [(m, n) for m, names in PASS_THROUGH.items() for n in names]
