@@ -181,6 +181,8 @@ def _dump_pack(pack: CasePack) -> str:
             item.pop("trigger_mode", None)
         if not case.output_optional:
             item.pop("output_optional", None)
+        if not case.tags:
+            item.pop("tags", None)
     return yaml.safe_dump(payload, sort_keys=False, allow_unicode=True)
 
 
