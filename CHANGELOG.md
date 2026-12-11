@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Workspace guard: only writes outside the workspace, reads of private user files (SSH/GPG keys, keychains, browser profiles, credential stores, .env), and reads of protected pack/suite folders void a run. Tool lookups and system-folder or workspace-parent listings are logged; reads of ~/.aws and ~/.azure are a warning. Both show on the task in the report and history (CHOE-69).
 - CLI: `afinar lint` scans SKILL.md and template files for slots that invite made-up facts (rules TL01–TL04). Optional `--draft-cases` writes trap drafts to `evals/drafts/cases.draft.yaml` without touching `evals/cases.yaml`.
 - Case packs: `PackCase` now supports an optional `tags` list (normalized on load; omitted from YAML when empty).
 - CLI: `afinar filing-ready` reads pack history and reports whether before/after guard/trap evidence is strong enough to file upstream (read-only; exit 0/1/2).

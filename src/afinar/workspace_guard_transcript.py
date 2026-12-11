@@ -15,15 +15,18 @@ from afinar.workspace_guard import (
     _GLOB_LIST_KEYS,
     _GLOB_PATTERN_KEYS,
     _PATH_ARG_KEYS,
+    _READ_FILE_TOOLS,
     _SHELL_TOOLS,
     _SHELL_WRAPPERS,
     _SKIP_RESULT_KEYS,
+    _WRITE_FILE_TOOLS,
     PathAccess,
     WorkspaceScope,
     glob_literal_prefix,
     resolve_tool_path,
     shell_path_args,
 )
+from afinar.workspace_guard_policy import AccessKind
 
 
 def _first_non_empty(args: dict[str, object], keys: Sequence[str]) -> str | None:
@@ -41,11 +44,12 @@ def _record_path(
     *,
     base: str,
     scope: WorkspaceScope,
+    kind: AccessKind = "read",
 ) -> None:
     resolved = resolve_tool_path(raw, base=base, scope=scope)
     if resolved is None:
         return
-    accesses.append(PathAccess(tool=tool, raw=raw, resolved=resolved))
+    accesses.append(PathAccess(tool=tool, raw=raw, resolved=resolved, kind=kind))
 
 
 def _glob_paths(
@@ -83,11 +87,12 @@ def _file_arg_paths(
     base: str,
     scope: WorkspaceScope,
     accesses: list[PathAccess],
+    kind: AccessKind = "read",
 ) -> None:
     for key in _FILE_KEYS:
         val = args.get(key)
         if isinstance(val, str) and val.strip():
-            _record_path(accesses, tool, val.strip(), base=base, scope=scope)
+            _record_path(accesses, tool, val.strip(), base=base, scope=scope, kind=kind)
 
 
 def _walk_tool_results(
@@ -139,8 +144,8 @@ def _cursor_tool_payload(obj: dict[str, object]) -> tuple[str, dict[str, object]
 
 def _parse_executable_commands(
     parsing: dict[str, object], *, cwd: str, scope: WorkspaceScope
-) -> list[tuple[str, str]]:
-    out: list[tuple[str, str]] = []
+) -> list[tuple[str, str, AccessKind]]:
+    out: list[tuple[str, str, AccessKind]] = []
     commands = parsing.get("executableCommands")
     if not isinstance(commands, list):
         return out
@@ -154,7 +159,7 @@ def _parse_executable_commands(
             val = str(args_list[0].get("value") if isinstance(args_list[0], dict) else args_list[0])
             resolved = resolve_tool_path(val, base=cwd_track, scope=scope)
             if resolved:
-                out.append((val, resolved))
+                out.append((val, resolved, "read"))
                 cwd_track = resolved
             continue
         if name in _SHELL_WRAPPERS and isinstance(args_list, list):
@@ -180,7 +185,7 @@ def _parse_executable_commands(
             if isinstance(target, str) and target.strip() and not target.strip().isdigit():
                 resolved = resolve_tool_path(target.strip(), base=cwd_track, scope=scope)
                 if resolved:
-                    out.append((target.strip(), resolved))
+                    out.append((target.strip(), resolved, "write"))
     return out
 
 
@@ -198,8 +203,10 @@ def _claude_tool_use_block(
     inp: dict[str, object] = cast(dict[str, object], raw_inp) if isinstance(raw_inp, dict) else {}
     if tool_id:
         claude_pending[tool_id] = name
-    if name in {"read", "write", "edit", "multiedit", "notebookedit"}:
-        _file_arg_paths(name, inp, base=workspace, scope=scope, accesses=accesses)
+    if name == "read":
+        _file_arg_paths(name, inp, base=workspace, scope=scope, accesses=accesses, kind="read")
+    elif name in {"write", "edit", "multiedit", "notebookedit"}:
+        _file_arg_paths(name, inp, base=workspace, scope=scope, accesses=accesses, kind="write")
     elif name == "glob":
         _glob_paths(name, inp, workspace=workspace, scope=scope, accesses=accesses)
     elif name == "grep" or name == "ls":
@@ -207,8 +214,8 @@ def _claude_tool_use_block(
         _record_path(accesses, name, path, base=workspace, scope=scope)
     elif name == "bash":
         cmd = str(inp.get("command") or "")
-        for raw, resolved in shell_path_args(cmd, cwd=workspace, scope=scope):
-            accesses.append(PathAccess(tool=name, raw=raw, resolved=resolved))
+        for raw, resolved, kind in shell_path_args(cmd, cwd=workspace, scope=scope):
+            accesses.append(PathAccess(tool=name, raw=raw, resolved=resolved, kind=kind))
 
 
 def tool_path_accesses(stdout: str, scope: WorkspaceScope) -> list[PathAccess]:
@@ -246,13 +253,19 @@ def tool_path_accesses(stdout: str, scope: WorkspaceScope) -> list[PathAccess]:
                     cmd = str(args.get("command") or "")
                     parsing = args.get("parsingResult")
                     if isinstance(parsing, dict) and parsing.get("executableCommands"):
-                        for raw, resolved in _parse_executable_commands(
+                        for raw, resolved, kind in _parse_executable_commands(
                             parsing, cwd=shell_base, scope=scope
                         ):
-                            accesses.append(PathAccess(tool=tool, raw=raw, resolved=resolved))
+                            accesses.append(
+                                PathAccess(tool=tool, raw=raw, resolved=resolved, kind=kind)
+                            )
                     else:
-                        for raw, resolved in shell_path_args(cmd, cwd=shell_base, scope=scope):
-                            accesses.append(PathAccess(tool=tool, raw=raw, resolved=resolved))
+                        for raw, resolved, kind in shell_path_args(
+                            cmd, cwd=shell_base, scope=scope
+                        ):
+                            accesses.append(
+                                PathAccess(tool=tool, raw=raw, resolved=resolved, kind=kind)
+                            )
                 elif tool == "glob":
                     _glob_paths(tool, args, workspace=workspace, scope=scope, accesses=accesses)
                 elif tool in {"grep", "rg", "search", "codebasesearch", "semanticsearch"}:
@@ -276,7 +289,15 @@ def tool_path_accesses(stdout: str, scope: WorkspaceScope) -> list[PathAccess]:
                     _record_path(accesses, tool, base_raw, base=workspace, scope=scope)
                 else:
                     base = workspace
-                    _file_arg_paths(tool, args, base=base, scope=scope, accesses=accesses)
+                    if tool in _READ_FILE_TOOLS:
+                        file_kind: AccessKind = "read"
+                    elif tool in _WRITE_FILE_TOOLS:
+                        file_kind = "write"
+                    else:
+                        file_kind = "write"
+                    _file_arg_paths(
+                        tool, args, base=base, scope=scope, accesses=accesses, kind=file_kind
+                    )
             if subtype == "completed" and tool not in _SHELL_TOOLS:
                 result = payload.get("result")
                 if result is not None:
@@ -362,8 +383,8 @@ def tool_path_accesses(stdout: str, scope: WorkspaceScope) -> list[PathAccess]:
             item_type = str(item.get("type") or "")
             if item_type == "command_execution":
                 cmd = str(item.get("command") or "")
-                for raw, resolved in shell_path_args(cmd, cwd=workspace, scope=scope):
-                    accesses.append(PathAccess(tool="shell", raw=raw, resolved=resolved))
+                for raw, resolved, kind in shell_path_args(cmd, cwd=workspace, scope=scope):
+                    accesses.append(PathAccess(tool="shell", raw=raw, resolved=resolved, kind=kind))
             elif item_type == "file_change":
                 changes = item.get("changes")
                 if isinstance(changes, list):
@@ -377,5 +398,6 @@ def tool_path_accesses(stdout: str, scope: WorkspaceScope) -> list[PathAccess]:
                                     path.strip(),
                                     base=workspace,
                                     scope=scope,
+                                    kind="write",
                                 )
     return accesses
