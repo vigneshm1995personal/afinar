@@ -24,6 +24,7 @@ from afinar.judge_bank import (
 from afinar.judge_context import workspace_files_for_judge
 from afinar.judge_images import collect_images
 from afinar.judge_openai.backend import DEFAULT_TIMEOUT_SEC, DISPLAY_NAME
+from afinar.judge_openai.judge_usage import _sum_judge_usage
 from afinar.judge_openai.payload import (
     _cell_entry,
     _expected_outcome_text,
@@ -42,6 +43,7 @@ from afinar.judge_spec import (
 from afinar.judge_spec.builtin_advisory import BuiltinAdvisory, builtin_advisories
 from afinar.span_facts import resolve_log_facts
 from afinar.span_facts.resolve import coerce_expected_output_paths
+from afinar.supplied_inputs import rescind_grounded_invention, supplied_state
 
 
 class ExtraCell(TypedDict):
@@ -55,13 +57,6 @@ class ExtraCell(TypedDict):
     advisory: NotRequired[str]
     advisory_kind: NotRequired[str]
     criterion: NotRequired[str]
-
-
-class JudgeUsageSum(TypedDict):
-    tokens_in: int | None
-    tokens_out: int | None
-    tokens_total: int | None
-    cost_usd: float | None
 
 
 class JudgePayload(TypedDict):
@@ -87,6 +82,7 @@ class JudgePayload(TypedDict):
     min_confidence: float
     supports_confidence: bool
     review: bool
+    supplied_input_withdrawals: NotRequired[list[Mapping[str, object]]]
     scoring_endpoint: NotRequired[str]
     upstream: NotRequired[str]
     extra_failure_ids: NotRequired[dict[str, str]]
@@ -223,6 +219,7 @@ class OutcomeJudge:
                 state["expected_outcome"] = derived
         files = workspace_files_for_judge(artifacts if isinstance(artifacts, list) else None)
         state["workspace_files"] = files
+        state.update(supplied_state(kwargs.get("supplied_inputs"), files))
         trajectory = (
             kwargs.get("agent_trajectory")
             if isinstance(kwargs.get("agent_trajectory"), Mapping)
@@ -258,6 +255,11 @@ class OutcomeJudge:
             evaluated = evaluate(state=state, images=images, timeout_sec=self.timeout_sec)
         evaluated = self._majority_reask(
             evaluate, state=state, images=images, spec=ask_spec, first=evaluated
+        )
+        evaluated = rescind_grounded_invention(
+            evaluated,
+            resolved,
+            {**state, "supplied_raw": kwargs.get("supplied_inputs")},
         )
         if facts and evaluated.get("status") == "completed":
             raw_answers = evaluated.get("answers")
@@ -527,6 +529,9 @@ class OutcomeJudge:
         votes = evaluated.get("votes")
         if isinstance(votes, list) and votes:
             payload["votes"] = votes
+        withdrawals = evaluated.get("supplied_input_withdrawals")
+        if isinstance(withdrawals, list) and withdrawals:
+            payload["supplied_input_withdrawals"] = withdrawals
         return payload
 
     def _finish_payload(
@@ -562,34 +567,6 @@ def _scoring_endpoint(evaluated: Mapping[str, Any]) -> str | None:
     if isinstance(raw, str) and raw.strip():
         return raw.strip()
     return None
-
-
-def _sum_judge_usage(rounds: list[Mapping[str, Any]]) -> JudgeUsageSum | None:
-    from afinar.usage import usage_from_mapping
-
-    tokens_in = tokens_out = tokens_total = cost = None
-    known = False
-    for row in rounds:
-        parsed = usage_from_mapping(row.get("usage") if isinstance(row, Mapping) else None)
-        if parsed is None:
-            continue
-        known = True
-        if parsed.tokens_in is not None:
-            tokens_in = (tokens_in or 0) + parsed.tokens_in
-        if parsed.tokens_out is not None:
-            tokens_out = (tokens_out or 0) + parsed.tokens_out
-        if parsed.tokens_total is not None:
-            tokens_total = (tokens_total or 0) + parsed.tokens_total
-        if parsed.cost_usd is not None:
-            cost = (cost or 0.0) + parsed.cost_usd
-    if not known:
-        return None
-    return {
-        "tokens_in": tokens_in,
-        "tokens_out": tokens_out,
-        "tokens_total": tokens_total,
-        "cost_usd": cost,
-    }
 
 
 def _as_path(value: Any) -> Path | None:

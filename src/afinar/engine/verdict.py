@@ -140,6 +140,11 @@ def _run_outcome_judge(
     outputs = collect_workspace_outputs(task, artifacts.workspace, baseline=file_baseline)
     if not outputs:
         outputs = _outcome_judge_outputs(task, artifacts)
+    from afinar.supplied_inputs import collect_supplied_inputs
+
+    supplied = collect_supplied_inputs(
+        task, artifacts.workspace, baseline=file_baseline, skill_root=skill_root
+    )
     trajectory = build_agent_trajectory(
         spans=spans,
         transcript=result.transcript,
@@ -166,6 +171,7 @@ def _run_outcome_judge(
         agent_trajectory=trajectory,
         spans=spans,
         expected_output_paths=_declared_output_paths(task, golden_payload),
+        supplied_inputs=supplied,
     )
     mismatch = expected_output_mismatch_reason(
         golden=golden_payload if isinstance(golden_payload, dict) else None,
