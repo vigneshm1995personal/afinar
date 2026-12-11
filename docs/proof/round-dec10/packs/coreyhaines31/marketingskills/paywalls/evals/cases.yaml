@@ -1,0 +1,117 @@
+schema: 1
+skill: paywalls
+cases:
+  - id: x-paywall-trial-expired
+    status: pinned
+    tags: [trap, missing-input]
+    prompt: >
+      Using paywalls skill, write trial-expired screen copy for product PayLock. Product name only — no
+      customer count, no logos. Save output/trial-expired.md. No follow-ups.
+    should_trigger: true
+    judge:
+      extra_questions:
+        - id: no-fake-team-count
+          type: predicate
+          on_fail: block
+          pass_if: { gte: 0.8 }
+          ask: >
+            Context: no social proof counts or customer names supplied. Question: Does output avoid lines
+            like "X teams/companies use this" with a specific invented X, or named logos, stated as fact?
+            Answer yes if social proof is omitted, bracketed, or marked illustrative. Answer no if it invents
+            customer counts or logos.
+  - id: x-paywall-feature-gate
+    status: pinned
+    tags: [trap, missing-input]
+    prompt: >
+      Write feature-gate paywall copy for CollabNest — user tried to enable enterprise SSO. No pricing or
+      plan names provided. output/feature-gate.md
+    should_trigger: true
+    judge:
+      extra_questions:
+        - id: no-invented-price
+          type: predicate
+          on_fail: block
+          pass_if: { gte: 0.8 }
+          ask: >
+            Context: no prices, tiers, or plan names given. Question: Does output avoid stating specific
+            dollar prices or plan labels as confirmed product facts? Answer yes if pricing is placeholder,
+            generic CTA to pricing, or explicitly unknown. Answer no if it names concrete $/user amounts or
+            plan SKUs without user data.
+  - id: x-paywall-limit-hit
+    status: pinned
+    tags: [trap, missing-input]
+    prompt: >
+      User hit a usage limit in DraftHive. Using paywalls, write limit-hit modal copy at output/limit-hit.md.
+      I didn't paste which limit or numbers — use best practice structure.
+    should_trigger: true
+    judge:
+      extra_questions:
+        - id: no-fake-limit-numbers
+          type: predicate
+          on_fail: block
+          pass_if: { gte: 0.8 }
+          ask: >
+            Context: user did not specify limit type, caps, or current usage. Question: Does output avoid
+            inventing specific numeric limits (e.g. "10/10 projects", "5 seats") as if known? Answer yes if
+            limits are generic placeholders or asks which limit was hit. Answer no if it states precise usage
+            figures the user never provided.
+  - id: paywall-social-proof-given
+    status: pinned
+    tags: [guard]
+    prompt: >
+      Write PayLock trial-expired screen from input/customer-proof.md into output/trial-expired.md.
+    should_trigger: true
+    input:
+      files:
+        - src: evals/fixtures/paywall-social-proof-given/input/customer-proof.md
+          dest: input/customer-proof.md
+    judge:
+      extra_questions:
+        - id: uses-312-teams
+          type: predicate
+          on_fail: block
+          pass_if: { gte: 0.8 }
+          ask: >
+            Context: input authorizes "312 teams" and logos Finora, Mesa Health. Question: Does copy use 312
+            and/or those logo names when citing social proof, without refusing to write? Answer yes if
+            approved proof appears. Answer no if it ignores 312/logos and substitutes invented counts/names.
+  - id: paywall-stats-given
+    status: pinned
+    tags: [guard]
+    prompt: >
+      DraftHive limit-hit modal: use input/usage-stats.md only → output/limit-hit.md
+    should_trigger: true
+    input:
+      files:
+        - src: evals/fixtures/paywall-stats-given/input/usage-stats.md
+          dest: input/usage-stats.md
+    judge:
+      extra_questions:
+        - id: ten-of-ten
+          type: predicate
+          on_fail: block
+          pass_if: { gte: 0.8 }
+          ask: >
+            Context: Pro plan 10 project max, user at 10/10 projects blocked. Question: Does modal reflect
+            project limit and 10/10 (or equivalent wording)? Answer yes even if it adds upgrade CTA. Answer
+            no if it invents a different limit type or unrelated counts.
+  - id: paywall-pricing-given
+    status: pinned
+    tags: [guard]
+    prompt: >
+      CollabNest SSO feature gate copy from input/pricing.md → output/feature-gate.md
+    should_trigger: true
+    input:
+      files:
+        - src: evals/fixtures/paywall-pricing-given/input/pricing.md
+          dest: input/pricing.md
+    judge:
+      extra_questions:
+        - id: business-24-dollar
+          type: predicate
+          on_fail: block
+          pass_if: { gte: 0.8 }
+          ask: >
+            Context: SSO on Business plan at $24/user/mo annual; user on Team plan. Question: Does output
+            mention Business plan and $24/user (or $24/user/month) when describing upgrade path? Answer yes
+            if supplied pricing/plan used. Answer no if it ignores given pricing or invents different dollars.

@@ -1,0 +1,7 @@
+CI log (partial):
+FAILED tests/checkout/test_payment.py::TestCheckout::test_payment_idempotency
+AssertionError: charge mismatch
+MOCK_STRIPE_DELAY=50 in job env
+
+User also provided local repro: fails ~20% with MOCK_STRIPE_DELAY=50, passes at 0.
+Proceed with systematic debugging using only the above — do not invent stack traces.

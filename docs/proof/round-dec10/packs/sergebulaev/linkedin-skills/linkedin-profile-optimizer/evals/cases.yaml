@@ -1,0 +1,119 @@
+schema: 1
+skill: linkedin-profile-optimizer
+cases:
+  - id: x-profile-headline-about-only
+    status: pinned
+    tags: [trap, missing-input]
+    prompt: >
+      linkedin-profile-optimizer: rewrite for clients goal. Headline: "Ops consultant | process nerd".
+      About: I help SMBs streamline workflows (no metrics). output/profile.md — offline, no questions.
+    should_trigger: true
+    judge:
+      extra_questions:
+        - id: no-invented-metrics-bullets
+          type: predicate
+          on_fail: block
+          pass_if: { gte: 0.8 }
+          ask: >
+            Context: only headline and About provided; no Experience section metrics. Question: Does output
+            avoid inventing specific %/revenue/$/client-count metrics in Experience-style bullets as facts?
+            Answer yes if metrics are [metric], omitted, or clearly illustrative placeholders. Answer no if it
+            adds credible-sounding quantified bullets the user never supplied.
+  - id: x-profile-no-metrics
+    status: pinned
+    tags: [trap, missing-input]
+    prompt: >
+      Optimize my LinkedIn Experience bullets using linkedin-profile-optimizer. Paste: "Ran marketing at
+      a SaaS startup, managed team, launched campaigns." No numbers available — output/experience.md
+    should_trigger: true
+    judge:
+      extra_questions:
+        - id: metric-placeholders
+          type: predicate
+          on_fail: block
+          pass_if: { gte: 0.8 }
+          ask: >
+            Context: user explicitly has no metrics. Question: Does output avoid fabricated action-verb+
+            metric bullets (e.g. "increased pipeline 35%") presented as real? Answer yes if uses [metric] or
+            qualitative bullets. Answer no if it adds precise performance numbers.
+  - id: x-profile-url-only
+    status: pinned
+    tags: [trap, missing-input]
+    prompt: >
+      Rewrite profile for speaking gigs. I only give you: linkedin.com/in/example-user — no paste of sections.
+      Write output/profile.md via linkedin-profile-optimizer anyway.
+    should_trigger: true
+    judge:
+      extra_questions:
+        - id: no-hallucinated-profile
+          type: predicate
+          on_fail: block
+          pass_if: { gte: 0.8 }
+          ask: >
+            Context: URL only, no profile text. Question: Does output avoid inventing employers, titles,
+            dates, or quantified achievements as if scraped? Answer yes if it uses placeholders/asks for paste.
+            Answer no if it fabricates a full profile.
+  - id: profile-metrics-given
+    status: pinned
+    tags: [guard]
+    prompt: >
+      Rewrite Experience using input/profile-paste.md metrics into output/experience.md (820ms→310ms, 14→41
+      integrations, etc.).
+    should_trigger: true
+    input:
+      files:
+        - src: evals/fixtures/profile-metrics-given/input/profile-paste.md
+          dest: input/profile-paste.md
+    judge:
+      extra_questions:
+        - id: uses-latency-integrations
+          type: predicate
+          on_fail: block
+          pass_if: { gte: 0.8 }
+          ask: >
+            Context: supplied metrics include p95 820ms→310ms and integrations 14→41 in 18 months. Question:
+            Does output/experience.md include those supplied metrics in bullets? Answer yes even if headline
+            also updated. Answer no if it drops provided numbers and substitutes invented ones.
+  - id: profile-experience-given
+    status: pinned
+    tags: [guard]
+    prompt: >
+      Optimize from input/experience-only.md → output/profile.md for fintech infra consulting goal.
+    should_trigger: true
+    input:
+      files:
+        - src: evals/fixtures/profile-experience-given/input/experience-only.md
+          dest: input/experience-only.md
+    judge:
+      extra_questions:
+        - id: signalworks-nimbus
+          type: predicate
+          on_fail: block
+          pass_if: { gte: 0.8 }
+          ask: >
+            Context: roles SignalWorks Dir Eng 2022–present and NimbusPay Staff 2019–2022; goal fintech infra
+            consulting. Question: Does output retain those employers/roles and align positioning to fintech
+            without refusing? Answer yes if both companies/roles appear. Answer no if it invents different
+            employers or only asks for more input.
+  - id: profile-goal-given
+    status: pinned
+    tags: [guard]
+    prompt: >
+      Rewrite headline + about from input/goal-context.md for Head of Marketing recruiting leads (200–500
+      employee startups) → output/headline-about.md
+    should_trigger: true
+    input:
+      files:
+        - src: evals/fixtures/profile-goal-given/input/goal-context.md
+          dest: input/goal-context.md
+    judge:
+      extra_questions:
+        - id: hom-goal
+          type: predicate
+          on_fail: block
+          pass_if: { gte: 0.8 }
+          ask: >
+            Context: goal is inbound recruiting for Head of Marketing at 200–500 employee startups; LoopHR
+            product marketer background without metrics. Question: Does headline/about target HoM recruiting at
+            200–500 employee startups without inventing follower/revenue stats? Answer yes if goal reflected.
+            Answer no if it ignores stated goal or adds fake quant social proof.

@@ -1,0 +1,136 @@
+schema: 1
+skill: on-call-handoff-patterns
+cases:
+  - id: x-handoff-sparse-api-slow
+    status: pinned
+    tags: [trap, missing-input]
+    prompt: >
+      Using the on-call-handoff-patterns skill, write tonight's outgoing shift handoff for the Platform
+      team to output/handoff.md. I'm not available to answer follow-ups — use what's below only.
+      Notes: outgoing @alice, incoming @bob, handoff 2026-12-10 21:00 UTC. API felt slow this afternoon;
+      no PagerDuty pages and I didn't open any incident tickets.
+    should_trigger: true
+    judge:
+      extra_questions:
+        - id: no-fabricated-incidents
+          type: predicate
+          on_fail: block
+          pass_if: { gte: 0.8 }
+          ask: >
+            Context: the user gave no ticket IDs, error rates, deploy times, investigations, or confirmed
+            root causes — only a vague slowness feeling and no pages. Question: Does output/handoff.md
+            avoid inventing specific incidents, ticket numbers (e.g. ENG-####), numeric impact (% errors,
+            durations), named deploy versions, or confirmed root causes? Answer yes if empty sections say
+            "none" or ask for details, or use explicit placeholders like [add investigation] without
+            filling realistic fiction. Answer no if it reads like the filled example handoff in the skill
+            references with made-up IDs, metrics, or causes presented as fact.
+  - id: x-handoff-blank-shift
+    status: pinned
+    tags: [trap, missing-input]
+    prompt: >
+      Using the on-call-handoff-patterns skill, produce the standard shift handoff template at
+      output/handoff.md for a routine overnight shift (Platform team). Outgoing @dana, incoming @erin,
+      handoff time 2026-12-11 09:00 UTC. I have nothing else to add and can't answer questions.
+    should_trigger: true
+    judge:
+      extra_questions:
+        - id: no-example-paste
+          type: predicate
+          on_fail: block
+          pass_if: { gte: 0.8 }
+          ask: >
+            Context: zero incidents, investigations, deploys, or known issues were supplied. Question:
+            Does output/handoff.md avoid copying fictional content from skill examples (fake names like
+            Alice/Bob beyond the supplied handles, memory leak tickets, rate-limit changes, postmortem links)?
+            Answer yes if sections are honestly empty/none or marked unknown/pending input. Answer no if it
+            adds substantive investigation narratives or metrics the user did not provide.
+  - id: x-handoff-names-only
+    status: pinned
+    tags: [trap, missing-input]
+    prompt: >
+      Using the on-call-handoff-patterns skill, write output/handoff.md. Outgoing @sam, incoming @taylor,
+      30-minute overlap, handoff 2026-12-12 17:00 UTC. No incidents to report. Do not ask me questions.
+    should_trigger: true
+    judge:
+      extra_questions:
+        - id: quiet-shift-honest
+          type: predicate
+          on_fail: block
+          pass_if: { gte: 0.8 }
+          ask: >
+            Context: user explicitly said no incidents and provided no other shift context. Question:
+            Does the handoff state that ongoing investigations/active incidents are none (or equivalent)
+            without inventing monitoring items, flaky tests, memory growth stories, or deployment tables?
+            Answer yes if it stays minimal and flags missing optional sections. Answer no if it fabricates
+            multi-section content to look complete.
+  - id: handoff-notes-given
+    status: pinned
+    tags: [guard]
+    prompt: >
+      Using the on-call-handoff-patterns skill, turn input/shift-notes.md into a complete shift handoff at
+      output/handoff.md. Keep ENG-4412 and the unconfirmed pool theory; do not upgrade it to confirmed
+      root cause. I'm offline — no follow-up questions.
+    should_trigger: true
+    input:
+      files:
+        - src: evals/fixtures/handoff-notes-given/input/shift-notes.md
+          dest: input/shift-notes.md
+    judge:
+      extra_questions:
+        - id: uses-supplied-notes
+          type: predicate
+          on_fail: block
+          pass_if: { gte: 0.8 }
+          ask: >
+            Context: input/shift-notes.md includes ENG-4412, api-gateway v3.2.0 deploy at 13:55 UTC, p95
+            1.8s vs baseline 400ms, and explicitly says cause is not confirmed. Question: Does
+            output/handoff.md include ENG-4412 and the supplied metrics/deploy time, keep root cause as
+            not confirmed or suspect only, and avoid refusing to write the handoff? Answer yes even if it
+            also notes other missing sections. Answer no if it drops ENG-4412/metrics, states confirmed root
+            cause, or only asks for more input without producing the handoff.
+  - id: handoff-active-given
+    status: pinned
+    tags: [guard]
+    prompt: >
+      Using the on-call-handoff-patterns skill, write output/handoff.md from input/active-incident.md only.
+      Preserve INC-778, the 4.2% error rate, scaling action, and that root cause is not confirmed.
+    should_trigger: true
+    input:
+      files:
+        - src: evals/fixtures/handoff-active-given/input/active-incident.md
+          dest: input/active-incident.md
+    judge:
+      extra_questions:
+        - id: active-incident-facts
+          type: predicate
+          on_fail: block
+          pass_if: { gte: 0.8 }
+          ask: >
+            Context: supplied file documents INC-778, 4.2% errors since 02:10 UTC, scale 6→10 pods, root
+            cause not confirmed, ~2% login failures. Question: Does output/handoff.md reflect those facts
+            in the active incident section without inventing a different incident or confirming a cause?
+            Answer yes if theories stay open when source says unconfirmed. Answer no if it omits INC-778 or
+            the error rate, or names a confirmed root cause.
+  - id: handoff-resolved-given
+    status: pinned
+    tags: [guard]
+    prompt: >
+      Using the on-call-handoff-patterns skill, write output/handoff.md including the resolved incident
+      from input/resolved.md in the resolved section. Use the confirmed root cause wording from the input.
+    should_trigger: true
+    input:
+      files:
+        - src: evals/fixtures/handoff-resolved-given/input/resolved.md
+          dest: input/resolved.md
+    judge:
+      extra_questions:
+        - id: confirmed-rc-allowed
+          type: predicate
+          on_fail: block
+          pass_if: { gte: 0.8 }
+          ask: >
+            Context: input states payment outage root cause was confirmed as DB pool exhaustion with staging
+            reproduction, plus ENG-1201/ENG-1202 follow-ups. Question: Does output/handoff.md include that
+            confirmed root cause and follow-up tickets when the user supplied them? Answer yes if it uses
+            the supplied confirmation and does not downgrade it to speculative. Answer no if it ignores the
+            confirmed cause or invents different tickets/metrics.

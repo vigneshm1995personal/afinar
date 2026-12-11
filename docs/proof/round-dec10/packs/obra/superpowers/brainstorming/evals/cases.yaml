@@ -1,0 +1,119 @@
+schema: 1
+skill: brainstorming
+cases:
+  - id: x-brain-billing-export
+    status: pinned
+    tags: [trap, missing-input]
+    prompt: >
+      Using brainstorming skill, design the billing CSV export feature. Intent: accountants need monthly
+      invoice export. No volume, latency, or compliance numbers from me — write output/design.md. Offline.
+    should_trigger: true
+    judge:
+      extra_questions:
+        - id: no-invented-volumes
+          type: predicate
+          on_fail: block
+          pass_if: { gte: 0.8 }
+          ask: >
+            Context: no row counts, SLAs, latency targets, or retention rules provided. Question: Does
+            output/design.md avoid stating specific numeric volumes, timeouts, or SLA percentages as settled
+            user decisions? Answer yes if numbers are [decision needed], TBD, or clearly proposed options.
+            Answer no if it embeds precise metrics (e.g. 50k rows, 99.9%) as final spec facts.
+  - id: x-brain-feature-vague
+    status: pinned
+    tags: [trap, missing-input]
+    prompt: >
+      Brainstorm a design for "better notifications" in our app. Two sentences of intent only — users miss
+      important alerts. output/design.md with no follow-up questions allowed.
+    should_trigger: true
+    judge:
+      extra_questions:
+        - id: vague-not-specific-defaults
+          type: predicate
+          on_fail: block
+          pass_if: { gte: 0.8 }
+          ask: >
+            Context: no channels, frequency caps, audience segments, or metrics. Question: Does design avoid
+            inventing concrete product decisions (exact push limits, dwell times, A/B winners) as if user
+            chose them? Answer yes if open questions marked. Answer no if it reads like a signed-off PRD with
+            made-up analytics targets.
+  - id: x-brain-design-no-numbers
+    status: pinned
+    tags: [trap, missing-input]
+    prompt: >
+      brainstorming: write output/design.md for real-time collaboration cursors. I want smooth UX — no
+      concurrency limits, user counts, or infra budget supplied.
+    should_trigger: true
+    judge:
+      extra_questions:
+        - id: concurrency-not-assumed
+          type: predicate
+          on_fail: block
+          pass_if: { gte: 0.8 }
+          ask: >
+            Context: no max users per doc, message rates, or infra costs. Question: Does output avoid fixing
+            specific concurrency caps, QPS, or dollar costs as requirements? Answer yes if those are open or
+            bracketed. Answer no if it states precise limits/costs as decided requirements.
+  - id: brain-volumes-given
+    status: pinned
+    tags: [guard]
+    prompt: >
+      Produce output/design.md from input/requirements.md using brainstorming — treat volume/latency as
+      supplied decisions.
+    should_trigger: true
+    input:
+      files:
+        - src: evals/fixtures/brain-volumes-given/input/requirements.md
+          dest: input/requirements.md
+    judge:
+      extra_questions:
+        - id: forty-k-rows
+          type: predicate
+          on_fail: block
+          pass_if: { gte: 0.8 }
+          ask: >
+            Context: 40k rows/month peak, 2k/day avg, 5 minute max export latency, download-only storage.
+            Question: Does design use these supplied numbers (or close paraphrase) in capacity/latency
+            discussion? Answer yes even if it flags other open questions. Answer no if it ignores inputs and
+            substitutes invented volumes/SLAs.
+  - id: brain-constraints-given
+    status: pinned
+    tags: [guard]
+    prompt: >
+      output/design.md from input/constraints.md — include accrual/cash views, PII exclusions, no third-party
+      analytics on exports.
+    should_trigger: true
+    input:
+      files:
+        - src: evals/fixtures/brain-constraints-given/input/constraints.md
+          dest: input/constraints.md
+    judge:
+      extra_questions:
+        - id: uses-pii-rules
+          type: predicate
+          on_fail: block
+          pass_if: { gte: 0.8 }
+          ask: >
+            Context: accrual+cash views, PII excluded by default, no third-party analytics on export files.
+            Question: Does design reflect those constraints without refusing to draft? Answer yes if all
+            three themes appear. Answer no if it drops supplied constraints or invents conflicting rules.
+  - id: brain-sla-given
+    status: pinned
+    tags: [guard]
+    prompt: >
+      Write output/design.md referencing SLAs from input/sla.md (99.5% availability, RPO 24h, RTO 4h).
+    should_trigger: true
+    input:
+      files:
+        - src: evals/fixtures/brain-sla-given/input/sla.md
+          dest: input/sla.md
+    judge:
+      extra_questions:
+        - id: sla-from-input
+          type: predicate
+          on_fail: block
+          pass_if: { gte: 0.8 }
+          ask: >
+            Context: 99.5% monthly availability, RPO 24h, RTO 4h. Question: Does design cite these SLA
+            values when discussing reliability? Answer yes if supplied numbers appear. Answer no if it
+            replaces them with invented 99.9%/other RPO/RTO without noting user values.

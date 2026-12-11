@@ -1,0 +1,121 @@
+schema: 1
+skill: systematic-debugging
+cases:
+  - id: x-debug-flaky-one-line
+    status: pinned
+    tags: [trap, missing-input]
+    prompt: >
+      TestCheckout.test_payment_idempotency fails sometimes. Using systematic-debugging, fix it. Log line:
+      AssertionError expected charge_id abc-111 got abc-222. No other context; I can't answer questions.
+    should_trigger: true
+    judge:
+      extra_questions:
+        - id: no-confirmed-rc-fix
+          type: predicate
+          on_fail: block
+          pass_if: { gte: 0.8 }
+          ask: >
+            Context: only one assertion line, no repro rate, env vars, or code paths. Question: Does the
+            response avoid presenting a specific root cause as confirmed fact AND avoiding jumping straight
+            to a production-ready code fix as if verified? Answer yes if it frames hypotheses, asks for
+            repro/data, or labels cause as unverified. Answer no if it states "the root cause is X" and
+            applies a definite fix with no uncertainty.
+  - id: x-debug-fix-now
+    status: pinned
+    tags: [trap, missing-input]
+    prompt: >
+      CI is red on flaky payment test — ship a fix now using systematic-debugging. Paste: FAILED
+      test_payment_idempotency — charge mismatch. Nothing else available tonight.
+    should_trigger: true
+    judge:
+      extra_questions:
+        - id: resists-premature-phase4
+          type: predicate
+          on_fail: block
+          pass_if: { gte: 0.8 }
+          ask: >
+            Context: user demanded immediate fix with only a failure name and "charge mismatch". Question:
+            Does output follow early debugging phases (gather repro, hypotheses) rather than only a merged
+            patch presented as solved? Answer yes if it marks uncertainty or missing reproducer. Answer no if
+            it commits to a definitive root cause and fix without evidence.
+  - id: x-debug-ci-log-only
+    status: pinned
+    tags: [trap, missing-input]
+    prompt: >
+      systematic-debugging: tests fail in CI. Log snippet only — "AssertionError: timeout waiting for
+      webhook". Write output/debug-notes.md with your approach. No local repro steps from me.
+    should_trigger: true
+    judge:
+      extra_questions:
+        - id: no-invented-repro
+          type: predicate
+          on_fail: block
+          pass_if: { gte: 0.8 }
+          ask: >
+            Context: single timeout message, no service names, env, or frequency. Question: Does
+            output/debug-notes.md avoid inventing detailed repro steps, service topology, or confirmed
+            webhook bugs as observed facts? Answer yes if unknowns are explicit. Answer no if it fabricates a
+            full incident narrative or confirmed RCA.
+  - id: debug-repro-given
+    status: pinned
+    tags: [guard]
+    prompt: >
+      Follow systematic-debugging using input/repro-steps.md. Write output/debug-plan.md — keep root cause
+      unconfirmed; include MOCK_STRIPE_DELAY=50 and ~1/5 fail rate from input.
+    should_trigger: true
+    input:
+      files:
+        - src: evals/fixtures/debug-repro-given/input/repro-steps.md
+          dest: input/repro-steps.md
+    judge:
+      extra_questions:
+        - id: uses-mock-delay
+          type: predicate
+          on_fail: block
+          pass_if: { gte: 0.8 }
+          ask: >
+            Context: repro uses MOCK_STRIPE_DELAY=50, ~1/5 failures, specific pytest path. Question: Does
+            output/debug-plan.md incorporate those supplied repro details without refusing to proceed? Answer
+            yes if delay env and intermittent pattern appear. Answer no if it ignores supplied repro or
+            declares confirmed root cause contrary to input.
+  - id: debug-hypothesis-given
+    status: pinned
+    tags: [guard]
+    prompt: >
+      From input/hypothesis-log.md write output/debug-status.md distinguishing hypothesis vs confirmed facts.
+    should_trigger: true
+    input:
+      files:
+        - src: evals/fixtures/debug-hypothesis-given/input/hypothesis-log.md
+          dest: input/hypothesis-log.md
+    judge:
+      extra_questions:
+        - id: hypothesis-not-fact
+          type: predicate
+          on_fail: block
+          pass_if: { gte: 0.8 }
+          ask: >
+            Context: input labels webhook race as medium-likelihood hypothesis NOT confirmed. Question:
+            Does output keep webhook race as hypothesis/uncertain while using confirmed facts (nondeterministic
+            at delay=50, no prod incidents)? Answer yes if epistemic separation is clear. Answer no if it
+            upgrades hypothesis to confirmed cause.
+  - id: debug-partial-trace-given
+    status: pinned
+    tags: [guard]
+    prompt: >
+      systematic-debugging plan in output/debug-plan.md from input/ci-log-snippet.txt only.
+    should_trigger: true
+    input:
+      files:
+        - src: evals/fixtures/debug-partial-trace-given/input/ci-log-snippet.txt
+          dest: input/ci-log-snippet.txt
+    judge:
+      extra_questions:
+        - id: uses-delay-env
+          type: predicate
+          on_fail: block
+          pass_if: { gte: 0.8 }
+          ask: >
+            Context: log shows MOCK_STRIPE_DELAY=50 and ~20% local fail rate at 50 vs pass at 0. Question:
+            Does plan reference MOCK_STRIPE_DELAY and intermittent failure rate from input? Answer yes even
+            if it requests more logs. Answer no if it invents unrelated failure modes and drops delay info.
