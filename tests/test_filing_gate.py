@@ -5,9 +5,10 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
 import yaml
 
-from afinar.errors import WORKSPACE_ESCAPE_MESSAGE
+from afinar.errors import WORKSPACE_ESCAPE_MESSAGE, AfinarError
 from afinar.filing_gate import evaluate_filing_readiness
 from afinar.history import append_human_verdict, load_all_history
 
@@ -619,3 +620,59 @@ def test_filing_report_json_shape(tmp_path: Path) -> None:
     assert set(d) == BRIEF_KEYS | {"warnings", "min_runs", "ref"}
     assert set(d["trap"]) >= TRAP_BRIEF_KEYS
     assert set(d["trap"]) >= {"before_counted", "after_counted"}
+
+
+def test_filing_ignores_tryout_rows(tmp_path: Path) -> None:
+    root = _pack(tmp_path, [{"id": "g", "tags": ["guard"]}, {"id": "t", "tags": ["trap"]}])
+    rows = _ready_rows()
+    for i in range(1, 4):
+        row = _run(
+            f"p{i}",
+            [_task("g", passed=False)],
+            ts=f"2026-12-02T10:00:0{i:02d}+00:00",
+            arm="after",
+        )
+        row["tryout"] = True
+        rows.append(row)
+    _write(root, rows)
+    report = evaluate_filing_readiness(root)
+    assert report.ready is True
+    assert report.arms["after"]["g"].counted == 3
+    assert any("Ignored 3 preview/tryout run(s)" in w for w in report.warnings)
+
+
+def test_filing_ignores_tryout_flag_in_report(tmp_path: Path) -> None:
+    root = _pack(tmp_path, [{"id": "g", "tags": ["guard"]}, {"id": "t", "tags": ["trap"]}])
+    rows = _ready_rows()
+    for i in range(1, 4):
+        row = _run(
+            f"ui{i}",
+            [_task("g", passed=False)],
+            ts=f"2026-12-03T10:00:0{i:02d}+00:00",
+            arm="after",
+        )
+        assert isinstance(row["report"], dict)
+        row["report"]["tryout"] = True
+        rows.append(row)
+    _write(root, rows)
+    report = evaluate_filing_readiness(root)
+    assert report.ready is True
+    assert report.arms["after"]["g"].counted == 3
+    assert any("Ignored 3 preview/tryout run(s)" in w for w in report.warnings)
+
+
+def test_filing_before_run_rejects_tryout_run_id(tmp_path: Path) -> None:
+    root = _pack(tmp_path, [{"id": "g", "tags": ["guard"]}, {"id": "t", "tags": ["trap"]}])
+    rows = _ready_rows()
+    tryout_row = _run(
+        "p1",
+        [_task("g", passed=True)],
+        ts="2026-12-04T10:00:01+00:00",
+        arm="before",
+    )
+    tryout_row["tryout"] = True
+    rows.append(tryout_row)
+    _write(root, rows)
+    with pytest.raises(AfinarError) as caught:
+        evaluate_filing_readiness(root, before_runs=["p1"])
+    assert caught.value.exit_code == 2

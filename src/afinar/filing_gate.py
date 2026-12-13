@@ -15,6 +15,7 @@ import yaml
 
 from afinar.case_pack.models import CASES_REL
 from afinar.case_pack.store import load_case_pack
+from afinar.deploy_gate import row_is_tryout
 from afinar.errors import WORKSPACE_ESCAPE_MESSAGE, AfinarError
 from afinar.history import latest_human_verdicts, load_all_history
 from afinar.pack_io import is_pack_file, read_pack_text
@@ -425,7 +426,9 @@ def evaluate_filing_readiness(
 ) -> FilingReport:
     root = Path(pack_root)
     rows = load_all_history(root)
-    raw_run_rows = [r for r in rows if r.get("kind", "run") == "run"]
+    all_runs = [r for r in rows if r.get("kind", "run") == "run"]
+    raw_run_rows = [r for r in all_runs if not row_is_tryout(r)]
+    skipped_previews = len(all_runs) - len(raw_run_rows)
     all_run_ids = {str(r["run_id"]) for r in raw_run_rows if r.get("run_id")}
     before_set = set(before_runs)
     after_set = set(after_runs)
@@ -496,6 +499,10 @@ def evaluate_filing_readiness(
 
     reasons: list[str] = []
     warnings: list[str] = []
+    if skipped_previews:
+        warnings.append(
+            f"Ignored {skipped_previews} preview/tryout run(s); they never count toward filing."
+        )
 
     guard_ok = bool(guard_ids)
     if not guard_ids:

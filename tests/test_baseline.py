@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from afinar.baseline import (
     BaselineArm,
     BaselineComparison,
@@ -17,6 +19,7 @@ from afinar.baseline import (
     run_baseline_comparison,
 )
 from afinar.engine.models import SuiteReport, TaskReport
+from afinar.errors import AfinarError
 from afinar.gate import CheckResult
 
 
@@ -310,6 +313,41 @@ def test_recorded_credit_guard_example() -> None:
     assert comp.rows[0].by_arm["skill"] is True
     assert comp.rows[0].by_arm["baseline"] is False
     assert comp.activation_pct == 50.0
+
+
+def test_run_baseline_comparison_checks_run_as_tryout(tmp_path: Path, monkeypatch) -> None:
+    recorded: list[dict] = []
+
+    def fake(_pack, **_kwargs):
+        recorded.append(dict(_kwargs))
+        return CheckResult(report=None, exit_code=0)
+
+    monkeypatch.setattr("afinar.baseline.run_check", fake)
+    row = {"id": "a", "prompt": "p", "should_trigger": True, "files": []}
+    run_baseline_comparison(
+        tmp_path,
+        checks=[row],
+    )
+    assert len(recorded) == 2
+    for call in recorded:
+        assert call["tryout"] is True
+        assert call["checks"] == [row]
+
+
+def test_run_baseline_comparison_rejects_case_id_and_checks(tmp_path: Path) -> None:
+    with pytest.raises(AfinarError) as caught:
+        run_baseline_comparison(
+            tmp_path,
+            case_id="x",
+            checks=[{"id": "a", "prompt": "p", "should_trigger": True, "files": []}],
+        )
+    assert caught.value.exit_code == 2
+
+
+def test_run_baseline_comparison_rejects_empty_checks(tmp_path: Path) -> None:
+    with pytest.raises(AfinarError) as caught:
+        run_baseline_comparison(tmp_path, checks=[])
+    assert caught.value.exit_code == 2
 
 
 def test_skill_arm_none_staging(tmp_path: Path) -> None:

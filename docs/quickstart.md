@@ -92,8 +92,10 @@ afinar delta versions/broken . --skill versions/fixed
 Try your own skill from Claude Code or Cursor:
 
 ```bash
-afinar try ~/.claude/skills/your-skill --write-cases
+afinar try ~/.claude/skills/your-skill
 ```
+
+`try` runs a preview (not a gate result) and offers to pin the drafts. In CI: `afinar try <skill> --pin --expect try-trigger="<text>"`.
 
 Already picked a decision model in another project? Put it in `~/.afinar/judge` (and its key in `~/.afinar/keys`). Every project without its own pick uses it unless the agent session default applies. See [Where settings are read from](judge.md#where-settings-are-read-from).
 
