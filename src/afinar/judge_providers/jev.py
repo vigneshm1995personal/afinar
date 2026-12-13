@@ -16,6 +16,7 @@ from afinar.judge_openai import (
 )
 from afinar.judge_spec import builtin_spec, spec_decisions_questions
 from afinar.openai_http import PostFn, post_openai_json
+from afinar.supplied_inputs import attach_supplied_input_note
 
 DISPLAY_NAME = "the judge"
 OPENROUTER_DECISIONS_URL = "https://openrouter.ai/api/alpha/decisions"
@@ -57,9 +58,12 @@ class JevBackend:
                 self.base_url,
                 model=self.model,
                 text=_state_text(state),
-                questions=attach_tool_check_evidence(
-                    attach_adherence_context(
-                        spec_decisions_questions(resolved, include_path=include_path),
+                questions=attach_supplied_input_note(
+                    attach_tool_check_evidence(
+                        attach_adherence_context(
+                            spec_decisions_questions(resolved, include_path=include_path),
+                            state,
+                        ),
                         state,
                     ),
                     state,
