@@ -28,7 +28,22 @@ PASS_ANSWERS: list[dict[str, Any]] = [
 runner = CliRunner()
 
 
+def _legacy_check_argv(argv: list[str]) -> list[str]:
+    """Integration tests predates default no-skill baseline; keep skill-only arms."""
+    if not argv or argv[0] not in {"check", "run"}:
+        return argv
+    if any(
+        flag in argv
+        for flag in ("--no-baseline", "--baseline", "--baseline-skill", "--expect-fail", "--case")
+    ):
+        return argv
+    out = list(argv)
+    out.insert(2, "--no-baseline")
+    return out
+
+
 def cli(argv: list[str]) -> tuple[int, str]:
+    argv = _legacy_check_argv(argv)
     result = runner.invoke(app, argv, env={**os.environ})
     if result.exception is not None and not isinstance(result.exception, SystemExit):
         raise result.exception
@@ -36,6 +51,7 @@ def cli(argv: list[str]) -> tuple[int, str]:
 
 
 def cli_json(argv: list[str]) -> tuple[int, dict[str, Any]]:
+    argv = _legacy_check_argv(argv)
     result = runner.invoke(app, argv, env={**os.environ})
     if result.exception is not None and not isinstance(result.exception, SystemExit):
         raise result.exception

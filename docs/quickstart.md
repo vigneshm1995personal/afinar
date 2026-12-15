@@ -83,6 +83,15 @@ cd skills/credit-guard && afinar check . --baseline --skill versions/fixed
 
 The table lists each case with pass rates for **no skill**, optional **baseline skill**, and **skill**. Exit **1** on regression or when the skill never changes outcomes (0% activation).
 
+### No-skill baseline (default on `afinar check`)
+
+Every `afinar check` / `afinar run <pack>` now runs a **cached no-skill control** after the skill arm (comparison only — it does not change the gate exit code). Results live in the CLI table, `--json` (`no_skill_baseline`), GitHub summary, and history. Cache file: `evals/history/no-skill-baseline.json` inside the pack.
+
+- `--no-baseline` — skip the control (JSON: `"no_skill_baseline": null`).
+- `--refresh-baseline` — ignore cache and rerun the control.
+- If the skill scores below no-skill, you get a **WARNING**; exit code stays the skill gate.
+- `--baseline`, `afinar delta`, and `afinar try` keep the **strict** legacy behavior (exit **1** on regression / 0% activation).
+
 Compare two skill versions:
 
 ```bash

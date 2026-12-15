@@ -19,6 +19,7 @@ from afinar.paths import pack_file_at
 HISTORY_DIR = "evals/history"
 DEPLOY_REL = "evals/deploys.jsonl"
 HUMAN_VERDICT_KIND = "human_verdict"
+NO_SKILL_BASELINE_KIND = "no_skill_baseline"
 HUMAN_NOTE_MAX = 500
 _HUMAN_CHOICES = frozenset({"pass", "fail"})
 _ARMS = frozenset({"before", "after"})
@@ -176,17 +177,54 @@ def _row_ts(item: Mapping[str, Any]) -> datetime:
     return datetime.min.replace(tzinfo=UTC)
 
 
+def append_no_skill_baseline(
+    pack_root: str | Path,
+    *,
+    run_id: str,
+    block: Mapping[str, object],
+) -> Path | None:
+    """Append a no-skill baseline block for an existing skill run_id."""
+    rid = run_id.strip()
+    if not rid:
+        raise ValueError("run_id must not be empty")
+    now = _local_now()
+    rel = f"{HISTORY_DIR}/{now.strftime('%Y%m%d')}.jsonl"
+    row = {
+        "ts": now.isoformat(),
+        "kind": NO_SKILL_BASELINE_KIND,
+        "run_id": rid,
+        "no_skill_baseline": dict(block),
+    }
+    payload = json.dumps(row, ensure_ascii=True)
+    return append_pack_line(pack_root, rel, f"{payload}\n")
+
+
 def load_history(pack_root: str | Path, *, limit: int = 50) -> list[dict[str, Any]]:
     """Newest-last eval rows by ``ts``. Missing dir → empty list. Never reads the deploy log."""
     rows: list[dict[str, Any]] = []
+    baseline_by_run: dict[str, tuple[datetime, dict[str, object]]] = {}
     for path in glob_pack_files(pack_root, HISTORY_DIR, "*.jsonl"):
         rel = f"{HISTORY_DIR}/{path.name}"
         for item in _read_jsonl_rel(pack_root, rel):
-            if item.get("kind") in {"deploy", "compare", HUMAN_VERDICT_KIND}:
+            kind = item.get("kind")
+            if kind == NO_SKILL_BASELINE_KIND:
+                rid = item.get("run_id")
+                blob = item.get("no_skill_baseline")
+                if isinstance(rid, str) and rid.strip() and isinstance(blob, dict):
+                    ts = _row_ts(item)
+                    prev = baseline_by_run.get(rid)
+                    if prev is None or ts >= prev[0]:
+                        baseline_by_run[rid] = (ts, blob)
+                continue
+            if kind in {"deploy", "compare", HUMAN_VERDICT_KIND}:
                 continue
             if not item.get("run_id"):
                 continue
             rows.append(_scrub_history_row(item))
+    for row in rows:
+        rid = row.get("run_id")
+        if isinstance(rid, str) and rid in baseline_by_run:
+            row["no_skill_baseline"] = baseline_by_run[rid][1]
     rows.sort(key=_row_ts)
     if limit > 0:
         return rows[-limit:]
@@ -264,7 +302,7 @@ def latest_human_verdicts(
         glob_pack_files(pack_root, HISTORY_DIR, "*.jsonl"),
         key=lambda p: p.name,
     )
-    skip_kinds = {"deploy", "compare", HUMAN_VERDICT_KIND}
+    skip_kinds = {"deploy", "compare", HUMAN_VERDICT_KIND, NO_SKILL_BASELINE_KIND}
     for file_idx, path in enumerate(paths):
         rel = f"{HISTORY_DIR}/{path.name}"
         for line_idx, item in enumerate(_read_jsonl_rel(pack_root, rel)):

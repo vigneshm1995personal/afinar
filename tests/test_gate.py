@@ -250,6 +250,67 @@ def test_resolve_user_path_prefers_cwd(tmp_path: Path, monkeypatch: pytest.Monke
     assert via_name == local.resolve()
 
 
+def test_comparison_only_run_does_not_move_gate(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from conftest import enable_cursor_agent
+    from no_skill_test_helpers import make_pack
+
+    from afinar.deploy_gate import pack_gate_decision
+    from afinar.engine import SuiteReport, TaskReport
+    from afinar.history import append_eval, load_history
+
+    enable_cursor_agent(monkeypatch, tmp_path)
+    pack = make_pack(tmp_path)
+    append_eval(pack, run_id="green", passed=True, gate_moved=True)
+
+    def fake_run_eval(*_args, **_kwargs) -> SuiteReport:
+        return SuiteReport(
+            suite="s",
+            title="t",
+            skill="test-pack",
+            harness="cursor-agent",
+            sandbox="local",
+            passed=True,
+            tasks=[
+                TaskReport(
+                    task_id="c1",
+                    prompt="p",
+                    expect_skill=None,
+                    passed=True,
+                    scores=[],
+                    selected_skill=None,
+                )
+            ],
+            skill_path=str(pack),
+            config={"model": "m", "harness": "cursor-agent"},
+        )
+
+    class StubHarness:
+        name = "cursor-agent"
+
+        def run(self, *_a, **_k):
+            raise AssertionError("not called")
+
+    monkeypatch.setattr("afinar.gate.live_harness_or_error", lambda *_a, **_k: StubHarness())
+    monkeypatch.setattr("afinar.gate.run_eval", fake_run_eval)
+
+    result = run_check(
+        pack,
+        source="test",
+        root=tmp_path,
+        no_judge=True,
+        comparison_only=True,
+    )
+    assert result.exit_code == 0
+    rows = load_history(pack, limit=0)
+    ctrl = next(r for r in rows if r["run_id"] == result.run_id)
+    assert ctrl.get("gate_moved") is False
+    assert ctrl["report"]["comparison_arm"] == "no_skill"
+    assert pack_gate_decision(pack)[0] == "cleared"
+
+
 def test_result_payload_key_order() -> None:
     keys = [
         "run_id",
