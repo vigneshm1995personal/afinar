@@ -194,7 +194,7 @@ afinar judge test
 - Deploy copies skill files after a passing check
 - Local UI with `afinar ui`
 - Compare two versions of the same dataset
-- Default **cached no-skill baseline** on every `afinar check` / `afinar run` pack (`--no-baseline` / `--refresh-baseline`; see [quickstart](docs/quickstart.md#no-skill-baseline-default-on-afinar-check)). Legacy strict compares: `afinar check PACK --baseline`, `afinar delta`, MCP `baseline_compare` / `version_compare` (see [MCP setup](https://github.com/vigneshm1995personal/afinar/blob/main/docs/mcp.md))
+- Default **cached no-skill baseline** on every `afinar check` / `afinar run` pack (`--no-baseline` / `--refresh-baseline`; see [quickstart](https://github.com/vigneshm1995personal/afinar/blob/main/docs/quickstart.md#no-skill-baseline-default-on-afinar-check)). Legacy strict compares: `afinar check PACK --baseline`, `afinar delta`, MCP `baseline_compare` / `version_compare` (see [MCP setup](https://github.com/vigneshm1995personal/afinar/blob/main/docs/mcp.md))
 - Dataset `contains` checks are **substring** matches (not whole-file exact); optional per-case `pass_rubric` is included in judge scoring text when set
 
 ## Usage
