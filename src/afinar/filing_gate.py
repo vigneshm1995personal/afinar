@@ -425,7 +425,14 @@ def evaluate_filing_readiness(
 ) -> FilingReport:
     root = Path(pack_root)
     rows = load_all_history(root)
-    raw_run_rows = [r for r in rows if r.get("kind", "run") == "run"]
+    raw_run_rows = [
+        r
+        for r in rows
+        if r.get("kind", "run") == "run"
+        and not (
+            isinstance(r.get("report"), dict) and r["report"].get("comparison_arm") == "no_skill"
+        )
+    ]
     all_run_ids = {str(r["run_id"]) for r in raw_run_rows if r.get("run_id")}
     before_set = set(before_runs)
     after_set = set(after_runs)

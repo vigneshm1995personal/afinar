@@ -11,6 +11,7 @@ import typer
 
 import afinar.cli.base as base
 from afinar.errors import AfinarError, error_payload
+from afinar.no_skill_baseline import NoSkillBaselineDict, format_no_skill_block
 from afinar.report import format_cli, format_github, report_to_dict
 from afinar.scrub import scrub_browser_payload
 
@@ -89,9 +90,37 @@ def _exit_with_error(exc: AfinarError, *, machine: bool) -> NoReturn:
     raise typer.Exit(exc.exit_code) from None
 
 
-def _finish_gate(result, *, machine: bool, summary: str, verbose: bool) -> NoReturn:
+def _emit_no_skill_warning(
+    block: NoSkillBaselineDict | None,
+    *,
+    machine: bool,
+    github: bool,
+) -> None:
+    if not block or block.get("status") != "ok":
+        return
+    warning = block.get("warning")
+    if not warning:
+        return
+    if machine or github:
+        sys.stderr.write(f"{warning}\n")
+
+
+def _finish_gate(
+    result,
+    *,
+    machine: bool,
+    summary: str,
+    verbose: bool,
+    no_skill: NoSkillBaselineDict | None = None,
+    no_skill_enabled: bool = False,
+) -> NoReturn:
     if not machine and summary != "github":
         _present_check(result, verbose=verbose)
+        if no_skill is not None:
+            text = format_no_skill_block(no_skill)
+            if text:
+                base.console.print(text, markup=False)
+        _emit_no_skill_warning(no_skill, machine=False, github=False)
         if result.error or result.report is None:
             raise typer.Exit(result.exit_code)
         if result.expect_fail_notice:
@@ -104,6 +133,8 @@ def _finish_gate(result, *, machine: bool, summary: str, verbose: bool) -> NoRet
                 "hint": result.error.get("hint"),
                 "exit_code": result.exit_code,
             }
+            if no_skill_enabled:
+                payload["no_skill_baseline"] = no_skill
             if result.error.get("auth_diagnostics"):
                 payload["auth_diagnostics"] = result.error["auth_diagnostics"]
             if result.error.get("escaped_paths"):
@@ -123,15 +154,23 @@ def _finish_gate(result, *, machine: bool, summary: str, verbose: bool) -> NoRet
     if report is None:
         raise typer.Exit(result.exit_code)
     if machine:
-        base._emit_json(scrub_browser_payload(report_to_dict(report)))
+        payload = scrub_browser_payload(report_to_dict(report))
+        payload["no_skill_baseline"] = no_skill if no_skill_enabled else None
+        base._emit_json(payload)
+        _emit_no_skill_warning(no_skill, machine=True, github=False)
     else:
         text = format_github(report)
+        if no_skill is not None:
+            block_text = format_no_skill_block(no_skill)
+            if block_text:
+                text = text + "\n" + block_text + "\n"
         base.console.print(text)
         gh = os.environ.get("GITHUB_STEP_SUMMARY")
         if gh:
             path = Path(gh)
             prev = path.read_text(encoding="utf-8") if path.exists() else ""
             path.write_text(prev + text, encoding="utf-8")
+        _emit_no_skill_warning(no_skill, machine=False, github=True)
     if result.expect_fail_notice:
         if machine:
             sys.stderr.write(f"{result.expect_fail_notice}\n")

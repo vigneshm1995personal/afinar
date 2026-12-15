@@ -259,6 +259,8 @@ source_modules = [
   "afinar.run_status",
   "afinar.scrub",
   "afinar.agent_roots",
+  "afinar.no_skill_baseline",
+  "afinar.no_skill_cache",
 ]
 forbidden_modules = [
   "afinar.api",
