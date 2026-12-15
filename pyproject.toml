@@ -261,6 +261,8 @@ source_modules = [
   "afinar.agent_roots",
   "afinar.no_skill_baseline",
   "afinar.no_skill_cache",
+  "afinar.no_skill_format",
+  "afinar.no_skill_types",
 ]
 forbidden_modules = [
   "afinar.api",

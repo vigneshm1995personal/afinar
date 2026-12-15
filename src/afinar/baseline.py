@@ -7,10 +7,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal, cast
 
-from afinar.no_skill_types import ArmMetricsDict
-
 from afinar.errors import AfinarError
 from afinar.gate import CheckResult, run_check
+from afinar.no_skill_types import ArmMetricsDict
 
 ArmId = Literal["none", "skill", "baseline"]
 

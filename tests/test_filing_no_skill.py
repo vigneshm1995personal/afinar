@@ -3,8 +3,9 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from no_skill_test_helpers import make_pack
+
 from afinar.filing_gate import evaluate_filing_readiness
-from tests.no_skill_test_helpers import make_pack
 
 
 def test_filing_ignores_no_skill_control_rows(tmp_path: Path) -> None:

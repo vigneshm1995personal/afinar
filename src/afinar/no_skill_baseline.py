@@ -320,9 +320,7 @@ def run_default_baseline(
         entry = read_entry(pack, key)
         if entry is not None:
             wall_raw = entry["metrics"].get("wall_sec")
-            wall_cached = (
-                round(float(cast(float, wall_raw)), 3) if wall_raw is not None else None
-            )
+            wall_cached = round(float(cast(float, wall_raw)), 3) if wall_raw is not None else None
             metrics = ArmMetricsDict(
                 wall_sec=wall_cached,
                 tokens_in=_as_int(entry["metrics"].get("tokens_in")),

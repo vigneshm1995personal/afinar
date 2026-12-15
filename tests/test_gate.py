@@ -251,14 +251,15 @@ def test_resolve_user_path_prefers_cwd(tmp_path: Path, monkeypatch: pytest.Monke
 
 
 def test_comparison_only_run_does_not_move_gate(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    from conftest import enable_cursor_agent
+    from no_skill_test_helpers import make_pack
+
     from afinar.deploy_gate import pack_gate_decision
     from afinar.engine import SuiteReport, TaskReport
     from afinar.history import append_eval, load_history
-    from conftest import enable_cursor_agent
-
-    from tests.no_skill_test_helpers import make_pack
 
     enable_cursor_agent(monkeypatch, tmp_path)
     pack = make_pack(tmp_path)

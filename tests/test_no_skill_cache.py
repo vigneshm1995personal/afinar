@@ -4,6 +4,16 @@ import json
 from pathlib import Path
 
 import pytest
+from no_skill_test_helpers import (
+    cache_path,
+    check_result,
+    default_config,
+    default_control_result,
+    key_for_report,
+    make_pack,
+    suite_report,
+    task,
+)
 
 import afinar
 from afinar.gate import CheckResult
@@ -15,16 +25,6 @@ from afinar.no_skill_cache import (
     cache_key,
     read_entry,
     write_entry,
-)
-from tests.no_skill_test_helpers import (
-    cache_path,
-    check_result,
-    default_config,
-    default_control_result,
-    key_for_report,
-    make_pack,
-    suite_report,
-    task,
 )
 
 

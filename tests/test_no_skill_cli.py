@@ -6,19 +6,19 @@ from pathlib import Path
 
 import pytest
 from conftest import plain_text
-from typer.testing import CliRunner
-
-from afinar.baseline import BaselineArm, BaselineComparison, CaseBaselineRow
-from afinar.cli.tree import app
-from afinar.errors import AGENT_TIMEOUT_MESSAGE
-from afinar.gate import CheckResult
-from tests.no_skill_test_helpers import (
+from no_skill_test_helpers import (
     check_result,
     default_control_result,
     make_pack,
     patch_skill_and_control,
     task,
 )
+from typer.testing import CliRunner
+
+from afinar.baseline import BaselineArm, BaselineComparison, CaseBaselineRow
+from afinar.cli.tree import app
+from afinar.errors import AGENT_TIMEOUT_MESSAGE
+from afinar.gate import CheckResult
 
 runner = CliRunner()
 

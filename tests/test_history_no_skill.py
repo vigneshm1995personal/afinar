@@ -3,6 +3,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from no_skill_test_helpers import make_pack
+
 from afinar.cli.history_format import _print_history_rows
 from afinar.deploy_gate import pack_gate_decision
 from afinar.history import (
@@ -12,7 +14,6 @@ from afinar.history import (
     load_history,
 )
 from afinar.no_skill_baseline import skipped_block
-from tests.no_skill_test_helpers import make_pack
 
 
 def test_history_row_carries_no_skill_block(tmp_path: Path) -> None:
