@@ -427,8 +427,15 @@ def evaluate_filing_readiness(
     root = Path(pack_root)
     rows = load_all_history(root)
     all_runs = [r for r in rows if r.get("kind", "run") == "run"]
-    raw_run_rows = [r for r in all_runs if not row_is_tryout(r)]
-    skipped_previews = len(all_runs) - len(raw_run_rows)
+    skipped_previews = sum(1 for r in all_runs if row_is_tryout(r))
+    raw_run_rows = [
+        r
+        for r in all_runs
+        if not row_is_tryout(r)
+        and not (
+            isinstance(r.get("report"), dict) and r["report"].get("comparison_arm") == "no_skill"
+        )
+    ]
     all_run_ids = {str(r["run_id"]) for r in raw_run_rows if r.get("run_id")}
     before_set = set(before_runs)
     after_set = set(after_runs)
