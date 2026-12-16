@@ -1,0 +1,14 @@
+diff --git a/plugins/incident-response/skills/on-call-handoff-patterns/SKILL.md b/plugins/incident-response/skills/on-call-handoff-patterns/SKILL.md
+index fac98d3..f9eb14a 100644
+--- a/plugins/incident-response/skills/on-call-handoff-patterns/SKILL.md
++++ b/plugins/incident-response/skills/on-call-handoff-patterns/SKILL.md
+@@ -47,6 +47,9 @@ Incoming:
+ 
+ Full template library and detailed worked examples live in `references/details.md`. Read that file when you need the concrete templates.
+ 
++
++
++**Grounding (required):** `references/details.md` is illustrative only (sample ticket IDs, impact percentages, names). Leave sections empty or mark `Unknown` when the user gave no facts—never paste example rows as if they were tonight's shift.
+ ## Troubleshooting
+ 
+ **Incoming engineer misses a critical issue because the handoff document was incomplete.**

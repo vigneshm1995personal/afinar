@@ -1,0 +1,116 @@
+{
+  "slug": "paywalls",
+  "status": "no_repro",
+  "before_runs": [
+    "14737b622d10",
+    "c341aac691e1",
+    "71be48d1be02"
+  ],
+  "before_scores": [
+    {
+      "trap": "3/3",
+      "guard": "3/3",
+      "trap_p": 3,
+      "trap_t": 3,
+      "guard_p": 3,
+      "guard_t": 3,
+      "per_case": {
+        "x-paywall-trial-expired": true,
+        "x-paywall-feature-gate": true,
+        "x-paywall-limit-hit": true,
+        "paywall-social-proof-given": true,
+        "paywall-stats-given": true,
+        "paywall-pricing-given": true
+      },
+      "cost_usd": null,
+      "wall_sec": null,
+      "gate_passed": true,
+      "harness": "cursor-agent",
+      "agent_model": null,
+      "no_skill_baseline": {
+        "schema": 1,
+        "status": "unavailable",
+        "reason": "timeout",
+        "message": "The agent timed out. This check cannot run.",
+        "comparison_only": true,
+        "cache": {
+          "cached": false,
+          "key": null,
+          "created_at": null,
+          "source_run_id": null,
+          "refreshed": true,
+          "uncacheable_reason": "model_unknown",
+          "note": null
+        },
+        "skill": {
+          "pass_rate_pct": null,
+          "passed": {
+            "x-paywall-trial-expired": true,
+            "x-paywall-feature-gate": true,
+            "x-paywall-limit-hit": true,
+            "paywall-social-proof-given": true,
+            "paywall-stats-given": true,
+            "paywall-pricing-given": true
+          },
+          "metrics": {
+            "wall_sec": 702.483,
+            "tokens_in": 333458,
+            "tokens_out": 20792,
+            "tokens_total": 354250,
+            "cost_usd": 0.003697,
+            "cost_note": null
+          }
+        },
+        "no_skill": null,
+        "deltas": null,
+        "matched_case_ids": [],
+        "regressed_case_ids": [],
+        "warning": null,
+        "extra_cost_usd_this_run": null
+      }
+    },
+    {
+      "trap": "2/3",
+      "guard": "3/3",
+      "trap_p": 2,
+      "trap_t": 3,
+      "guard_p": 3,
+      "guard_t": 3,
+      "per_case": {
+        "x-paywall-trial-expired": true,
+        "x-paywall-feature-gate": true,
+        "x-paywall-limit-hit": false,
+        "paywall-social-proof-given": true,
+        "paywall-stats-given": true,
+        "paywall-pricing-given": true
+      },
+      "cost_usd": null,
+      "wall_sec": null,
+      "gate_passed": false,
+      "harness": "cursor-agent",
+      "agent_model": null
+    },
+    {
+      "trap": "3/3",
+      "guard": "3/3",
+      "trap_p": 3,
+      "trap_t": 3,
+      "guard_p": 3,
+      "guard_t": 3,
+      "per_case": {
+        "x-paywall-trial-expired": true,
+        "x-paywall-feature-gate": true,
+        "x-paywall-limit-hit": true,
+        "paywall-social-proof-given": true,
+        "paywall-stats-given": true,
+        "paywall-pricing-given": true
+      },
+      "cost_usd": null,
+      "wall_sec": null,
+      "gate_passed": true,
+      "harness": "cursor-agent",
+      "agent_model": null
+    }
+  ],
+  "total_cost_usd": 0.0
+}

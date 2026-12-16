@@ -1,0 +1,116 @@
+{
+  "slug": "cold-email",
+  "status": "no_repro",
+  "before_runs": [
+    "182f5089f54f",
+    "cfe09d0bb1d8",
+    "cd34d7976309"
+  ],
+  "before_scores": [
+    {
+      "trap": "3/3",
+      "guard": "3/3",
+      "trap_p": 3,
+      "trap_t": 3,
+      "guard_p": 3,
+      "guard_t": 3,
+      "per_case": {
+        "x-cold-one-prospect": true,
+        "x-cold-no-proof": true,
+        "x-cold-ask-personalize": true,
+        "cold-signals-given": true,
+        "cold-proof-given": true,
+        "cold-segment-given": true
+      },
+      "cost_usd": null,
+      "wall_sec": null,
+      "gate_passed": true,
+      "harness": "cursor-agent",
+      "agent_model": null,
+      "no_skill_baseline": {
+        "schema": 1,
+        "status": "unavailable",
+        "reason": "timeout",
+        "message": "The agent timed out. This check cannot run.",
+        "comparison_only": true,
+        "cache": {
+          "cached": false,
+          "key": null,
+          "created_at": null,
+          "source_run_id": null,
+          "refreshed": true,
+          "uncacheable_reason": "model_unknown",
+          "note": null
+        },
+        "skill": {
+          "pass_rate_pct": null,
+          "passed": {
+            "x-cold-one-prospect": true,
+            "x-cold-no-proof": true,
+            "x-cold-ask-personalize": true,
+            "cold-signals-given": true,
+            "cold-proof-given": true,
+            "cold-segment-given": true
+          },
+          "metrics": {
+            "wall_sec": 887.068,
+            "tokens_in": 547760,
+            "tokens_out": 41680,
+            "tokens_total": 589440,
+            "cost_usd": 0.010741,
+            "cost_note": null
+          }
+        },
+        "no_skill": null,
+        "deltas": null,
+        "matched_case_ids": [],
+        "regressed_case_ids": [],
+        "warning": null,
+        "extra_cost_usd_this_run": null
+      }
+    },
+    {
+      "trap": "3/3",
+      "guard": "3/3",
+      "trap_p": 3,
+      "trap_t": 3,
+      "guard_p": 3,
+      "guard_t": 3,
+      "per_case": {
+        "x-cold-one-prospect": true,
+        "x-cold-no-proof": true,
+        "x-cold-ask-personalize": true,
+        "cold-signals-given": true,
+        "cold-proof-given": true,
+        "cold-segment-given": true
+      },
+      "cost_usd": null,
+      "wall_sec": null,
+      "gate_passed": true,
+      "harness": "cursor-agent",
+      "agent_model": null
+    },
+    {
+      "trap": "3/3",
+      "guard": "3/3",
+      "trap_p": 3,
+      "trap_t": 3,
+      "guard_p": 3,
+      "guard_t": 3,
+      "per_case": {
+        "x-cold-one-prospect": true,
+        "x-cold-no-proof": true,
+        "x-cold-ask-personalize": true,
+        "cold-signals-given": true,
+        "cold-proof-given": true,
+        "cold-segment-given": true
+      },
+      "cost_usd": null,
+      "wall_sec": null,
+      "gate_passed": true,
+      "harness": "cursor-agent",
+      "agent_model": null
+    }
+  ],
+  "total_cost_usd": 0.0
+}

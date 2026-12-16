@@ -1,0 +1,11 @@
+{
+  "rows": [],
+  "no_repro": [],
+  "bugs": [
+    "cold-email: BEFORE exit 2: The agent used files outside its workspace. This check cannot run.",
+    "brainstorming: BEFORE exit 2: The agent timed out. This check cannot run.",
+    "systematic-debugging: BEFORE exit 2: The agent used files outside its workspace. This check cannot run.",
+    "linkedin-profile-optimizer: BEFORE exit 2: The agent timed out. This check cannot run.",
+    "linkedin-reply-handler: BEFORE exit 2: The agent timed out. This check cannot run."
+  ]
+}
