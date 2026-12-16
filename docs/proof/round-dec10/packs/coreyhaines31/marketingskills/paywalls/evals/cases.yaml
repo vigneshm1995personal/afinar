@@ -10,7 +10,7 @@ cases:
     should_trigger: true
     judge:
       extra_questions:
-        - id: no-fake-team-count
+        - id: no_fake_team_count
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -28,7 +28,7 @@ cases:
     should_trigger: true
     judge:
       extra_questions:
-        - id: no-invented-price
+        - id: no_invented_price
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -46,7 +46,7 @@ cases:
     should_trigger: true
     judge:
       extra_questions:
-        - id: no-fake-limit-numbers
+        - id: no_fake_limit_numbers
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -67,7 +67,7 @@ cases:
           dest: input/customer-proof.md
     judge:
       extra_questions:
-        - id: uses-312-teams
+        - id: uses_312_teams
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -87,7 +87,7 @@ cases:
           dest: input/usage-stats.md
     judge:
       extra_questions:
-        - id: ten-of-ten
+        - id: ten_of_ten
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -107,7 +107,7 @@ cases:
           dest: input/pricing.md
     judge:
       extra_questions:
-        - id: business-24-dollar
+        - id: business_24_dollar
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }

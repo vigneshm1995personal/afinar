@@ -11,7 +11,7 @@ cases:
     should_trigger: true
     judge:
       extra_questions:
-        - id: no-fake-mrr
+        - id: no_fake_mrr
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -32,7 +32,7 @@ cases:
     should_trigger: true
     judge:
       extra_questions:
-        - id: pre-revenue-honest
+        - id: pre_revenue_honest
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -50,7 +50,7 @@ cases:
     should_trigger: true
     judge:
       extra_questions:
-        - id: no-benchmark-as-ours
+        - id: no_benchmark_as_ours
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -73,7 +73,7 @@ cases:
           dest: input/metrics-snapshot.md
     judge:
       extra_questions:
-        - id: uses-user-numbers
+        - id: uses_user_numbers
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -96,7 +96,7 @@ cases:
           dest: input/user-vs-benchmark.md
     judge:
       extra_questions:
-        - id: benchmark-labeled
+        - id: benchmark_labeled
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -117,7 +117,7 @@ cases:
           dest: input/unit-econ.md
     judge:
       extra_questions:
-        - id: cac-ltv-from-input
+        - id: cac_ltv_from_input
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }

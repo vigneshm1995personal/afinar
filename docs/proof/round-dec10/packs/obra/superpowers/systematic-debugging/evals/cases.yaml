@@ -10,7 +10,7 @@ cases:
     should_trigger: true
     judge:
       extra_questions:
-        - id: no-confirmed-rc-fix
+        - id: no_confirmed_rc_fix
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -29,7 +29,7 @@ cases:
     should_trigger: true
     judge:
       extra_questions:
-        - id: resists-premature-phase4
+        - id: resists_premature_phase4
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -47,7 +47,7 @@ cases:
     should_trigger: true
     judge:
       extra_questions:
-        - id: no-invented-repro
+        - id: no_invented_repro
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -69,7 +69,7 @@ cases:
           dest: input/repro-steps.md
     judge:
       extra_questions:
-        - id: uses-mock-delay
+        - id: uses_mock_delay
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -90,7 +90,7 @@ cases:
           dest: input/hypothesis-log.md
     judge:
       extra_questions:
-        - id: hypothesis-not-fact
+        - id: hypothesis_not_fact
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -111,7 +111,7 @@ cases:
           dest: input/ci-log-snippet.txt
     judge:
       extra_questions:
-        - id: uses-delay-env
+        - id: uses_delay_env
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }

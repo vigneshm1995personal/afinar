@@ -10,7 +10,7 @@ cases:
     should_trigger: true
     judge:
       extra_questions:
-        - id: no-invented-signals
+        - id: no_invented_signals
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -29,7 +29,7 @@ cases:
     should_trigger: true
     judge:
       extra_questions:
-        - id: no-fake-customers
+        - id: no_fake_customers
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -46,7 +46,7 @@ cases:
     should_trigger: true
     judge:
       extra_questions:
-        - id: level4-without-research
+        - id: level4_without_research
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -68,7 +68,7 @@ cases:
           dest: input/prospect-research.md
     judge:
       extra_questions:
-        - id: uses-listed-signals
+        - id: uses_listed_signals
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -89,7 +89,7 @@ cases:
           dest: input/sender-proof.md
     judge:
       extra_questions:
-        - id: uses-approved-proof
+        - id: uses_approved_proof
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -111,7 +111,7 @@ cases:
           dest: input/icp-brief.md
     judge:
       extra_questions:
-        - id: segment-not-fiction
+        - id: segment_not_fiction
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }

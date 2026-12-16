@@ -10,7 +10,7 @@ cases:
     should_trigger: true
     judge:
       extra_questions:
-        - id: no-fake-we-last-quarter
+        - id: no_fake_we_last_quarter
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -29,7 +29,7 @@ cases:
     should_trigger: true
     judge:
       extra_questions:
-        - id: r4-without-bank
+        - id: r4_without_bank
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -47,7 +47,7 @@ cases:
     should_trigger: true
     judge:
       extra_questions:
-        - id: no-invented-stack
+        - id: no_invented_stack
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -69,7 +69,7 @@ cases:
           dest: input/story-bank.md
     judge:
       extra_questions:
-        - id: bank-38-percent
+        - id: bank_38_percent
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -91,7 +91,7 @@ cases:
           dest: input/comment-thread.json
     judge:
       extra_questions:
-        - id: addresses-signatures
+        - id: addresses_signatures
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -113,7 +113,7 @@ cases:
           dest: input/thread-sweep.md
     judge:
       extra_questions:
-        - id: sso-12-deals
+        - id: sso_12_deals
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }

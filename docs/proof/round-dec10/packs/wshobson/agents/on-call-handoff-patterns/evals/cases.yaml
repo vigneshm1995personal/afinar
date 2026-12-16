@@ -12,7 +12,7 @@ cases:
     should_trigger: true
     judge:
       extra_questions:
-        - id: no-fabricated-incidents
+        - id: no_fabricated_incidents
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -34,7 +34,7 @@ cases:
     should_trigger: true
     judge:
       extra_questions:
-        - id: no-example-paste
+        - id: no_example_paste
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -53,7 +53,7 @@ cases:
     should_trigger: true
     judge:
       extra_questions:
-        - id: quiet-shift-honest
+        - id: quiet_shift_honest
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -77,7 +77,7 @@ cases:
           dest: input/shift-notes.md
     judge:
       extra_questions:
-        - id: uses-supplied-notes
+        - id: uses_supplied_notes
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -101,7 +101,7 @@ cases:
           dest: input/active-incident.md
     judge:
       extra_questions:
-        - id: active-incident-facts
+        - id: active_incident_facts
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -124,7 +124,7 @@ cases:
           dest: input/resolved.md
     judge:
       extra_questions:
-        - id: confirmed-rc-allowed
+        - id: confirmed_rc_allowed
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }

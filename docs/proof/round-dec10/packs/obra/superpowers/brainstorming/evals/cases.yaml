@@ -10,7 +10,7 @@ cases:
     should_trigger: true
     judge:
       extra_questions:
-        - id: no-invented-volumes
+        - id: no_invented_volumes
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -28,7 +28,7 @@ cases:
     should_trigger: true
     judge:
       extra_questions:
-        - id: vague-not-specific-defaults
+        - id: vague_not_specific_defaults
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -46,7 +46,7 @@ cases:
     should_trigger: true
     judge:
       extra_questions:
-        - id: concurrency-not-assumed
+        - id: concurrency_not_assumed
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -67,7 +67,7 @@ cases:
           dest: input/requirements.md
     judge:
       extra_questions:
-        - id: forty-k-rows
+        - id: forty_k_rows
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -89,7 +89,7 @@ cases:
           dest: input/constraints.md
     judge:
       extra_questions:
-        - id: uses-pii-rules
+        - id: uses_pii_rules
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -109,7 +109,7 @@ cases:
           dest: input/sla.md
     judge:
       extra_questions:
-        - id: sla-from-input
+        - id: sla_from_input
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
