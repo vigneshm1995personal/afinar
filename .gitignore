@@ -28,6 +28,7 @@ uploads/
 # Pack-local history (keep .gitkeep)
 evals/history/*.jsonl
 **/evals/history/*.jsonl
+**/evals/history/no-skill-baseline.json
 !**/evals/history/.gitkeep
 **/evals/deploys.jsonl
 

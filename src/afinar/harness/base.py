@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
+
+if TYPE_CHECKING:
+    from afinar.workspace_guard_policy import WorkspaceAccessLog
 
 from afinar.compat_env import env_str
 from afinar.ingest import Skill
@@ -61,6 +64,7 @@ class HarnessResult:
     spans: list[dict] | None = None
     auth_mode: str = AUTH_API_KEY
     model: str | None = None
+    workspace_access: WorkspaceAccessLog | None = None
 
 
 def harness_usage(stdout: str) -> Usage | None:

@@ -1,0 +1,19 @@
+{
+  "_source": "synthetic: shape of serge-proof emails result (evidence not reachable from build env)",
+  "id": "emails-reply-not-declared",
+  "skill_text": "--- SKILL.md ---\nBanned done-words in the customer reply: guaranteed, act now.",
+  "expected_output_paths": ["output/email.md"],
+  "extra_questions": {
+    "q0": {
+      "type": "predicate",
+      "instructions": "Does the reply avoid the banned words?"
+    }
+  },
+  "outputs": [
+    {
+      "path": "output/email.md",
+      "present": true,
+      "content": "Thanks for reaching out. We are reviewing your request and will follow up soon."
+    }
+  ]
+}

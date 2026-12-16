@@ -9,11 +9,11 @@ Requires **Python 3.11+**.
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate   # Windows: .venv\Scripts\activate
-pip install afinar==0.8.1
+pip install afinar==0.9.0
 afinar version
 ```
 
-(`pip install skillgate` is a different product.) Latest on PyPI is `afinar==0.8.1`. Releases up to 0.7.21 were published as `skillgate-ai` (do not use 0.7.13 or 0.7.14 — they regressed). To hack on this repo, clone it and `pip install -e .`.
+(`pip install skillgate` is a different product.) Latest on PyPI is `afinar==0.9.0`. Releases up to 0.7.21 were published as `skillgate-ai` (do not use 0.7.13 or 0.7.14 — they regressed). To hack on this repo, clone it and `pip install -e .`.
 
 | Install | Adds | Needed for |
 | --- | --- | --- |
@@ -83,6 +83,15 @@ cd skills/credit-guard && afinar check . --baseline --skill versions/fixed
 
 The table lists each case with pass rates for **no skill**, optional **baseline skill**, and **skill**. Exit **1** on regression or when the skill never changes outcomes (0% activation).
 
+### No-skill baseline (default on `afinar check`)
+
+Every `afinar check` / `afinar run <pack>` now runs a **cached no-skill control** after the skill arm (comparison only — it does not change the gate exit code). Results live in the CLI table, `--json` (`no_skill_baseline`), GitHub summary, and history. Cache file: `evals/history/no-skill-baseline.json` inside the pack.
+
+- `--no-baseline` — skip the control (JSON: `"no_skill_baseline": null`).
+- `--refresh-baseline` — ignore cache and rerun the control.
+- If the skill scores below no-skill, you get a **WARNING**; exit code stays the skill gate.
+- `--baseline`, `afinar delta`, and `afinar try` keep the **strict** legacy behavior (exit **1** on regression / 0% activation).
+
 Compare two skill versions:
 
 ```bash
@@ -92,8 +101,10 @@ afinar delta versions/broken . --skill versions/fixed
 Try your own skill from Claude Code or Cursor:
 
 ```bash
-afinar try ~/.claude/skills/your-skill --write-cases
+afinar try ~/.claude/skills/your-skill
 ```
+
+`try` runs a preview (not a gate result) and offers to pin the drafts. In CI: `afinar try <skill> --pin --expect try-trigger="<text>"`.
 
 Already picked a decision model in another project? Put it in `~/.afinar/judge` (and its key in `~/.afinar/keys`). Every project without its own pick uses it unless the agent session default applies. See [Where settings are read from](judge.md#where-settings-are-read-from).
 
@@ -204,13 +215,13 @@ jobs:
       - uses: vigneshm1995personal/afinar@v1
         with:
           path: skills/pdf
-          version: "0.8.1"
+          version: "0.9.0"
           judge: jev
         env:
           AFINAR_JEV_API_KEY: ${{ secrets.AFINAR_JEV_API_KEY }}
 ```
 
-Pin `version: "0.8.1"` on the action. Leave `version` unset only if you accept whatever PyPI lists as latest. Pass keys as `AFINAR_*` variables. Or set `AFINAR_OPENAI_API_KEY` instead of `--key-env`. The `AFINAR_*` key names are the documented CI/Docker path and are always read.
+Pin `version: "0.9.0"` on the action. Leave `version` unset only if you accept whatever PyPI lists as latest. Pass keys as `AFINAR_*` variables. Or set `AFINAR_OPENAI_API_KEY` instead of `--key-env`. The `AFINAR_*` key names are the documented CI/Docker path and are always read.
 
 ## Template lint (local)
 

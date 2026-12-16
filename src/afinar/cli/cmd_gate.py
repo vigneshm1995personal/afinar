@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import typer
@@ -12,8 +13,9 @@ import afinar.cli.base as base
 from afinar.cli.gate_output import _exit_with_error, _finish_gate
 from afinar.errors import AfinarError, timeout_harness_error
 from afinar.gate import run_check
+from afinar.no_skill_baseline import run_default_baseline
 from afinar.path_traversal import PathTraversalError
-from afinar.paths import project_root, resolve_user_path
+from afinar.paths import is_skill_pack, project_root, resolve_user_path
 
 
 def _tryout_checks(target: Path, case_id: str, *, machine: bool) -> list:
@@ -121,11 +123,39 @@ def _run_gate(
     baseline: bool = False,
     baseline_skill: Path | None = None,
     skill_version: Path | None = None,
+    no_baseline: bool = False,
+    refresh_baseline: bool = False,
 ) -> None:
     from afinar.allow_root import set_cli_allow_root
 
     if allow_root is not None:
         set_cli_allow_root(allow_root.expanduser().resolve())
+    machine = json_out or summary == "json"
+    if no_baseline and refresh_baseline:
+        _exit_with_error(
+            AfinarError(
+                "Pick one: --no-baseline or --refresh-baseline.",
+                exit_code=2,
+            ),
+            machine=machine,
+        )
+    if no_baseline and (baseline or baseline_skill is not None):
+        _exit_with_error(
+            AfinarError(
+                "--no-baseline cannot be combined with --baseline or --baseline-skill.",
+                exit_code=2,
+            ),
+            machine=machine,
+        )
+    if refresh_baseline and (baseline or baseline_skill is not None):
+        _exit_with_error(
+            AfinarError(
+                "--refresh-baseline applies to the default no-skill baseline; "
+                "--baseline always reruns it.",
+                exit_code=2,
+            ),
+            machine=machine,
+        )
     if baseline or baseline_skill is not None:
         _run_baseline_gate(
             target=target,
@@ -142,12 +172,21 @@ def _run_gate(
             case_id=case_id,
         )
     base._bind_key_env(key_env)
-    machine = json_out or summary == "json"
     checks = None
     tryout = False
     if case_id:
         checks = _tryout_checks(target, case_id, machine=machine)
         tryout = True
+    pack_dir = resolve_user_path(target, project_root())
+    default_baseline = (
+        not no_baseline
+        and not (baseline or baseline_skill is not None)
+        and not case_id
+        and not expect_fail
+        and pack_dir.is_dir()
+        and is_skill_pack(pack_dir)
+    )
+    started = time.monotonic()
     try:
         result = run_check(
             target,
@@ -171,7 +210,30 @@ def _run_gate(
         _exit_with_error(blocked, machine=machine)
     except PathTraversalError as exc:
         _exit_with_error(AfinarError(str(exc), exit_code=2), machine=machine)
-    _finish_gate(result, machine=machine, summary=summary, verbose=verbose)
+    skill_wall = round(time.monotonic() - started, 3)
+    no_skill = None
+    if default_baseline:
+        no_skill = run_default_baseline(
+            pack_dir,
+            result,
+            skill_wall_sec=skill_wall,
+            harness=harness,
+            sandbox=sandbox,
+            model=model,
+            timeout=timeout,
+            temperature=temperature,
+            reasoning_effort=reasoning_effort,
+            no_judge=no_judge,
+            refresh=refresh_baseline,
+        )
+    _finish_gate(
+        result,
+        machine=machine,
+        summary=summary,
+        verbose=verbose,
+        no_skill=no_skill,
+        no_skill_enabled=machine and not (baseline or baseline_skill is not None),
+    )
 
 
 def check_pack(
@@ -210,10 +272,23 @@ def check_pack(
         "--allow-root",
         help="Absolute directory that may hold a skill pack outside the workspace (user opt-in).",
     ),
+    no_baseline: bool = typer.Option(
+        False,
+        "--no-baseline",
+        help="Skip the no-skill comparison (default: on, cached).",
+    ),
+    refresh_baseline: bool = typer.Option(
+        False,
+        "--refresh-baseline",
+        help="Rerun the no-skill comparison instead of using the cached result.",
+    ),
     baseline: bool = typer.Option(
         False,
         "--baseline",
-        help="Compare with and without the skill (plus optional --baseline-skill path).",
+        help=(
+            "Legacy strict comparison: rerun no skill live and exit 1 on regression or "
+            "0% activation. Plain `check` already includes a cached no-skill baseline."
+        ),
     ),
     baseline_skill: Path | None = typer.Option(
         None,
@@ -247,6 +322,8 @@ def check_pack(
         baseline=baseline or baseline_skill is not None,
         baseline_skill=baseline_skill,
         skill_version=skill_version,
+        no_baseline=no_baseline,
+        refresh_baseline=refresh_baseline,
     )
 
 
@@ -269,6 +346,16 @@ def run_suite(
         None, "--reasoning-effort", help="Reasoning effort: low | medium | high | ultra"
     ),
     key_env: list[str] | None = typer.Option(None, "--key-env", help=base._KEY_ENV_HELP),
+    no_baseline: bool = typer.Option(
+        False,
+        "--no-baseline",
+        help="Skip the no-skill comparison (default: on, cached).",
+    ),
+    refresh_baseline: bool = typer.Option(
+        False,
+        "--refresh-baseline",
+        help="Rerun the no-skill comparison instead of using the cached result.",
+    ),
 ) -> None:
     """Run an eval pack or suite YAML. Prefer `afinar check` for CI."""
     notice = "Prefer `afinar check` for CI."
@@ -289,4 +376,6 @@ def run_suite(
         temperature=temperature,
         reasoning_effort=reasoning_effort,
         key_env=key_env,
+        no_baseline=no_baseline,
+        refresh_baseline=refresh_baseline,
     )

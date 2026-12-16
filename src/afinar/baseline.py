@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import time
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal, cast
 
 from afinar.errors import AfinarError
 from afinar.gate import CheckResult, run_check
+from afinar.no_skill_types import ArmMetricsDict
 
 ArmId = Literal["none", "skill", "baseline"]
 
@@ -45,6 +48,8 @@ class BaselineComparison:
     regression: bool
     activation_pct: float
     message: str | None = None
+    arm_metrics: dict[str, object] = field(default_factory=dict)
+    deltas: dict[str, object] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, object]:
         return {
@@ -69,6 +74,8 @@ class BaselineComparison:
             "activation_pct": self.activation_pct,
             "message": self.message,
             "summary_table": format_baseline_table(self),
+            "arm_metrics": dict(self.arm_metrics),
+            "deltas": dict(self.deltas),
         }
 
 
@@ -125,11 +132,22 @@ def run_baseline_comparison(
     skill_label: str = "skill",
     baseline_label: str = "baseline skill",
     case_id: str | None = None,
+    checks: Sequence[Mapping[str, object]] | None = None,
 ) -> BaselineComparison:
-    """Run each arm on the pack and return per-case pass rates."""
+    """Run each arm on the pack and return per-case pass rates.
+
+    ``checks`` runs these rows as a tryout (never a gate run).
+    """
     pack = pack.expanduser().resolve()
-    checks = None
+    if case_id is not None and checks is not None:
+        raise AfinarError("Pass case_id or checks, not both.", exit_code=2)
+    run_checks: list[Mapping[str, object]] | None = None
     tryout = False
+    if checks is not None:
+        if not checks:
+            raise AfinarError("Need at least one check to run.", exit_code=2)
+        run_checks = list(checks)
+        tryout = True
     if case_id is not None:
         from afinar.pack_edit import tryout_checks
 
@@ -137,7 +155,10 @@ def run_baseline_comparison(
         if not text:
             raise AfinarError("No check named .", exit_code=2)
         try:
-            checks = tryout_checks(pack, text)
+            run_checks = cast(
+                "list[Mapping[str, object]]",
+                tryout_checks(pack, text),
+            )
         except AfinarError as exc:
             raise AfinarError(exc.message, hint=exc.hint, exit_code=2) from exc
         tryout = True
@@ -150,10 +171,14 @@ def run_baseline_comparison(
     )
     case_ids: list[str] = []
     arm_results: dict[str, dict[str, bool | None]] = {arm.id: {} for arm in arms}
+    metrics_by_arm: dict[str, object] = {}
+
+    from afinar.no_skill_baseline import arm_metrics, compare_pass_maps, compute_deltas
 
     for arm in arms:
         cfg_patch = {"skill_arm": arm.skill_arm, "baseline_arm": arm.id}
         skill_path = arm.skill_path if arm.id != "none" else None
+        started = time.monotonic()
         result = run_check(
             pack,
             skill=skill_path,
@@ -164,9 +189,12 @@ def run_baseline_comparison(
             source=source,
             no_judge=no_judge,
             eval_config_extra=cfg_patch,
-            checks=checks,
+            checks=run_checks,
             tryout=tryout,
         )
+        wall_sec = round(time.monotonic() - started, 3)
+        usage = result.report.usage_totals if result.report else None
+        metrics_by_arm[arm.id] = arm_metrics(usage, wall_sec=wall_sec)
         if result.exit_code == 2:
             message = result.error.get("message") if result.error else "Cannot run checks."
             hint = (result.error or {}).get("hint")
@@ -199,6 +227,32 @@ def run_baseline_comparison(
         )
     elif activation_pct <= 0.0:
         message = "0% activation: the skill never changed outcomes versus no skill."
+    skill_map = arm_results.get("skill", {})
+    none_map = arm_results.get("none", {})
+    _matched, skill_pct, none_pct, _ = compare_pass_maps(skill_map, none_map)
+    quality_none = None
+    if skill_pct is not None and none_pct is not None:
+        quality_none = round(skill_pct - none_pct, 1)
+    skill_m = metrics_by_arm.get("skill")
+    none_m = metrics_by_arm.get("none")
+    deltas_out: dict[str, object] = {}
+    if isinstance(skill_m, dict) and isinstance(none_m, dict):
+        deltas_out["skill_vs_none"] = compute_deltas(
+            cast(ArmMetricsDict, skill_m),
+            cast(ArmMetricsDict, none_m),
+            quality_none,
+        )
+    baseline_m = metrics_by_arm.get("baseline")
+    if isinstance(skill_m, dict) and isinstance(baseline_m, dict):
+        _, base_pct, _, _ = compare_pass_maps(skill_map, arm_results.get("baseline", {}))
+        q_base = None
+        if skill_pct is not None and base_pct is not None:
+            q_base = round(skill_pct - base_pct, 1)
+        deltas_out["skill_vs_baseline"] = compute_deltas(
+            cast(ArmMetricsDict, skill_m),
+            cast(ArmMetricsDict, baseline_m),
+            q_base,
+        )
     return BaselineComparison(
         pack=pack,
         arms=arms,
@@ -207,6 +261,8 @@ def run_baseline_comparison(
         regression=regression,
         activation_pct=activation_pct,
         message=message,
+        arm_metrics=metrics_by_arm,
+        deltas=deltas_out,
     )
 
 
@@ -253,6 +309,12 @@ def format_baseline_table(comp: BaselineComparison) -> str:
     lines.append(
         f"Activation: {comp.activation_pct:.0f}% of cases improved with skill vs no skill."
     )
+    from afinar.no_skill_format import format_metrics_line
+
+    for arm in comp.arms:
+        raw = comp.arm_metrics.get(arm.id)
+        if isinstance(raw, dict):
+            lines.append(format_metrics_line(arm.label, cast(ArmMetricsDict, raw)))
     if comp.message:
         lines.append(comp.message)
     return "\n".join(lines)
@@ -302,6 +364,10 @@ def load_recorded_baseline(path: Path) -> BaselineComparison:
         CaseBaselineRow(case_id=str(row["id"]), by_arm=dict(row["passed"])) for row in data["cases"]
     ]
     regression, activation_pct = _analyze(rows, arms)
+    arm_metrics_raw = data.get("arm_metrics")
+    arm_metrics = dict(arm_metrics_raw) if isinstance(arm_metrics_raw, dict) else {}
+    deltas_raw = data.get("deltas")
+    deltas = dict(deltas_raw) if isinstance(deltas_raw, dict) else {}
     return BaselineComparison(
         pack=Path(data["pack"]),
         arms=arms,
@@ -310,4 +376,6 @@ def load_recorded_baseline(path: Path) -> BaselineComparison:
         regression=bool(data.get("regression", regression)),
         activation_pct=float(data.get("activation_pct", activation_pct)),
         message=data.get("message"),
+        arm_metrics=arm_metrics,
+        deltas=deltas,
     )

@@ -10,6 +10,7 @@ from afinar.report.lines import (
     _task_fail_line,
     _task_happened,
     _task_warnings,
+    _workspace_access_lines,
 )
 from afinar.report.scoring import _report_gate, scored_by_line
 
@@ -39,12 +40,15 @@ def format_cli(report: SuiteReport) -> str:
         lines.append(cost)
     lines.append("")
     for task in report.tasks:
+        access = _workspace_access_lines(task)
         if task.passed is True and getattr(task, "review", False):
             lines.append(f"  REVIEW  {task.task_id} — {UNSURE_REVIEW}")
+            lines.extend(f"       {item}" for item in access)
             lines.extend(f"       {item}" for item in _extra_source_lines(task))
             continue
         if task.passed is True:
             lines.append(f"  PASS  {task.task_id}")
+            lines.extend(f"       {item}" for item in access)
             for warning in _task_warnings(task):
                 if warning == UNSURE_REVIEW:
                     continue
@@ -53,9 +57,11 @@ def format_cli(report: SuiteReport) -> str:
             continue
         if task.passed is None:
             lines.append(f"  NOT SCORED  {task.task_id}")
+            lines.extend(f"       {item}" for item in access)
             continue
         why = _task_fail_line(task)
         lines.append(f"  FAIL  {task.task_id} — {why}")
+        lines.extend(f"       {item}" for item in access)
         lines.extend(f"       {item}" for item in _extra_source_lines(task))
         if task.advice:
             lines.append(f"       why:  {task.advice.why}")
@@ -140,6 +146,12 @@ def format_github(report: SuiteReport) -> str:
         else:
             what = _task_happened(task)
         lines.append(f"| `{task.task_id}` | **{result}** | {what} |")
+    access_rows: list[str] = []
+    for task in report.tasks:
+        for item in _workspace_access_lines(task):
+            access_rows.append(f"- `{task.task_id}`: {item}")
+    if access_rows:
+        lines += ["", "### Workspace access (logged, did not void the run)", ""] + access_rows
     failed = report.failed_tasks
     if failed:
         lines += ["", "### Failed tasks — what to change", ""]

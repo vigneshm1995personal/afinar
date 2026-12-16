@@ -123,6 +123,7 @@ def run_check(
     tryout: bool = False,
     no_judge: bool = False,
     eval_config_extra: Mapping[str, Any] | None = None,
+    comparison_only: bool = False,
 ) -> CheckResult:
     """Run pack-local evals. Exit 0 green, 1 red, 2 live-without-key."""
     project = root if root is not None else project_root()
@@ -204,6 +205,7 @@ def run_check(
             tryout=tryout,
             no_judge=no_judge,
             eval_config_extra=eval_config_extra,
+            comparison_only=comparison_only,
         )
     finally:
         lock.__exit__(None, None, None)
@@ -231,8 +233,10 @@ def _execute_check(
     tryout: bool,
     no_judge: bool = False,
     eval_config_extra: Mapping[str, Any] | None = None,
+    comparison_only: bool = False,
 ) -> CheckResult:
     rid = run_id or uuid.uuid4().hex[:12]
+    gate_moved_override = False if comparison_only else None
     run_cfg: EvalRunConfig | None = None
     demo_notice: str | None = None
     started = False
@@ -287,6 +291,8 @@ def _execute_check(
         payload = report_to_dict(report)
         if tryout:
             payload["tryout"] = True
+        if comparison_only:
+            payload["comparison_arm"] = "no_skill"
         persist_eval(
             pack_root=persist_root,
             run_id=rid,
@@ -294,6 +300,7 @@ def _execute_check(
             report=payload,
             config=run_cfg,
             tryout=tryout,
+            gate_moved=gate_moved_override,
         )
     except (AfinarError, subprocess.TimeoutExpired) as exc:
         blocked = timeout_harness_error(exc)
@@ -307,6 +314,7 @@ def _execute_check(
             exc = blocked
             err = error_payload(blocked)
         if persist_root and run_cfg is not None:
+            moved = gate_moved_override if gate_moved_override is not None else False
             if getattr(exc, "exit_code", None) == 2:
                 if started:
                     persist_eval(
@@ -316,7 +324,7 @@ def _execute_check(
                         error=err,
                         config=run_cfg,
                         tryout=tryout,
-                        gate_moved=False,
+                        gate_moved=moved if comparison_only else False,
                     )
             elif started:
                 persist_eval(
@@ -326,7 +334,7 @@ def _execute_check(
                     error=err,
                     config=run_cfg,
                     tryout=tryout,
-                    gate_moved=True,
+                    gate_moved=moved if comparison_only else True,
                 )
         return CheckResult(
             report=None,

@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from afinar.workspace_guard_policy import WorkspaceAccessLog
 
 from afinar.advice import FixAdvice
 from afinar.metrics import TaskMetrics
@@ -36,6 +39,7 @@ class TaskReport:
     metrics: TaskMetrics | None = None
     model: str | None = None
     review: bool = False
+    workspace_access: WorkspaceAccessLog | None = None
 
     def failed_scorers(self) -> list[Score]:
         return [s for s in self.scores if not s.passed]

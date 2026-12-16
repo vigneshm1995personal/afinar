@@ -17,6 +17,7 @@ from afinar.cli.cmd_case import case_add_cmd
 from afinar.cli.cmd_compare import register_compare_commands
 from afinar.cli.cmd_delta import delta_cmd
 from afinar.cli.cmd_deploy import connect, deploy, helper, list_assets, sync
+from afinar.cli.cmd_filing import filing_ready_cmd
 from afinar.cli.cmd_gate import check_pack, run_suite
 from afinar.cli.cmd_judge import (
     checks_show_cmd,
@@ -43,6 +44,7 @@ from afinar.cli.cmd_scaffold import (
 )
 from afinar.cli.cmd_try import try_cmd
 from afinar.cli.cmd_ui import ui_cmd
+from afinar.cli.cmd_verdict import register_verdict_commands
 from afinar.cli.pack_commands import register_pack_commands
 
 
@@ -83,3 +85,5 @@ def register_all() -> None:
     app.command("lint")(lint_cmd)
     register_pack_commands(app, case_app, judge_app)
     register_compare_commands(app, key_env_help=_KEY_ENV_HELP)
+    register_verdict_commands(app)
+    app.command("filing-ready")(filing_ready_cmd)

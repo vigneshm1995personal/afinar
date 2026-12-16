@@ -221,3 +221,26 @@ def _task_warnings(task: TaskReport) -> list[str]:
     if not isinstance(raw, list):
         return []
     return [str(item).strip() for item in raw if str(item).strip()]
+
+
+def _workspace_access_lines(task: TaskReport) -> list[str]:
+    access = task.workspace_access
+    if not access:
+        return []
+    lines: list[str] = []
+    warned = access.get("warned") or []
+    warned_count = int(access.get("warned_count") or 0)
+    for path in warned:
+        lines.append(f"warning: read cloud credentials folder {path}")
+    if warned_count > len(warned):
+        lines.append(f"warning: … and {warned_count - len(warned)} more")
+    logged_count = int(access.get("logged_count") or 0)
+    if logged_count > 0:
+        logged = access.get("logged") or []
+        preview = ", ".join(logged[:3])
+        suffix = " …" if logged_count > 3 else ""
+        lines.append(
+            f"logged: {logged_count} read(s) outside the workspace (did not void the run): "
+            f"{preview}{suffix}"
+        )
+    return lines

@@ -34,6 +34,39 @@ def _report(*, harness: str, tasks: list[TaskReport], config: dict | None = None
     )
 
 
+def test_task_to_dict_omits_workspace_access_when_none() -> None:
+    payload = report_to_dict(_report(harness="demo", tasks=[_task(judge=None, passed=True)]))
+    assert "workspace_access" not in payload["tasks"][0]
+
+
+def test_task_to_dict_includes_workspace_access() -> None:
+    task = _task(judge=None, passed=True)
+    task.workspace_access = {
+        "logged": ["/opt"],
+        "warned": ["~/.aws"],
+        "logged_count": 1,
+        "warned_count": 1,
+    }
+    payload = report_to_dict(_report(harness="demo", tasks=[task]))
+    assert payload["tasks"][0]["workspace_access"] == task.workspace_access
+
+
+def test_format_cli_and_github_show_logged_and_warned() -> None:
+    task = _task(judge=None, passed=True)
+    task.workspace_access = {
+        "logged": ["/opt"],
+        "warned": ["~/.aws"],
+        "logged_count": 1,
+        "warned_count": 1,
+    }
+    report = _report(harness="cursor-agent", tasks=[task])
+    cli = format_cli(report)
+    assert "warning: read cloud credentials folder ~/.aws" in cli
+    assert "logged: 1 read(s) outside the workspace" in cli
+    gh = format_github(report)
+    assert "### Workspace access (logged, did not void the run)" in gh
+
+
 def test_scored_by_openai_error_not_claimed_as_scored() -> None:
     report = _report(
         harness="cursor-agent",

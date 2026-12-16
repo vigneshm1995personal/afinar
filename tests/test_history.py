@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 
 from afinar.history import append_deploy, append_eval, latest_eval, load_deploys, load_history
@@ -86,3 +86,122 @@ def test_deploy_log_is_not_eval_history(tmp_path: Path) -> None:
     assert deploys[0]["target"] == "cursor"
     assert "dest_label" not in deploys[0]
     assert "dest_path" not in deploys[0]
+
+
+def test_human_verdict_append_and_latest(tmp_path: Path, monkeypatch) -> None:
+    from afinar.history import (
+        append_eval,
+        append_human_verdict,
+        latest_eval,
+        latest_human_verdicts,
+        load_history,
+        make_human_verdict,
+    )
+
+    pack = tmp_path / "skill"
+    (pack / "evals" / "history").mkdir(parents=True)
+    times = [
+        datetime(2026, 12, 9, 10, 0, tzinfo=UTC),
+        datetime(2026, 12, 9, 10, 1, tzinfo=UTC),
+        datetime(2026, 12, 9, 10, 2, tzinfo=UTC),
+    ]
+    clock = {"i": 0}
+
+    def _now() -> datetime:
+        i = min(clock["i"], len(times) - 1)
+        clock["i"] += 1
+        return times[i]
+
+    monkeypatch.setattr("afinar.history._local_now", _now)
+    append_eval(pack, run_id="r1", passed=False)
+    append_human_verdict(pack, "r1", make_human_verdict("fail", by="a"))
+    append_human_verdict(pack, "r1", make_human_verdict("pass", by="b", arm="after"))
+    latest = latest_human_verdicts(pack)
+    assert latest[("r1", None)]["verdict"] == "pass"
+    assert latest[("r1", None)]["by"] == "b"
+    assert latest[("r1", None)]["arm"] == "after"
+    rows = load_history(pack)
+    assert len(rows) == 1
+    assert rows[0]["passed"] is False
+    assert rows[0]["gate"] == "red"
+    assert "human_verdict" not in rows[0]
+    assert latest_eval(pack)["run_id"] == "r1"
+    hist = pack / "evals" / "history"
+    assert sum(1 for _ in hist.glob("*.jsonl") for line in _.read_text().splitlines() if line) == 3
+
+
+def test_human_verdict_per_case_and_clear(tmp_path: Path, monkeypatch) -> None:
+    from afinar.history import append_human_verdict, latest_human_verdicts, make_human_verdict
+
+    pack = tmp_path / "skill"
+    (pack / "evals" / "history").mkdir(parents=True)
+    t = datetime(2026, 12, 9, 10, 0, tzinfo=UTC)
+    monkeypatch.setattr("afinar.history._local_now", lambda: t)
+    append_human_verdict(pack, "r1", make_human_verdict("pass", case_id="c1"))
+    append_human_verdict(pack, "r1", make_human_verdict("fail", case_id="c2"))
+    latest = latest_human_verdicts(pack)
+    assert ("r1", "c1") in latest
+    assert ("r1", "c2") in latest
+    append_human_verdict(pack, "r1", make_human_verdict(None, case_id="c1"))
+    latest = latest_human_verdicts(pack)
+    assert latest[("r1", "c1")]["verdict"] is None
+    assert latest[("r1", "c2")]["verdict"] == "fail"
+
+
+def test_append_eval_inline_human_verdict(tmp_path: Path, monkeypatch) -> None:
+    import json
+
+    from afinar.history import append_eval, latest_human_verdicts, load_history, make_human_verdict
+
+    pack = tmp_path / "skill"
+    (pack / "evals" / "history").mkdir(parents=True)
+    t = datetime(2026, 12, 9, 10, 0, tzinfo=UTC)
+    monkeypatch.setattr("afinar.history._local_now", lambda: t)
+    append_eval(pack, run_id="r2", passed=True, human_verdict=make_human_verdict("fail"))
+    row = load_history(pack)[0]
+    assert row["passed"] is True
+    assert row["human_verdict"]["verdict"] == "fail"
+    assert latest_human_verdicts(pack)[("r2", None)]["verdict"] == "fail"
+    append_eval(pack, run_id="r3", passed=True)
+    hist = pack / "evals" / "history"
+    lines = hist.glob("*.jsonl")
+    raw_line = next(lines).read_text(encoding="utf-8").strip().splitlines()[-1]
+    parsed = json.loads(raw_line)
+    assert "human_verdict" not in parsed
+
+
+def test_make_human_verdict_validation() -> None:
+    import pytest
+
+    from afinar.history import make_human_verdict
+
+    with pytest.raises(ValueError):
+        make_human_verdict("maybe")
+    with pytest.raises(ValueError):
+        make_human_verdict("pass", arm="during")
+    with pytest.raises(ValueError):
+        make_human_verdict("pass", note="x" * 501)
+    assert len(make_human_verdict("pass", note="x" * 500)["note"] or "") == 500
+    assert set(make_human_verdict("pass")) == {
+        "verdict",
+        "by",
+        "at",
+        "note",
+        "case_id",
+        "arm",
+    }
+
+
+def test_load_history_skips_human_verdict_rows(tmp_path: Path) -> None:
+    from afinar.history import latest_eval, load_history
+
+    pack = tmp_path / "skill"
+    hist = pack / "evals" / "history"
+    hist.mkdir(parents=True)
+    (hist / "20261209.jsonl").write_text(
+        '{"ts": "2026-12-09T10:00:00+00:00", "kind": "human_verdict", '
+        '"run_id": "r9", "human_verdict": {"verdict": "pass"}}\n',
+        encoding="utf-8",
+    )
+    assert load_history(pack) == []
+    assert latest_eval(pack) is None

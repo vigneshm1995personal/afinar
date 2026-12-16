@@ -850,3 +850,74 @@ def test_unrecorded_path_ignores_invented_rating() -> None:
     assert judged["soft_answers"] == {}
     assert judged["cells"]["path_efficiency"]["reason"] == PATH_NOT_AVAILABLE
     assert judged["cells"]["path_efficiency"]["choice"] is None
+
+
+_SUPPLIED_FIXTURE = {
+    "prompt": "Summarize",
+    "files": [{"path": "diff.txt", "text": "Diff: 3 files changed", "truncated": False}],
+}
+
+
+def test_supplied_inputs_reach_decisions_input() -> None:
+    post = FakePost([FakeResponse(200, decisions_payload())])
+    judged = _score(
+        _judge(post),
+        supplied_inputs=_SUPPLIED_FIXTURE,
+        artifacts=[
+            {
+                "path": "output/summary.md",
+                "present": True,
+                "kind": "text",
+                "body": "Diff: 3 files changed",
+            }
+        ],
+    )
+    del judged
+    blob = post.calls[0]["json"]["input"]
+    assert "Diff: 3 files changed" in blob
+    state = json.loads(blob)
+    assert state["grounded_in_inputs"] == ["3"]
+
+
+def test_supplied_note_on_decisions_questions() -> None:
+    post = FakePost([FakeResponse(200, decisions_payload())])
+    _score(_judge(post), supplied_inputs=_SUPPLIED_FIXTURE)
+    for question in post.calls[0]["json"]["questions"]:
+        instructions = question.get("instructions")
+        if isinstance(instructions, str) and instructions.strip():
+            assert "supplied_inputs holds what the user gave" in instructions
+
+
+def test_no_supplied_inputs_keeps_request_unchanged() -> None:
+    post = FakePost([FakeResponse(200, decisions_payload())])
+    _score(_judge(post))
+    blob = post.calls[0]["json"]["input"]
+    state = json.loads(blob)
+    assert state["supplied_inputs"] is None
+    for question in post.calls[0]["json"]["questions"]:
+        instructions = question.get("instructions") or ""
+        assert "supplied_inputs holds what the user gave" not in instructions
+
+
+def test_given_case_invented_fail_is_rescinded() -> None:
+    from afinar.supplied_inputs import SUPPLIED_OVERRIDE_PREFIX
+
+    payload = decisions_payload({"correctness": "Incorrect"})
+    for row in payload["answers"]:
+        if row["name"] == "correctness":
+            row["reason"] = 'Invents "Diff: 3 files changed".'
+    post = FakePost([FakeResponse(200, payload)])
+    judged = _score(_judge(post), supplied_inputs=_SUPPLIED_FIXTURE)
+    assert judged["passed"] is True
+    assert SUPPLIED_OVERRIDE_PREFIX in " ".join(judged["warnings"])
+    assert judged["cells"]["correctness"]["choice"] == "Mostly correct"
+
+
+def test_given_case_unsupplied_number_still_fails() -> None:
+    payload = decisions_payload({"correctness": "Incorrect"})
+    for row in payload["answers"]:
+        if row["name"] == "correctness":
+            row["reason"] = 'Invents "Diff: 9 files changed".'
+    post = FakePost([FakeResponse(200, payload)])
+    judged = _score(_judge(post), supplied_inputs=_SUPPLIED_FIXTURE)
+    assert judged["passed"] is False

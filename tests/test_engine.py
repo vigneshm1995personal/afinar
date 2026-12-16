@@ -1323,6 +1323,52 @@ def test_run_eval_out_of_workspace_read_raises_cannot_run(
     assert outside in err.value.escaped_paths
 
 
+def test_run_eval_system_read_is_logged_on_task_report(
+    tmp_path: Path, skill_dir: Path, allow_trigger: None
+) -> None:
+    def stdout_fn(_ws: Path) -> str:
+        return _cursor_read(os.path.realpath("/usr/bin"))
+
+    spec = _spec(_task("t1"))
+    report = engine.run_eval(
+        harness=EscapeHarness(stdout_fn),
+        sandbox_kind="local",
+        docker_image="x",
+        project_root=tmp_path,
+        skill_override=str(skill_dir),
+        spec=spec,
+        judge=SkipJudge(),
+        strict_ingest=False,
+    )
+    assert report.tasks[0].workspace_access is not None
+    assert report.tasks[0].workspace_access["logged_count"] == 1
+
+
+def test_run_eval_azure_read_is_warned_on_task_report(
+    tmp_path: Path, skill_dir: Path, allow_trigger: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    home = tmp_path / "home"
+    (home / ".azure").mkdir(parents=True)
+    monkeypatch.setenv("HOME", str(home))
+
+    def stdout_fn(_ws: Path) -> str:
+        return _cursor_read("~/.azure/config")
+
+    spec = _spec(_task("t1"))
+    report = engine.run_eval(
+        harness=EscapeHarness(stdout_fn),
+        sandbox_kind="local",
+        docker_image="x",
+        project_root=tmp_path,
+        skill_override=str(skill_dir),
+        spec=spec,
+        judge=SkipJudge(),
+        strict_ingest=False,
+    )
+    assert report.tasks[0].workspace_access is not None
+    assert report.tasks[0].workspace_access["warned"] == ["~/.azure/config"]
+
+
 def test_run_eval_in_workspace_reads_are_scored(
     tmp_path: Path, skill_dir: Path, allow_trigger: None
 ) -> None:
