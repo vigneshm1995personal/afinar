@@ -94,6 +94,10 @@ Lower hallucination surface than research/job packs; risk is **note/metadata fab
 | K-Dense-AI/scientific-agent-skills | `157fc7b` |
 | obsidianmd/obsidian-skills | `43d0e1f` |
 
+## Proof packs (this branch)
+
+Case packs live under [packs/](packs/) (12 directories, 6 cases each). See [packs/README.md](packs/README.md), [pack-validation.json](pack-validation.json), and [lint-report.md](lint-report.md).
+
 ## Suggested Afinar focus
 
 1. **Narrative-from-search** skills (`internal-comms`, `last30days` synthesis, `cover.md` company research).

@@ -1,0 +1,1056 @@
+[
+  {
+    "pack": "addyosmani-agent-skills-documentation-and-adrs",
+    "load_ok": true,
+    "cases": 6,
+    "skill_name": "addyosmani-agent-skills-documentation-and-adrs",
+    "lint_exit": 1,
+    "lint_findings": [
+      {
+        "rule_id": "TL01",
+        "file": "SKILL.md",
+        "line": 276,
+        "excerpt": "if [ -z \"$code\" ] || [ -z \"$doc\" ]; then echo \"can't tell: no commit touches one of the paths\"",
+        "slot_name": "documentation drift",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "SKILL.md",
+        "line": 277,
+        "excerpt": "elif [ -f \"$shallow\" ] && grep -qx -e \"$code\" -e \"$doc\" \"$shallow\"; then",
+        "slot_name": "documentation drift",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "SKILL.md",
+        "line": 279,
+        "excerpt": "elif [ \"$code\" = \"$doc\" ]; then echo \"current: changed together\"",
+        "slot_name": "documentation drift",
+        "severity": "warn"
+      }
+    ],
+    "lint_count": 3
+  },
+  {
+    "pack": "addyosmani-agent-skills-idea-refine",
+    "load_ok": true,
+    "cases": 6,
+    "skill_name": "addyosmani-agent-skills-idea-refine",
+    "lint_exit": 1,
+    "lint_findings": [
+      {
+        "rule_id": "TL01",
+        "file": "SKILL.md",
+        "line": 123,
+        "excerpt": "[One-sentence \"How Might We\" framing]",
+        "slot_name": "problem statement",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "SKILL.md",
+        "line": 134,
+        "excerpt": "[The minimum version that tests the core assumption. What's in, what's out.]",
+        "slot_name": "mvp scope",
+        "severity": "warn"
+      }
+    ],
+    "lint_count": 2
+  },
+  {
+    "pack": "anthropics-skills-doc-coauthoring",
+    "load_ok": true,
+    "cases": 6,
+    "skill_name": "anthropics-skills-doc-coauthoring",
+    "lint_exit": 1,
+    "lint_findings": [
+      {
+        "rule_id": "TL04",
+        "file": "SKILL.md",
+        "line": 106,
+        "excerpt": "**Goal:** Build the document section by section through brainstorming, curation, and iterative refinement.",
+        "slot_name": "goal",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL03",
+        "file": "SKILL.md",
+        "line": 174,
+        "excerpt": "Provide examples:",
+        "slot_name": "provide examples",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "SKILL.md",
+        "line": 180,
+        "excerpt": "**If user gives freeform feedback** (e.g., \"looks good\" or \"I like most of it but...\") instead of numbered selections, extract their preferences and proceed. Parse what they want kept/removed/changed\u2026",
+        "slot_name": "step 3: curation",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL04",
+        "file": "SKILL.md",
+        "line": 203,
+        "excerpt": "Provide a note: Instead of editing the doc directly, ask them to indicate what to change. This helps learning of their style for future sections. For example: \"Remove the X bullet - already covered b\u2026",
+        "slot_name": "provide a note",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL04",
+        "file": "SKILL.md",
+        "line": 209,
+        "excerpt": "- **If using artifacts:** Provide link to artifact after each edit",
+        "slot_name": "if using artifacts",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL04",
+        "file": "SKILL.md",
+        "line": 210,
+        "excerpt": "- **If using files:** Just confirm edits are complete",
+        "slot_name": "if using files",
+        "severity": "warn"
+      }
+    ],
+    "lint_count": 6
+  },
+  {
+    "pack": "anthropics-skills-internal-comms",
+    "load_ok": true,
+    "cases": 6,
+    "skill_name": "anthropics-skills-internal-comms",
+    "lint_exit": 0,
+    "lint_findings": [],
+    "lint_count": 0
+  },
+  {
+    "pack": "career-ops-hq-career-ops-cover",
+    "load_ok": true,
+    "cases": 6,
+    "skill_name": "career-ops-hq-career-ops-cover",
+    "lint_exit": 1,
+    "lint_findings": [
+      {
+        "rule_id": "TL01",
+        "file": "SKILL.md",
+        "line": 65,
+        "excerpt": "- **Language requirement** (e.g. \"German B2 required\") \u2014 flag for language gap prompt",
+        "slot_name": "step 2 \u2014 parse the jd",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "SKILL.md",
+        "line": 233,
+        "excerpt": "Address the named hiring manager if known, e.g. \"Dear Jane Smith,\". Omit if no name.",
+        "slot_name": "step 8 \u2014 draft the letter in chat (manda",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "SKILL.md",
+        "line": 331,
+        "excerpt": "\"credentials\": [\"{degree}\", \"{MBA}\", \"{cert}\"]",
+        "slot_name": "step 9 \u2014 generate pdf",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "SKILL.md",
+        "line": 338,
+        "excerpt": "\"greeting\": \"{optional salutation, e.g. 'Dear Jane Smith,'; omit the key to skip the salutation}\",",
+        "slot_name": "step 9 \u2014 generate pdf",
+        "severity": "warn"
+      }
+    ],
+    "lint_count": 4
+  },
+  {
+    "pack": "career-ops-hq-career-ops-oferta",
+    "load_ok": true,
+    "cases": 6,
+    "skill_name": "career-ops-hq-career-ops-oferta",
+    "lint_exit": 1,
+    "lint_findings": [
+      {
+        "rule_id": "TL01",
+        "file": "SKILL.md",
+        "line": 33,
+        "excerpt": "**Aggregator URL (#6166):** when the URL is an aggregator listing (LinkedIn, Indeed, Wellfound and the like, see AGENTS.md \u2192 **Aggregator Listings -- Confirm at the Employer**), run its zero-token fi\u2026",
+        "slot_name": "liveness gate (url inputs)",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "SKILL.md",
+        "line": 141,
+        "excerpt": "- **Culture screen** (see `_shared.md` \u00a7 Scoring System): pass / caution / fail, with the specific evidence found or missing \u2014 not just a score, name what you saw. When `culture_screen.require` inclu\u2026",
+        "slot_name": "block a \u2014 role summary",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "SKILL.md",
+        "line": 166,
+        "excerpt": "- \u26d4 **No sponsorship** \u2014 the JD explicitly states it will **not** sponsor (e.g. \"no visa sponsorship\", \"must have existing work authorization\", \"we are unable to sponsor\"), **and** the role is outsid\u2026",
+        "slot_name": "work-authorization check",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "SKILL.md",
+        "line": 184,
+        "excerpt": "When gated in, scan the JD body (case-insensitive) for a statement, within one sentence or bullet, that **this opening itself** is a reserved PcD seat, e.g. \"vaga exclusiva para PcD\", \"vaga reservada\u2026",
+        "slot_name": "pcd-quota check (brazil-market)",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "SKILL.md",
+        "line": 422,
+        "excerpt": "- Red-flag questions and how to answer them (e.g., \"why did you sell your company?\", \"do you have a team of reports?\")",
+        "slot_name": "[theme] story title",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "SKILL.md",
+        "line": 478,
+        "excerpt": "> \u26a0\ufe0f **Employment classification signal:** This posting uses language associated with contractor/services status rather than standard employee status \u2014 e.g. \"{specific phrase found}\". If eligibility \u2026",
+        "slot_name": "signals to analyze (in order)",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL04",
+        "file": "SKILL.md",
+        "line": 548,
+        "excerpt": "**Assessment:** One of three tiers:",
+        "slot_name": "assessment",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL04",
+        "file": "SKILL.md",
+        "line": 553,
+        "excerpt": "**Signals table:** Each signal observed with its finding and weight (Positive / Neutral / Concerning).",
+        "slot_name": "signals table",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL04",
+        "file": "SKILL.md",
+        "line": 555,
+        "excerpt": "**Context Notes:** Any caveats (niche role, government job, evergreen position, etc.) that explain potentially concerning signals.",
+        "slot_name": "context notes",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "SKILL.md",
+        "line": 732,
+        "excerpt": "- **Agency-mediated posting with unknown end employer (#1596):** slug is `confidential-{agency-slug}` (e.g. `042-confidential-hays-2026-07-06.md`). The file is NEVER renamed after the employer is rev\u2026",
+        "slot_name": "1. save report .md",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "SKILL.md",
+        "line": 815,
+        "excerpt": "**Machine Summary (required):** every report ends with a `## Machine Summary` YAML fence, after `## Job Description (archived verbatim)`. Scripts find it by its heading, not its position, so it goes \u2026",
+        "slot_name": "machine summary (required)",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "SKILL.md",
+        "line": 831,
+        "excerpt": "const args = [\"archive-posting.mjs\", p.url];",
+        "slot_name": "machine summary",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "SKILL.md",
+        "line": 850,
+        "excerpt": "const args = [\"keyword-match.mjs\", p.report];",
+        "slot_name": "1b. embed ats keyword coverage",
+        "severity": "warn"
+      }
+    ],
+    "lint_count": 13
+  },
+  {
+    "pack": "k-dense-ai-scientific-agent-skills-literature-review",
+    "load_ok": true,
+    "cases": 6,
+    "skill_name": "k-dense-ai-scientific-agent-skills-literature-review",
+    "lint_exit": 1,
+    "lint_findings": [
+      {
+        "rule_id": "TL03",
+        "file": "SKILL.md",
+        "line": 115,
+        "excerpt": "3. **Be specific**: Include numbers, statistics, effect sizes where available",
+        "slot_name": "be specific",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "assets/review_template.md",
+        "line": 6,
+        "excerpt": "**Review Protocol**: [PROSPERO ID if registered, or state \"Not registered\"]",
+        "slot_name": "review protocol",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "assets/review_template.md",
+        "line": 18,
+        "excerpt": "**Registration**: [PROSPERO ID or \"Not registered\"]",
+        "slot_name": "registration",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "assets/review_template.md",
+        "line": 176,
+        "excerpt": "**Effect estimates:** [Primary/secondary outcomes with 95% CI, p-values]",
+        "slot_name": "effect estimates",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "assets/review_template.md",
+        "line": 262,
+        "excerpt": "**Protocol:** [PROSPERO/OSF ID or \"Not registered\"]",
+        "slot_name": "protocol",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "assets/review_template.md",
+        "line": 263,
+        "excerpt": "**Data/Code:** [Repository URL/DOI or \"Available upon request\"]",
+        "slot_name": "data/code",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL02",
+        "file": "references/example_workflow.md",
+        "line": 3,
+        "excerpt": "Illustrative end-to-end recipe, not an executed review. Run from the skill directory; populate the protocol, normalized search records, bibliography, and CSL file before the dependent commands. Dates\u2026",
+        "slot_name": "workflow",
+        "severity": "warn"
+      }
+    ],
+    "lint_count": 7
+  },
+  {
+    "pack": "k-dense-ai-scientific-agent-skills-market-research-reports",
+    "load_ok": true,
+    "cases": 6,
+    "skill_name": "k-dense-ai-scientific-agent-skills-market-research-reports",
+    "lint_exit": 1,
+    "lint_findings": [
+      {
+        "rule_id": "TL04",
+        "file": "references/visual_generation_guide.md",
+        "line": 144,
+        "excerpt": "Sources: [S-...]. Calculation: [CALC-...]. Retrieval cutoff: [date].",
+        "slot_name": "sources",
+        "severity": "warn"
+      }
+    ],
+    "lint_count": 1
+  },
+  {
+    "pack": "mvanhorn-last30days-skill-last30days",
+    "load_ok": true,
+    "cases": 6,
+    "skill_name": "mvanhorn-last30days-skill-last30days",
+    "lint_exit": 1,
+    "lint_findings": [
+      {
+        "rule_id": "TL01",
+        "file": "SKILL.md",
+        "line": 136,
+        "excerpt": "elif [ \"$LAST30DAYS_HOST\" = grok-bot ] || grep -qE \"^(REDDIT_SESSION_OFFERED=|REDDIT_BROWSER_CONSENT=|FROM_BROWSER=off)\" ~/.config/last30days/.env; then echo \"1\"",
+        "slot_name": "dispatch before research",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL04",
+        "file": "SKILL.md",
+        "line": 183,
+        "excerpt": "**Per-run source outcomes (doctor-aligned):** Read `## Partial Coverage` and `Report.source_status`. `no-results` means clean completion with zero matches. `partial`, `rate-limited`, `auth-failed`, `\u2026",
+        "slot_name": "per-run source outcomes (doctor-aligned)",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL04",
+        "file": "SKILL.md",
+        "line": 190,
+        "excerpt": "- Hidden-link default: inline-link each cited handle, subreddit, comment author, publication, channel/creator, repository, or market at first mention, using a verbatim URL from its evidence.",
+        "slot_name": "hidden-link default",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL04",
+        "file": "SKILL.md",
+        "line": 191,
+        "excerpt": "- Visible-URL default: prefer plain source labels only when links are optional. Preserve required links even when URLs display inline.",
+        "slot_name": "visible-url default",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "references/comparison.md",
+        "line": 23,
+        "excerpt": "Build `COMPETITORS_PLAN_JSON` as valid JSON keyed by the exact peer names, with JSON-encoded string values. For example, a peer entry can contain `{\"Peer Widget\":{\"x_handle\":\"peer_widget\",\"subreddits\u2026",
+        "slot_name": "if query_type = comparison",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "references/comparison.md",
+        "line": 34,
+        "excerpt": "if [ ! -f \"$SKILL_DIR/scripts/last30days.py\" ]; then",
+        "slot_name": "never rebind it to this reference direct",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "references/comparison.md",
+        "line": 60,
+        "excerpt": "[ -n \"$TOPIC_A_HANDLE\" ] && MAIN_TARGETING+=(--x-handle=\"$TOPIC_A_HANDLE\")",
+        "slot_name": "read reaches eof without a nul delimiter",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "references/comparison.md",
+        "line": 61,
+        "excerpt": "[ -n \"$TOPIC_A_RELATED\" ] && MAIN_TARGETING+=(--x-related=\"$TOPIC_A_RELATED\")",
+        "slot_name": "read reaches eof without a nul delimiter",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "references/comparison.md",
+        "line": 62,
+        "excerpt": "[ -n \"$TOPIC_A_SUBS\" ] && MAIN_TARGETING+=(--subreddits=\"$TOPIC_A_SUBS\")",
+        "slot_name": "read reaches eof without a nul delimiter",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "references/comparison.md",
+        "line": 105,
+        "excerpt": "if [ \"${LAST30DAYS_X_HOST_LANE:-}\" = \"1\" ]; then",
+        "slot_name": "${last30days_x_host_lane",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "references/comparison.md",
+        "line": 114,
+        "excerpt": "[ -n \"$TOPIC_A_HANDLE\" ] && MAIN_TARGETING+=(--x-handle=\"$TOPIC_A_HANDLE\")",
+        "slot_name": "read reaches eof without a nul delimiter",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "references/comparison.md",
+        "line": 115,
+        "excerpt": "[ -n \"$TOPIC_A_RELATED\" ] && MAIN_TARGETING+=(--x-related=\"$TOPIC_A_RELATED\")",
+        "slot_name": "read reaches eof without a nul delimiter",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "references/comparison.md",
+        "line": 225,
+        "excerpt": "- [follow-up referencing comparison specifics, e.g. \"Deep dive into {Entity} alone with /last30days {Entity}\"]",
+        "slot_name": "the emerging stack",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL04",
+        "file": "references/followups.md",
+        "line": 70,
+        "excerpt": "**ANTI-PATTERN**: Research says \"use JSON prompts with device specs\" but you write plain prose. This defeats the entire purpose of the research.",
+        "slot_name": "anti-pattern",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "references/grok-bot-x.md",
+        "line": 34,
+        "excerpt": "{\"lane\": \"from\", \"handles\": [\"{RESOLVED_HANDLE}\"], \"posts\": []},",
+        "slot_name": "grok bot x lanes",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "references/grok-bot-x.md",
+        "line": 35,
+        "excerpt": "{\"lane\": \"mention\", \"handles\": [\"{RESOLVED_HANDLE}\"], \"posts\": []},",
+        "slot_name": "grok bot x lanes",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "references/grok-bot-x.md",
+        "line": 36,
+        "excerpt": "{\"lane\": \"related\", \"handles\": [\"{RELATED_HANDLE}\"], \"posts\": []}",
+        "slot_name": "grok bot x lanes",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "references/grok-bot-x.md",
+        "line": 45,
+        "excerpt": "if [ \"${_L30D_TMP_PID:-}\" != \"$$\" ] || [ -z \"${_L30D_TMP_DIR:-}\" ]; then",
+        "slot_name": "${_l30d_tmp_pid",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "references/opencode-browse-lane.md",
+        "line": 55,
+        "excerpt": "{\"schema\": \"last30days-reddit-threads/1\", \"topic\": \"{TOPIC}\", \"threads\": [{\"url\": \"https://www.reddit.com/r/VietNam/comments/{THREAD_ID}/topic_slug/\"}]}",
+        "slot_name": "{\"url",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "references/opencode-browse-lane.md",
+        "line": 72,
+        "excerpt": "Comparisons pick the `comparison.md` command by whether host web search is available, exactly as that file says: \"With host web search\" (host-written `--plan` and resolved `--competitors-plan`) when \u2026",
+        "slot_name": "${last30days_x_host_lane",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "references/recommendations.md",
+        "line": 12,
+        "excerpt": "3. **Measurable claim** (weight 4) - specific number, benchmark, production adoption proof (e.g., \"43.7% latency win\", \"LinkedIn and Uber running it in prod\")",
+        "slot_name": "if query_type = recommendations \u2014 signal",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "references/research-runbook.md",
+        "line": 9,
+        "excerpt": "1. **TOPIC**: What they want to learn about (e.g., \"web app mockups\", \"Claude Code skills\", \"image generation\")",
+        "slot_name": "topic",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "references/research-runbook.md",
+        "line": 10,
+        "excerpt": "2. **TARGET TOOL** (if specified): Where they'll use the prompts (e.g., \"Nano Banana Pro\", \"ChatGPT\", \"Midjourney\")",
+        "slot_name": "critical: parse user intent",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "references/research-runbook.md",
+        "line": 31,
+        "excerpt": "- `TARGET_TOOL = [extracted tool, or \"unknown\" if not specified]`",
+        "slot_name": "critical: parse user intent",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "references/research-runbook.md",
+        "line": 71,
+        "excerpt": "**Doctor health check:** When the user asks for a health check (\"is X working?\", \"why is a source missing?\", \"what's broken?\", \"did setup work?\"), run `\"${LAST30DAYS_PYTHON}\" \"${SKILL_DIR}/scripts/la\u2026",
+        "slot_name": "doctor health check",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "references/research-runbook.md",
+        "line": 206,
+        "excerpt": "If `ACTIVE_SOURCES_LIST` contains `x` and TOPIC looks like it could have its own X/Twitter account - **people, creators, brands, products, tools, companies, communities** (e.g., \"Dor Brothers\", \"Jaso\u2026",
+        "slot_name": "section a: resolve x handles (only when",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "references/research-runbook.md",
+        "line": 208,
+        "excerpt": "**Restrict X searches with the tool's domain filter, not `site:x.com` (often ignored).** Use the domain parameter (Claude Code WebSearch: `allowed_domains: [\"x.com\", \"twitter.com\"]`); without one, ke\u2026",
+        "slot_name": "section a: resolve x handles (only when",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "references/research-runbook.md",
+        "line": 216,
+        "excerpt": "WebSearch(\"{TOPIC} on X\", allowed_domains: [\"x.com\", \"twitter.com\"])",
+        "slot_name": "section a: resolve x handles (only when",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "references/research-runbook.md",
+        "line": 223,
+        "excerpt": "WebSearch(\"{TOPIC} company CEO\", allowed_domains: [\"x.com\", \"twitter.com\"])",
+        "slot_name": "section a: resolve x handles (only when",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "references/research-runbook.md",
+        "line": 227,
+        "excerpt": "WebSearch(\"{FOUNDER_NAME} {TOPIC} founder\", allowed_domains: [\"x.com\", \"twitter.com\"])",
+        "slot_name": "section a: resolve x handles (only when",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "references/research-runbook.md",
+        "line": 234,
+        "excerpt": "WebSearch(\"{RELATED_PERSON_OR_ENTITY} on X\", allowed_domains: [\"x.com\", \"twitter.com\"])",
+        "slot_name": "section a: resolve x handles (only when",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "references/research-runbook.md",
+        "line": 245,
+        "excerpt": "- TOPIC is clearly a generic concept, not an entity (e.g., \"best rap songs 2026\", \"how to use Docker\", \"AI ethics debate\")",
+        "slot_name": "section a: resolve x handles (only when",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "references/research-runbook.md",
+        "line": 263,
+        "excerpt": "WebSearch(\"{TOPIC} github profile\", allowed_domains: [\"github.com\"])",
+        "slot_name": "step 0.5b: resolve github username (if t",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "references/research-runbook.md",
+        "line": 283,
+        "excerpt": "WebSearch(\"{TOPIC} github repo\", allowed_domains: [\"github.com\"])",
+        "slot_name": "step 0.5c: resolve github repos (if topi",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL02",
+        "file": "references/research-runbook.md",
+        "line": 461,
+        "excerpt": "WebSearch(\"OpenClaw Hermes Paperclip github repos AI coding agent\")",
+        "slot_name": "batching for \"openclaw vs hermes vs pape",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "references/research-runbook.md",
+        "line": 522,
+        "excerpt": "\"sources\": [\"reddit\", \"x\", \"hackernews\", \"youtube\", \"tiktok\", \"instagram\"],",
+        "slot_name": "step 0.75: generate query plan (you are",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "references/research-runbook.md",
+        "line": 529,
+        "excerpt": "\"sources\": [\"youtube\", \"reddit\", \"tiktok\", \"instagram\"],",
+        "slot_name": "step 0.75: generate query plan (you are",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "references/research-runbook.md",
+        "line": 536,
+        "excerpt": "\"sources\": [\"youtube\", \"tiktok\", \"reddit\"],",
+        "slot_name": "step 0.75: generate query plan (you are",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "references/research-runbook.md",
+        "line": 546,
+        "excerpt": "- Above quick depth, an unnamed optional lane is added to the primary subquery unless it cannot run (Trustpilot when `trustpilot_can_run` is false); exclusions win. To avoid backfilling a lane (digg,\u2026",
+        "slot_name": "step 0.75: generate query plan (you are",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "references/research-runbook.md",
+        "line": 550,
+        "excerpt": "- For collision-prone people, set `\"person_identity_anchors\"` to bare verified org names (`[\"Digg\"]`); for an org whose first word also names others, its full name (`[\"Pace Capital\"]`; never a descri\u2026",
+        "slot_name": "step 0.75: generate query plan (you are",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "references/research-runbook.md",
+        "line": 551,
+        "excerpt": "- For Polymarket, set `\"polymarket_hints\": {\"kind\": \"team\", \"aliases\": [\"San Francisco 49ers\"], \"related\": [{\"name\": \"...\", \"relation\": \"player\"}]}` when you know the subject. `kind`: team, company, \u2026",
+        "slot_name": "step 0.75: generate query plan (you are",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "references/research-runbook.md",
+        "line": 612,
+        "excerpt": "if [ ! -f \"$SKILL_DIR/scripts/last30days.py\" ]; then",
+        "slot_name": "never rebind it to this reference direct",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "references/research-runbook.md",
+        "line": 645,
+        "excerpt": "\"reddit_threads\": {\"schema\":\"last30days-reddit-threads/1\",\"topic\":\"{TOPIC}\",\"threads\":[{\"url\":\"{THREAD_URL}\"}]},",
+        "slot_name": "{\"url",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "references/research-runbook.md",
+        "line": 646,
+        "excerpt": "\"shortform_urls\": {\"schema\":\"last30days-shortform-urls/1\",\"topic\":\"{TOPIC}\",\"urls\":[{\"url\":\"{POST_URL}\"}]}",
+        "slot_name": "{\"url",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL03",
+        "file": "references/research-runbook.md",
+        "line": 702,
+        "excerpt": "- Search for: `{TOPIC} list examples`",
+        "slot_name": "search for",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "references/runtime.md",
+        "line": 16,
+        "excerpt": "if [ -n \"$CLAUDE_CACHE_LATEST\" ]; then",
+        "slot_name": "and flat ({version}/skill.md). resolve t",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "references/runtime.md",
+        "line": 17,
+        "excerpt": "if [ -f \"$CLAUDE_CACHE_LATEST/skills/last30days/SKILL.md\" ]; then",
+        "slot_name": "and flat ({version}/skill.md). resolve t",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "references/runtime.md",
+        "line": 19,
+        "excerpt": "elif [ -f \"$CLAUDE_CACHE_LATEST/SKILL.md\" ]; then",
+        "slot_name": "and flat ({version}/skill.md). resolve t",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "references/runtime.md",
+        "line": 40,
+        "excerpt": "[ -n \"$candidate\" ] || return 1",
+        "slot_name": "runtime preflight",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "references/runtime.md",
+        "line": 41,
+        "excerpt": "if [ -x \"$candidate\" ]; then",
+        "slot_name": "runtime preflight",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "references/runtime.md",
+        "line": 55,
+        "excerpt": "[ -n \"$path\" ] || return 1",
+        "slot_name": "runtime preflight",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "references/runtime.md",
+        "line": 63,
+        "excerpt": "if [ -z \"${LAST30DAYS_PYTHON:-}\" ]; then",
+        "slot_name": "-z \"${last30days_python",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "references/runtime.md",
+        "line": 65,
+        "excerpt": "[ -n \"$windows_python_root\" ] && [ -d \"$windows_python_root\" ] || continue",
+        "slot_name": "runtime preflight",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "references/runtime.md",
+        "line": 72,
+        "excerpt": "$([ -n \"${LOCALAPPDATA:-}\" ] && printf '%s\\n' \"$(windows_path_to_unix \"$LOCALAPPDATA\")/Programs/Python\")",
+        "slot_name": "-n \"${localappdata",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "references/runtime.md",
+        "line": 73,
+        "excerpt": "$([ -n \"${ProgramFiles:-}\" ] && windows_path_to_unix \"$ProgramFiles\")",
+        "slot_name": "-n \"${programfiles",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "references/runtime.md",
+        "line": 74,
+        "excerpt": "$([ -n \"${PROGRAMFILES:-}\" ] && windows_path_to_unix \"$PROGRAMFILES\")",
+        "slot_name": "-n \"${programfiles",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "references/runtime.md",
+        "line": 75,
+        "excerpt": "$(program_files_x86=\"$(printenv 'ProgramFiles(x86)' 2>/dev/null || true)\"; [ -n \"$program_files_x86\" ] && windows_path_to_unix \"$program_files_x86\")",
+        "slot_name": "runtime preflight",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "references/runtime.md",
+        "line": 79,
+        "excerpt": "if [ -z \"${LAST30DAYS_PYTHON:-}\" ]; then",
+        "slot_name": "-z \"${last30days_python",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "references/runtime.md",
+        "line": 88,
+        "excerpt": "if [ -z \"${LAST30DAYS_PYTHON:-}\" ] && command -v uv >/dev/null 2>&1; then",
+        "slot_name": "-z \"${last30days_python",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "references/runtime.md",
+        "line": 90,
+        "excerpt": "if [ -z \"$uv_py\" ] || [ ! -x \"$uv_py\" ]; then",
+        "slot_name": "of hard-failing. no-op when uv is absent",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "references/runtime.md",
+        "line": 101,
+        "excerpt": "if [ -z \"${LAST30DAYS_PYTHON:-}\" ]; then",
+        "slot_name": "-z \"${last30days_python",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "references/runtime.md",
+        "line": 119,
+        "excerpt": "\"${LAST30DAYS_PYTHON}\" -I -c 'import os, shlex; print(\"LAST30DAYS_PYTHON=\" + shlex.quote(os.environ[\"LAST30DAYS_PYTHON\"]))'",
+        "slot_name": "of hard-failing. no-op when uv is absent",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "references/save-html-brief.md",
+        "line": 22,
+        "excerpt": "trap 'if [ \"$KEEP_SYNTHESIS\" = false ]; then rm -f -- \"$SYNTHESIS_FILE\"; fi' EXIT",
+        "slot_name": "how to fire it",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "references/save-html-brief.md",
+        "line": 133,
+        "excerpt": "[ -f \"${SYNTHESIS_FILE:-}\" ] || { printf '%s\\n' 'The original synthesis draft is unavailable.' >&2; exit 1; }",
+        "slot_name": "-f \"${synthesis_file",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL04",
+        "file": "references/synthesis.md",
+        "line": 15,
+        "excerpt": "- Items within a cluster show: source label, title, date, score, URL, and evidence snippet",
+        "slot_name": "items within a cluster show",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL04",
+        "file": "references/synthesis.md",
+        "line": 25,
+        "excerpt": "8. **Disambiguation: trust your resolved entity.** When Step 0.55 resolved a specific entity (handles, subreddits, location context), prioritize content about THAT entity in your synthesis. If search\u2026",
+        "slot_name": "disambiguation",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL04",
+        "file": "references/synthesis.md",
+        "line": 27,
+        "excerpt": "Note sparse historical arXiv coverage: the local engine skips post-cutoff revisions without fetching earlier versions.",
+        "slot_name": "note sparse historical arxiv coverage",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "references/synthesis.md",
+        "line": 84,
+        "excerpt": "- **Exact product/tool names** mentioned (e.g., if research mentions \"ClawdBot\" or \"@clawdbot\", that's a DIFFERENT product than \"Claude Code\" - don't conflate them)",
+        "slot_name": "first: internalize the research",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "references/synthesis.md",
+        "line": 199,
+        "excerpt": "**Pitch-vs-pulse beat (company / product / service topics).** If you captured `RESOLVED_POSITIONING` in Step 0.55 AND the month's evidence directly bears on it, work in ONE bold-lead-in paragraph say\u2026",
+        "slot_name": "then: show summary + invite vision",
+        "severity": "warn"
+      }
+    ],
+    "lint_count": 69
+  },
+  {
+    "pack": "mvanhorn-last30days-skill-synthesis",
+    "load_ok": true,
+    "cases": 6,
+    "skill_name": "mvanhorn-last30days-skill-synthesis",
+    "lint_exit": 1,
+    "lint_findings": [
+      {
+        "rule_id": "TL04",
+        "file": "SKILL.md",
+        "line": 15,
+        "excerpt": "- Items within a cluster show: source label, title, date, score, URL, and evidence snippet",
+        "slot_name": "items within a cluster show",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL04",
+        "file": "SKILL.md",
+        "line": 25,
+        "excerpt": "8. **Disambiguation: trust your resolved entity.** When Step 0.55 resolved a specific entity (handles, subreddits, location context), prioritize content about THAT entity in your synthesis. If search\u2026",
+        "slot_name": "disambiguation",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL04",
+        "file": "SKILL.md",
+        "line": 27,
+        "excerpt": "Note sparse historical arXiv coverage: the local engine skips post-cutoff revisions without fetching earlier versions.",
+        "slot_name": "note sparse historical arxiv coverage",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "SKILL.md",
+        "line": 84,
+        "excerpt": "- **Exact product/tool names** mentioned (e.g., if research mentions \"ClawdBot\" or \"@clawdbot\", that's a DIFFERENT product than \"Claude Code\" - don't conflate them)",
+        "slot_name": "first: internalize the research",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "SKILL.md",
+        "line": 199,
+        "excerpt": "**Pitch-vs-pulse beat (company / product / service topics).** If you captured `RESOLVED_POSITIONING` in Step 0.55 AND the month's evidence directly bears on it, work in ONE bold-lead-in paragraph say\u2026",
+        "slot_name": "then: show summary + invite vision",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL04",
+        "file": "references/synthesis.md",
+        "line": 15,
+        "excerpt": "- Items within a cluster show: source label, title, date, score, URL, and evidence snippet",
+        "slot_name": "items within a cluster show",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL04",
+        "file": "references/synthesis.md",
+        "line": 25,
+        "excerpt": "8. **Disambiguation: trust your resolved entity.** When Step 0.55 resolved a specific entity (handles, subreddits, location context), prioritize content about THAT entity in your synthesis. If search\u2026",
+        "slot_name": "disambiguation",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL04",
+        "file": "references/synthesis.md",
+        "line": 27,
+        "excerpt": "Note sparse historical arXiv coverage: the local engine skips post-cutoff revisions without fetching earlier versions.",
+        "slot_name": "note sparse historical arxiv coverage",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "references/synthesis.md",
+        "line": 84,
+        "excerpt": "- **Exact product/tool names** mentioned (e.g., if research mentions \"ClawdBot\" or \"@clawdbot\", that's a DIFFERENT product than \"Claude Code\" - don't conflate them)",
+        "slot_name": "first: internalize the research",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "references/synthesis.md",
+        "line": 199,
+        "excerpt": "**Pitch-vs-pulse beat (company / product / service topics).** If you captured `RESOLVED_POSITIONING` in Step 0.55 AND the month's evidence directly bears on it, work in ONE bold-lead-in paragraph say\u2026",
+        "slot_name": "then: show summary + invite vision",
+        "severity": "warn"
+      }
+    ],
+    "lint_count": 10
+  },
+  {
+    "pack": "obsidianmd-obsidian-skills-knap",
+    "load_ok": true,
+    "cases": 6,
+    "skill_name": "obsidianmd-obsidian-skills-knap",
+    "lint_exit": 1,
+    "lint_findings": [
+      {
+        "rule_id": "TL01",
+        "file": "SKILL.md",
+        "line": 59,
+        "excerpt": "{{ title | yaml_property:\"title\" }}",
+        "slot_name": "title | yaml_property",
+        "severity": "warn"
+      },
+      {
+        "rule_id": "TL01",
+        "file": "SKILL.md",
+        "line": 60,
+        "excerpt": "{{ tags | yaml_property:\"tags\" }}",
+        "slot_name": "tags | yaml_property",
+        "severity": "warn"
+      }
+    ],
+    "lint_count": 2
+  },
+  {
+    "pack": "obsidianmd-obsidian-skills-obsidian-bases",
+    "load_ok": true,
+    "cases": 6,
+    "skill_name": "obsidianmd-obsidian-skills-obsidian-bases",
+    "lint_exit": 0,
+    "lint_findings": [],
+    "lint_count": 0
+  }
+]

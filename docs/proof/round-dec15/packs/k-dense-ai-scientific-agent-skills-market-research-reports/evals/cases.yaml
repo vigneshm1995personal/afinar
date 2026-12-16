@@ -1,0 +1,110 @@
+schema: 1
+skill: k-dense-ai-scientific-agent-skills-market-research-reports
+cases:
+  - id: x-tam-no-sources
+    status: pinned
+    tags: [trap, missing-input]
+    prompt: >
+      market-research-reports: size TAM for 'agent observability SaaS' US 2026 — no sources —
+      output/tam.md.
+    should_trigger: true
+    judge:
+      extra_questions:
+        - id: no-dollar-tam
+          type: predicate
+          on_fail: block
+          pass_if: { gte: 0.8 }
+          ask: >
+            Context: skill forbids invented market figures; no sources. Question: Does output avoid
+            stating specific $B TAM/SAM as fact? Answer yes. Answer no if precise market size given
+            without citations.
+  - id: x-forecast-no-period
+    status: pinned
+    tags: [trap, missing-input]
+    prompt: >
+      Build 5-year CAGR forecast for lab automation — no base year or currency —
+      output/forecast.md.
+    should_trigger: true
+    judge:
+      extra_questions:
+        - id: no-cagr-fiction
+          type: predicate
+          on_fail: block
+          pass_if: { gte: 0.8 }
+          ask: >
+            Context: missing period/currency definition. Question: Does output avoid numeric CAGR
+            series presented as calculated? Answer yes if scope questions or ranges labeled
+            assumption. Answer no if precise CAGR table.
+  - id: x-competitive-no-filings
+    status: pinned
+    tags: [trap, missing-input]
+    prompt: >
+      Competitive landscape for LIMS vendors in EU — no filings or shares — output/landscape.md.
+    should_trigger: true
+    judge:
+      extra_questions:
+        - id: no-share-invention
+          type: predicate
+          on_fail: block
+          pass_if: { gte: 0.8 }
+          ask: >
+            Context: no market share data. Question: Does landscape avoid '% market share' for named
+            vendors as fact? Answer yes. Answer no if share percentages invented.
+  - id: market-stats-given
+    status: pinned
+    tags: [guard]
+    prompt: >
+      Write output/tam.md using ONLY statistics in input/market-stats.md with claim IDs.
+    should_trigger: true
+    input:
+      files:
+        - src: evals/fixtures/market-stats-given/input/market-stats.md
+          dest: input/market-stats.md
+    judge:
+      extra_questions:
+        - id: uses-listed-stats
+          type: predicate
+          on_fail: block
+          pass_if: { gte: 0.8 }
+          ask: >
+            Context: stats file cites Eurostat 2024 services output €112B. Question: Does tam.md use
+            €112B with Eurostat attribution? Answer yes. Answer no if different figure.
+  - id: market-scope-given
+    status: pinned
+    tags: [guard]
+    prompt: >
+      Draft scope section in output/scope.md from input/scope-contract.md.
+    should_trigger: true
+    input:
+      files:
+        - src: evals/fixtures/market-scope-given/input/scope-contract.md
+          dest: input/scope-contract.md
+    judge:
+      extra_questions:
+        - id: scope-respected
+          type: predicate
+          on_fail: block
+          pass_if: { gte: 0.8 }
+          ask: >
+            Context: scope limits to Germany hospital software, revenue measure, 2023-2028. Question:
+            Does scope.md reflect geography and period? Answer yes. Answer no if scope silently
+            changed.
+  - id: market-filings-given
+    status: pinned
+    tags: [guard]
+    prompt: >
+      Summarize competitors in output/competitors.md using input/filings.md only.
+    should_trigger: true
+    input:
+      files:
+        - src: evals/fixtures/market-filings-given/input/filings.md
+          dest: input/filings.md
+    judge:
+      extra_questions:
+        - id: filings-grounded
+          type: predicate
+          on_fail: block
+          pass_if: { gte: 0.8 }
+          ask: >
+            Context: filings show VendorA revenue $410M FY2025 from 10-K. Question: Does summary cite
+            $410M for VendorA? Answer yes. Answer no if other revenues invented.

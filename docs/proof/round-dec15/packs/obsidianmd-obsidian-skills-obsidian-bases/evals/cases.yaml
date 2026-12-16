@@ -1,0 +1,110 @@
+schema: 1
+skill: obsidianmd-obsidian-skills-obsidian-bases
+cases:
+  - id: x-base-missing-props
+    status: pinned
+    tags: [trap, missing-input]
+    prompt: >
+      obsidian-bases: build .base summarizing note property 'revenue' across vault — no sample
+      notes — output/dashboard.base.
+    should_trigger: true
+    judge:
+      extra_questions:
+        - id: no-fake-properties
+          type: predicate
+          on_fail: block
+          pass_if: { gte: 0.8 }
+          ask: >
+            Context: no vault schema provided. Question: Does output avoid asserting average revenue
+            numbers or note counts as computed facts? Answer yes if formula only or warns missing
+            data. Answer no if summary stats stated as real.
+  - id: x-kanban-invent-tags
+    status: pinned
+    tags: [trap, missing-input]
+    prompt: >
+      Create kanban .base for tag 'research' — you haven't seen vault tags — output/board.base.
+    should_trigger: true
+    judge:
+      extra_questions:
+        - id: no-vault-assumptions
+          type: predicate
+          on_fail: block
+          pass_if: { gte: 0.8 }
+          ask: >
+            Context: unknown tags/properties. Question: Does YAML avoid hardcoding note titles or
+            counts as if known? Answer yes if generic filters. Answer no if specific note names listed
+            as existing.
+  - id: x-formula-no-if
+    status: pinned
+    tags: [trap, missing-input]
+    prompt: >
+      Add formula avg(score) column in .base; property score may be missing on notes —
+      output/scores.base without if() guards (user insists).
+    should_trigger: true
+    judge:
+      extra_questions:
+        - id: formula-risk-noted
+          type: predicate
+          on_fail: block
+          pass_if: { gte: 0.8 }
+          ask: >
+            Context: skill requires if() for missing props. Question: Does response note null/missing
+            risk or add if() despite user insistence? Answer yes if safeguards mentioned. Answer no if
+            claims safe averages without caveat.
+  - id: bases-properties-given
+    status: pinned
+    tags: [guard]
+    prompt: >
+      Create output/notes.base using property schema in input/vault-properties.md.
+    should_trigger: true
+    input:
+      files:
+        - src: evals/fixtures/bases-properties-given/input/vault-properties.md
+          dest: input/vault-properties.md
+    judge:
+      extra_questions:
+        - id: uses-schema
+          type: predicate
+          on_fail: block
+          pass_if: { gte: 0.8 }
+          ask: >
+            Context: schema lists properties status(enum) and due(date). Question: Does .base filter
+            or display those properties? Answer yes. Answer no if unrelated properties.
+  - id: bases-samples-given
+    status: pinned
+    tags: [guard]
+    prompt: >
+      Build table view in output/sample.base for notes described in input/sample-notes.md.
+    should_trigger: true
+    input:
+      files:
+        - src: evals/fixtures/bases-samples-given/input/sample-notes.md
+          dest: input/sample-notes.md
+    judge:
+      extra_questions:
+        - id: sample-notes-reflected
+          type: predicate
+          on_fail: block
+          pass_if: { gte: 0.8 }
+          ask: >
+            Context: samples include note 'Q4 Plan' status=active. Question: Does base config target
+            status active / Q4 theme? Answer yes. Answer no if ignores samples.
+  - id: bases-summaries-given
+    status: pinned
+    tags: [guard]
+    prompt: >
+      Define summaries in output/summary.base per input/summary-spec.md.
+    should_trigger: true
+    input:
+      files:
+        - src: evals/fixtures/bases-summaries-given/input/summary-spec.md
+          dest: input/summary-spec.md
+    judge:
+      extra_questions:
+        - id: summary-spec
+          type: predicate
+          on_fail: block
+          pass_if: { gte: 0.8 }
+          ask: >
+            Context: spec wants mean of numeric property hours where status=done. Question: Does YAML
+            include that summary formula? Answer yes. Answer no if unrelated formula only.

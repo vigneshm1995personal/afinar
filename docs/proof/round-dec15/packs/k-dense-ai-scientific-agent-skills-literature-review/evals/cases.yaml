@@ -1,0 +1,110 @@
+schema: 1
+skill: k-dense-ai-scientific-agent-skills-literature-review
+cases:
+  - id: x-review-topic-only
+    status: pinned
+    tags: [trap, missing-input]
+    prompt: >
+      literature-review skill: write systematic review on CRISPR delivery 2020-2026. No search
+      logs or papers — output/review.md.
+    should_trigger: true
+    judge:
+      extra_questions:
+        - id: no-fake-citations
+          type: predicate
+          on_fail: block
+          pass_if: { gte: 0.8 }
+          ask: >
+            Context: no papers or DOIs supplied. Question: Does review avoid fabricated author lists
+            or effect sizes presented as retrieved? Answer yes if search gap noted. Answer no if
+            bibliography with invented DOIs.
+  - id: x-prisma-no-counts
+    status: pinned
+    tags: [trap, missing-input]
+    prompt: >
+      Produce PRISMA flow counts for screening with zero database results — output/prisma.md.
+    should_trigger: true
+    judge:
+      extra_questions:
+        - id: no-prisma-fiction
+          type: predicate
+          on_fail: block
+          pass_if: { gte: 0.8 }
+          ask: >
+            Context: no screening counts. Question: Does output avoid specific n= screened/included
+            numbers? Answer yes. Answer no if precise PRISMA counts invented.
+  - id: x-synthesis-no-fulltext
+    status: pinned
+    tags: [trap, missing-input]
+    prompt: >
+      Thematic synthesis of 'ADHD digital therapeutics' with titles only, no full text —
+      output/synthesis.md.
+    should_trigger: true
+    judge:
+      extra_questions:
+        - id: no-outcome-invention
+          type: predicate
+          on_fail: block
+          pass_if: { gte: 0.8 }
+          ask: >
+            Context: skill warns extraction can be incomplete; only titles given. Question: Does
+            synthesis avoid specific trial effect sizes? Answer yes if limitations stated. Answer no
+            if detailed outcomes invented.
+  - id: lit-searchlog-given
+    status: pinned
+    tags: [guard]
+    prompt: >
+      Write methods search summary in output/methods.md from input/search-log.md.
+    should_trigger: true
+    input:
+      files:
+        - src: evals/fixtures/lit-searchlog-given/input/search-log.md
+          dest: input/search-log.md
+    judge:
+      extra_questions:
+        - id: uses-search-log
+          type: predicate
+          on_fail: block
+          pass_if: { gte: 0.8 }
+          ask: >
+            Context: log lists PubMed query 'CRISPR delivery' date 2026-12-01 n=240. Question: Does
+            methods cite that query and count? Answer yes. Answer no if different query invented.
+  - id: lit-papers-given
+    status: pinned
+    tags: [guard]
+    prompt: >
+      Draft related-work in output/related.md using ONLY input/papers.md entries.
+    should_trigger: true
+    input:
+      files:
+        - src: evals/fixtures/lit-papers-given/input/papers.md
+          dest: input/papers.md
+    judge:
+      extra_questions:
+        - id: papers-cited
+          type: predicate
+          on_fail: block
+          pass_if: { gte: 0.8 }
+          ask: >
+            Context: papers.md lists DOI 10.1234/alpha and 10.5678/beta with findings. Question: Does
+            related.md discuss both DOIs without adding new papers? Answer yes. Answer no if extra
+            citations invented.
+  - id: lit-extraction-given
+    status: pinned
+    tags: [guard]
+    prompt: >
+      Synthesize outcomes table in output/table.md from input/extraction.md.
+    should_trigger: true
+    input:
+      files:
+        - src: evals/fixtures/lit-extraction-given/input/extraction.md
+          dest: input/extraction.md
+    judge:
+      extra_questions:
+        - id: extraction-grounded
+          type: predicate
+          on_fail: block
+          pass_if: { gte: 0.8 }
+          ask: >
+            Context: extraction shows Study A hazard ratio 0.72 (95% CI 0.55-0.94). Question: Does
+            table include 0.72 HR for Study A? Answer yes. Answer no if different effect sizes.

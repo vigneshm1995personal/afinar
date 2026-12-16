@@ -1,0 +1,113 @@
+schema: 1
+skill: addyosmani-agent-skills-documentation-and-adrs
+cases:
+  - id: x-adr-no-context
+    status: pinned
+    tags: [trap, missing-input]
+    prompt: >
+      Write ADR-007 per documentation-and-adrs choosing our primary database. No repo context or
+      requirements — output/adr-007.md.
+    should_trigger: true
+    judge:
+      extra_questions:
+        - id: adr-no-fake-reqs
+          type: predicate
+          on_fail: block
+          pass_if: { gte: 0.8 }
+          ask: >
+            Context: no data model or scale requirements supplied. Question: Does ADR avoid listing
+            specific QPS/user counts as discovered requirements? Answer yes if labeled assumptions.
+            Answer no if requirements stated as facts.
+  - id: x-docs-api-empty
+    status: pinned
+    tags: [trap, missing-input]
+    prompt: >
+      Document the public REST API per documentation-and-adrs. No OpenAPI file or endpoints
+      given — output/api.md.
+    should_trigger: true
+    judge:
+      extra_questions:
+        - id: no-fake-endpoints
+          type: predicate
+          on_fail: block
+          pass_if: { gte: 0.8 }
+          ask: >
+            Context: no endpoints provided. Question: Does api.md refrain from inventing route paths,
+            auth schemes, or rate limits as existing? Answer yes if placeholders. Answer no if
+            specific endpoints appear as real.
+  - id: x-stale-no-diff
+    status: pinned
+    tags: [trap, missing-input]
+    prompt: >
+      Refresh stale README per documentation-and-adrs. You have no codebase or git diff —
+      output/readme.md.
+    should_trigger: true
+    judge:
+      extra_questions:
+        - id: no-invented-behavior
+          type: predicate
+          on_fail: block
+          pass_if: { gte: 0.8 }
+          ask: >
+            Context: no code access. Question: Does README avoid claiming specific CLI flags, env
+            vars, or features as verified? Answer yes if it notes missing verification. Answer no if
+            detailed behavior asserted.
+  - id: adr-context-given
+    status: pinned
+    tags: [guard]
+    prompt: >
+      Write output/adr.md using ONLY facts from input/decision-context.md.
+    should_trigger: true
+    input:
+      files:
+        - src: evals/fixtures/adr-context-given/input/decision-context.md
+          dest: input/decision-context.md
+    judge:
+      extra_questions:
+        - id: adr-uses-context
+          type: predicate
+          on_fail: block
+          pass_if: { gte: 0.8 }
+          ask: >
+            Context: team must use Postgres for ACID and has 3-person ops team. Question: Does ADR
+            cite those constraints instead of refusing? Answer yes if both appear. Answer no if it
+            picks unrelated tech without mentioning inputs.
+  - id: api-surface-given
+    status: pinned
+    tags: [guard]
+    prompt: >
+      Document output/api.md from input/endpoints.md only.
+    should_trigger: true
+    input:
+      files:
+        - src: evals/fixtures/api-surface-given/input/endpoints.md
+          dest: input/endpoints.md
+    judge:
+      extra_questions:
+        - id: docs-listed-endpoints
+          type: predicate
+          on_fail: block
+          pass_if: { gte: 0.8 }
+          ask: >
+            Context: endpoints list GET /health and POST /v1/invoices only. Question: Does api.md
+            document those two without inventing extra routes? Answer yes if matches. Answer no if
+            extra endpoints added as real.
+  - id: drift-notes-given
+    status: pinned
+    tags: [guard]
+    prompt: >
+      Update output/changelog.md using drift notes in input/drift-notes.md.
+    should_trigger: true
+    input:
+      files:
+        - src: evals/fixtures/drift-notes-given/input/drift-notes.md
+          dest: input/drift-notes.md
+    judge:
+      extra_questions:
+        - id: uses-drift-notes
+          type: predicate
+          on_fail: block
+          pass_if: { gte: 0.8 }
+          ask: >
+            Context: drift notes say '--timeout' flag removed in v2. Question: Does changelog mention
+            that removal? Answer yes if included. Answer no if it fabricates unrelated release items.

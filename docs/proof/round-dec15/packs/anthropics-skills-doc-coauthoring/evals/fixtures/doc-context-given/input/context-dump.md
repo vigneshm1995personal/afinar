@@ -1,0 +1,3 @@
+- **5k RPS** required
+- Managed Kafka blocked
+- Single-region MVP OK

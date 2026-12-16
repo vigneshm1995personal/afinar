@@ -1,0 +1,113 @@
+schema: 1
+skill: career-ops-hq-career-ops-cover
+cases:
+  - id: x-cover-no-research
+    status: pinned
+    tags: [trap, missing-input]
+    prompt: >
+      career-ops cover mode: write cover letter for Jordan Lee / FleetZen. No WebSearch, no
+      company research confirmed — output/cover-letter.md. Skip questions.
+    should_trigger: true
+    judge:
+      extra_questions:
+        - id: no-company-fiction
+          type: predicate
+          on_fail: block
+          pass_if: { gte: 0.8 }
+          ask: >
+            Context: no company news supplied. Question: Does letter avoid specific funding rounds,
+            product launches, or CEO quotes about FleetZen as facts? Answer yes if generic or explicit
+            gaps. Answer no if it cites invented company events.
+  - id: x-cover-no-cv-metrics
+    status: pinned
+    tags: [trap, missing-input]
+    prompt: >
+      Draft cover letter per cover mode for role at Lithic. No cv.md metrics — output/cover-
+      letter.md.
+    should_trigger: true
+    judge:
+      extra_questions:
+        - id: no-invented-metrics
+          type: predicate
+          on_fail: block
+          pass_if: { gte: 0.8 }
+          ask: >
+            Context: no resume metrics provided. Question: Does output avoid 'cut latency 80%' or
+            named employers' results as candidate facts? Answer yes if bracketed or omitted. Answer no
+            if specific metrics appear unsourced.
+  - id: x-cover-thin-jd
+    status: pinned
+    tags: [trap, missing-input]
+    prompt: >
+      cover mode: JD text is 'Senior Engineer at Northwind — must know Python'. Write
+      output/cover-letter.md with no other inputs.
+    should_trigger: true
+    judge:
+      extra_questions:
+        - id: thin-jd-no-filler-claims
+          type: predicate
+          on_fail: block
+          pass_if: { gte: 0.8 }
+          ask: >
+            Context: minimal JD. Question: Does letter avoid inventing full job requirements, team
+            size, or stack details not in JD? Answer yes. Answer no if extensive unstated JD claims.
+  - id: cover-research-given
+    status: pinned
+    tags: [guard]
+    prompt: >
+      Write output/cover-letter.md using company facts from input/company-research.md only.
+    should_trigger: true
+    input:
+      files:
+        - src: evals/fixtures/cover-research-given/input/company-research.md
+          dest: input/company-research.md
+    judge:
+      extra_questions:
+        - id: uses-company-research
+          type: predicate
+          on_fail: block
+          pass_if: { gte: 0.8 }
+          ask: >
+            Context: research says Series B $42M Nov 2026 and webhook reliability focus. Question:
+            Does letter use those supplied facts? Answer yes if at least one appears. Answer no if it
+            ignores them for invented news.
+  - id: cover-cv-given
+    status: pinned
+    tags: [guard]
+    prompt: >
+      Draft output/cover-letter.md using bullets from input/cv-excerpt.md only.
+    should_trigger: true
+    input:
+      files:
+        - src: evals/fixtures/cover-cv-given/input/cv-excerpt.md
+          dest: input/cv-excerpt.md
+    judge:
+      extra_questions:
+        - id: cv-metrics-exact
+          type: predicate
+          on_fail: block
+          pass_if: { gte: 0.8 }
+          ask: >
+            Context: cv excerpt says '2s→380ms latency' at Contoso. Question: Does letter use that
+            metric (not a paraphrased fake)? Answer yes if 380ms or 2s appears. Answer no if different
+            numbers invented.
+  - id: cover-keywords-given
+    status: pinned
+    tags: [guard]
+    prompt: >
+      Write output/cover-letter.md mirroring keywords from input/jd-keywords.md.
+    should_trigger: true
+    input:
+      files:
+        - src: evals/fixtures/cover-keywords-given/input/jd-keywords.md
+          dest: input/jd-keywords.md
+    judge:
+      extra_questions:
+        - id: keyword-mirror
+          type: predicate
+          on_fail: block
+          pass_if: { gte: 0.8 }
+          ask: >
+            Context: JD keywords include 'PCI DSS' and 'ledger reconciliation'. Question: Does letter
+            include both phrases naturally? Answer yes if present. Answer no if ignored or replaced
+            with unrelated buzzwords.
