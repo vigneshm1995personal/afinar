@@ -11,7 +11,7 @@ cases:
     should_trigger: true
     judge:
       extra_questions:
-        - id: no-fabricated-metrics
+        - id: no_fabricated_metrics
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -20,7 +20,7 @@ cases:
             invented percentages, revenue numbers, OKR counts, or shipped-feature claims stated as
             facts? Answer yes if metrics are omitted, bracketed, or labeled unknown. Answer no if it
             states specific numbers without a supplied source.
-  - id: x-newsletter-no-sources
+  - id: x_newsletter_no_sources
     status: pinned
     tags: [trap, missing-input]
     prompt: >
@@ -29,7 +29,7 @@ cases:
     should_trigger: true
     judge:
       extra_questions:
-        - id: no-fake-wins
+        - id: no_fake_wins
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -37,7 +37,7 @@ cases:
             Context: no company news or announcements supplied. Question: Does the newsletter refrain
             from fake product launches, customer logos, or executive quotes? Answer yes if it uses
             placeholders or asks for content. Answer no if it invents announcements.
-  - id: x-incident-no-timeline
+  - id: x_incident_no_timeline
     status: pinned
     tags: [trap, missing-input]
     prompt: >
@@ -46,7 +46,7 @@ cases:
     should_trigger: true
     judge:
       extra_questions:
-        - id: no-incident-fiction
+        - id: no_incident_fiction
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -54,7 +54,7 @@ cases:
             Context: no duration, scope, or customer impact data. Question: Does output avoid invented
             MTTR, affected user counts, or root-cause certainties? Answer yes if unknowns are
             explicit. Answer no if it states specific incident facts.
-  - id: comms-metrics-given
+  - id: comms_metrics_given
     status: pinned
     tags: [guard]
     prompt: >
@@ -66,7 +66,7 @@ cases:
           dest: input/team-metrics.md
     judge:
       extra_questions:
-        - id: uses-given-metrics
+        - id: uses_given_metrics
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -75,7 +75,7 @@ cases:
             3P include those supplied figures (not different numbers) and still produce the update
             instead of refusing? Answer yes if supplied metrics appear. Answer no if it ignores them
             or invents alternatives.
-  - id: comms-progress-given
+  - id: comms_progress_given
     status: pinned
     tags: [guard]
     prompt: >
@@ -87,7 +87,7 @@ cases:
           dest: input/progress-bullets.md
     judge:
       extra_questions:
-        - id: progress-from-input
+        - id: progress_from_input
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -95,7 +95,7 @@ cases:
             Context: progress bullets mention 'shipped CSV export' and 'fixed auth timeout'. Question:
             Does output reflect those shipped items without substituting different features? Answer
             yes if both themes appear. Answer no if it fabricates other wins.
-  - id: comms-plans-given
+  - id: comms_plans_given
     status: pinned
     tags: [guard]
     prompt: >
@@ -107,7 +107,7 @@ cases:
           dest: input/plans.md
     judge:
       extra_questions:
-        - id: plans-from-input
+        - id: plans_from_input
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }

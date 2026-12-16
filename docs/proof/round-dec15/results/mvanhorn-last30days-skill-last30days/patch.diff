@@ -1,0 +1,10 @@
+diff --git a/skills/last30days/SKILL.md b/skills/last30days/SKILL.md
+index 85a200df..5cacc889 100644
+--- a/skills/last30days/SKILL.md
++++ b/skills/last30days/SKILL.md
+@@ -258,3 +258,5 @@ After the response and required citations, stop and wait unless governing instru
+ **Bundled scripts:** `scripts/last30days.py` (main research engine), the search, enrichment, and rendering modules in its `lib` folder, and the vendored X search client in `lib/vendor/bird-search` (MIT licensed)
+ 
+ Review scripts before first use to verify behavior.
++
++**Grounding:** Headline numbers must come from retrieved clusters only—if thin, say so; do not invent scale or probabilities.

@@ -1,0 +1,10 @@
+diff --git a/plugins/obsidian/skills/obsidian-bases/SKILL.md b/plugins/obsidian/skills/obsidian-bases/SKILL.md
+index d90dee6..086d1cd 100644
+--- a/plugins/obsidian/skills/obsidian-bases/SKILL.md
++++ b/plugins/obsidian/skills/obsidian-bases/SKILL.md
+@@ -634,3 +634,5 @@ formulas:
+ - [Views](https://help.obsidian.md/bases/views)
+ - [Formulas](https://help.obsidian.md/formulas)
+ - [Complete Functions Reference](references/FUNCTIONS_REFERENCE.md)
++
++**Grounding:** Summary formulas must use `if()` guards; never assume properties exist on notes without user confirmation.

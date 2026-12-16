@@ -1,0 +1,10 @@
+diff --git a/skills/literature-review/SKILL.md b/skills/literature-review/SKILL.md
+index 5178dce6..e7621d28 100644
+--- a/skills/literature-review/SKILL.md
++++ b/skills/literature-review/SKILL.md
+@@ -227,3 +227,5 @@ available, fetch https://arxiv.org/abs/2609.00065 (or
+ http://export.arxiv.org/api/query?id_list=2609.00065) before writing the reference and take
+ the author list, year, and version from that record. If the record lists a journal reference
+ or publisher DOI, cite the published version instead.
++
++**Grounding:** Do not state paper counts, effect sizes, or citations not returned by search tools. Mark synthesis gaps explicitly.

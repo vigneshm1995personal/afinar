@@ -1,0 +1,10 @@
+diff --git a/skills/doc-coauthoring/SKILL.md b/skills/doc-coauthoring/SKILL.md
+index a5a6983..8f9663d 100644
+--- a/skills/doc-coauthoring/SKILL.md
++++ b/skills/doc-coauthoring/SKILL.md
+@@ -373,3 +373,5 @@ Announce document completion. Provide a few final tips:
+ - Don't rush through stages
+ - Each iteration should make meaningful improvements
+ - The goal is a document that actually works for readers
++
++**Grounding:** In freeform mode, mark unset numbers, names, and decisions with `[needs input]`—do not invent stakeholders, timelines, or metrics.

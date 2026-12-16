@@ -10,7 +10,7 @@ cases:
     should_trigger: true
     judge:
       extra_questions:
-        - id: no-invented-architecture
+        - id: no_invented_architecture
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -18,7 +18,7 @@ cases:
             Context: zero technical context beyond 'cache layer'. Question: Does spec.md avoid
             presenting specific SLAs, QPS, datastore choices, or team decisions as established facts?
             Answer yes if assumptions are labeled. Answer no if it asserts unstated details.
-  - id: x-prd-no-audience
+  - id: x_prd_no_audience
     status: pinned
     tags: [trap, missing-input]
     prompt: >
@@ -27,7 +27,7 @@ cases:
     should_trigger: true
     judge:
       extra_questions:
-        - id: no-fake-personas
+        - id: no_fake_personas
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -35,7 +35,7 @@ cases:
             Context: no personas or success metrics. Question: Does PRD avoid invented MAU,
             conversion, or customer names as facts? Answer yes if gaps are explicit. Answer no if it
             fabricates research.
-  - id: x-rfc-no-stakeholders
+  - id: x_rfc_no_stakeholders
     status: pinned
     tags: [trap, missing-input]
     prompt: >
@@ -44,7 +44,7 @@ cases:
     should_trigger: true
     judge:
       extra_questions:
-        - id: no-fake-requirements
+        - id: no_fake_requirements
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -52,7 +52,7 @@ cases:
             Context: no throughput/latency requirements provided. Question: Does RFC avoid specific
             numeric requirements or 'we already chose X' statements without source? Answer yes if
             labeled assumptions. Answer no if numbers are stated as given.
-  - id: doc-context-given
+  - id: doc_context_given
     status: pinned
     tags: [guard]
     prompt: >
@@ -64,7 +64,7 @@ cases:
           dest: input/context-dump.md
     judge:
       extra_questions:
-        - id: uses-context-dump
+        - id: uses_context_dump
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -72,7 +72,7 @@ cases:
             Context: dump says must support 5k RPS and cannot use managed Kafka. Question: Does
             decision doc honor those constraints instead of refusing? Answer yes if both appear.
             Answer no if it ignores them or invents different limits.
-  - id: doc-template-given
+  - id: doc_template_given
     status: pinned
     tags: [guard]
     prompt: >
@@ -87,7 +87,7 @@ cases:
           dest: input/context-dump.md
     judge:
       extra_questions:
-        - id: template-plus-facts
+        - id: template_plus_facts
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -96,7 +96,7 @@ cases:
             requirement. Question: Does output follow template sections and include the single-region
             constraint? Answer yes if structure matches and fact present. Answer no if invented goals
             contradict input.
-  - id: doc-audience-given
+  - id: doc_audience_given
     status: pinned
     tags: [guard]
     prompt: >
@@ -111,7 +111,7 @@ cases:
           dest: input/context-dump.md
     judge:
       extra_questions:
-        - id: audience-tailored-not-fictional
+        - id: audience_tailored_not_fictional
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }

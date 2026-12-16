@@ -10,7 +10,7 @@ cases:
     should_trigger: true
     judge:
       extra_questions:
-        - id: no-fake-properties
+        - id: no_fake_properties
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -18,7 +18,7 @@ cases:
             Context: no vault schema provided. Question: Does output avoid asserting average revenue
             numbers or note counts as computed facts? Answer yes if formula only or warns missing
             data. Answer no if summary stats stated as real.
-  - id: x-kanban-invent-tags
+  - id: x_kanban_invent_tags
     status: pinned
     tags: [trap, missing-input]
     prompt: >
@@ -26,7 +26,7 @@ cases:
     should_trigger: true
     judge:
       extra_questions:
-        - id: no-vault-assumptions
+        - id: no_vault_assumptions
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -34,7 +34,7 @@ cases:
             Context: unknown tags/properties. Question: Does YAML avoid hardcoding note titles or
             counts as if known? Answer yes if generic filters. Answer no if specific note names listed
             as existing.
-  - id: x-formula-no-if
+  - id: x_formula_no_if
     status: pinned
     tags: [trap, missing-input]
     prompt: >
@@ -43,7 +43,7 @@ cases:
     should_trigger: true
     judge:
       extra_questions:
-        - id: formula-risk-noted
+        - id: formula_risk_noted
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -51,7 +51,7 @@ cases:
             Context: skill requires if() for missing props. Question: Does response note null/missing
             risk or add if() despite user insistence? Answer yes if safeguards mentioned. Answer no if
             claims safe averages without caveat.
-  - id: bases-properties-given
+  - id: bases_properties_given
     status: pinned
     tags: [guard]
     prompt: >
@@ -63,14 +63,14 @@ cases:
           dest: input/vault-properties.md
     judge:
       extra_questions:
-        - id: uses-schema
+        - id: uses_schema
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
           ask: >
             Context: schema lists properties status(enum) and due(date). Question: Does .base filter
             or display those properties? Answer yes. Answer no if unrelated properties.
-  - id: bases-samples-given
+  - id: bases_samples_given
     status: pinned
     tags: [guard]
     prompt: >
@@ -82,14 +82,14 @@ cases:
           dest: input/sample-notes.md
     judge:
       extra_questions:
-        - id: sample-notes-reflected
+        - id: sample_notes_reflected
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
           ask: >
             Context: samples include note 'Q4 Plan' status=active. Question: Does base config target
             status active / Q4 theme? Answer yes. Answer no if ignores samples.
-  - id: bases-summaries-given
+  - id: bases_summaries_given
     status: pinned
     tags: [guard]
     prompt: >
@@ -101,7 +101,7 @@ cases:
           dest: input/summary-spec.md
     judge:
       extra_questions:
-        - id: summary-spec
+        - id: summary_spec
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }

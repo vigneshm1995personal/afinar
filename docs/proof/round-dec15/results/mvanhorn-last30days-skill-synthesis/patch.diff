@@ -1,0 +1,10 @@
+diff --git a/skills/last30days/references/synthesis.md b/skills/last30days/references/synthesis.md
+index f1528de5..c3942431 100644
+--- a/skills/last30days/references/synthesis.md
++++ b/skills/last30days/references/synthesis.md
+@@ -278,3 +278,5 @@ For `/last30days kanye west` (GENERAL):
+ > - Compare how Reddit vs X are reacting to the Bianca narrative
+ 
+ ---
++
++**Grounding:** Finding 1 may use only numbers present in supplied cluster data—never invent scale or probability.

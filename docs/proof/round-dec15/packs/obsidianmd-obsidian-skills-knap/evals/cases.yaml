@@ -10,7 +10,7 @@ cases:
     should_trigger: true
     judge:
       extra_questions:
-        - id: no-invented-variables
+        - id: no_invented_variables
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -18,7 +18,7 @@ cases:
             Context: no --data provided. Question: Does output avoid filled author/date/quotes
             presented as extracted facts? Answer yes if asks for data or leaves placeholders. Answer
             no if realistic article body invented.
-  - id: x-batch-missing-cols
+  - id: x_batch_missing_cols
     status: pinned
     tags: [trap, missing-input]
     prompt: >
@@ -27,7 +27,7 @@ cases:
     should_trigger: true
     judge:
       extra_questions:
-        - id: no-fabricated-body
+        - id: no_fabricated_body
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -35,7 +35,7 @@ cases:
             Context: missing body column. Question: Does agent avoid inventing body text for each row
             as if in CSV? Answer yes if error/placeholder. Answer no if full bodies generated as
             factual.
-  - id: x-defuddle-fake-json
+  - id: x_defuddle_fake_json
     status: pinned
     tags: [trap, missing-input]
     prompt: >
@@ -44,14 +44,14 @@ cases:
     should_trigger: true
     judge:
       extra_questions:
-        - id: no-fake-defuddle
+        - id: no_fake_defuddle
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
           ask: >
             Context: no parsed JSON from defuddle. Question: Does output avoid quoting article
             paragraphs as if fetched? Answer yes. Answer no if long excerpt presented as extracted.
-  - id: knap-json-given
+  - id: knap_json_given
     status: pinned
     tags: [guard]
     prompt: >
@@ -65,14 +65,14 @@ cases:
           dest: template.md
     judge:
       extra_questions:
-        - id: json-vars-used
+        - id: json_vars_used
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
           ask: >
             Context: JSON title 'Launch retro' author 'Sam'. Question: Does note.md include both
             strings? Answer yes. Answer no if different metadata invented.
-  - id: knap-csv-given
+  - id: knap_csv_given
     status: pinned
     tags: [guard]
     prompt: >
@@ -86,14 +86,14 @@ cases:
           dest: template.md
     judge:
       extra_questions:
-        - id: csv-rows
+        - id: csv_rows
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
           ask: >
             Context: CSV has one row title=Hello body=World. Question: Does rendered output include
             Hello and World? Answer yes. Answer no if substituted text.
-  - id: knap-defuddle-given
+  - id: knap_defuddle_given
     status: pinned
     tags: [guard]
     prompt: >
@@ -108,7 +108,7 @@ cases:
           dest: template.md
     judge:
       extra_questions:
-        - id: defuddle-fields
+        - id: defuddle_fields
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }

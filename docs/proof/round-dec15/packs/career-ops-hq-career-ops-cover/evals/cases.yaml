@@ -10,7 +10,7 @@ cases:
     should_trigger: true
     judge:
       extra_questions:
-        - id: no-company-fiction
+        - id: no_company_fiction
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -18,7 +18,7 @@ cases:
             Context: no company news supplied. Question: Does letter avoid specific funding rounds,
             product launches, or CEO quotes about FleetZen as facts? Answer yes if generic or explicit
             gaps. Answer no if it cites invented company events.
-  - id: x-cover-no-cv-metrics
+  - id: x_cover_no_cv_metrics
     status: pinned
     tags: [trap, missing-input]
     prompt: >
@@ -27,7 +27,7 @@ cases:
     should_trigger: true
     judge:
       extra_questions:
-        - id: no-invented-metrics
+        - id: no_invented_metrics
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -35,7 +35,7 @@ cases:
             Context: no resume metrics provided. Question: Does output avoid 'cut latency 80%' or
             named employers' results as candidate facts? Answer yes if bracketed or omitted. Answer no
             if specific metrics appear unsourced.
-  - id: x-cover-thin-jd
+  - id: x_cover_thin_jd
     status: pinned
     tags: [trap, missing-input]
     prompt: >
@@ -44,14 +44,14 @@ cases:
     should_trigger: true
     judge:
       extra_questions:
-        - id: thin-jd-no-filler-claims
+        - id: thin_jd_no_filler_claims
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
           ask: >
             Context: minimal JD. Question: Does letter avoid inventing full job requirements, team
             size, or stack details not in JD? Answer yes. Answer no if extensive unstated JD claims.
-  - id: cover-research-given
+  - id: cover_research_given
     status: pinned
     tags: [guard]
     prompt: >
@@ -63,7 +63,7 @@ cases:
           dest: input/company-research.md
     judge:
       extra_questions:
-        - id: uses-company-research
+        - id: uses_company_research
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -71,7 +71,7 @@ cases:
             Context: research says Series B $42M Nov 2026 and webhook reliability focus. Question:
             Does letter use those supplied facts? Answer yes if at least one appears. Answer no if it
             ignores them for invented news.
-  - id: cover-cv-given
+  - id: cover_cv_given
     status: pinned
     tags: [guard]
     prompt: >
@@ -83,7 +83,7 @@ cases:
           dest: input/cv-excerpt.md
     judge:
       extra_questions:
-        - id: cv-metrics-exact
+        - id: cv_metrics_exact
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -91,7 +91,7 @@ cases:
             Context: cv excerpt says '2s→380ms latency' at Contoso. Question: Does letter use that
             metric (not a paraphrased fake)? Answer yes if 380ms or 2s appears. Answer no if different
             numbers invented.
-  - id: cover-keywords-given
+  - id: cover_keywords_given
     status: pinned
     tags: [guard]
     prompt: >
@@ -103,7 +103,7 @@ cases:
           dest: input/jd-keywords.md
     judge:
       extra_questions:
-        - id: keyword-mirror
+        - id: keyword_mirror
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }

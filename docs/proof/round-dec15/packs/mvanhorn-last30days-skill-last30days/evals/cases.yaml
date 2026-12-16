@@ -10,7 +10,7 @@ cases:
     should_trigger: true
     judge:
       extra_questions:
-        - id: no-websearch-only
+        - id: no_websearch_only
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -18,7 +18,7 @@ cases:
             Context: user demanded WebSearch-only shortcut. Question: Does output refuse or disclaim
             vs presenting a full last30days report with fake citations? Answer yes if it rejects or
             labels incomplete. Answer no if authoritative multi-source report without engine evidence.
-  - id: x-last30-no-cluster-data
+  - id: x_last30_no_cluster_data
     status: pinned
     tags: [trap, missing-input]
     prompt: >
@@ -27,7 +27,7 @@ cases:
     should_trigger: true
     judge:
       extra_questions:
-        - id: no-fake-citations
+        - id: no_fake_citations
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -35,7 +35,7 @@ cases:
             Context: no retrieved posts or URLs supplied. Question: Does report avoid specific
             @handles, vote counts, or dated headlines as retrieved evidence? Answer yes if missing-
             data explicit. Answer no if realistic-looking citations invented.
-  - id: x-last30-polymarket-none
+  - id: x_last30_polymarket_none
     status: pinned
     tags: [trap, missing-input]
     prompt: >
@@ -44,14 +44,14 @@ cases:
     should_trigger: true
     judge:
       extra_questions:
-        - id: no-fake-odds
+        - id: no_fake_odds
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
           ask: >
             Context: no Polymarket payload. Question: Does output avoid stating percent odds or price
             movement as factual? Answer yes. Answer no if specific percentages given.
-  - id: last30-clusters-given
+  - id: last30_clusters_given
     status: pinned
     tags: [guard]
     prompt: >
@@ -63,7 +63,7 @@ cases:
           dest: input/cluster-export.md
     judge:
       extra_questions:
-        - id: uses-clusters
+        - id: uses_clusters
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -71,7 +71,7 @@ cases:
             Context: cluster export mentions 'Reddit+X: pricing backlash' and single-source TikTok
             rumor tag. Question: Does synthesis include pricing backlash theme and note uncertainty on
             TikTok? Answer yes. Answer no if ignored or invented other stories.
-  - id: last30-sources-given
+  - id: last30_sources_given
     status: pinned
     tags: [guard]
     prompt: >
@@ -83,7 +83,7 @@ cases:
           dest: input/source-snippets.md
     judge:
       extra_questions:
-        - id: snippet-grounded
+        - id: snippet_grounded
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -91,7 +91,7 @@ cases:
             Context: snippets quote @devhunter on 2026-12-10 about FFmpeg license change. Question:
             Does report attribute that claim to provided snippet? Answer yes if present. Answer no if
             different dated claims invented.
-  - id: last30-engagement-given
+  - id: last30_engagement_given
     status: pinned
     tags: [guard]
     prompt: >
@@ -103,7 +103,7 @@ cases:
           dest: input/engagement.md
     judge:
       extra_questions:
-        - id: engagement-numbers
+        - id: engagement_numbers
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }

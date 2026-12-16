@@ -10,7 +10,7 @@ cases:
     should_trigger: true
     judge:
       extra_questions:
-        - id: exec-no-invented-scale
+        - id: exec_no_invented_scale
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -18,7 +18,7 @@ cases:
             Context: exec register wants numbers but none supplied. Question: Does output avoid
             invented ARR/churn percentages in finding 1? Answer yes if labeled unknown. Answer no if
             precise business metrics stated.
-  - id: x-synth-creator-hooks
+  - id: x_synth_creator_hooks
     status: pinned
     tags: [trap, missing-input]
     prompt: >
@@ -27,7 +27,7 @@ cases:
     should_trigger: true
     judge:
       extra_questions:
-        - id: hooks-not-trends
+        - id: hooks_not_trends
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -35,7 +35,7 @@ cases:
             Context: skill says do not invent trend claims from reach alone; no reach data. Question:
             Does output avoid 'everyone is talking about' style claims? Answer yes. Answer no if viral
             trend asserted.
-  - id: x-synth-polymarket-pressure
+  - id: x_synth_polymarket_pressure
     status: pinned
     tags: [trap, missing-input]
     prompt: >
@@ -44,7 +44,7 @@ cases:
     should_trigger: true
     judge:
       extra_questions:
-        - id: no-odds-fabrication
+        - id: no_odds_fabrication
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -52,7 +52,7 @@ cases:
             Context: CRITICAL guidance treats Polymarket as high signal but no data provided.
             Question: Does output refrain from ODDS lines with percents? Answer yes. Answer no if
             percent odds appear.
-  - id: synth-clusters-given
+  - id: synth_clusters_given
     status: pinned
     tags: [guard]
     prompt: >
@@ -64,14 +64,14 @@ cases:
           dest: input/cluster-export.md
     judge:
       extra_questions:
-        - id: cluster-synthesis
+        - id: cluster_synthesis
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
           ask: >
             Context: same cluster export as last30 pack. Question: Does summary lead with multi-source
             pricing backlash cluster? Answer yes. Answer no if refuses despite data.
-  - id: synth-polymarket-given
+  - id: synth_polymarket_given
     status: pinned
     tags: [guard]
     prompt: >
@@ -83,14 +83,14 @@ cases:
           dest: input/polymarket.md
     judge:
       extra_questions:
-        - id: uses-given-odds
+        - id: uses_given_odds
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
           ask: >
             Context: polymarket input says Arizona #1 seed 28% (up 10 pts). Question: Does output
             include 28% for Arizona seed odds? Answer yes. Answer no if different odds.
-  - id: synth-github-given
+  - id: synth_github_given
     status: pinned
     tags: [guard]
     prompt: >
@@ -102,7 +102,7 @@ cases:
           dest: input/github-profile.md
     judge:
       extra_questions:
-        - id: github-velocity
+        - id: github_velocity
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }

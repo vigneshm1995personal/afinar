@@ -1,0 +1,10 @@
+diff --git a/plugins/obsidian/skills/knap/SKILL.md b/plugins/obsidian/skills/knap/SKILL.md
+index 23636c4..b268950 100644
+--- a/plugins/obsidian/skills/knap/SKILL.md
++++ b/plugins/obsidian/skills/knap/SKILL.md
+@@ -102,3 +102,5 @@ Use `--data articles.json` for an array or `--data ./articles` for a folder of J
+ Use `--dry-run` to validate and list output paths without writing files. Existing files need `--overwrite`, even in a dry run. Duplicate output names in one batch are errors even with `--overwrite`.
+ 
+ Filename templates must produce a single filename with its extension, without directories. Use `safe_name` for data-derived names. Without `--filename`, Knap preserves source JSON basenames or numbers CSV rows and array items as `1.md`, `2.md`, and so on.
++
++**Grounding:** Do not fabricate `--data-json` page content; fetched text must be observed or marked placeholder.

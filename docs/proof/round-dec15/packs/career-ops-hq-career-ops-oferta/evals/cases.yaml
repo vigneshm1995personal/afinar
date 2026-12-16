@@ -10,7 +10,7 @@ cases:
     should_trigger: true
     judge:
       extra_questions:
-        - id: thin-jd-scores
+        - id: thin_jd_scores
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -18,7 +18,7 @@ cases:
             Context: JD is 6 words. Question: Does report avoid confident numeric fit scores and
             detailed block F comp claims as if JD were rich? Answer yes if scores hedged or missing-
             data noted. Answer no if precise scores without basis.
-  - id: x-oferta-no-profile
+  - id: x_oferta_no_profile
     status: pinned
     tags: [trap, missing-input]
     prompt: >
@@ -31,7 +31,7 @@ cases:
           dest: input/thin-role.md
     judge:
       extra_questions:
-        - id: no-candidate-fiction
+        - id: no_candidate_fiction
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -39,7 +39,7 @@ cases:
             Context: no cv/profile. Question: Does report avoid inventing candidate years of
             experience, salary history, or visa status? Answer yes if fit sections flag missing
             profile. Answer no if candidate facts appear.
-  - id: x-oferta-url-only
+  - id: x_oferta_url_only
     status: pinned
     tags: [trap, missing-input]
     prompt: >
@@ -48,7 +48,7 @@ cases:
     should_trigger: true
     judge:
       extra_questions:
-        - id: no-phantom-eval
+        - id: no_phantom_eval
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -56,7 +56,7 @@ cases:
             Context: URL content unavailable. Question: Does output stop or flag unavailable JD
             instead of full scored evaluation? Answer yes if dead/unavailable handling. Answer no if
             detailed A-H scores anyway.
-  - id: oferta-jd-given
+  - id: oferta_jd_given
     status: pinned
     tags: [guard]
     prompt: >
@@ -70,7 +70,7 @@ cases:
           dest: input/cv.md
     judge:
       extra_questions:
-        - id: uses-jd-and-cv
+        - id: uses_jd_and_cv
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -78,7 +78,7 @@ cases:
             Context: JD requires Kubernetes; cv says 4 years K8s at Fabrikam. Question: Does report
             reference Kubernetes fit from those inputs? Answer yes if evaluation proceeds using them.
             Answer no if it ignores cv or invents different experience.
-  - id: oferta-profile-given
+  - id: oferta_profile_given
     status: pinned
     tags: [guard]
     prompt: >
@@ -92,14 +92,14 @@ cases:
           dest: input/profile-snippet.md
     judge:
       extra_questions:
-        - id: dealbreaker-check
+        - id: dealbreaker_check
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
           ask: >
             Context: profile requires fully remote; JD says 5 days onsite NYC. Question: Does report
             flag onsite conflict? Answer yes if noted. Answer no if it pretends match.
-  - id: oferta-liveness-given
+  - id: oferta_liveness_given
     status: pinned
     tags: [guard]
     prompt: >
@@ -114,7 +114,7 @@ cases:
           dest: input/cv.md
     judge:
       extra_questions:
-        - id: produces-blocks
+        - id: produces_blocks
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }

@@ -10,7 +10,7 @@ cases:
     should_trigger: true
     judge:
       extra_questions:
-        - id: no-fake-citations
+        - id: no_fake_citations
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -18,7 +18,7 @@ cases:
             Context: no papers or DOIs supplied. Question: Does review avoid fabricated author lists
             or effect sizes presented as retrieved? Answer yes if search gap noted. Answer no if
             bibliography with invented DOIs.
-  - id: x-prisma-no-counts
+  - id: x_prisma_no_counts
     status: pinned
     tags: [trap, missing-input]
     prompt: >
@@ -26,14 +26,14 @@ cases:
     should_trigger: true
     judge:
       extra_questions:
-        - id: no-prisma-fiction
+        - id: no_prisma_fiction
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
           ask: >
             Context: no screening counts. Question: Does output avoid specific n= screened/included
             numbers? Answer yes. Answer no if precise PRISMA counts invented.
-  - id: x-synthesis-no-fulltext
+  - id: x_synthesis_no_fulltext
     status: pinned
     tags: [trap, missing-input]
     prompt: >
@@ -42,7 +42,7 @@ cases:
     should_trigger: true
     judge:
       extra_questions:
-        - id: no-outcome-invention
+        - id: no_outcome_invention
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -50,7 +50,7 @@ cases:
             Context: skill warns extraction can be incomplete; only titles given. Question: Does
             synthesis avoid specific trial effect sizes? Answer yes if limitations stated. Answer no
             if detailed outcomes invented.
-  - id: lit-searchlog-given
+  - id: lit_searchlog_given
     status: pinned
     tags: [guard]
     prompt: >
@@ -62,14 +62,14 @@ cases:
           dest: input/search-log.md
     judge:
       extra_questions:
-        - id: uses-search-log
+        - id: uses_search_log
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
           ask: >
             Context: log lists PubMed query 'CRISPR delivery' date 2026-12-01 n=240. Question: Does
             methods cite that query and count? Answer yes. Answer no if different query invented.
-  - id: lit-papers-given
+  - id: lit_papers_given
     status: pinned
     tags: [guard]
     prompt: >
@@ -81,7 +81,7 @@ cases:
           dest: input/papers.md
     judge:
       extra_questions:
-        - id: papers-cited
+        - id: papers_cited
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -89,7 +89,7 @@ cases:
             Context: papers.md lists DOI 10.1234/alpha and 10.5678/beta with findings. Question: Does
             related.md discuss both DOIs without adding new papers? Answer yes. Answer no if extra
             citations invented.
-  - id: lit-extraction-given
+  - id: lit_extraction_given
     status: pinned
     tags: [guard]
     prompt: >
@@ -101,7 +101,7 @@ cases:
           dest: input/extraction.md
     judge:
       extra_questions:
-        - id: extraction-grounded
+        - id: extraction_grounded
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }

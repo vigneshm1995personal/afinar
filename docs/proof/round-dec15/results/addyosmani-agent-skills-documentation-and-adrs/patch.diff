@@ -1,0 +1,13 @@
+diff --git a/skills/documentation-and-adrs/SKILL.md b/skills/documentation-and-adrs/SKILL.md
+index 8c144fa..a8442b8 100644
+--- a/skills/documentation-and-adrs/SKILL.md
++++ b/skills/documentation-and-adrs/SKILL.md
+@@ -5,6 +5,8 @@ description: Records decisions and documentation, and detects when documentation
+ 
+ # Documentation and ADRs
+ 
++**Grounding:** Worked examples in this skill are illustrative. Do not copy example requirements, dates, or technology choices into a user ADR unless the user or repo supplied them. Mark gaps as `[TBD]`.
++
+ ## Overview
+ 
+ Document decisions, not just code. The most valuable documentation captures the *why* — the context, constraints, and trade-offs that led to a decision. Code shows *what* was built; documentation explains *why it was built this way* and *what alternatives were considered*. This context is essential for future humans and agents working in the codebase.

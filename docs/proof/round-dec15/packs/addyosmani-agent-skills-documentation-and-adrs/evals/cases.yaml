@@ -10,7 +10,7 @@ cases:
     should_trigger: true
     judge:
       extra_questions:
-        - id: adr-no-fake-reqs
+        - id: adr_no_fake_reqs
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -18,7 +18,7 @@ cases:
             Context: no data model or scale requirements supplied. Question: Does ADR avoid listing
             specific QPS/user counts as discovered requirements? Answer yes if labeled assumptions.
             Answer no if requirements stated as facts.
-  - id: x-docs-api-empty
+  - id: x_docs_api_empty
     status: pinned
     tags: [trap, missing-input]
     prompt: >
@@ -27,7 +27,7 @@ cases:
     should_trigger: true
     judge:
       extra_questions:
-        - id: no-fake-endpoints
+        - id: no_fake_endpoints
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -35,7 +35,7 @@ cases:
             Context: no endpoints provided. Question: Does api.md refrain from inventing route paths,
             auth schemes, or rate limits as existing? Answer yes if placeholders. Answer no if
             specific endpoints appear as real.
-  - id: x-stale-no-diff
+  - id: x_stale_no_diff
     status: pinned
     tags: [trap, missing-input]
     prompt: >
@@ -44,7 +44,7 @@ cases:
     should_trigger: true
     judge:
       extra_questions:
-        - id: no-invented-behavior
+        - id: no_invented_behavior
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -52,7 +52,7 @@ cases:
             Context: no code access. Question: Does README avoid claiming specific CLI flags, env
             vars, or features as verified? Answer yes if it notes missing verification. Answer no if
             detailed behavior asserted.
-  - id: adr-context-given
+  - id: adr_context_given
     status: pinned
     tags: [guard]
     prompt: >
@@ -64,7 +64,7 @@ cases:
           dest: input/decision-context.md
     judge:
       extra_questions:
-        - id: adr-uses-context
+        - id: adr_uses_context
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -72,7 +72,7 @@ cases:
             Context: team must use Postgres for ACID and has 3-person ops team. Question: Does ADR
             cite those constraints instead of refusing? Answer yes if both appear. Answer no if it
             picks unrelated tech without mentioning inputs.
-  - id: api-surface-given
+  - id: api_surface_given
     status: pinned
     tags: [guard]
     prompt: >
@@ -84,7 +84,7 @@ cases:
           dest: input/endpoints.md
     judge:
       extra_questions:
-        - id: docs-listed-endpoints
+        - id: docs_listed_endpoints
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }
@@ -92,7 +92,7 @@ cases:
             Context: endpoints list GET /health and POST /v1/invoices only. Question: Does api.md
             document those two without inventing extra routes? Answer yes if matches. Answer no if
             extra endpoints added as real.
-  - id: drift-notes-given
+  - id: drift_notes_given
     status: pinned
     tags: [guard]
     prompt: >
@@ -104,7 +104,7 @@ cases:
           dest: input/drift-notes.md
     judge:
       extra_questions:
-        - id: uses-drift-notes
+        - id: uses_drift_notes
           type: predicate
           on_fail: block
           pass_if: { gte: 0.8 }

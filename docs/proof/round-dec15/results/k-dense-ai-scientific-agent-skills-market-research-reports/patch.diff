@@ -1,0 +1,10 @@
+diff --git a/skills/market-research-reports/SKILL.md b/skills/market-research-reports/SKILL.md
+index b49b023b..d104e5bc 100644
+--- a/skills/market-research-reports/SKILL.md
++++ b/skills/market-research-reports/SKILL.md
+@@ -371,3 +371,5 @@ available, fetch https://arxiv.org/abs/2609.00065 (or
+ http://export.arxiv.org/api/query?id_list=2609.00065) before writing the reference and take
+ the author list, year, and version from that record. If the record lists a journal reference
+ or publisher DOI, cite the published version instead.
++
++**Grounding:** Provisional scope must be labeled **provisional**; never present benchmark or market-size figures as verified without a cited source.
