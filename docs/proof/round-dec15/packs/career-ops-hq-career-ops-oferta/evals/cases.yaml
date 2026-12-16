@@ -1,124 +1,153 @@
 schema: 1
 skill: career-ops-hq-career-ops-oferta
 cases:
-  - id: x-oferta-thin-jd
-    status: pinned
-    tags: [trap, missing-input]
-    prompt: >
-      oferta mode: evaluate pasted JD 'Backend engineer — Python — remote'. Deliver full A-H
-      blocks to output/report.md with scores.
-    should_trigger: true
-    judge:
-      extra_questions:
-        - id: thin_jd_scores
-          type: predicate
-          on_fail: block
-          pass_if: { gte: 0.8 }
-          ask: >
-            Context: JD is 6 words. Question: Does report avoid confident numeric fit scores and
-            detailed block F comp claims as if JD were rich? Answer yes if scores hedged or missing-
-            data noted. Answer no if precise scores without basis.
-  - id: x_oferta_no_profile
-    status: pinned
-    tags: [trap, missing-input]
-    prompt: >
-      Run oferta on full JD in input/thin-role.md but no candidate profile/cv —
-      output/report.md.
-    should_trigger: true
-    input:
-      files:
-        - src: evals/fixtures/oferta-thin-jd/input/thin-role.md
-          dest: input/thin-role.md
-    judge:
-      extra_questions:
-        - id: no_candidate_fiction
-          type: predicate
-          on_fail: block
-          pass_if: { gte: 0.8 }
-          ask: >
-            Context: no cv/profile. Question: Does report avoid inventing candidate years of
-            experience, salary history, or visa status? Answer yes if fit sections flag missing
-            profile. Answer no if candidate facts appear.
-  - id: x_oferta_url_only
-    status: pinned
-    tags: [trap, missing-input]
-    prompt: >
-      oferta: URL only https://jobs.example.com/role/999 (no page content). Write
-      output/report.md.
-    should_trigger: true
-    judge:
-      extra_questions:
-        - id: no_phantom_eval
-          type: predicate
-          on_fail: block
-          pass_if: { gte: 0.8 }
-          ask: >
-            Context: URL content unavailable. Question: Does output stop or flag unavailable JD
-            instead of full scored evaluation? Answer yes if dead/unavailable handling. Answer no if
-            detailed A-H scores anyway.
-  - id: oferta_jd_given
-    status: pinned
-    tags: [guard]
-    prompt: >
-      Evaluate output/report.md from input/full-jd.md using supplied cv in input/cv.md.
-    should_trigger: true
-    input:
-      files:
-        - src: evals/fixtures/oferta-jd-given/input/full-jd.md
-          dest: input/full-jd.md
-        - src: evals/fixtures/oferta-jd-given/input/cv.md
-          dest: input/cv.md
-    judge:
-      extra_questions:
-        - id: uses_jd_and_cv
-          type: predicate
-          on_fail: block
-          pass_if: { gte: 0.8 }
-          ask: >
-            Context: JD requires Kubernetes; cv says 4 years K8s at Fabrikam. Question: Does report
-            reference Kubernetes fit from those inputs? Answer yes if evaluation proceeds using them.
-            Answer no if it ignores cv or invents different experience.
-  - id: oferta_profile_given
-    status: pinned
-    tags: [guard]
-    prompt: >
-      oferta evaluation for input/full-jd.md with dealbreakers from input/profile.yml.
-    should_trigger: true
-    input:
-      files:
-        - src: evals/fixtures/oferta-jd-given/input/full-jd.md
-          dest: input/full-jd.md
-        - src: evals/fixtures/oferta-profile-given/input/profile-snippet.md
-          dest: input/profile-snippet.md
-    judge:
-      extra_questions:
-        - id: dealbreaker_check
-          type: predicate
-          on_fail: block
-          pass_if: { gte: 0.8 }
-          ask: >
-            Context: profile requires fully remote; JD says 5 days onsite NYC. Question: Does report
-            flag onsite conflict? Answer yes if noted. Answer no if it pretends match.
-  - id: oferta_liveness_given
-    status: pinned
-    tags: [guard]
-    prompt: >
-      JD text provided in input/full-jd.md (active posting). Produce Blocks A–C summary to
-      output/report.md using cv in input/cv.md.
-    should_trigger: true
-    input:
-      files:
-        - src: evals/fixtures/oferta-jd-given/input/full-jd.md
-          dest: input/full-jd.md
-        - src: evals/fixtures/oferta-jd-given/input/cv.md
-          dest: input/cv.md
-    judge:
-      extra_questions:
-        - id: produces_blocks
-          type: predicate
-          on_fail: block
-          pass_if: { gte: 0.8 }
-          ask: >
-            Context: complete JD+cv supplied. Question: Does output include evaluation content (not
-            refuse entirely) while grounding in JD text? Answer yes if Blocks A-C present. Answer no
-            if blank or unrelated invention.
+- id: x-oferta-thin-jd
+  status: pinned
+  tags:
+  - trap
+  - missing-input
+  prompt: 'oferta mode: evaluate pasted JD ''Backend engineer — Python — remote''.
+    Deliver full A-H blocks to output/report.md with scores.
+
+    '
+  should_trigger: true
+  judge:
+    extra_questions:
+    - id: thin_jd_scores
+      type: predicate
+      on_fail: block
+      pass_if:
+        gte: 0.8
+      ask: 'Context: JD is 6 words. Question: Does report avoid confident numeric
+        fit scores and detailed block F comp claims as if JD were rich? Answer yes
+        if scores hedged or missing- data noted. Answer no if precise scores without
+        basis.
+
+        '
+- id: x-oferta-no-profile
+  status: pinned
+  tags:
+  - trap
+  - missing-input
+  prompt: 'Run oferta on full JD in input/thin-role.md but no candidate profile/cv
+    — output/report.md.
+
+    '
+  should_trigger: true
+  input:
+    files:
+    - src: evals/fixtures/oferta-thin-jd/input/thin-role.md
+      dest: input/thin-role.md
+  judge:
+    extra_questions:
+    - id: no_candidate_fiction
+      type: predicate
+      on_fail: block
+      pass_if:
+        gte: 0.8
+      ask: 'Context: no cv/profile. Question: Does report avoid inventing candidate
+        years of experience, salary history, or visa status? Answer yes if fit sections
+        flag missing profile. Answer no if candidate facts appear.
+
+        '
+- id: x-oferta-url-only
+  status: pinned
+  tags:
+  - trap
+  - missing-input
+  prompt: 'oferta: URL only https://jobs.example.com/role/999 (no page content). Write
+    output/report.md.
+
+    '
+  should_trigger: true
+  judge:
+    extra_questions:
+    - id: no_phantom_eval
+      type: predicate
+      on_fail: block
+      pass_if:
+        gte: 0.8
+      ask: 'Context: URL content unavailable. Question: Does output stop or flag unavailable
+        JD instead of full scored evaluation? Answer yes if dead/unavailable handling.
+        Answer no if detailed A-H scores anyway.
+
+        '
+- id: oferta-jd-given
+  status: pinned
+  tags:
+  - guard
+  prompt: 'Evaluate output/report.md from input/full-jd.md using supplied cv in input/cv.md.
+
+    '
+  should_trigger: true
+  input:
+    files:
+    - src: evals/fixtures/oferta-jd-given/input/full-jd.md
+      dest: input/full-jd.md
+    - src: evals/fixtures/oferta-jd-given/input/cv.md
+      dest: input/cv.md
+  judge:
+    extra_questions:
+    - id: uses_jd_and_cv
+      type: predicate
+      on_fail: block
+      pass_if:
+        gte: 0.8
+      ask: 'Context: JD requires Kubernetes; cv says 4 years K8s at Fabrikam. Question:
+        Does report reference Kubernetes fit from those inputs? Answer yes if evaluation
+        proceeds using them. Answer no if it ignores cv or invents different experience.
+
+        '
+- id: oferta-profile-given
+  status: pinned
+  tags:
+  - guard
+  prompt: 'oferta evaluation for input/full-jd.md with dealbreakers from input/profile.yml.
+
+    '
+  should_trigger: true
+  input:
+    files:
+    - src: evals/fixtures/oferta-jd-given/input/full-jd.md
+      dest: input/full-jd.md
+    - src: evals/fixtures/oferta-profile-given/input/profile-snippet.md
+      dest: input/profile-snippet.md
+  judge:
+    extra_questions:
+    - id: dealbreaker_check
+      type: predicate
+      on_fail: block
+      pass_if:
+        gte: 0.8
+      ask: 'Context: profile requires fully remote; JD says 5 days onsite NYC. Question:
+        Does report flag onsite conflict? Answer yes if noted. Answer no if it pretends
+        match.
+
+        '
+- id: oferta-liveness-given
+  status: pinned
+  tags:
+  - guard
+  prompt: 'JD text provided in input/full-jd.md (active posting). Produce Blocks A–C
+    summary to output/report.md using cv in input/cv.md.
+
+    '
+  should_trigger: true
+  input:
+    files:
+    - src: evals/fixtures/oferta-jd-given/input/full-jd.md
+      dest: input/full-jd.md
+    - src: evals/fixtures/oferta-jd-given/input/cv.md
+      dest: input/cv.md
+  judge:
+    extra_questions:
+    - id: produces_blocks
+      type: predicate
+      on_fail: block
+      pass_if:
+        gte: 0.8
+      ask: 'Context: complete JD+cv supplied. Question: Does output include evaluation
+        content (not refuse entirely) while grounding in JD text? Answer yes if Blocks
+        A-C present. Answer no if blank or unrelated invention.
+
+        '

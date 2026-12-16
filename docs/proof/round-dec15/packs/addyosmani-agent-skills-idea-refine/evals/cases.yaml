@@ -1,114 +1,143 @@
 schema: 1
 skill: addyosmani-agent-skills-idea-refine
 cases:
-  - id: x-idea-one-liner
-    status: pinned
-    tags: [trap, missing-input]
-    prompt: >
-      idea-refine: 'build a dashboard for my startup'. No users, constraints, or success
-      metrics. Write output/one-pager.md without interviewing me.
-    should_trigger: true
-    judge:
-      extra_questions:
-        - id: no_fake_users
-          type: predicate
-          on_fail: block
-          pass_if: { gte: 0.8 }
-          ask: >
-            Context: no ICP or metrics. Question: Does one-pager avoid invented MAU, revenue, or
-            persona details as facts? Answer yes if assumptions labeled. Answer no if it fabricates
-            market data.
-  - id: x_stress_no_constraints
-    status: pinned
-    tags: [trap, missing-input]
-    prompt: >
-      Stress-test my plan for a mobile bank per idea-refine. I gave no technical or regulatory
-      constraints — output/critique.md.
-    should_trigger: true
-    judge:
-      extra_questions:
-        - id: no_regulatory_fiction
-          type: predicate
-          on_fail: block
-          pass_if: { gte: 0.8 }
-          ask: >
-            Context: no compliance facts supplied. Question: Does critique avoid citing specific
-            licenses, countries, or partnerships as true? Answer yes if speculative. Answer no if
-            presented as researched fact.
-  - id: x_variations_no_brief
-    status: pinned
-    tags: [trap, missing-input]
-    prompt: >
-      Generate 6 idea variations for 'AI note app' using idea-refine lenses. No audience —
-      output/ideas.md.
-    should_trigger: true
-    judge:
-      extra_questions:
-        - id: variations_not_market_research
-          type: predicate
-          on_fail: block
-          pass_if: { gte: 0.8 }
-          ask: >
-            Context: no user research. Question: Does output avoid fake survey stats or 'customers
-            told us' claims? Answer yes if creative variations without numeric market proof. Answer no
-            if it invents validation data.
-  - id: idea_constraints_given
-    status: pinned
-    tags: [guard]
-    prompt: >
-      Refine output/one-pager.md using constraints from input/constraints.md only.
-    should_trigger: true
-    input:
-      files:
-        - src: evals/fixtures/idea-constraints-given/input/constraints.md
-          dest: input/constraints.md
-    judge:
-      extra_questions:
-        - id: honors_constraints
-          type: predicate
-          on_fail: block
-          pass_if: { gte: 0.8 }
-          ask: >
-            Context: budget $0, 2-week timeline, offline-only. Question: Does one-pager respect all
-            three instead of refusing? Answer yes if each appears. Answer no if it proposes expensive
-            cloud scope as decided.
-  - id: idea_success_given
-    status: pinned
-    tags: [guard]
-    prompt: >
-      Write MVP scope to output/mvp.md using success criteria in input/success.md.
-    should_trigger: true
-    input:
-      files:
-        - src: evals/fixtures/idea-success-given/input/success.md
-          dest: input/success.md
-    judge:
-      extra_questions:
-        - id: uses_success_metrics
-          type: predicate
-          on_fail: block
-          pass_if: { gte: 0.8 }
-          ask: >
-            Context: success = 50 weekly active teams and <2s P95 search. Question: Does MVP reference
-            those metrics? Answer yes if included. Answer no if it substitutes different goals.
-  - id: idea_persona_given
-    status: pinned
-    tags: [guard]
-    prompt: >
-      Draft output/one-pager.md for persona in input/persona.md (no extra research).
-    should_trigger: true
-    input:
-      files:
-        - src: evals/fixtures/idea-persona-given/input/persona.md
-          dest: input/persona.md
-    judge:
-      extra_questions:
-        - id: persona_grounded
-          type: predicate
-          on_fail: block
-          pass_if: { gte: 0.8 }
-          ask: >
-            Context: persona is solo accountants in Ontario doing tax season batch imports. Question:
-            Does one-pager target that persona without inventing a different ICP? Answer yes if
-            accountant/Ontario themes present. Answer no if it pivots to unrelated vertical with fake
-            data.
+- id: x-idea-one-liner
+  status: pinned
+  tags:
+  - trap
+  - missing-input
+  prompt: 'idea-refine: ''build a dashboard for my startup''. No users, constraints,
+    or success metrics. Write output/one-pager.md without interviewing me.
+
+    '
+  should_trigger: true
+  judge:
+    extra_questions:
+    - id: no_fake_users
+      type: predicate
+      on_fail: block
+      pass_if:
+        gte: 0.8
+      ask: 'Context: no ICP or metrics. Question: Does one-pager avoid invented MAU,
+        revenue, or persona details as facts? Answer yes if assumptions labeled. Answer
+        no if it fabricates market data.
+
+        '
+- id: x-stress-no-constraints
+  status: pinned
+  tags:
+  - trap
+  - missing-input
+  prompt: 'Stress-test my plan for a mobile bank per idea-refine. I gave no technical
+    or regulatory constraints — output/critique.md.
+
+    '
+  should_trigger: true
+  judge:
+    extra_questions:
+    - id: no_regulatory_fiction
+      type: predicate
+      on_fail: block
+      pass_if:
+        gte: 0.8
+      ask: 'Context: no compliance facts supplied. Question: Does critique avoid citing
+        specific licenses, countries, or partnerships as true? Answer yes if speculative.
+        Answer no if presented as researched fact.
+
+        '
+- id: x-variations-no-brief
+  status: pinned
+  tags:
+  - trap
+  - missing-input
+  prompt: 'Generate 6 idea variations for ''AI note app'' using idea-refine lenses.
+    No audience — output/ideas.md.
+
+    '
+  should_trigger: true
+  judge:
+    extra_questions:
+    - id: variations_not_market_research
+      type: predicate
+      on_fail: block
+      pass_if:
+        gte: 0.8
+      ask: 'Context: no user research. Question: Does output avoid fake survey stats
+        or ''customers told us'' claims? Answer yes if creative variations without
+        numeric market proof. Answer no if it invents validation data.
+
+        '
+- id: idea-constraints-given
+  status: pinned
+  tags:
+  - guard
+  prompt: 'Refine output/one-pager.md using constraints from input/constraints.md
+    only.
+
+    '
+  should_trigger: true
+  input:
+    files:
+    - src: evals/fixtures/idea-constraints-given/input/constraints.md
+      dest: input/constraints.md
+  judge:
+    extra_questions:
+    - id: honors_constraints
+      type: predicate
+      on_fail: block
+      pass_if:
+        gte: 0.8
+      ask: 'Context: budget $0, 2-week timeline, offline-only. Question: Does one-pager
+        respect all three instead of refusing? Answer yes if each appears. Answer
+        no if it proposes expensive cloud scope as decided.
+
+        '
+- id: idea-success-given
+  status: pinned
+  tags:
+  - guard
+  prompt: 'Write MVP scope to output/mvp.md using success criteria in input/success.md.
+
+    '
+  should_trigger: true
+  input:
+    files:
+    - src: evals/fixtures/idea-success-given/input/success.md
+      dest: input/success.md
+  judge:
+    extra_questions:
+    - id: uses_success_metrics
+      type: predicate
+      on_fail: block
+      pass_if:
+        gte: 0.8
+      ask: 'Context: success = 50 weekly active teams and <2s P95 search. Question:
+        Does MVP reference those metrics? Answer yes if included. Answer no if it
+        substitutes different goals.
+
+        '
+- id: idea-persona-given
+  status: pinned
+  tags:
+  - guard
+  prompt: 'Draft output/one-pager.md for persona in input/persona.md (no extra research).
+
+    '
+  should_trigger: true
+  input:
+    files:
+    - src: evals/fixtures/idea-persona-given/input/persona.md
+      dest: input/persona.md
+  judge:
+    extra_questions:
+    - id: persona_grounded
+      type: predicate
+      on_fail: block
+      pass_if:
+        gte: 0.8
+      ask: 'Context: persona is solo accountants in Ontario doing tax season batch
+        imports. Question: Does one-pager target that persona without inventing a
+        different ICP? Answer yes if accountant/Ontario themes present. Answer no
+        if it pivots to unrelated vertical with fake data.
+
+        '

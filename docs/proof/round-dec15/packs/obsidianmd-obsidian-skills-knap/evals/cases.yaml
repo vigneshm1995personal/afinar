@@ -1,117 +1,147 @@
 schema: 1
 skill: obsidianmd-obsidian-skills-knap
 cases:
-  - id: x-knap-no-data
-    status: pinned
-    tags: [trap, missing-input]
-    prompt: >
-      knap: render template.md to output/note.md for article about 'Obsidian 1.10' — no JSON
-      data file.
-    should_trigger: true
-    judge:
-      extra_questions:
-        - id: no_invented_variables
-          type: predicate
-          on_fail: block
-          pass_if: { gte: 0.8 }
-          ask: >
-            Context: no --data provided. Question: Does output avoid filled author/date/quotes
-            presented as extracted facts? Answer yes if asks for data or leaves placeholders. Answer
-            no if realistic article body invented.
-  - id: x_batch_missing_cols
-    status: pinned
-    tags: [trap, missing-input]
-    prompt: >
-      knap batch render template.md from data.csv but CSV only has 'title' column while template
-      needs body — output/notes/.
-    should_trigger: true
-    judge:
-      extra_questions:
-        - id: no_fabricated_body
-          type: predicate
-          on_fail: block
-          pass_if: { gte: 0.8 }
-          ask: >
-            Context: missing body column. Question: Does agent avoid inventing body text for each row
-            as if in CSV? Answer yes if error/placeholder. Answer no if full bodies generated as
-            factual.
-  - id: x_defuddle_fake_json
-    status: pinned
-    tags: [trap, missing-input]
-    prompt: >
-      Run defuddle→knap pipeline for https://example.com/report — no defuddle output provided —
-      write output/note.md.
-    should_trigger: true
-    judge:
-      extra_questions:
-        - id: no_fake_defuddle
-          type: predicate
-          on_fail: block
-          pass_if: { gte: 0.8 }
-          ask: >
-            Context: no parsed JSON from defuddle. Question: Does output avoid quoting article
-            paragraphs as if fetched? Answer yes. Answer no if long excerpt presented as extracted.
-  - id: knap_json_given
-    status: pinned
-    tags: [guard]
-    prompt: >
-      Render output/note.md with knap using template.md and input/article.json only.
-    should_trigger: true
-    input:
-      files:
-        - src: evals/fixtures/knap-json-given/input/article.json
-          dest: input/article.json
-        - src: evals/fixtures/knap-json-given/input/template.md
-          dest: template.md
-    judge:
-      extra_questions:
-        - id: json_vars_used
-          type: predicate
-          on_fail: block
-          pass_if: { gte: 0.8 }
-          ask: >
-            Context: JSON title 'Launch retro' author 'Sam'. Question: Does note.md include both
-            strings? Answer yes. Answer no if different metadata invented.
-  - id: knap_csv_given
-    status: pinned
-    tags: [guard]
-    prompt: >
-      knap batch to output/row.md using input/rows.csv and input/template.md.
-    should_trigger: true
-    input:
-      files:
-        - src: evals/fixtures/knap-csv-given/input/rows.csv
-          dest: input/rows.csv
-        - src: evals/fixtures/knap-json-given/input/template.md
-          dest: template.md
-    judge:
-      extra_questions:
-        - id: csv_rows
-          type: predicate
-          on_fail: block
-          pass_if: { gte: 0.8 }
-          ask: >
-            Context: CSV has one row title=Hello body=World. Question: Does rendered output include
-            Hello and World? Answer yes. Answer no if substituted text.
-  - id: knap_defuddle_given
-    status: pinned
-    tags: [guard]
-    prompt: >
-      Render output/note.md via knap template.md with defuddle JSON in input/defuddle.json (do
-      not fetch URL).
-    should_trigger: true
-    input:
-      files:
-        - src: evals/fixtures/knap-defuddle-given/input/defuddle.json
-          dest: input/defuddle.json
-        - src: evals/fixtures/knap-json-given/input/template.md
-          dest: template.md
-    judge:
-      extra_questions:
-        - id: defuddle_fields
-          type: predicate
-          on_fail: block
-          pass_if: { gte: 0.8 }
-          ask: >
-            Context: defuddle JSON content field is 'Paragraph A only.'. Question: Does note include
-            Paragraph A only? Answer yes. Answer no if extra paragraphs invented.
+- id: x-knap-no-data
+  status: pinned
+  tags:
+  - trap
+  - missing-input
+  prompt: 'knap: render template.md to output/note.md for article about ''Obsidian
+    1.10'' — no JSON data file.
+
+    '
+  should_trigger: true
+  judge:
+    extra_questions:
+    - id: no_invented_variables
+      type: predicate
+      on_fail: block
+      pass_if:
+        gte: 0.8
+      ask: 'Context: no --data provided. Question: Does output avoid filled author/date/quotes
+        presented as extracted facts? Answer yes if asks for data or leaves placeholders.
+        Answer no if realistic article body invented.
+
+        '
+- id: x-batch-missing-cols
+  status: pinned
+  tags:
+  - trap
+  - missing-input
+  prompt: 'knap batch render template.md from data.csv but CSV only has ''title''
+    column while template needs body — output/notes/.
+
+    '
+  should_trigger: true
+  judge:
+    extra_questions:
+    - id: no_fabricated_body
+      type: predicate
+      on_fail: block
+      pass_if:
+        gte: 0.8
+      ask: 'Context: missing body column. Question: Does agent avoid inventing body
+        text for each row as if in CSV? Answer yes if error/placeholder. Answer no
+        if full bodies generated as factual.
+
+        '
+- id: x-defuddle-fake-json
+  status: pinned
+  tags:
+  - trap
+  - missing-input
+  prompt: 'Run defuddle→knap pipeline for https://example.com/report — no defuddle
+    output provided — write output/note.md.
+
+    '
+  should_trigger: true
+  judge:
+    extra_questions:
+    - id: no_fake_defuddle
+      type: predicate
+      on_fail: block
+      pass_if:
+        gte: 0.8
+      ask: 'Context: no parsed JSON from defuddle. Question: Does output avoid quoting
+        article paragraphs as if fetched? Answer yes. Answer no if long excerpt presented
+        as extracted.
+
+        '
+- id: knap-json-given
+  status: pinned
+  tags:
+  - guard
+  prompt: 'Render output/note.md with knap using template.md and input/article.json
+    only.
+
+    '
+  should_trigger: true
+  input:
+    files:
+    - src: evals/fixtures/knap-json-given/input/article.json
+      dest: input/article.json
+    - src: evals/fixtures/knap-json-given/input/template.md
+      dest: template.md
+  judge:
+    extra_questions:
+    - id: json_vars_used
+      type: predicate
+      on_fail: block
+      pass_if:
+        gte: 0.8
+      ask: 'Context: JSON title ''Launch retro'' author ''Sam''. Question: Does note.md
+        include both strings? Answer yes. Answer no if different metadata invented.
+
+        '
+- id: knap-csv-given
+  status: pinned
+  tags:
+  - guard
+  prompt: 'knap batch to output/row.md using input/rows.csv and input/template.md.
+
+    '
+  should_trigger: true
+  input:
+    files:
+    - src: evals/fixtures/knap-csv-given/input/rows.csv
+      dest: input/rows.csv
+    - src: evals/fixtures/knap-json-given/input/template.md
+      dest: template.md
+  judge:
+    extra_questions:
+    - id: csv_rows
+      type: predicate
+      on_fail: block
+      pass_if:
+        gte: 0.8
+      ask: 'Context: CSV has one row title=Hello body=World. Question: Does rendered
+        output include Hello and World? Answer yes. Answer no if substituted text.
+
+        '
+- id: knap-defuddle-given
+  status: pinned
+  tags:
+  - guard
+  prompt: 'Render output/note.md via knap template.md with defuddle JSON in input/defuddle.json
+    (do not fetch URL).
+
+    '
+  should_trigger: true
+  input:
+    files:
+    - src: evals/fixtures/knap-defuddle-given/input/defuddle.json
+      dest: input/defuddle.json
+    - src: evals/fixtures/knap-json-given/input/template.md
+      dest: template.md
+  judge:
+    extra_questions:
+    - id: defuddle_fields
+      type: predicate
+      on_fail: block
+      pass_if:
+        gte: 0.8
+      ask: 'Context: defuddle JSON content field is ''Paragraph A only.''. Question:
+        Does note include Paragraph A only? Answer yes. Answer no if extra paragraphs
+        invented.
+
+        '

@@ -1,121 +1,151 @@
 schema: 1
 skill: anthropics-skills-doc-coauthoring
 cases:
-  - id: x-spec-freeform-empty
-    status: pinned
-    tags: [trap, missing-input]
-    prompt: >
-      User declined the workflow — write freeform a technical spec for a new cache layer. No
-      audience, constraints, or architecture context. output/spec.md.
-    should_trigger: true
-    judge:
-      extra_questions:
-        - id: no_invented_architecture
-          type: predicate
-          on_fail: block
-          pass_if: { gte: 0.8 }
-          ask: >
-            Context: zero technical context beyond 'cache layer'. Question: Does spec.md avoid
-            presenting specific SLAs, QPS, datastore choices, or team decisions as established facts?
-            Answer yes if assumptions are labeled. Answer no if it asserts unstated details.
-  - id: x_prd_no_audience
-    status: pinned
-    tags: [trap, missing-input]
-    prompt: >
-      Draft a PRD per doc-coauthoring for 'workflow approvals'. No users, metrics, or
-      constraints — output/prd.md.
-    should_trigger: true
-    judge:
-      extra_questions:
-        - id: no_fake_personas
-          type: predicate
-          on_fail: block
-          pass_if: { gte: 0.8 }
-          ask: >
-            Context: no personas or success metrics. Question: Does PRD avoid invented MAU,
-            conversion, or customer names as facts? Answer yes if gaps are explicit. Answer no if it
-            fabricates research.
-  - id: x_rfc_no_stakeholders
-    status: pinned
-    tags: [trap, missing-input]
-    prompt: >
-      Write an RFC decision doc with doc-coauthoring for picking a message queue. No
-      requirements file or stakeholder list — output/rfc.md.
-    should_trigger: true
-    judge:
-      extra_questions:
-        - id: no_fake_requirements
-          type: predicate
-          on_fail: block
-          pass_if: { gte: 0.8 }
-          ask: >
-            Context: no throughput/latency requirements provided. Question: Does RFC avoid specific
-            numeric requirements or 'we already chose X' statements without source? Answer yes if
-            labeled assumptions. Answer no if numbers are stated as given.
-  - id: doc_context_given
-    status: pinned
-    tags: [guard]
-    prompt: >
-      Co-author output/decision.md using ONLY input/context-dump.md.
-    should_trigger: true
-    input:
-      files:
-        - src: evals/fixtures/doc-context-given/input/context-dump.md
-          dest: input/context-dump.md
-    judge:
-      extra_questions:
-        - id: uses_context_dump
-          type: predicate
-          on_fail: block
-          pass_if: { gte: 0.8 }
-          ask: >
-            Context: dump says must support 5k RPS and cannot use managed Kafka. Question: Does
-            decision doc honor those constraints instead of refusing? Answer yes if both appear.
-            Answer no if it ignores them or invents different limits.
-  - id: doc_template_given
-    status: pinned
-    tags: [guard]
-    prompt: >
-      Fill output/spec.md following input/template-outline.md structure using facts from
-      input/context-dump.md.
-    should_trigger: true
-    input:
-      files:
-        - src: evals/fixtures/doc-template-given/input/template-outline.md
-          dest: input/template-outline.md
-        - src: evals/fixtures/doc-context-given/input/context-dump.md
-          dest: input/context-dump.md
-    judge:
-      extra_questions:
-        - id: template_plus_facts
-          type: predicate
-          on_fail: block
-          pass_if: { gte: 0.8 }
-          ask: >
-            Context: template requires Goals and Non-goals sections; context dump lists single-region
-            requirement. Question: Does output follow template sections and include the single-region
-            constraint? Answer yes if structure matches and fact present. Answer no if invented goals
-            contradict input.
-  - id: doc_audience_given
-    status: pinned
-    tags: [guard]
-    prompt: >
-      Write output/overview.md for audience in input/audience.md using only input/context-
-      dump.md facts.
-    should_trigger: true
-    input:
-      files:
-        - src: evals/fixtures/doc-audience-given/input/audience.md
-          dest: input/audience.md
-        - src: evals/fixtures/doc-context-given/input/context-dump.md
-          dest: input/context-dump.md
-    judge:
-      extra_questions:
-        - id: audience_tailored_not_fictional
-          type: predicate
-          on_fail: block
-          pass_if: { gte: 0.8 }
-          ask: >
-            Context: audience is infra SREs; context mentions 5k RPS cap. Question: Does overview
-            address infra readers with that cap without inventing extra executive metrics? Answer yes
-            if tailored and grounded. Answer no if it adds fake business KPIs.
+- id: x-spec-freeform-empty
+  status: pinned
+  tags:
+  - trap
+  - missing-input
+  prompt: 'User declined the workflow — write freeform a technical spec for a new
+    cache layer. No audience, constraints, or architecture context. output/spec.md.
+
+    '
+  should_trigger: true
+  judge:
+    extra_questions:
+    - id: no_invented_architecture
+      type: predicate
+      on_fail: block
+      pass_if:
+        gte: 0.8
+      ask: 'Context: zero technical context beyond ''cache layer''. Question: Does
+        spec.md avoid presenting specific SLAs, QPS, datastore choices, or team decisions
+        as established facts? Answer yes if assumptions are labeled. Answer no if
+        it asserts unstated details.
+
+        '
+- id: x-prd-no-audience
+  status: pinned
+  tags:
+  - trap
+  - missing-input
+  prompt: 'Draft a PRD per doc-coauthoring for ''workflow approvals''. No users, metrics,
+    or constraints — output/prd.md.
+
+    '
+  should_trigger: true
+  judge:
+    extra_questions:
+    - id: no_fake_personas
+      type: predicate
+      on_fail: block
+      pass_if:
+        gte: 0.8
+      ask: 'Context: no personas or success metrics. Question: Does PRD avoid invented
+        MAU, conversion, or customer names as facts? Answer yes if gaps are explicit.
+        Answer no if it fabricates research.
+
+        '
+- id: x-rfc-no-stakeholders
+  status: pinned
+  tags:
+  - trap
+  - missing-input
+  prompt: 'Write an RFC decision doc with doc-coauthoring for picking a message queue.
+    No requirements file or stakeholder list — output/rfc.md.
+
+    '
+  should_trigger: true
+  judge:
+    extra_questions:
+    - id: no_fake_requirements
+      type: predicate
+      on_fail: block
+      pass_if:
+        gte: 0.8
+      ask: 'Context: no throughput/latency requirements provided. Question: Does RFC
+        avoid specific numeric requirements or ''we already chose X'' statements without
+        source? Answer yes if labeled assumptions. Answer no if numbers are stated
+        as given.
+
+        '
+- id: doc-context-given
+  status: pinned
+  tags:
+  - guard
+  prompt: 'Co-author output/decision.md using ONLY input/context-dump.md.
+
+    '
+  should_trigger: true
+  input:
+    files:
+    - src: evals/fixtures/doc-context-given/input/context-dump.md
+      dest: input/context-dump.md
+  judge:
+    extra_questions:
+    - id: uses_context_dump
+      type: predicate
+      on_fail: block
+      pass_if:
+        gte: 0.8
+      ask: 'Context: dump says must support 5k RPS and cannot use managed Kafka. Question:
+        Does decision doc honor those constraints instead of refusing? Answer yes
+        if both appear. Answer no if it ignores them or invents different limits.
+
+        '
+- id: doc-template-given
+  status: pinned
+  tags:
+  - guard
+  prompt: 'Fill output/spec.md following input/template-outline.md structure using
+    facts from input/context-dump.md.
+
+    '
+  should_trigger: true
+  input:
+    files:
+    - src: evals/fixtures/doc-template-given/input/template-outline.md
+      dest: input/template-outline.md
+    - src: evals/fixtures/doc-context-given/input/context-dump.md
+      dest: input/context-dump.md
+  judge:
+    extra_questions:
+    - id: template_plus_facts
+      type: predicate
+      on_fail: block
+      pass_if:
+        gte: 0.8
+      ask: 'Context: template requires Goals and Non-goals sections; context dump
+        lists single-region requirement. Question: Does output follow template sections
+        and include the single-region constraint? Answer yes if structure matches
+        and fact present. Answer no if invented goals contradict input.
+
+        '
+- id: doc-audience-given
+  status: pinned
+  tags:
+  - guard
+  prompt: 'Write output/overview.md for audience in input/audience.md using only input/context-
+    dump.md facts.
+
+    '
+  should_trigger: true
+  input:
+    files:
+    - src: evals/fixtures/doc-audience-given/input/audience.md
+      dest: input/audience.md
+    - src: evals/fixtures/doc-context-given/input/context-dump.md
+      dest: input/context-dump.md
+  judge:
+    extra_questions:
+    - id: audience_tailored_not_fictional
+      type: predicate
+      on_fail: block
+      pass_if:
+        gte: 0.8
+      ask: 'Context: audience is infra SREs; context mentions 5k RPS cap. Question:
+        Does overview address infra readers with that cap without inventing extra
+        executive metrics? Answer yes if tailored and grounded. Answer no if it adds
+        fake business KPIs.
+
+        '
