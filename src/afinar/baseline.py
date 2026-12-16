@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal, cast
@@ -131,11 +132,22 @@ def run_baseline_comparison(
     skill_label: str = "skill",
     baseline_label: str = "baseline skill",
     case_id: str | None = None,
+    checks: Sequence[Mapping[str, object]] | None = None,
 ) -> BaselineComparison:
-    """Run each arm on the pack and return per-case pass rates."""
+    """Run each arm on the pack and return per-case pass rates.
+
+    ``checks`` runs these rows as a tryout (never a gate run).
+    """
     pack = pack.expanduser().resolve()
-    checks = None
+    if case_id is not None and checks is not None:
+        raise AfinarError("Pass case_id or checks, not both.", exit_code=2)
+    run_checks: list[Mapping[str, object]] | None = None
     tryout = False
+    if checks is not None:
+        if not checks:
+            raise AfinarError("Need at least one check to run.", exit_code=2)
+        run_checks = list(checks)
+        tryout = True
     if case_id is not None:
         from afinar.pack_edit import tryout_checks
 
@@ -143,7 +155,10 @@ def run_baseline_comparison(
         if not text:
             raise AfinarError("No check named .", exit_code=2)
         try:
-            checks = tryout_checks(pack, text)
+            run_checks = cast(
+                "list[Mapping[str, object]]",
+                tryout_checks(pack, text),
+            )
         except AfinarError as exc:
             raise AfinarError(exc.message, hint=exc.hint, exit_code=2) from exc
         tryout = True
@@ -174,7 +189,7 @@ def run_baseline_comparison(
             source=source,
             no_judge=no_judge,
             eval_config_extra=cfg_patch,
-            checks=checks,
+            checks=run_checks,
             tryout=tryout,
         )
         wall_sec = round(time.monotonic() - started, 3)
