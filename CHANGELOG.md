@@ -2,7 +2,10 @@
 
 ## Unreleased
 
-- Fixed: `afinar try` no longer dead-ends with exit 2: it previews the drafted cases (labeled preview, never a gate pass/fail, ignored by `filing-ready`), then offers to pin them (`--pin/--no-pin`, `--expect ID=TEXT`). `--write-cases` is now the same as `--pin`. (CHOE-69)
+## 0.9.0
+
+- Fixed: `afinar try` no longer dead-ends with exit 2: it previews the drafted cases (labeled preview, never a gate pass/fail, ignored by `filing-ready`), then offers to pin them (`--pin/--no-pin`, `--expect ID=TEXT`). `--write-cases` is now the same as `--pin`. (#134, CHOE-69)
+- CLI: `afinar check` runs a default no-skill control baseline after the skill run, with per-run cost, tokens, and wall time in the summary; use `--no-baseline` to skip or `--refresh-baseline` to refresh the cache. (#138)
 - Judge: guard cases that supply their own facts (`*-given`) no longer fail on numbers or quotes that came from the prompt or bound fixture files; the judge now sees those inputs and a fail citing only supplied values is withdrawn with a visible warning.
 - Workspace guard: only writes outside the workspace, reads of private user files (SSH/GPG keys, keychains, browser profiles, credential stores, .env), and reads of protected pack/suite folders void a run. Tool lookups and system-folder or workspace-parent listings are logged; reads of ~/.aws and ~/.azure are a warning. Both show on the task in the report and history (CHOE-69).
 - CLI: `afinar lint` scans SKILL.md and template files for slots that invite made-up facts (rules TL01–TL04). Optional `--draft-cases` writes trap drafts to `evals/drafts/cases.draft.yaml` without touching `evals/cases.yaml`.
