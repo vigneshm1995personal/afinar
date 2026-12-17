@@ -459,6 +459,55 @@ def test_usage_totals_single_label_propagates() -> None:
     assert "agent_cost_label" not in (report2.usage_totals or {})
 
 
+def test_usage_totals_partial_cost_is_unknown_not_partial_sum() -> None:
+    t1 = _rep(True, "t1")
+    t1.usage = {"tokens_total": 5, "cost_usd": 0.2, "agent_cost_usd": 0.2}
+    t2 = _rep(True, "t2")
+    t2.usage = {
+        "tokens_total": 5,
+        "cost_unknown": True,
+        "cost_unknown_parts": ["agent"],
+        "judge_cost_usd": 0.01,
+    }
+    report = engine.SuiteReport(
+        suite="s",
+        title="s",
+        skill="demo",
+        harness="fake",
+        sandbox="local",
+        passed=True,
+        tasks=[t1, t2],
+    )
+    totals = report.usage_totals
+    assert totals is not None
+    assert totals.get("cost_usd") is None
+    assert "cost_usd" in totals
+    assert totals.get("cost_unknown") is True
+    assert totals.get("cost_unknown_parts") == ["agent"]
+    assert "agent_cost_usd" not in totals
+    assert totals.get("judge_cost_usd") == 0.01
+
+
+def test_usage_totals_all_known_sums() -> None:
+    t1 = _rep(True, "t1")
+    t1.usage = {"tokens_total": 5, "cost_usd": 0.1}
+    t2 = _rep(True, "t2")
+    t2.usage = {"tokens_total": 5, "cost_usd": 0.2}
+    report = engine.SuiteReport(
+        suite="s",
+        title="s",
+        skill="demo",
+        harness="fake",
+        sandbox="local",
+        passed=True,
+        tasks=[t1, t2],
+    )
+    totals = report.usage_totals
+    assert totals is not None
+    assert totals["cost_usd"] == pytest.approx(0.3)
+    assert "cost_unknown" not in totals
+
+
 def test_usage_totals_flags_cost_unknown() -> None:
     t = _rep(True)
     t.usage = {"tokens_total": 5}

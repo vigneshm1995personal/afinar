@@ -14,15 +14,53 @@ def test_good_pdf_skill(project_root: Path) -> None:
     assert "pdf" in skill.description.lower()
 
 
-def test_name_must_match_folder(tmp_path: Path) -> None:
+def test_name_mismatch_warns_and_uses_folder_id(tmp_path: Path) -> None:
     folder = tmp_path / "other"
     folder.mkdir()
     (folder / "SKILL.md").write_text(
         "---\nname: my-skill\ndescription: Does a thing when you ask.\n---\n\n# Hi\n",
         encoding="utf-8",
     )
-    with pytest.raises(IngestError, match="must match"):
-        ingest_skill(folder)
+    skill = ingest_skill(folder)
+    assert skill.name == "other"
+    assert skill.display_name == "my-skill"
+    assert skill.warning and "differs from the folder name" in skill.warning
+
+
+def test_name_mismatch_with_normalized_name_keeps_both_warnings(tmp_path: Path) -> None:
+    folder = tmp_path / "other"
+    folder.mkdir()
+    (folder / "SKILL.md").write_text(
+        "---\nname: My Skill\ndescription: Does a thing when you ask.\n---\n\n# Hi\n",
+        encoding="utf-8",
+    )
+    skill = ingest_skill(folder)
+    assert skill.name == "other"
+    assert "normalized" in (skill.warning or "").lower()
+    assert "differs from the folder name" in (skill.warning or "")
+
+
+def test_strict_and_lenient_ingest_agree_on_mismatched_name(tmp_path: Path) -> None:
+    folder = tmp_path / "other"
+    folder.mkdir()
+    (folder / "SKILL.md").write_text(
+        "---\nname: my-skill\ndescription: Does a thing when you ask.\n---\n\n# Hi\n",
+        encoding="utf-8",
+    )
+    assert ingest_skill(folder).name == ingest_skill(folder, strict=False).name == "other"
+
+
+def test_long_upstream_folder_with_short_name(tmp_path: Path) -> None:
+    folder = tmp_path / "addyosmani-agent-skills-documentation-and-adrs"
+    folder.mkdir()
+    (folder / "SKILL.md").write_text(
+        "---\nname: documentation-and-adrs\ndescription: Documentation and ADRs skill.\n---\n",
+        encoding="utf-8",
+    )
+    skill = ingest_skill(folder)
+    assert skill.name == folder.name
+    assert skill.display_name == "documentation-and-adrs"
+    assert skill.warning and "differs from the folder name" in skill.warning
 
 
 def test_generic_pack_mount_allows_skill_name(tmp_path: Path) -> None:

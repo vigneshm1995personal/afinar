@@ -55,7 +55,7 @@ PACK_FINGERPRINT_FIELDS = (
     "tool_checks",
 )
 
-_CASE_ID_RE = re.compile(r"^[a-z0-9-]+$")
+_CASE_ID_RE = re.compile(r"^[a-z0-9_-]+$")
 
 _JSONISH_RE = re.compile(r"^\s*[\{\[]")
 
@@ -128,7 +128,7 @@ class PackCase(BaseModel):
     def _id_ok(cls, value: str) -> str:
         slug = (value or "").strip()
         if not _CASE_ID_RE.match(slug):
-            raise ValueError("case id must be lowercase letters, digits, and hyphens")
+            raise ValueError("case id must be lowercase letters, digits, hyphens, and underscores")
         return slug
 
     @field_validator("contains", mode="before")

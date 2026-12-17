@@ -93,11 +93,17 @@ class CursorAgentHarness:
             agent_prompt,
             model=(self.cfg.cursor_model or "").strip() or None,
         )
-        from afinar.harness.cursor_env import _cursor_harness_extra, cursor_runner_child_env
+        from afinar.harness.cursor_env import (
+            _cursor_harness_extra,
+            cursor_isolated_home_env,
+            cursor_runner_child_env,
+        )
         from afinar.harness.diagnostics import AuthFailureCapture
 
         env: dict[str, str] = child_env("TASK", prompt)
         env.update(_cursor_harness_extra(self.cfg))
+        if not getattr(sandbox, "workspace_aliases", ()):
+            env.update(cursor_isolated_home_env(sandbox.workspace, self.cfg))
         runner_env = cursor_runner_child_env(self.cfg, task=prompt)
         auth_before: bool | None = None
         if not (self.cfg.cursor_api_key or "").strip():

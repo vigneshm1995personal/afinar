@@ -14,7 +14,7 @@ from afinar.errors import IngestError
 NAME_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 FRONTMATTER_RE = re.compile(r"\A---[ \t]*\n(.*?\n)---[ \t]*(?:\n|$)", re.DOTALL)
 # Dockerfile CMD is `check /pack`; Compose bind-mounts the skill at that path.
-# The agentskills name==folder rule still applies to the source pack on disk.
+# The agentskills name==folder rule is a warning for source packs; generic mounts are exempt.
 GENERIC_MOUNT_NAMES = frozenset({"pack"})
 
 
@@ -40,7 +40,7 @@ def canonical_skill_name(value: object, skills: list[Skill]) -> str | None:
     if name.lower() in {"", "none", "null"}:
         return None
     for skill in skills:
-        if skill.name == name or skill.path.name == name:
+        if skill.name == name or skill.path.name == name or skill.display_name == name:
             return skill.name
     if name in GENERIC_MOUNT_NAMES and len(skills) == 1:
         return skills[0].name
@@ -384,10 +384,13 @@ def _require_name(value: Any, folder: Path) -> tuple[str, str | None]:
             )
         warning = f"Skill name {raw!r} was normalized to {name!r}."
     if not folder_matches_skill(folder.name, name):
-        raise IngestError(
-            f"Skill name {name!r} must match the folder name {folder.name!r}",
-            hint="Rename the folder or the `name` field so they match.",
+        fid = folder_slug(folder)
+        mismatch = (
+            f"Skill name {name!r} differs from the folder name {folder.name!r} "
+            f"(Agent Skills spec expects them to match); using {fid!r} as the skill id."
         )
+        warning = f"{warning} {mismatch}".strip() if warning else mismatch
+        return fid, warning
     return name, warning
 
 

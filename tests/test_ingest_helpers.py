@@ -34,6 +34,20 @@ def test_canonical_skill_name_resolves_folder_name() -> None:
     assert canonical_skill_name("pdf", skills) == "pdf"
 
 
+def test_canonical_skill_name_maps_display_name() -> None:
+    skills = [
+        Skill(
+            path=Path("/x/long-folder"),
+            name="long-folder",
+            display_name="short",
+            description="d",
+            body="",
+        )
+    ]
+    assert canonical_skill_name("short", skills) == "long-folder"
+    assert canonical_skill_name("long-folder", skills) == "long-folder"
+
+
 def test_folder_slug_from_path() -> None:
     assert folder_slug(Path("/skills/my-pack")) == "my-pack"
 

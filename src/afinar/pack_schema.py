@@ -131,7 +131,7 @@ class JudgeBlock(BaseModel):
 
 
 def case_id_slug(value: object) -> str:
-    slug = re.sub(r"[^a-z0-9]+", "-", str(value or "").strip().lower()).strip("-")
+    slug = re.sub(r"[^a-z0-9_-]+", "-", str(value or "").strip().lower()).strip("-")
     return slug or "case"
 
 

@@ -315,6 +315,46 @@ def test_recorded_credit_guard_example() -> None:
     assert comp.activation_pct == 50.0
 
 
+def test_run_baseline_comparison_surfaces_arm_error_without_report(
+    tmp_path: Path, monkeypatch
+) -> None:
+    calls = {"n": 0}
+
+    def fake_run_check(_pack, **_kwargs):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            task = TaskReport(
+                task_id="case-1",
+                prompt="do",
+                expect_skill=None,
+                passed=False,
+                scores=[],
+                selected_skill=None,
+            )
+            report = SuiteReport(
+                suite="s",
+                title="t",
+                skill="sk",
+                harness="h",
+                sandbox="local",
+                passed=False,
+                tasks=[task],
+            )
+            return CheckResult(report=report, exit_code=0)
+        return CheckResult(
+            report=None,
+            exit_code=1,
+            error={"message": "Skill folder not found: /up/x", "hint": None},
+        )
+
+    monkeypatch.setattr("afinar.baseline.run_check", fake_run_check)
+    comp = run_baseline_comparison(tmp_path)
+    assert comp.exit_code == 2
+    assert comp.message is not None
+    assert "Skill folder not found" in comp.message
+    assert comp.rows == []
+
+
 def test_run_baseline_comparison_checks_run_as_tryout(tmp_path: Path, monkeypatch) -> None:
     recorded: list[dict] = []
 

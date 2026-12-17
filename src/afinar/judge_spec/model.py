@@ -22,7 +22,7 @@ from afinar.judge_bank import (
 MAX_QUESTIONS = 20
 MAX_EXTRAS = MAX_QUESTIONS - len(CHECK_CELL_ORDER) - len(SOFT_CELL_ORDER)
 RESERVED_IDS = frozenset(CHECK_CELL_ORDER) | frozenset(SOFT_CELL_ORDER)
-QUESTION_ID_RE = re.compile(r"^[a-z][a-z0-9_]*$")
+QUESTION_ID_RE = re.compile(r"^[a-z][a-z0-9_-]*$")
 TYPE_ALIASES = {
     "predicate": "predicate",
     "yes/no": "predicate",

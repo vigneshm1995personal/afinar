@@ -409,6 +409,51 @@ def test_format_cli_shows_subscription_or_dollar_cost() -> None:
     assert "$0.42" in dollars or "$0.420" in dollars
 
 
+def test_cost_line_says_unknown() -> None:
+    from afinar.report.formatting import _cost_line
+
+    known = SuiteReport(
+        suite="s",
+        title="s",
+        skill="pdf",
+        harness="demo",
+        sandbox="local",
+        passed=True,
+        tasks=[
+            TaskReport(
+                task_id="t1",
+                prompt="p",
+                expect_skill="pdf",
+                passed=True,
+                scores=[],
+                selected_skill="pdf",
+                usage={"tokens_total": 5, "cost_usd": 0.0},
+            )
+        ],
+    )
+    assert _cost_line(known) == "cost   $0.00"
+    unknown = SuiteReport(
+        suite="s",
+        title="s",
+        skill="pdf",
+        harness="demo",
+        sandbox="local",
+        passed=True,
+        tasks=[
+            TaskReport(
+                task_id="t1",
+                prompt="p",
+                expect_skill="pdf",
+                passed=True,
+                scores=[],
+                selected_skill="pdf",
+                usage={"tokens_total": 5, "cost_usd": None, "cost_unknown": True},
+            )
+        ],
+    )
+    assert _cost_line(unknown) == "cost   unknown"
+
+
 def test_report_json_includes_scored_by() -> None:
     report = _report(
         harness="demo",
