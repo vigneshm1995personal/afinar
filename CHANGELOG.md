@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [0.9.1] - 2026-12-17
+
 - Cursor agent (API key): isolate the child process `HOME` under the workspace so global `~/.cursor`, `~/.claude`, and `~/.codex` skills are not loaded; CLI login and Docker sandboxes are unchanged.
 - CLI: `afinar delta` and `afinar filing-ready` accept `--allow-root` like `afinar check`; deep packs outside `skills/` exit 2 with a clear message instead of a traceback, and baseline arm errors surface instead of table dashes.
 - Case ids and extra judge question ids may use hyphens and underscores; `case_id_slug` keeps underscores in ids.
