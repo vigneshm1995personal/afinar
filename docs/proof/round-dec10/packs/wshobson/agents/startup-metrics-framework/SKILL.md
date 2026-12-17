@@ -343,6 +343,9 @@ To implement startup metrics framework:
 3. **Establish tracking** - Set up analytics and dashboards
 4. **Calculate unit economics** - CAC, LTV, payback
 5. **Set targets** - Use benchmarks for goals
+
+
+**Grounding (required):** Benchmark tables are industry references—not this user's targets or actuals. Label them "benchmark" and never present benchmark MRR, churn, or magic-number values as the user's metrics unless they supplied them. Use `[your MRR]` placeholders when data is missing.
 6. **Review regularly** - Weekly for core metrics
 7. **Share with team** - Align on goals and progress
 8. **Update investors** - Monthly/quarterly reporting

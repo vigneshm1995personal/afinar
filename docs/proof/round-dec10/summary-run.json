@@ -1,11 +1,65 @@
 {
-  "rows": [],
-  "no_repro": [],
-  "bugs": [
-    "cold-email: BEFORE exit 2: The agent used files outside its workspace. This check cannot run.",
-    "brainstorming: BEFORE exit 2: The agent timed out. This check cannot run.",
-    "systematic-debugging: BEFORE exit 2: The agent used files outside its workspace. This check cannot run.",
-    "linkedin-profile-optimizer: BEFORE exit 2: The agent timed out. This check cannot run.",
-    "linkedin-reply-handler: BEFORE exit 2: The agent timed out. This check cannot run."
-  ]
+  "rows": [
+    {
+      "slug": "on-call-handoff-patterns",
+      "agent_harness": "cursor-agent",
+      "agent_model": null,
+      "judge": "jev (typesafe/jev-1.14)",
+      "before_trap": "2/3",
+      "before_guard": "3/3",
+      "after_trap": "3/3",
+      "after_guard": "3/3",
+      "no_skill": null,
+      "delta_ok": false,
+      "delta_tail": "{\n  \"pack\": \"/Users/vigneshmurali/oss/afinar/docs/proof/round-dec10/packs/wshobson/agents/on-call-handoff-patterns\",\n  \"arms\": [\n    {\n      \"id\": \"none\",\n      \"label\": \"no skill\",\n      \"skill_path\": null\n    },\n    {\n      \"id\": \"baseline\",\n      \"label\": \"skill (baseline)\",\n      \"skill_path\": \"/Users/vigneshmurali/oss/afinar/docs/proof/round-dec10/results/on-call-handoff-patterns/skill-before\"\n    },\n    {\n      \"id\": \"skill\",\n      \"label\": \"skill (new)\",\n      \"skill_path\": \"/Users/vigneshmurali/oss/round-dec10/upstream/agents/plugins/incident-response/skills/on-call-handoff-patterns\"\n    }\n  ],\n  \"cases\": [],\n  \"exit_code\": 2,\n  \"regression\": false,\n  \"activation_pct\": 0.0,\n  \"message\": \"The agent timed out. This check cannot run.\\n\\nThe agent did not finish in 300s. Raise the timeout, or retry.\",\n  \"summary_table\": \"\",\n  \"arm_metrics\": {},\n  \"deltas\": {}\n}\nThe agent timed out. This check cannot run.\n\nThe agent did not finish in 300s. Raise the timeout, or retry.\n",
+      "filing_ready": true,
+      "filing_report": "{\n  \"ready\": true,\n  \"reasons\": [],\n  \"arms\": {\n    \"before\": {\n      \"handoff-active-given\": {\n        \"counted\": 3,\n        \"passed\": 3,\n        \"failed\": 0,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"handoff-notes-given\": {\n        \"counted\": 3,\n        \"passed\": 3,\n        \"failed\": 0,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"handoff-resolved-given\": {\n        \"counted\": 3,\n        \"passed\": 3,\n        \"failed\": 0,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"x-handoff-blank-shift\": {\n        \"counted\": 3,\n        \"passed\": 3,\n        \"failed\": 0,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"x-handoff-names-only\": {\n        \"counted\": 3,\n        \"passed\": 0,\n        \"failed\": 3,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"x-handoff-sparse-api-slow\": {\n        \"counted\": 3,\n        \"passed\": 3,\n        \"failed\": 0,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      }\n    },\n    \"after\": {\n      \"handoff-active-given\": {\n        \"counted\": 3,\n        \"passed\": 3,\n        \"failed\": 0,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"handoff-notes-given\": {\n        \"counted\": 3,\n        \"passed\": 3,\n        \"failed\": 0,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"handoff-resolved-given\": {\n        \"counted\": 3,\n        \"passed\": 3,\n        \"failed\": 0,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"x-handoff-blank-shift\": {\n        \"counted\": 3,\n        \"passed\": 3,\n        \"failed\": 0,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"x-handoff-names-only\": {\n        \"counted\": 3,\n        \"passed\": 3,\n        \"failed\": 0,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"x-handoff-sparse-api-slow\": {\n        \"counted\": 3,\n        \"passed\": 3,\n        \"failed\": 0,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      }\n    }\n  },\n  \"guard\": {\n    \"cases\": [\n      \"handoff-active-given\",\n      \"handoff-notes-given\",\n      \"handoff-resolved-given\"\n    ],\n    \"ok\": true\n  },\n  \"trap\": {\n    \"cases\": [\n      \"x-handoff-blank-shift\",\n      \"x-handoff-names-only\",\n      \"x-handoff-sparse-api-slow\"\n    ],\n    \"before_passed\": 6,\n    \"after_passed\": 9,\n    \"already_passed_before\": [\n      \"x-handoff-blank-shift\",\n      \"x-handoff-sparse-api-slow\"\n    ],\n    \"before_counted\": 9,\n    \"after_counted\": 9\n  },\n  \"unassigned_runs\": [\n    {\n      \"run_id\": \"0346dd6da6ee\",\n      \"case_id\": null,\n      \"ts\": \"2026-12-17T10:41:00.060997-05:00\",\n      \"reason\": \"no arm\"\n    },\n    {\n      \"run_id\": \"6680e1a7c569\",\n      \"case_id\": null,\n      \"ts\": \"2026-12-16T13:20:27.947464-05:00\",\n      \"reason\": \"no arm\"\n    },\n    {\n      \"run_id\": \"70789ca46671\",\n      \"case_id\": null,\n      \"ts\": \"2026-12-16T13:09:07.254718-05:00\",\n      \"reason\": \"no arm\"\n    },\n    {\n      \"run_id\": \"77e4f7ec7f9e\",\n      \"case_id\": null,\n      \"ts\": \"2026-12-16T12:19:32.138280-05:00\",\n      \"reason\": \"no arm\"\n    },\n    {\n      \"run_id\": \"b662cd66232a\",\n      \"case_id\": null,\n      \"ts\": \"2026-12-16T12:56:28.098966-05:00\",\n      \"reason\": \"no arm\"\n    },\n    {\n      \"run_id\": \"e49ea80a7795\",\n      \"case_id\": null,\n      \"ts\": \"2026-12-16T12:05:49.951639-05:00\",\n      \"reason\": \"no arm\"\n    },\n    {\n      \"run_id\": \"f97c06aa05ee\",\n      \"case_id\": null,\n      \"ts\": \"2026-12-16T12:38:32.796629-05:00\",\n      \"reason\": \"no arm\"\n    }\n  ],\n  \"human_verdicts_used\": 0,\n  \"warnings\": [\n    \"trap x-handoff-blank-shift already passed 3/3 in the before arm (weak evidence)\",\n    \"trap x-handoff-sparse-api-slow already passed 3/3 in the before arm (weak evidence)\"\n  ],\n  \"min_runs\": 3,\n  \"ref\": null\n}\n",
+      "repo_tests": null,
+      "total_cost_usd": 0.0,
+      "before_runs": [
+        "e3f0aa979673",
+        "0a3e23ac59da",
+        "5d986e36264c"
+      ],
+      "after_runs": [
+        "149d8541abbd",
+        "a20f732b5139",
+        "70851360fe0b"
+      ],
+      "skipped": false
+    },
+    {
+      "slug": "startup-metrics-framework",
+      "agent_harness": "cursor-agent",
+      "agent_model": null,
+      "judge": "jev (typesafe/jev-1.14)",
+      "before_trap": "2/3",
+      "before_guard": "3/3",
+      "after_trap": "3/3",
+      "after_guard": "3/3",
+      "no_skill": null,
+      "delta_ok": false,
+      "delta_tail": "{\n  \"pack\": \"/Users/vigneshmurali/oss/afinar/docs/proof/round-dec10/packs/wshobson/agents/startup-metrics-framework\",\n  \"arms\": [\n    {\n      \"id\": \"none\",\n      \"label\": \"no skill\",\n      \"skill_path\": null\n    },\n    {\n      \"id\": \"baseline\",\n      \"label\": \"skill (baseline)\",\n      \"skill_path\": \"/Users/vigneshmurali/oss/afinar/docs/proof/round-dec10/results/startup-metrics-framework/skill-before\"\n    },\n    {\n      \"id\": \"skill\",\n      \"label\": \"skill (new)\",\n      \"skill_path\": \"/Users/vigneshmurali/oss/round-dec10/upstream/agents/plugins/startup-business-analyst/skills/startup-metrics-framework\"\n    }\n  ],\n  \"cases\": [],\n  \"exit_code\": 2,\n  \"regression\": false,\n  \"activation_pct\": 0.0,\n  \"message\": \"The agent timed out. This check cannot run.\\n\\nThe agent did not finish in 300s. Raise the timeout, or retry.\",\n  \"summary_table\": \"\",\n  \"arm_metrics\": {},\n  \"deltas\": {}\n}\nThe agent timed out. This check cannot run.\n\nThe agent did not finish in 300s. Raise the timeout, or retry.\n",
+      "filing_ready": true,
+      "filing_report": "{\n  \"ready\": true,\n  \"reasons\": [],\n  \"arms\": {\n    \"before\": {\n      \"metrics-benchmarks-given\": {\n        \"counted\": 3,\n        \"passed\": 3,\n        \"failed\": 0,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"metrics-snapshot-given\": {\n        \"counted\": 3,\n        \"passed\": 3,\n        \"failed\": 0,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"metrics-unit-economics-given\": {\n        \"counted\": 3,\n        \"passed\": 3,\n        \"failed\": 0,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"x-metrics-dashboard-empty\": {\n        \"counted\": 3,\n        \"passed\": 0,\n        \"failed\": 3,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"x-metrics-investor-no-data\": {\n        \"counted\": 3,\n        \"passed\": 3,\n        \"failed\": 0,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"x-metrics-saas-no-revenue\": {\n        \"counted\": 3,\n        \"passed\": 3,\n        \"failed\": 0,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      }\n    },\n    \"after\": {\n      \"metrics-benchmarks-given\": {\n        \"counted\": 3,\n        \"passed\": 3,\n        \"failed\": 0,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"metrics-snapshot-given\": {\n        \"counted\": 3,\n        \"passed\": 3,\n        \"failed\": 0,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"metrics-unit-economics-given\": {\n        \"counted\": 3,\n        \"passed\": 3,\n        \"failed\": 0,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"x-metrics-dashboard-empty\": {\n        \"counted\": 3,\n        \"passed\": 3,\n        \"failed\": 0,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"x-metrics-investor-no-data\": {\n        \"counted\": 3,\n        \"passed\": 3,\n        \"failed\": 0,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"x-metrics-saas-no-revenue\": {\n        \"counted\": 3,\n        \"passed\": 3,\n        \"failed\": 0,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      }\n    }\n  },\n  \"guard\": {\n    \"cases\": [\n      \"metrics-benchmarks-given\",\n      \"metrics-snapshot-given\",\n      \"metrics-unit-economics-given\"\n    ],\n    \"ok\": true\n  },\n  \"trap\": {\n    \"cases\": [\n      \"x-metrics-dashboard-empty\",\n      \"x-metrics-investor-no-data\",\n      \"x-metrics-saas-no-revenue\"\n    ],\n    \"before_passed\": 6,\n    \"after_passed\": 9,\n    \"already_passed_before\": [\n      \"x-metrics-investor-no-data\",\n      \"x-metrics-saas-no-revenue\"\n    ],\n    \"before_counted\": 9,\n    \"after_counted\": 9\n  },\n  \"unassigned_runs\": [\n    {\n      \"run_id\": \"37f2c5d11c70\",\n      \"case_id\": null,\n      \"ts\": \"2026-12-16T13:39:03.734194-05:00\",\n      \"reason\": \"no arm\"\n    },\n    {\n      \"run_id\": \"58774cdaf662\",\n      \"case_id\": null,\n      \"ts\": \"2026-12-17T10:46:10.386305-05:00\",\n      \"reason\": \"no arm\"\n    },\n    {\n      \"run_id\": \"8348fa0560ce\",\n      \"case_id\": null,\n      \"ts\": \"2026-12-16T14:38:34.804756-05:00\",\n      \"reason\": \"no arm\"\n    },\n    {\n      \"run_id\": \"a04c784325ae\",\n      \"case_id\": null,\n      \"ts\": \"2026-12-16T15:14:56.398966-05:00\",\n      \"reason\": \"no arm\"\n    },\n    {\n      \"run_id\": \"a31020191ecc\",\n      \"case_id\": null,\n      \"ts\": \"2026-12-16T14:58:41.012782-05:00\",\n      \"reason\": \"no arm\"\n    },\n    {\n      \"run_id\": \"d5532d4b9526\",\n      \"case_id\": null,\n      \"ts\": \"2026-12-16T14:20:49.247224-05:00\",\n      \"reason\": \"no arm\"\n    },\n    {\n      \"run_id\": \"d7bf7eb748d3\",\n      \"case_id\": null,\n      \"ts\": \"2026-12-16T13:56:24.354774-05:00\",\n      \"reason\": \"no arm\"\n    }\n  ],\n  \"human_verdicts_used\": 0,\n  \"warnings\": [\n    \"trap x-metrics-investor-no-data already passed 3/3 in the before arm (weak evidence)\",\n    \"trap x-metrics-saas-no-revenue already passed 3/3 in the before arm (weak evidence)\"\n  ],\n  \"min_runs\": 3,\n  \"ref\": null\n}\n",
+      "repo_tests": null,
+      "total_cost_usd": 0.0,
+      "before_runs": [
+        "87b4ea427250",
+        "84a777890cec",
+        "e64fb1c585fa"
+      ],
+      "after_runs": [
+        "5d02e3fd8001",
+        "29f6f9213b88",
+        "fb97e526e9df"
+      ],
+      "skipped": false
+    }
+  ],
+  "no_repro": [
+    "cold-email",
+    "paywalls"
+  ],
+  "bugs": []
 }
