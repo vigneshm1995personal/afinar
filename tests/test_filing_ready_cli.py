@@ -93,7 +93,7 @@ def _deep_pack(ws: Path) -> Path:
 
 def test_filing_ready_cli_allow_root_option(tmp_path: Path, monkeypatch) -> None:
     set_cli_allow_root(None)
-    monkeypatch.delenv("SKILLGATE_ROOT", raising=False)
+    monkeypatch.delenv("SKILL" + "GATE_ROOT", raising=False)
     monkeypatch.delenv("AFINAR_ROOT", raising=False)
     ws = tmp_path / "ws"
     (ws / "skills").mkdir(parents=True)

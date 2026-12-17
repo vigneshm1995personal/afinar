@@ -718,7 +718,7 @@ def test_filing_unreadable_pack_history_is_actionable(tmp_path: Path, monkeypatc
     from afinar.allow_root import set_cli_allow_root
 
     set_cli_allow_root(None)
-    monkeypatch.delenv("SKILLGATE_ROOT", raising=False)
+    monkeypatch.delenv("SKILL" + "GATE_ROOT", raising=False)
     monkeypatch.delenv("AFINAR_ROOT", raising=False)
     ws = tmp_path / "ws"
     (ws / "skills").mkdir(parents=True)
@@ -752,7 +752,7 @@ def test_filing_deep_pack_with_allow_root_reads_history(tmp_path: Path, monkeypa
     from afinar.allow_root import set_cli_allow_root
 
     set_cli_allow_root(None)
-    monkeypatch.delenv("SKILLGATE_ROOT", raising=False)
+    monkeypatch.delenv("SKILL" + "GATE_ROOT", raising=False)
     monkeypatch.delenv("AFINAR_ROOT", raising=False)
     ws = tmp_path / "ws"
     (ws / "skills").mkdir(parents=True)

@@ -9,6 +9,7 @@ import pytest
 from test_harness_auth import _FakeSandbox, _stub_run
 from test_judge import _cfg
 
+from afinar.compat_paths import WORKSPACE_STATE_DIRNAME
 from afinar.harness import AUTH_API_KEY, CursorAgentHarness
 from afinar.harness.cursor_env import cursor_runner_child_env
 from afinar.sandbox import _sandbox_env
@@ -27,7 +28,7 @@ def test_api_key_run_isolates_home_inside_workspace(tmp_path: Path) -> None:
     sandbox = _FakeSandbox(ws)
     CursorAgentHarness(_cfg(cursor_api_key="cur-test")).run(sandbox, "task", [], timeout_sec=5)
     fake = Path(sandbox.env["HOME"])
-    assert fake == ws / ".skillgate" / "cursor-home"
+    assert fake == ws / WORKSPACE_STATE_DIRNAME / "cursor-home"
     assert fake.is_dir()
     assert fake.is_relative_to(ws)
 
@@ -118,7 +119,7 @@ def test_cli_login_run_keeps_host_home(tmp_path: Path, monkeypatch: pytest.Monke
     CursorAgentHarness(_cfg(cursor_api_key=None)).run(sandbox, "task", [], timeout_sec=5)
     assert "HOME" not in sandbox.env
     assert "AGENT_CLI_CREDENTIAL_STORE" not in sandbox.env
-    assert not (ws / ".skillgate" / "cursor-home").exists()
+    assert not (ws / WORKSPACE_STATE_DIRNAME / "cursor-home").exists()
 
 
 def test_docker_sandbox_skips_home_isolation(tmp_path: Path) -> None:
