@@ -121,21 +121,52 @@ class SuiteReport:
             summed = sum(values)
             return round(summed, 6) if as_float else int(summed)
 
-        totals = {
+        unknown_parts: set[str] = set()
+        has_unknown_flag = False
+        for row in rows:
+            if row.get("cost_unknown"):
+                has_unknown_flag = True
+                for part in row.get("cost_unknown_parts") or ():
+                    if isinstance(part, str):
+                        unknown_parts.add(part)
+            elif (
+                row.get("tokens_total") is not None
+                and row.get("cost_usd") is None
+                and not row.get("agent_cost_label")
+            ):
+                unknown_parts.add("agent")
+
+        totals: dict[str, object] = {
             "tokens_in": total("tokens_in"),
             "tokens_out": total("tokens_out"),
             "tokens_total": total("tokens_total"),
-            "cost_usd": total("cost_usd", as_float=True),
-            "agent_cost_usd": total("agent_cost_usd", as_float=True),
-            "judge_cost_usd": total("judge_cost_usd", as_float=True),
         }
-        totals = {key: value for key, value in totals.items() if value is not None}
+        if unknown_parts or has_unknown_flag:
+            totals["cost_usd"] = None
+            totals["cost_unknown"] = True
+            totals["cost_unknown_parts"] = sorted(unknown_parts)
+            if "agent" not in unknown_parts:
+                agent_sum = total("agent_cost_usd", as_float=True)
+                if agent_sum is not None:
+                    totals["agent_cost_usd"] = agent_sum
+            if "judge" not in unknown_parts:
+                judge_sum = total("judge_cost_usd", as_float=True)
+                if judge_sum is not None:
+                    totals["judge_cost_usd"] = judge_sum
+        else:
+            cost_sum = total("cost_usd", as_float=True)
+            if cost_sum is not None:
+                totals["cost_usd"] = cost_sum
+            agent_sum = total("agent_cost_usd", as_float=True)
+            if agent_sum is not None:
+                totals["agent_cost_usd"] = agent_sum
+            judge_sum = total("judge_cost_usd", as_float=True)
+            if judge_sum is not None:
+                totals["judge_cost_usd"] = judge_sum
+        cleaned = {key: value for key, value in totals.items() if value is not None}
+        if totals.get("cost_usd") is None and totals.get("cost_unknown"):
+            cleaned["cost_usd"] = None
         labels = {row.get("agent_cost_label") for row in rows if row.get("agent_cost_label")}
         if len(labels) == 1:
-            totals["agent_cost_label"] = next(iter(labels))
-        if totals.get("tokens_total") and totals.get("cost_usd") is None:
-            if totals.get("agent_cost_label"):
-                pass
-            else:
-                totals["cost_unknown"] = True
-        return totals or None
+            cleaned["agent_cost_label"] = next(iter(labels))
+        return cleaned or None

@@ -7,9 +7,11 @@ from pathlib import Path
 import typer
 
 import afinar.cli.base as base
+from afinar.allow_root import set_cli_allow_root
 from afinar.baseline import format_baseline_table, run_baseline_comparison
 from afinar.cli.gate_output import _exit_with_error
 from afinar.errors import AfinarError
+from afinar.path_traversal import PathTraversalError
 from afinar.paths import is_skill_pack, project_root, resolve_user_path
 
 
@@ -52,9 +54,16 @@ def delta_cmd(
     timeout: int | None = typer.Option(None, "--timeout", help="Per-task timeout seconds"),
     no_judge: bool = typer.Option(False, "--no-judge", help="Skip the decision model"),
     key_env: list[str] | None = typer.Option(None, "--key-env", help=base._KEY_ENV_HELP),
+    allow_root: Path | None = typer.Option(
+        None,
+        "--allow-root",
+        help="Absolute directory that may hold a skill pack outside the workspace (user opt-in).",
+    ),
 ) -> None:
     """Run no skill, baseline skill, and current skill; exit 1 on regression or 0% activation."""
     base._bind_key_env(key_env)
+    if allow_root is not None:
+        set_cli_allow_root(allow_root.expanduser().resolve())
     root = project_root()
     pack = resolve_user_path(pack, root)
     baseline = resolve_user_path(baseline_skill, root)
@@ -78,17 +87,22 @@ def delta_cmd(
             ),
             machine=machine,
         )
-    comp = run_baseline_comparison(
-        pack,
-        baseline_skill=baseline,
-        skill_version=skill_ver,
-        harness=harness,
-        sandbox=sandbox,
-        model=model,
-        timeout=timeout,
-        no_judge=no_judge,
-        source="cli",
-        skill_label="skill (new)",
-        baseline_label="skill (baseline)",
-    )
+    try:
+        comp = run_baseline_comparison(
+            pack,
+            baseline_skill=baseline,
+            skill_version=skill_ver,
+            harness=harness,
+            sandbox=sandbox,
+            model=model,
+            timeout=timeout,
+            no_judge=no_judge,
+            source="cli",
+            skill_label="skill (new)",
+            baseline_label="skill (baseline)",
+        )
+    except AfinarError as exc:
+        _exit_with_error(exc, machine=machine)
+    except PathTraversalError as exc:
+        _exit_with_error(AfinarError(str(exc), exit_code=2), machine=machine)
     _finish_baseline(comp, machine=machine, summary=summary)

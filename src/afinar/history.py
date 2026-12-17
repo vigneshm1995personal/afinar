@@ -145,7 +145,17 @@ def append_eval(
         gate = "red"
     else:
         gate = None
-    row = {
+    row_cost: float | None = None
+    row_cost_unknown = True
+    usage = (report or {}).get("usage") if isinstance(report, Mapping) else None
+    if isinstance(usage, Mapping):
+        raw_cost = usage.get("cost_usd")
+        if isinstance(raw_cost, (int, float)) and not isinstance(raw_cost, bool):
+            row_cost = float(raw_cost)
+            row_cost_unknown = False
+        elif usage.get("cost_unknown"):
+            row_cost_unknown = True
+    row: dict[str, object] = {
         "ts": now.isoformat(),
         "kind": "run",
         "run_id": run_id,
@@ -156,6 +166,8 @@ def append_eval(
         "config": config,
         "tryout": is_tryout,
         "gate_moved": moved,
+        "cost_usd": row_cost,
+        "cost_unknown": row_cost_unknown,
     }
     if human_verdict is not None:
         row["human_verdict"] = dict(human_verdict)
@@ -199,8 +211,27 @@ def append_no_skill_baseline(
     return append_pack_line(pack_root, rel, f"{payload}\n")
 
 
-def load_history(pack_root: str | Path, *, limit: int = 50) -> list[dict[str, Any]]:
+def require_readable_history(pack_root: str | Path) -> None:
+    from afinar.errors import AfinarError
+    from afinar.path_traversal import PathTraversalError
+    from afinar.trusted_roots import pack_access_root
+
+    try:
+        pack_access_root(pack_root)
+    except PathTraversalError as exc:
+        raise AfinarError(
+            str(exc),
+            hint="Pass --allow-root <dir> that contains this pack.",
+            exit_code=2,
+        ) from exc
+
+
+def load_history(
+    pack_root: str | Path, *, limit: int = 50, require_readable: bool = False
+) -> list[dict[str, Any]]:
     """Newest-last eval rows by ``ts``. Missing dir → empty list. Never reads the deploy log."""
+    if require_readable:
+        require_readable_history(pack_root)
     rows: list[dict[str, Any]] = []
     baseline_by_run: dict[str, tuple[datetime, dict[str, object]]] = {}
     for path in glob_pack_files(pack_root, HISTORY_DIR, "*.jsonl"):
@@ -231,9 +262,9 @@ def load_history(pack_root: str | Path, *, limit: int = 50) -> list[dict[str, An
     return rows
 
 
-def load_all_history(pack_root: str | Path):
+def load_all_history(pack_root: str | Path, *, require_readable: bool = False):
     """Every eval row (newest-last). Same filtering and scrubbing as ``load_history``."""
-    return load_history(pack_root, limit=0)
+    return load_history(pack_root, limit=0, require_readable=require_readable)
 
 
 def _scrub_compare_row(row: dict[str, Any]) -> dict[str, Any]:

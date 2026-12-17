@@ -7,9 +7,11 @@ from pathlib import Path
 import typer
 
 import afinar.cli.base as base
+from afinar.allow_root import set_cli_allow_root
 from afinar.cli.gate_output import _exit_with_error
 from afinar.errors import AfinarError
 from afinar.filing_gate import RUN_BUCKET, FilingReport, evaluate_filing_readiness
+from afinar.path_traversal import PathTraversalError
 from afinar.paths import project_root, resolve_user_path
 
 
@@ -83,9 +85,16 @@ def filing_ready_cmd(
     after_run: list[str] | None = typer.Option(
         None, "--after-run", help="Run id tested the new skill (repeatable)"
     ),
+    allow_root: Path | None = typer.Option(
+        None,
+        "--allow-root",
+        help="Absolute directory that may hold a skill pack outside the workspace (user opt-in).",
+    ),
     json_out: bool = typer.Option(False, "--json", help="Machine JSON"),
 ) -> None:
     """Exit 0 when filing-ready, 1 when not ready, 2 on bad input. Read-only."""
+    if allow_root is not None:
+        set_cli_allow_root(allow_root.expanduser().resolve())
     dest = resolve_user_path(pack, project_root())
     try:
         report = evaluate_filing_readiness(
@@ -99,6 +108,8 @@ def filing_ready_cmd(
         )
     except AfinarError as exc:
         _exit_with_error(exc, machine=json_out)
+    except PathTraversalError as exc:
+        _exit_with_error(AfinarError(str(exc), exit_code=2), machine=json_out)
     if json_out:
         base._emit_json(report.to_dict())
     else:

@@ -39,6 +39,60 @@ def test_cases_yaml_allows_docker_pack_mount(tmp_path: Path) -> None:
     assert loaded.skill == "pdf"
 
 
+def test_check_runs_when_skill_md_name_differs_from_folder(tmp_path: Path, monkeypatch) -> None:
+    from conftest import enable_cursor_agent
+
+    from afinar.errors import AfinarError
+    from afinar.gate import run_check
+
+    folder = "addyosmani-agent-skills-documentation-and-adrs"
+    pack = tmp_path / "skills" / folder
+    pack.mkdir(parents=True)
+    (pack / "evals").mkdir()
+    (pack / "SKILL.md").write_text(
+        "---\nname: documentation-and-adrs\ndescription: Documentation and ADRs skill.\n---\n",
+        encoding="utf-8",
+    )
+    import yaml
+
+    (pack / "evals" / "cases.yaml").write_text(
+        yaml.dump(
+            {
+                "schema": 1,
+                "skill": folder,
+                "cases": [
+                    {
+                        "id": "one",
+                        "status": "pinned",
+                        "prompt": "p",
+                        "should_trigger": True,
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    enable_cursor_agent(monkeypatch, tmp_path)
+    captured: dict = {}
+
+    def fake_run_eval(_suite, **kwargs):  # type: ignore[no-untyped-def]
+        captured["spec"] = kwargs["spec"]
+        raise AfinarError("stub reached", exit_code=2)
+
+    monkeypatch.setattr("afinar.gate.run_eval", fake_run_eval)
+    result = run_check(
+        pack,
+        harness="cursor-agent",
+        no_judge=True,
+        comparison_only=True,
+        source="cli",
+    )
+    assert result.error is not None
+    assert result.error["message"] == "stub reached"
+    assert captured["spec"].tasks[0].expect_skill == folder
+    assert "must match the folder name" not in str(result.error)
+
+
 def test_cases_yaml_skill_mismatch_cli_prints_once(tmp_path: Path, monkeypatch) -> None:
     from afinar.cli import app
 

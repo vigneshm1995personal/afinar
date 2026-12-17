@@ -6,6 +6,50 @@ from pathlib import Path
 from afinar.history import append_deploy, append_eval, latest_eval, load_deploys, load_history
 
 
+def test_append_eval_writes_top_level_cost(tmp_path: Path) -> None:
+    pack = tmp_path / "skill"
+    (pack / "evals" / "history").mkdir(parents=True)
+    append_eval(pack, run_id="r1", passed=True, report={"usage": {"cost_usd": 0.42}})
+    row = load_history(pack)[0]
+    assert row["cost_usd"] == 0.42
+    assert row["cost_unknown"] is False
+
+
+def test_append_eval_unknown_cost_is_null_not_zero(tmp_path: Path) -> None:
+    pack = tmp_path / "skill"
+    (pack / "evals" / "history").mkdir(parents=True)
+    hist = pack / "evals" / "history"
+    append_eval(
+        pack,
+        run_id="r1",
+        passed=True,
+        report={"usage": {"tokens_total": 9, "cost_usd": None, "cost_unknown": True}},
+    )
+    raw = next(hist.glob("*.jsonl")).read_text(encoding="utf-8")
+    assert '"cost_usd": null' in raw
+    row = load_history(pack)[0]
+    assert row["cost_unknown"] is True
+    assert row["cost_usd"] is None
+    assert row["cost_usd"] != 0
+
+
+def test_append_eval_error_row_cost_unknown(tmp_path: Path) -> None:
+    pack = tmp_path / "skill"
+    (pack / "evals" / "history").mkdir(parents=True)
+    append_eval(pack, run_id="r2", passed=None, error={"message": "x"})
+    row = load_history(pack)[0]
+    assert row["cost_usd"] is None
+    assert row["cost_unknown"] is True
+
+
+def test_append_eval_ignores_bool_cost(tmp_path: Path) -> None:
+    pack = tmp_path / "skill"
+    (pack / "evals" / "history").mkdir(parents=True)
+    append_eval(pack, run_id="r1", passed=True, report={"usage": {"cost_usd": True}})
+    row = load_history(pack)[0]
+    assert row["cost_usd"] is None
+
+
 def test_append_and_load(tmp_path: Path) -> None:
     pack = tmp_path / "skill"
     (pack / "evals" / "history").mkdir(parents=True)

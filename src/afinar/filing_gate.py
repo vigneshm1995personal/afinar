@@ -425,7 +425,7 @@ def evaluate_filing_readiness(
     after_runs: Sequence[str] = (),
 ) -> FilingReport:
     root = Path(pack_root)
-    rows = load_all_history(root)
+    rows = load_all_history(root, require_readable=True)
     all_runs = [r for r in rows if r.get("kind", "run") == "run"]
     skipped_previews = sum(1 for r in all_runs if row_is_tryout(r))
     raw_run_rows = [

@@ -18,11 +18,19 @@ def _sum_judge_usage(rounds: list[Mapping[str, Any]]) -> JudgeUsageSum | None:
 
     tokens_in = tokens_out = tokens_total = cost = None
     known = False
+    cost_incomplete = False
     for row in rounds:
         parsed = usage_from_mapping(row.get("usage") if isinstance(row, Mapping) else None)
         if parsed is None:
             continue
         known = True
+        has_tokens = (
+            parsed.tokens_in is not None
+            or parsed.tokens_out is not None
+            or parsed.tokens_total is not None
+        )
+        if has_tokens and parsed.cost_usd is None:
+            cost_incomplete = True
         if parsed.tokens_in is not None:
             tokens_in = (tokens_in or 0) + parsed.tokens_in
         if parsed.tokens_out is not None:
@@ -33,6 +41,8 @@ def _sum_judge_usage(rounds: list[Mapping[str, Any]]) -> JudgeUsageSum | None:
             cost = (cost or 0.0) + parsed.cost_usd
     if not known:
         return None
+    if cost_incomplete:
+        cost = None
     return {
         "tokens_in": tokens_in,
         "tokens_out": tokens_out,

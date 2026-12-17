@@ -5,9 +5,12 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from test_filing_gate import _pack, _ready_rows, _write
+import yaml
+from conftest import plain_text
+from test_filing_gate import _pack, _ready_rows, _run, _task, _write
 from typer.testing import CliRunner
 
+from afinar.allow_root import set_cli_allow_root
 from afinar.cli import app
 
 runner = CliRunner()
@@ -63,3 +66,69 @@ def test_cli_exit_codes(tmp_path: Path, monkeypatch) -> None:
     assert result.exit_code == 0
     data = json.loads(result.stdout)
     assert set(data) >= BRIEF_KEYS
+
+
+def _deep_pack(ws: Path) -> Path:
+    pack = ws / "round" / "packs" / "deep"
+    pack.mkdir(parents=True)
+    (pack / "evals" / "history").mkdir(parents=True)
+    (pack / "SKILL.md").write_text(
+        "---\nname: deep\ndescription: Writes greeting files.\n---\n# deep\n",
+        encoding="utf-8",
+    )
+    (pack / "evals" / "cases.yaml").write_text(
+        yaml.dump(
+            {
+                "schema": 1,
+                "skill": "deep",
+                "cases": [
+                    {"id": "greet-one", "status": "pinned", "prompt": "p", "tags": ["trap"]},
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    return pack
+
+
+def test_filing_ready_cli_allow_root_option(tmp_path: Path, monkeypatch) -> None:
+    set_cli_allow_root(None)
+    monkeypatch.delenv("SKILLGATE_ROOT", raising=False)
+    monkeypatch.delenv("AFINAR_ROOT", raising=False)
+    ws = tmp_path / "ws"
+    (ws / "skills").mkdir(parents=True)
+    monkeypatch.chdir(ws)
+    deep = _deep_pack(ws)
+    row = _run(
+        "beforefail01",
+        [_task("greet-one", passed=False)],
+        ts="2026-12-15T10:00:00+00:00",
+        passed=False,
+    )
+    _write(deep, [row], name="20261215.jsonl")
+    result = runner.invoke(
+        app,
+        ["filing-ready", str(deep), "--before-run", "beforefail01", "--json"],
+    )
+    assert result.exit_code == 2
+    assert "--allow-root" in plain_text(result.stdout + result.stderr)
+    result2 = runner.invoke(
+        app,
+        [
+            "filing-ready",
+            str(deep),
+            "--before-run",
+            "beforefail01",
+            "--allow-root",
+            str(ws / "round"),
+            "--json",
+        ],
+    )
+    assert result2.exit_code in {0, 1}
+    json.loads(result2.stdout)
+    assert "Unknown --before-run" not in result2.stdout
+
+
+def test_filing_ready_help_lists_allow_root() -> None:
+    result = runner.invoke(app, ["filing-ready", "--help"])
+    assert "--allow-root" in plain_text(result.stdout + result.stderr)

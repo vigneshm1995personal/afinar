@@ -195,7 +195,7 @@ def run_baseline_comparison(
         wall_sec = round(time.monotonic() - started, 3)
         usage = result.report.usage_totals if result.report else None
         metrics_by_arm[arm.id] = arm_metrics(usage, wall_sec=wall_sec)
-        if result.exit_code == 2:
+        if result.exit_code == 2 or (result.report is None and result.error is not None):
             message = result.error.get("message") if result.error else "Cannot run checks."
             hint = (result.error or {}).get("hint")
             if hint:

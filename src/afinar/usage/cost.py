@@ -147,7 +147,16 @@ def combine_task_usage(
             )
     agent_cost = agent_u.cost_usd if agent_u else None
     judge_cost = judge_u.cost_usd if judge_u else None
-    total_cost = _add_float(agent_cost, judge_cost)
+    judge_metered = judge_u is not None or (
+        isinstance(judged, dict) and judged.get("status") == "completed"
+    )
+    agent_metered = agent_u is not None and not agent_subscription
+    cost_unknown_parts: list[str] = []
+    if agent_metered and agent_cost is None:
+        cost_unknown_parts.append("agent")
+    if judge_metered and judge_cost is None:
+        cost_unknown_parts.append("judge")
+    total_cost = None if cost_unknown_parts else _add_float(agent_cost, judge_cost)
     out: dict[str, Any] = {
         "tokens_in": _add_int(
             agent_u.tokens_in if agent_u else None,
@@ -161,21 +170,16 @@ def combine_task_usage(
             agent_u.tokens_total if agent_u else None,
             judge_u.tokens_total if judge_u else None,
         ),
-        "cost_usd": total_cost,
     }
+    if total_cost is not None:
+        out["cost_usd"] = total_cost
+    elif cost_unknown_parts:
+        out["cost_unknown"] = True
+        out["cost_unknown_parts"] = cost_unknown_parts
     if agent_cost is not None:
         out["agent_cost_usd"] = agent_cost
     if judge_cost is not None:
         out["judge_cost_usd"] = judge_cost
-    tokens_seen = (
-        out.get("tokens_total") is not None
-        or out.get("tokens_in") is not None
-        or out.get("tokens_out") is not None
-    )
     if agent_subscription:
         out["agent_cost_label"] = SUBSCRIPTION_COST_LABEL
-    if tokens_seen and total_cost is None and not agent_subscription:
-        out["cost_unknown"] = True
-    elif total_cost is not None:
-        out.pop("cost_unknown", None)
     return {key: value for key, value in out.items() if value is not None}

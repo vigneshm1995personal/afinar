@@ -27,14 +27,15 @@ def test_create_pack_rejects_bad_name(tmp_path: Path) -> None:
 def test_name_mismatch_on_write(tmp_path: Path) -> None:
     folder = tmp_path / "other"
     folder.mkdir()
-    with pytest.raises(IngestError, match="must match"):
-        write_skill_md(
-            folder,
-            name="my-skill",
-            description=(
-                "Produce notes and extracts for this skill. Use when the user asks for notes."
-            ),
-        )
+    skill = write_skill_md(
+        folder,
+        name="my-skill",
+        description=(
+            "Produce notes and extracts for this skill. Use when the user asks for notes."
+        ),
+    )
+    assert skill.name == "other"
+    assert skill.warning and "differs from the folder name" in skill.warning
 
 
 def test_trigger_only_pack_needs_a_key(tmp_path: Path, project_root: Path) -> None:

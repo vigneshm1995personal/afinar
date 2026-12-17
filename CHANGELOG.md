@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Cursor agent (API key): isolate the child process `HOME` under the workspace so global `~/.cursor`, `~/.claude`, and `~/.codex` skills are not loaded; CLI login and Docker sandboxes are unchanged.
+- CLI: `afinar delta` and `afinar filing-ready` accept `--allow-root` like `afinar check`; deep packs outside `skills/` exit 2 with a clear message instead of a traceback, and baseline arm errors surface instead of table dashes.
+- Case ids and extra judge question ids may use hyphens and underscores; `case_id_slug` keeps underscores in ids.
+- SKILL.md `name:` that differs from the folder is a warning only; the skill id is the folder slug. Run `cost_usd` is unknown (not zero) when any metered part lacks pricing; history rows store top-level `cost_usd` / `cost_unknown`, and the CLI prints `cost   unknown`.
+
 ## 0.9.0
 
 - Fixed: `afinar try` no longer dead-ends with exit 2: it previews the drafted cases (labeled preview, never a gate pass/fail, ignored by `filing-ready`), then offers to pin them (`--pin/--no-pin`, `--expect ID=TEXT`). `--write-cases` is now the same as `--pin`. (#134, CHOE-69)

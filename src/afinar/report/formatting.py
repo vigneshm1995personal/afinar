@@ -93,6 +93,8 @@ def _cost_line(report: SuiteReport) -> str:
     if isinstance(label, str) and label.strip():
         return f"cost   {label.strip()}"
     amount = usage.get("cost_usd")
+    if amount is None and usage.get("cost_unknown"):
+        return "cost   unknown"
     if amount is not None:
         return f"cost   ${float(amount):.2f}"
     return ""

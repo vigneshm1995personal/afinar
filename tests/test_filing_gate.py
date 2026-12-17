@@ -9,7 +9,7 @@ import pytest
 import yaml
 
 from afinar.errors import WORKSPACE_ESCAPE_MESSAGE, AfinarError
-from afinar.filing_gate import evaluate_filing_readiness
+from afinar.filing_gate import RUN_BUCKET, evaluate_filing_readiness
 from afinar.history import append_human_verdict, load_all_history
 
 BRIEF_KEYS = {
@@ -659,6 +659,127 @@ def test_filing_ignores_tryout_flag_in_report(tmp_path: Path) -> None:
     assert report.ready is True
     assert report.arms["after"]["g"].counted == 3
     assert any("Ignored 3 preview/tryout run(s)" in w for w in report.warnings)
+
+
+def _deep_pack(ws: Path) -> Path:
+    pack = ws / "round" / "packs" / "deep"
+    pack.mkdir(parents=True)
+    (pack / "evals" / "history").mkdir(parents=True)
+    (pack / "SKILL.md").write_text(
+        "---\nname: deep\ndescription: Writes greeting files.\n---\n# deep\n",
+        encoding="utf-8",
+    )
+    (pack / "evals" / "cases.yaml").write_text(
+        yaml.dump(
+            {
+                "schema": 1,
+                "skill": "deep",
+                "cases": [
+                    {"id": "greet-one", "status": "pinned", "prompt": "p", "tags": ["trap"]},
+                    {"id": "guard-one", "status": "pinned", "prompt": "p", "tags": ["guard"]},
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    return pack
+
+
+def test_filing_accepts_passed_false_and_void_before_runs(tmp_path: Path) -> None:
+    root = _pack(
+        tmp_path,
+        [{"id": "greet-one", "tags": ["trap"]}, {"id": "guard-one", "tags": ["guard"]}],
+    )
+    b_fail = _run(
+        "beforefail01",
+        [_task("greet-one", passed=False), _task("guard-one", passed=True)],
+        ts="2026-12-15T10:00:00+00:00",
+        passed=False,
+    )
+    b_void = _run(
+        "beforevoid02",
+        None,
+        ts="2026-12-15T10:01:00+00:00",
+        error={
+            "message": WORKSPACE_ESCAPE_MESSAGE,
+            "escaped_paths": ["~/.claude/skills/x/SKILL.md"],
+        },
+        passed=None,
+    )
+    _write(root, [b_fail, b_void])
+    report = evaluate_filing_readiness(
+        root, before_runs=["beforefail01", "beforevoid02"], min_runs=1
+    )
+    assert report.arms["before"]["greet-one"].counted == 1
+    assert report.arms["before"][RUN_BUCKET].excluded.escaped == 1
+
+
+def test_filing_unreadable_pack_history_is_actionable(tmp_path: Path, monkeypatch) -> None:
+    from afinar.allow_root import set_cli_allow_root
+
+    set_cli_allow_root(None)
+    monkeypatch.delenv("SKILLGATE_ROOT", raising=False)
+    monkeypatch.delenv("AFINAR_ROOT", raising=False)
+    ws = tmp_path / "ws"
+    (ws / "skills").mkdir(parents=True)
+    monkeypatch.chdir(ws)
+    deep = _deep_pack(ws)
+    b_fail = _run(
+        "beforefail01",
+        [_task("greet-one", passed=False), _task("guard-one", passed=True)],
+        ts="2026-12-15T10:00:00+00:00",
+        passed=False,
+    )
+    b_void = _run(
+        "beforevoid02",
+        None,
+        ts="2026-12-15T10:01:00+00:00",
+        error={
+            "message": WORKSPACE_ESCAPE_MESSAGE,
+            "escaped_paths": ["~/.claude/skills/x/SKILL.md"],
+        },
+        passed=None,
+    )
+    _write(deep, [b_fail, b_void], name="20261215.jsonl")
+    with pytest.raises(AfinarError) as caught:
+        evaluate_filing_readiness(deep, before_runs=["beforefail01"])
+    assert caught.value.exit_code == 2
+    assert "outside the workspace" in caught.value.message
+    assert "Unknown --before-run" not in caught.value.message
+
+
+def test_filing_deep_pack_with_allow_root_reads_history(tmp_path: Path, monkeypatch) -> None:
+    from afinar.allow_root import set_cli_allow_root
+
+    set_cli_allow_root(None)
+    monkeypatch.delenv("SKILLGATE_ROOT", raising=False)
+    monkeypatch.delenv("AFINAR_ROOT", raising=False)
+    ws = tmp_path / "ws"
+    (ws / "skills").mkdir(parents=True)
+    monkeypatch.chdir(ws)
+    deep = _deep_pack(ws)
+    b_fail = _run(
+        "beforefail01",
+        [_task("greet-one", passed=False), _task("guard-one", passed=True)],
+        ts="2026-12-15T10:00:00+00:00",
+        passed=False,
+    )
+    b_void = _run(
+        "beforevoid02",
+        None,
+        ts="2026-12-15T10:01:00+00:00",
+        error={
+            "message": WORKSPACE_ESCAPE_MESSAGE,
+            "escaped_paths": ["~/.claude/skills/x/SKILL.md"],
+        },
+        passed=None,
+    )
+    _write(deep, [b_fail, b_void], name="20261215.jsonl")
+    set_cli_allow_root(ws / "round")
+    report = evaluate_filing_readiness(
+        deep, before_runs=["beforefail01", "beforevoid02"], min_runs=1
+    )
+    assert report is not None
 
 
 def test_filing_before_run_rejects_tryout_run_id(tmp_path: Path) -> None:
