@@ -27,7 +27,9 @@ pip install -e ".[dev]"
 pre-commit install
 pytest -q
 pytest -q -m "not integration" --cov   # coverage floor from pyproject
+pytest -q -m integration tests/integration
 afinar check skills/pdf
+afinar traces export skills/pdf --out /tmp/traces.jsonl
 afinar check skills/pdf-sabotaged --expect-fail
 ruff check
 ruff format --check

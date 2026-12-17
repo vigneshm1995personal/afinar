@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- CLI: `afinar traces export` and `afinar traces import` — export check history as OTLP GenAI JSONL/JSON (Kubit-compatible), push over OTLP/HTTP, and import failed traces as regression checks (`docs/otel.md`).
+- Tests: OTLP export/import/push coverage and integration round-trip; opt-in live smoke validates JSONL lines for Kubit upload.
+
 ## [0.9.1] - 2026-12-17
 
 - Cursor agent (API key): isolate the child process `HOME` under the workspace so global `~/.cursor`, `~/.claude`, and `~/.codex` skills are not loaded; CLI login and Docker sandboxes are unchanged.

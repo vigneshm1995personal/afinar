@@ -52,6 +52,9 @@ from afinar.cli.cmd_keys import keys_clear as keys_clear
 from afinar.cli.cmd_keys import keys_list as keys_list
 from afinar.cli.cmd_keys import keys_set as keys_set
 from afinar.cli.cmd_scaffold import example_cmd as example_cmd
+from afinar.cli.cmd_traces import traces_app as traces_app
+from afinar.cli.cmd_traces import traces_export_cmd as traces_export_cmd
+from afinar.cli.cmd_traces import traces_import_cmd as traces_import_cmd
 from afinar.cli.cmd_scaffold import examples_install_cmd as examples_install_cmd
 from afinar.cli.cmd_scaffold import examples_list_cmd as examples_list_cmd
 from afinar.cli.cmd_scaffold import init_cmd as init_cmd

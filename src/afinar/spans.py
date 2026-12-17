@@ -40,6 +40,13 @@ class OtlpKeyValue(TypedDict):
 
 class OtlpStatus(TypedDict):
     code: int
+    message: NotRequired[str]
+
+
+class OtlpEvent(TypedDict):
+    timeUnixNano: str
+    name: str
+    attributes: list[OtlpKeyValue]
 
 
 class OtlpSpan(TypedDict):
@@ -52,6 +59,7 @@ class OtlpSpan(TypedDict):
     status: OtlpStatus
     attributes: list[OtlpKeyValue]
     parentSpanId: NotRequired[str]
+    events: NotRequired[list[OtlpEvent]]
 
 
 def _id(nbytes: int = 8) -> str:
@@ -70,6 +78,64 @@ def _attr(key: str, value: AttrValue) -> OtlpKeyValue:
     if isinstance(value, float):
         return {"key": key, "value": {"doubleValue": value}}
     return {"key": key, "value": {"stringValue": str(value)}}
+
+
+def otlp_attributes(attributes: Mapping[str, AttrValue | None]) -> list[OtlpKeyValue]:
+    """Typed OTLP KeyValues; None values are skipped (same rules as make_span)."""
+    return [_attr(k, v) for k, v in attributes.items() if v is not None]
+
+
+def make_event(
+    name: str, *, time_ns: int, attributes: Mapping[str, AttrValue | None] | None = None
+) -> OtlpEvent:
+    return {
+        "timeUnixNano": str(time_ns),
+        "name": name,
+        "attributes": otlp_attributes(attributes or {}),
+    }
+
+
+def any_value_to_python(value: object) -> AttrValue | None:
+    """Decode one OTLP AnyValue. intValue accepts str or int. Arrays/kvlists → compact JSON str."""
+    if not isinstance(value, dict):
+        return None
+    if "stringValue" in value:
+        return str(value["stringValue"])
+    if "boolValue" in value:
+        return bool(value["boolValue"])
+    if "intValue" in value:
+        raw = value["intValue"]
+        try:
+            return int(str(raw))
+        except ValueError:
+            return None
+    if "doubleValue" in value:
+        try:
+            return float(value["doubleValue"])
+        except (TypeError, ValueError):
+            return None
+    if "arrayValue" in value:
+        arr = value["arrayValue"]
+        if not isinstance(arr, dict):
+            return None
+        items = [any_value_to_python(x) for x in arr.get("values") or []]
+        return json.dumps(items, separators=(",", ":"))
+    if "kvlistValue" in value:
+        kvlist = value["kvlistValue"]
+        if not isinstance(kvlist, dict):
+            return None
+        mapping: dict[str, AttrValue | None] = {}
+        for kv in kvlist.get("values") or []:
+            if not isinstance(kv, dict):
+                continue
+            k = kv.get("key")
+            if not isinstance(k, str):
+                continue
+            mapping[k] = any_value_to_python(kv.get("value"))
+        return json.dumps(mapping, separators=(",", ":"), sort_keys=True)
+    if "bytesValue" in value:
+        return None
+    return None
 
 
 def make_span(
