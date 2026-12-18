@@ -57,7 +57,7 @@ class ImportRowPreview:
 class ImportPlan:
     format: str
     rows: list[ImportRowPreview] = field(default_factory=list)
-    checks: list[dict[str, Any]] = field(default_factory=list)
+    checks: list[dict] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
 
     @property
@@ -95,7 +95,7 @@ def parse_import_bytes(
     *,
     filename: str | None = None,
     format_hint: str | None = None,
-) -> tuple[str, list[dict[str, Any]]]:
+) -> tuple[str, list[dict]]:
     fmt = (format_hint or detect_format(filename, content)).lower()
     text = content.decode("utf-8-sig")
     if fmt == "csv":
@@ -107,17 +107,15 @@ def parse_import_bytes(
     raise CaseImportError(f"Unsupported import format: {fmt}")
 
 
-def plan_case_import(
+def plan_case_rows(
     skill_path: str | Path,
-    content: bytes,
+    raw_rows: list[dict],
     *,
-    filename: str | None = None,
-    format_hint: str | None = None,
+    format_name: str,
     on_conflict: OnConflict = "fail",
 ) -> ImportPlan:
     from afinar.paths import skill_pack_root
 
-    fmt, raw_rows = parse_import_bytes(content, filename=filename, format_hint=format_hint)
     root = skill_pack_root(skill_path)
     skill_name = _skill_name(root)
     existing = load_case_pack(root) if cases_path(root).is_file() else None
@@ -180,23 +178,33 @@ def plan_case_import(
             checks.append(check)
             taken.add(case_id)
 
-    return ImportPlan(format=fmt, rows=previews, checks=checks, warnings=warnings)
+    return ImportPlan(format=format_name, rows=previews, checks=checks, warnings=warnings)
 
 
-def apply_case_import(
+def plan_case_import(
     skill_path: str | Path,
     content: bytes,
     *,
     filename: str | None = None,
     format_hint: str | None = None,
     on_conflict: OnConflict = "fail",
+) -> ImportPlan:
+    fmt, raw_rows = parse_import_bytes(content, filename=filename, format_hint=format_hint)
+    return plan_case_rows(skill_path, raw_rows, format_name=fmt, on_conflict=on_conflict)
+
+
+def apply_case_rows(
+    skill_path: str | Path,
+    raw_rows: list[dict],
+    *,
+    format_name: str,
+    on_conflict: OnConflict = "fail",
     dry_run: bool = False,
 ) -> ImportPlan:
-    plan = plan_case_import(
+    plan = plan_case_rows(
         skill_path,
-        content,
-        filename=filename,
-        format_hint=format_hint,
+        raw_rows,
+        format_name=format_name,
         on_conflict=on_conflict,
     )
     if any(row.error for row in plan.rows):
@@ -210,6 +218,25 @@ def apply_case_import(
         return plan
     pin_checks(skill_path, plan.checks)
     return plan
+
+
+def apply_case_import(
+    skill_path: str | Path,
+    content: bytes,
+    *,
+    filename: str | None = None,
+    format_hint: str | None = None,
+    on_conflict: OnConflict = "fail",
+    dry_run: bool = False,
+) -> ImportPlan:
+    fmt, raw_rows = parse_import_bytes(content, filename=filename, format_hint=format_hint)
+    return apply_case_rows(
+        skill_path,
+        raw_rows,
+        format_name=fmt,
+        on_conflict=on_conflict,
+        dry_run=dry_run,
+    )
 
 
 def _parse_csv(text: str) -> list[dict[str, Any]]:

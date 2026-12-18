@@ -16,6 +16,17 @@ G2, pending publisher: pypi.org → Your account → Publishing → Add a new pe
 
 A pending publisher does not reserve the name. Tag soon after registering it.
 
+## 0.5 Live smoke gate (every release)
+
+The owner runs this on the Mac Mini, on the merge commit of the feature PR, before the version-bump PR:
+
+```bash
+AFINAR_LIVE_SMOKE=1 AFINAR_LIVE_SMOKE_ROOT=/path/to/keyed-workspace \
+  pytest -q -m integration tests/integration/test_live_smoke.py
+```
+
+All of `test_live_harness_end_to_end[cursor-agent]`, `[claude]` and `[codex]` must pass. Each one runs `check`, `delta`, `filing-ready`, `traces export` and a `traces import --dry-run`. The version bump goes in its own release PR after this passes; feature PRs never change `version`.
+
 ## 1. Pre-flight (on the PR 4 merge commit)
 
 ```bash
@@ -55,6 +66,11 @@ python3 -m venv /tmp/sg && /tmp/sg/bin/pip install "skillgate-ai==0.7.21"
 
 docker pull ghcr.io/vigneshm1995personal/afinar:vX.Y.Z   # the tag you just released (v0.8.0 is only under .../skillgate)
 docker inspect ghcr.io/vigneshm1995personal/afinar:vX.Y.Z --format '{{json .Config.Entrypoint}}'   # ["afinar"]
+
+afinar example pdf --dest /tmp/pdf-smoke
+afinar check /tmp/pdf-smoke               # needs a key; exit 0 or 1
+afinar traces export /tmp/pdf-smoke --out /tmp/pdf-traces.jsonl
+test -s /tmp/pdf-traces.jsonl
 ```
 
 ## 4. If something fails

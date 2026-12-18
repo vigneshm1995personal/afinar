@@ -776,6 +776,7 @@ TOP_COMMANDS = (
     "history",
     "compare",
     "verdict",
+    "traces",
 )
 SUB_COMMANDS: dict[str, tuple[str, ...]] = {
     "keys": ("set", "clear", "list"),
@@ -796,8 +797,9 @@ SUB_COMMANDS: dict[str, tuple[str, ...]] = {
     "history": ("show",),
     "compare": ("models", "versions", "show", "cancel", "list"),
     "verdict": ("set", "clear", "list"),
+    "traces": ("export", "import"),
 }
-CLI_SURFACE_SHA256 = "d27f13dcd71b352f94f6fd0d039a0e259d28cfeb05c05774c21fa3b1167fc0e1"
+CLI_SURFACE_SHA256 = "cd7c38d87e9fa583faea2ae2eb066795b26550935ce513ff1e19a1499bba7f02"
 
 _ALL = [(m, n) for m, names in REGISTRY.items() for n in names]
 _ALL += [(m, n) for m, names in PASS_THROUGH.items() for n in names]

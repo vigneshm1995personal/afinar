@@ -56,6 +56,9 @@ from afinar.cli.cmd_scaffold import examples_install_cmd as examples_install_cmd
 from afinar.cli.cmd_scaffold import examples_list_cmd as examples_list_cmd
 from afinar.cli.cmd_scaffold import init_cmd as init_cmd
 from afinar.cli.cmd_scaffold import new_cmd as new_cmd
+from afinar.cli.cmd_traces import traces_app as traces_app
+from afinar.cli.cmd_traces import traces_export_cmd as traces_export_cmd
+from afinar.cli.cmd_traces import traces_import_cmd as traces_import_cmd
 from afinar.cli.cmd_ui import ui_cmd as ui_cmd
 from afinar.cli.gate_output import _present_check as _present_check
 from afinar.cli.gate_output import _verbose_scoring_lines as _verbose_scoring_lines

@@ -263,6 +263,13 @@ source_modules = [
   "afinar.no_skill_cache",
   "afinar.no_skill_format",
   "afinar.no_skill_types",
+  "afinar.otlp_export",
+  "afinar.otlp_export_fit",
+  "afinar.otlp_export_ids",
+  "afinar.otlp_export_map",
+  "afinar.otlp_import",
+  "afinar.otlp_import_parse",
+  "afinar.otlp_push",
 ]
 forbidden_modules = [
   "afinar.api",

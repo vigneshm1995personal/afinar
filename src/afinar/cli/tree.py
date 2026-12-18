@@ -42,6 +42,7 @@ from afinar.cli.cmd_scaffold import (
     init_cmd,
     new_cmd,
 )
+from afinar.cli.cmd_traces import register_traces_commands
 from afinar.cli.cmd_try import try_cmd
 from afinar.cli.cmd_ui import ui_cmd
 from afinar.cli.cmd_verdict import register_verdict_commands
@@ -87,3 +88,4 @@ def register_all() -> None:
     register_compare_commands(app, key_env_help=_KEY_ENV_HELP)
     register_verdict_commands(app)
     app.command("filing-ready")(filing_ready_cmd)
+    register_traces_commands(app)

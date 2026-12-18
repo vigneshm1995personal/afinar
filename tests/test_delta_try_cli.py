@@ -59,6 +59,38 @@ def _patch_baseline(monkeypatch, skill: Path, comp: BaselineComparison, recorder
     monkeypatch.setattr(cmd_try, "run_baseline_comparison", fake)
 
 
+def test_delta_json_stdout_parseable_when_message_present(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pack = tmp_path / "pack"
+    baseline = tmp_path / "baseline"
+    pack.mkdir()
+    baseline.mkdir()
+    for d in (pack, baseline):
+        (d / "SKILL.md").write_text("---\nname: x\ndescription: d\n---\n# x\n", encoding="utf-8")
+    (pack / "evals").mkdir()
+    (pack / "evals" / "cases.yaml").write_text(
+        "schema: 1\nskill: x\ncases:\n  - id: c1\n    prompt: hi\n    status: pinned\n",
+        encoding="utf-8",
+    )
+    msg = "0% activation: the skill never changed outcomes versus no skill."
+    comp = _fake_comparison(
+        pack,
+        exit_code=1,
+        activation_pct=0.0,
+        message=msg,
+    )
+    monkeypatch.setattr(
+        "afinar.cli.cmd_delta.run_baseline_comparison",
+        lambda *a, **k: comp,
+    )
+    result = runner.invoke(app, ["delta", str(baseline), str(pack), "--json"])
+    assert result.exit_code == 1, result.output
+    payload = json.loads(result.stdout)
+    assert payload["message"] == msg
+    assert msg in result.stderr
+
+
 def test_finish_baseline_json_exits_with_code(tmp_path: Path) -> None:
     comp = BaselineComparison(
         pack=tmp_path,

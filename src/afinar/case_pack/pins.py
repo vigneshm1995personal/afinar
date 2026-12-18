@@ -200,6 +200,8 @@ def _case_from_check(root: Path, raw: dict[str, Any], skill_name: str) -> PackCa
         judge=judge,
         tool_checks=tool_checks,
         output_optional=raw.get("output_optional", False),
+        pass_rubric=(str(raw.get("pass_rubric") or "").strip() or None),
+        tags=raw.get("tags"),  # type: ignore[arg-type]  # YAML rows may be str|list|None
     )
 
 

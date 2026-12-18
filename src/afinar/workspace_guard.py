@@ -35,6 +35,7 @@ from afinar.workspace_guard_policy import (
     home_real,
     is_cloud_config_path,
     is_private_user_path,
+    is_system_launcher_path,
 )
 
 if TYPE_CHECKING:
@@ -279,6 +280,8 @@ def is_escape(resolved: str, scope: WorkspaceScope) -> bool:
     if _within(resolved, scope.workspace):
         return False
     if resolved in DEVICE_ALLOW or resolved.startswith("/dev/fd/"):
+        return False
+    if is_system_launcher_path(resolved):
         return False
     for prot in scope.protected:
         if _within(resolved, prot):
