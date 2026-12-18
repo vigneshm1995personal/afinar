@@ -2,8 +2,10 @@
 
 ## Unreleased
 
-- CLI: `afinar traces export` and `afinar traces import` — export check history as OTLP GenAI JSONL/JSON (Kubit-compatible), push over OTLP/HTTP, and import failed traces as regression checks (`docs/otel.md`).
-- Tests: OTLP export/import/push coverage and integration round-trip; opt-in live smoke validates JSONL lines for Kubit upload.
+- Cursor agent (API key): no longer replaces `HOME` on macOS. A throwaway `HOME` made `cursor-agent -p` hang with no output. Credentials stay in memory (`AGENT_CLI_CREDENTIAL_STORE=memory`). Other platforms still use a workspace-local `HOME`. Set `AFINAR_CURSOR_ISOLATE_HOME=1` or `0` to choose.
+- CLI: `afinar traces export` writes check runs as OpenTelemetry GenAI spans (OTLP JSONL or `resourceSpans` JSON). Each line stays under 4 MB for Kubit sandbox upload. `--no-labels` omits `gen_ai.evaluation.result` events, and `--otlp-endpoint` pushes OTLP/HTTP JSON to a collector.
+- CLI: `afinar traces import` turns failed OTLP traces (error status, failed evaluation events, or failure labels) into pinned regression checks in `evals/cases.yaml` (`--dry-run`, `--on-conflict`, `--include-all`).
+- Case import keeps `tags` and `pass_rubric` from imported rows.
 
 ## [0.9.1] - 2026-12-17
 

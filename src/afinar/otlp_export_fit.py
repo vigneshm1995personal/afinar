@@ -241,6 +241,8 @@ def _attr_problems(attrs: list[Any]) -> list[str]:
         if len(keys) != 1:
             out.append("attribute value must have exactly one *Value key")
             continue
-        if keys[0] == "intValue" and not _INT_VALUE_RE.match(str(val["intValue"])):
-            out.append("intValue must be a digit string")
+        if keys[0] == "intValue":
+            iv = val.get("intValue")
+            if not isinstance(iv, str) or not _INT_VALUE_RE.match(iv):
+                out.append("intValue must be a digit string")
     return out

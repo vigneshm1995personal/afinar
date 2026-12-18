@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 import urllib.parse
 from collections.abc import Iterable, Mapping, Sequence
@@ -67,7 +68,7 @@ def _parse_comma_headers(text: str) -> dict[str, str]:
 
 
 def env_headers(environ: Mapping[str, str] | None = None) -> dict[str, str]:
-    env = dict(environ or {})
+    env = dict(os.environ if environ is None else environ)
     out: dict[str, str] = {}
     if OTLP_HEADERS_ENV in env and env[OTLP_HEADERS_ENV].strip():
         out.update(_parse_comma_headers(env[OTLP_HEADERS_ENV]))

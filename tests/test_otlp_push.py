@@ -77,6 +77,22 @@ def test_resolve_headers_sets_json_content_type() -> None:
     assert headers["x-test"] == "1"
 
 
+def test_env_headers_uses_os_environ_when_environ_none(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("OTEL_EXPORTER_OTLP_HEADERS", "Authorization=Bearer from-env")
+    merged = env_headers(None)
+    assert merged["Authorization"] == "Bearer from-env"
+
+
+def test_resolve_headers_merges_os_environ_when_environ_none(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("OTEL_EXPORTER_OTLP_HEADERS", "api-key=super-secret-value")
+    headers = resolve_headers([], environ=None)
+    assert headers["api-key"] == "super-secret-value"
+
+
 def test_validate_endpoint_rejects_ftp() -> None:
     with pytest.raises(AfinarError, match="http"):
         validate_endpoint("ftp://example.com/v1/traces")

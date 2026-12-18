@@ -310,6 +310,119 @@ def test_fit_flat_span_drops_oversized_json_attr() -> None:
     assert len(encode_line(fitted).encode("utf-8")) <= MAX_LINE_BYTES
 
 
+def test_collect_export_root_span_attributes(tmp_path: Path) -> None:
+    pack = _pack(tmp_path)
+    _write_history(
+        pack,
+        [
+            _row(
+                "run-root",
+                [
+                    _task(
+                        "extract-hello",
+                        passed=False,
+                        spans=[_stored_span()],
+                    )
+                ],
+            )
+        ],
+    )
+    result = collect_export(pack)
+    from afinar.spans import attr_map
+
+    root = next(s for s in result.spans if not s.get("parentSpanId"))
+    attrs = attr_map(root)
+    assert attrs.get("afinar.case.id") == "extract-hello"
+    assert attrs.get("afinar.skill.name") == "pdf"
+    assert attrs.get("afinar.case.prompt")
+
+
+def test_root_status_error_when_task_failed(tmp_path: Path) -> None:
+    pack = _pack(tmp_path)
+    _write_history(
+        pack,
+        [_row("run-a", [_task("c1", passed=False, spans=[_stored_span()])])],
+    )
+    result = collect_export(pack)
+    root = result.spans[0]
+    assert root["status"]["code"] == 2
+
+
+def test_export_rewrites_trace_id_deterministic(tmp_path: Path) -> None:
+    pack = _pack(tmp_path)
+    old_trace = "cccccccccccccccccccccccccccccccc"
+    _write_history(
+        pack,
+        [
+            _row(
+                "run-rew",
+                [_task("c1", passed=True, spans=[_stored_span(trace_id=old_trace)])],
+            )
+        ],
+    )
+    result = collect_export(pack)
+    expected = trace_id_for("run-rew", "c1")
+    for span in result.spans:
+        assert span["traceId"] == expected
+        assert span["traceId"] != old_trace
+
+
+def test_redacts_tool_arguments_not_case_prompt(tmp_path: Path) -> None:
+    secret = "sk-test-secret-do-not-log"
+    pack = _pack(tmp_path)
+    secret_arg = f"token={secret}"
+    stored = {
+        "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "spanId": "cccccccccccccccc",
+        "name": "tool.call",
+        "kind": 1,
+        "startTimeUnixNano": "1",
+        "endTimeUnixNano": "2",
+        "status": {"code": 0},
+        "attributes": [
+            {
+                "key": "gen_ai.tool.call.arguments",
+                "value": {"stringValue": secret_arg},
+            }
+        ],
+    }
+    prompt = f"Use key {secret} in the task"
+    _write_history(
+        pack,
+        [
+            _row(
+                "run-red",
+                [_task("c1", prompt=prompt, passed=False, spans=[stored])],
+            )
+        ],
+    )
+    result = collect_export(pack)
+    from afinar.spans import attr_map
+
+    root = next(s for s in result.spans if not s.get("parentSpanId"))
+    root_attrs = attr_map(root)
+    assert secret in str(root_attrs.get("afinar.case.prompt") or "")
+    tool_args = str(root_attrs.get("gen_ai.tool.call.arguments") or "")
+    if tool_args:
+        assert secret not in tool_args
+    else:
+        assert secret not in json.dumps(result.spans)
+
+
+def test_jsonl_matches_flattened_envelope(tmp_path: Path) -> None:
+    pack = _pack(tmp_path)
+    _write_history(
+        pack,
+        [_row("run-a", [_task("c1", passed=False, spans=[_stored_span()])])],
+    )
+    result = collect_export(pack)
+    jsonl_ids = {s["traceId"] for s in result.spans}
+    env = json.loads(render_envelope(result))
+    env_spans = env["resourceSpans"][0]["scopeSpans"][0]["spans"]
+    assert {s["traceId"] for s in env_spans} == jsonl_ids
+    assert len(env_spans) == len(result.spans)
+
+
 def test_kubit_line_problems_rejects_bad_trace_id() -> None:
     line = json.dumps(
         {

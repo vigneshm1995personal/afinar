@@ -27,7 +27,7 @@ pip install -e ".[dev]"
 pre-commit install
 pytest -q
 pytest -q -m "not integration" --cov   # coverage floor from pyproject
-pytest -q -m integration tests/integration
+AFINAR_LIVE_SMOKE=1 AFINAR_LIVE_SMOKE_ROOT=... pytest -q -m integration tests/integration/test_live_smoke.py
 afinar check skills/pdf
 afinar traces export skills/pdf --out /tmp/traces.jsonl
 afinar check skills/pdf-sabotaged --expect-fail
@@ -39,6 +39,17 @@ mypy src shim/skillgate-ai/src
 Lint is mandatory. CI runs `ruff check`, `ruff format --check`, and `mypy src shim/skillgate-ai/src`. Install git hooks with `pre-commit install` (see CONTRIBUTING.md).
 
 Docker: `docker build -t afinar:test --target runtime .` then `docker run --rm -v "$PWD/skills/pdf:/pack" afinar:test`.
+
+## Live smoke gate (mandatory)
+
+Before merging any change to `src/afinar/harness/`, `src/afinar/sandbox.py`, `src/afinar/workspace_guard*.py` or `src/afinar/cli/`, and before tagging any release, run the 3-harness live smoke on the Mac Mini with all three agent CLIs signed in (`cursor-agent`, `claude`, `codex`):
+
+```bash
+AFINAR_LIVE_SMOKE=1 AFINAR_LIVE_SMOKE_ROOT=/path/to/keyed-workspace \
+  pytest -q -m integration tests/integration/test_live_smoke.py
+```
+
+`AFINAR_LIVE_SMOKE_HARNESSES=cursor-agent,claude,codex` picks harnesses (default: all three). Agent and judge keys must be in the keyed workspace (`afinar keys set`): pytest clears key variables from the shell. CI stays keyless; the live smoke is skipped there. Paste the pass/fail line for each harness into the PR.
 
 ## Agent skills
 

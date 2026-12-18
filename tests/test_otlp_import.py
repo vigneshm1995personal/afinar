@@ -158,6 +158,113 @@ def test_group_traces_orders_by_start() -> None:
     assert ordered[0].start_ns <= ordered[1].start_ns
 
 
+def test_trace_verdict_evaluation_tier_a() -> None:
+    from afinar.otlp_import import DEFAULT_FAILURE_LABELS, ParsedSpan
+
+    root = ParsedSpan(
+        trace_id="a" * 32,
+        span_id="1" * 16,
+        parent_span_id=None,
+        name="eval.check",
+        start_ns=0,
+        status_code=1,
+        status_message="",
+        attributes={"afinar.case.prompt": "p"},
+        events=(
+            (
+                "gen_ai.evaluation.result",
+                {
+                    "gen_ai.evaluation.name": "afinar.check",
+                    "gen_ai.evaluation.score.label": "fail",
+                },
+            ),
+        ),
+        resource={},
+    )
+    verdict = trace_verdict([root], failure_labels=DEFAULT_FAILURE_LABELS)
+    assert verdict.failed
+    assert verdict.source in {"afinar", "evaluation"}
+
+
+def test_trace_verdict_polaris_label_tier_b() -> None:
+    from afinar.otlp_import import DEFAULT_FAILURE_LABELS, ParsedSpan
+
+    root = ParsedSpan(
+        trace_id="a" * 32,
+        span_id="1" * 16,
+        parent_span_id=None,
+        name="eval.check",
+        start_ns=0,
+        status_code=1,
+        status_message="",
+        attributes={
+            "afinar.case.prompt": "p",
+            "gen_ai.evaluation.score.label": "abandoned",
+        },
+        events=(),
+        resource={},
+    )
+    labels = DEFAULT_FAILURE_LABELS | {"abandoned"}
+    verdict = trace_verdict([root], failure_labels=labels)
+    assert verdict.failed
+    assert verdict.source == "attribute"
+
+
+def test_trace_verdict_root_ok_ignores_child_error_only() -> None:
+    from afinar.otlp_import import DEFAULT_FAILURE_LABELS, ParsedSpan
+
+    root = ParsedSpan(
+        trace_id="a" * 32,
+        span_id="1" * 16,
+        parent_span_id=None,
+        name="eval.check",
+        start_ns=0,
+        status_code=1,
+        status_message="",
+        attributes={"afinar.case.prompt": "p"},
+        events=(),
+        resource={},
+    )
+    child = ParsedSpan(
+        trace_id="a" * 32,
+        span_id="2" * 16,
+        parent_span_id="1" * 16,
+        name="tool",
+        start_ns=1,
+        status_code=2,
+        status_message="tool broke",
+        attributes={},
+        events=(),
+        resource={},
+    )
+    verdict = trace_verdict([root, child], failure_labels=DEFAULT_FAILURE_LABELS)
+    assert not verdict.failed
+
+
+def test_select_traces_case_id_collision_renames(tmp_path) -> None:
+    pack = _pack(tmp_path)
+    _write_history(
+        pack,
+        [
+            _row(
+                "run-a",
+                [
+                    _task("same-id", passed=False, spans=[_stored_span()]),
+                    _task(
+                        "same-id",
+                        passed=False,
+                        spans=[_stored_span(span_id="dddddddddddddddd")],
+                    ),
+                ],
+            )
+        ],
+    )
+    blob = render_jsonl(collect_export(pack)).encode("utf-8")
+    selection = select_traces(blob, pack_skill="pdf", include_all=True)
+    ids = [c.case_id for c in selection.cases]
+    assert len(ids) == len(set(ids))
+
+
 def test_trace_verdict_status_error() -> None:
     from afinar.otlp_import import DEFAULT_FAILURE_LABELS, ParsedSpan
 
