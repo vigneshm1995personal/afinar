@@ -177,8 +177,130 @@ def test_evaluation_events_overall_and_scorers() -> None:
     assert events[0]["name"] == EVAL_EVENT_NAME
     overall = {a["key"]: a["value"] for a in events[0]["attributes"]}
     assert overall["gen_ai.evaluation.score.label"]["stringValue"] == "fail"
+    assert overall["gen_ai.evaluation.score.value"]["doubleValue"] == 0.0
     assert overall["afinar.case.id"]["stringValue"] == "c1"
     assert len(events) == 3
+
+    sub_contains = {a["key"]: a["value"] for a in events[1]["attributes"]}
+    assert sub_contains["gen_ai.evaluation.name"]["stringValue"] == "afinar.check.contains"
+    assert sub_contains["gen_ai.evaluation.score.label"]["stringValue"] == "fail"
+    assert sub_contains["gen_ai.evaluation.score.value"]["doubleValue"] == 0.0
+
+    sub_judge = {a["key"]: a["value"] for a in events[2]["attributes"]}
+    assert sub_judge["gen_ai.evaluation.name"]["stringValue"] == "afinar.check.judge"
+    assert sub_judge["gen_ai.evaluation.score.label"]["stringValue"] == "pass"
+    assert sub_judge["gen_ai.evaluation.score.value"]["doubleValue"] == 1.0
+
+
+def test_evaluation_events_passing_check() -> None:
+    task = _task(
+        "c-pass",
+        passed=True,
+        scores=[
+            {"scorer": "contains", "passed": True, "headline": "found token"},
+            {"scorer": "regex", "passed": True, "headline": "matched"},
+        ],
+    )
+    events = evaluation_events(task, time_ns=100)
+    overall = {a["key"]: a["value"] for a in events[0]["attributes"]}
+    assert overall["gen_ai.evaluation.score.label"]["stringValue"] == "pass"
+    assert overall["gen_ai.evaluation.score.value"]["doubleValue"] == 1.0
+    assert overall["afinar.evaluation.passed"]["boolValue"] is True
+    for ev in events[1:]:
+        attrs = {a["key"]: a["value"] for a in ev["attributes"]}
+        assert attrs["gen_ai.evaluation.score.label"]["stringValue"] == "pass"
+        assert attrs["gen_ai.evaluation.score.value"]["doubleValue"] == 1.0
+
+
+def test_evaluation_events_rubric_judge_failure_emits_zero(tmp_path: Path) -> None:
+    """When programmatic checks pass but the rubric/judge fails, overall score.value is 0.0."""
+    task = _task(
+        "c-rubric-fail",
+        passed=False,
+        status="fail",
+        failures=("Rubric failed: missing required disclaimer",),
+        scores=[
+            {"scorer": "contains", "passed": True, "headline": "contains passed"},
+            {"scorer": "file_exists", "passed": True, "headline": "file created"},
+        ],
+        spans=[_stored_span()],
+    )
+    events = evaluation_events(task, time_ns=101)
+    overall = {a["key"]: a["value"] for a in events[0]["attributes"]}
+    assert overall["gen_ai.evaluation.name"]["stringValue"] == "afinar.check"
+    assert overall["gen_ai.evaluation.score.label"]["stringValue"] == "fail"
+    assert overall["gen_ai.evaluation.score.value"]["doubleValue"] == 0.0
+    assert overall["afinar.evaluation.passed"]["boolValue"] is False
+    for ev in events[1:]:
+        attrs = {a["key"]: a["value"] for a in ev["attributes"]}
+        assert attrs["gen_ai.evaluation.score.label"]["stringValue"] == "pass"
+        assert attrs["gen_ai.evaluation.score.value"]["doubleValue"] == 1.0
+
+    # Also verify end-to-end export emits 0.0 on the serialized span event.
+    pack = _pack(tmp_path)
+    _write_history(pack, [_row("run-rubric", [task])])
+    result = collect_export(pack)
+    assert len(result.spans) == 1
+    ev0 = result.spans[0]["events"][0]
+    ev0_attrs = {a["key"]: a["value"] for a in ev0["attributes"]}
+    assert ev0_attrs["gen_ai.evaluation.score.label"]["stringValue"] == "fail"
+    assert ev0_attrs["gen_ai.evaluation.score.value"]["doubleValue"] == 0.0
+
+
+def test_evaluation_events_not_scored_and_unsure_omit_score_value() -> None:
+    not_scored = _task(
+        "c-ns",
+        passed=None,
+        status="not scored",
+        scores=[
+            {"scorer": "custom", "passed": None, "headline": "skipped"},
+            {"scorer": "bad_type", "passed": "false", "headline": "non-bool"},
+        ],
+    )
+    ns_events = evaluation_events(not_scored, time_ns=102)
+    ns_overall = {a["key"]: a["value"] for a in ns_events[0]["attributes"]}
+    assert ns_overall["gen_ai.evaluation.score.label"]["stringValue"] == "not_scored"
+    assert "gen_ai.evaluation.score.value" not in ns_overall
+    for ev in ns_events[1:]:
+        attrs = {a["key"]: a["value"] for a in ev["attributes"]}
+        assert attrs["gen_ai.evaluation.score.label"]["stringValue"] == "not_scored"
+        assert "gen_ai.evaluation.score.value" not in attrs
+
+    unsure = _task("c-unsure", passed=True, status="unsure")
+    unsure_events = evaluation_events(unsure, time_ns=103)
+    unsure_overall = {a["key"]: a["value"] for a in unsure_events[0]["attributes"]}
+    assert unsure_overall["gen_ai.evaluation.score.label"]["stringValue"] == "unsure"
+    assert "gen_ai.evaluation.score.value" not in unsure_overall
+
+
+@pytest.mark.parametrize("status", ["pass", "unsure", "not scored", ""])
+def test_evaluation_events_passed_false_overrides_status(status: str) -> None:
+    task = _task(
+        "c-override",
+        passed=False,
+        status=status,
+        scores=[{"scorer": "contains", "passed": True, "headline": "ok"}],
+    )
+    events = evaluation_events(task, time_ns=104)
+    overall = {a["key"]: a["value"] for a in events[0]["attributes"]}
+    assert overall["gen_ai.evaluation.score.label"]["stringValue"] == "fail"
+    assert overall["gen_ai.evaluation.score.value"]["doubleValue"] == 0.0
+
+
+def test_evaluation_events_passed_true_emits_one_even_with_failing_subcheck() -> None:
+    task = _task(
+        "c-pass-advisory",
+        passed=True,
+        status="pass",
+        scores=[
+            {"scorer": "contains", "passed": True, "headline": "ok"},
+            {"scorer": "advisory", "passed": False, "headline": "note"},
+        ],
+    )
+    events = evaluation_events(task, time_ns=105)
+    overall = {a["key"]: a["value"] for a in events[0]["attributes"]}
+    assert overall["gen_ai.evaluation.score.label"]["stringValue"] == "pass"
+    assert overall["gen_ai.evaluation.score.value"]["doubleValue"] == 1.0
 
 
 def test_collect_export_empty_history_exit(tmp_path: Path) -> None:

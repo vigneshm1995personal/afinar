@@ -283,3 +283,49 @@ def test_trace_verdict_status_error() -> None:
     verdict = trace_verdict([root], failure_labels=DEFAULT_FAILURE_LABELS)
     assert verdict.failed
     assert verdict.source == "status"
+
+
+def test_select_traces_imports_updated_and_historical_rubric_failures(tmp_path) -> None:
+    """Both updated (score.value=0.0) and historical (score.value=1.0) failed exports import."""
+    pack = _pack(tmp_path)
+    _write_history(
+        pack,
+        [
+            _row(
+                "run-rubric",
+                [
+                    _task(
+                        "rubric-fail",
+                        passed=False,
+                        failures=("Judge rubric failed",),
+                        scores=[{"scorer": "contains", "passed": True, "headline": "ok"}],
+                        spans=[_stored_span()],
+                    )
+                ],
+            )
+        ],
+    )
+    updated_jsonl = render_jsonl(collect_export(pack))
+    updated_sel = select_traces(updated_jsonl.encode("utf-8"), pack_skill="pdf", include_all=False)
+    assert updated_sel.traces_failed == 1
+    assert len(updated_sel.cases) == 1
+    assert updated_sel.cases[0].verdict.failed is True
+    assert updated_sel.cases[0].verdict.source == "afinar"
+
+    # Simulate a historical OTLP export where afinar.check emitted score.value=1.0 on fail.
+    span = json.loads(updated_jsonl.strip())
+    rewritten = 0
+    for attr in span["events"][0]["attributes"]:
+        if attr["key"] == "gen_ai.evaluation.score.value":
+            assert attr["value"] == {"doubleValue": 0.0}
+            attr["value"] = {"doubleValue": 1.0}
+            rewritten += 1
+    assert rewritten == 1
+    historical_jsonl = json.dumps(span) + "\n"
+    historical_sel = select_traces(
+        historical_jsonl.encode("utf-8"), pack_skill="pdf", include_all=False
+    )
+    assert historical_sel.traces_failed == 1
+    assert len(historical_sel.cases) == 1
+    assert historical_sel.cases[0].verdict.failed is True
+    assert historical_sel.cases[0].verdict.source == "afinar"
