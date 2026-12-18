@@ -24,6 +24,7 @@ from afinar.workspace_guard import (
     raise_if_workspace_escaped,
     scope_for,
 )
+from afinar.workspace_guard_policy import is_system_launcher_path
 
 
 def _setup_tree(tmp_path: Path) -> dict[str, Path]:
@@ -367,6 +368,70 @@ def test_shell_parsing_result_bin_zsh_path_wrapper(tmp_path: Path) -> None:
     )
     escapes = _escapes(stdout, ws, protected)
     assert escapes == [os.path.realpath(str(target))]
+
+
+def test_shell_zsh_script_file_outside_is_escape(tmp_path: Path) -> None:
+    tree = _setup_tree(tmp_path)
+    ws, other, protected = tree["ws"], tree["other"], [tree["protected"]]
+    dotenv = other / ".env"
+    dotenv.write_text("SECRET=1\n", encoding="utf-8")
+    stdout = _cursor("shell", {"command": f"zsh {dotenv}"})
+    assert _escapes(stdout, ws, protected) == [os.path.realpath(str(dotenv))]
+
+
+def test_shell_bash_other_pack_skill_md_is_escape(tmp_path: Path) -> None:
+    tree = _setup_tree(tmp_path)
+    ws, other, protected = tree["ws"], tree["other"], [tree["protected"]]
+    target = other / "SKILL.md"
+    stdout = _cursor("shell", {"command": f"bash {target}"})
+    assert _escapes(stdout, ws, protected) == [os.path.realpath(str(target))]
+
+
+def test_named_env_file_in_tmp_is_not_system_launcher(tmp_path: Path) -> None:
+    tree = _setup_tree(tmp_path)
+    ws, protected = tree["ws"], [tree["protected"]]
+    fake_env = tmp_path / "env"
+    fake_env.write_text("not-a-launcher\n", encoding="utf-8")
+    stdout = _cursor("shell", {"command": f"cat {fake_env}"})
+    resolved = os.path.realpath(str(fake_env))
+    assert not is_system_launcher_path(resolved)
+    outcome = _outcome(stdout, ws, protected, scratch_roots=())
+    assert resolved in outcome.logged or resolved in outcome.void
+
+
+def test_write_home_env_file_is_void(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    tree = _setup_tree(tmp_path)
+    ws, protected = tree["ws"], [tree["protected"]]
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    stdout = _cursor("shell", {"command": "echo x > ~/env"})
+    target = os.path.realpath(str(home / "env"))
+    assert target in _escapes(stdout, ws, protected, scratch_roots=())
+
+
+def test_zsh_lc_write_inside_workspace_is_clean(tmp_path: Path) -> None:
+    tree = _setup_tree(tmp_path)
+    ws, protected = tree["ws"], [tree["protected"]]
+    stdout = json.dumps(
+        {
+            "type": "item.completed",
+            "item": {
+                "type": "command_execution",
+                "command": "/bin/zsh -lc 'echo ok > output/smoke.txt'",
+            },
+        }
+    )
+    assert _escapes(stdout, ws, protected) == []
+
+
+def test_usr_bin_env_python_invocation_is_clean(tmp_path: Path) -> None:
+    tree = _setup_tree(tmp_path)
+    ws, protected = tree["ws"], [tree["protected"]]
+    if not os.path.isfile("/usr/bin/env"):
+        pytest.skip("no /usr/bin/env on this host")
+    stdout = _cursor("shell", {"command": "/usr/bin/env python3 -c 'print(1)'"})
+    assert _escapes_no_tmp_scratch(stdout, ws, protected) == []
 
 
 def test_shell_wrapper_dash_c_is_unwrapped(tmp_path: Path) -> None:

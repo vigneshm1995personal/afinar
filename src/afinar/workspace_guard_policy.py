@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import os
+import shutil
 from collections.abc import Sequence
+from functools import lru_cache
 from pathlib import Path
 from typing import Literal, TypedDict
 
@@ -46,6 +48,11 @@ ENV_TEMPLATE_NAMES: frozenset[str] = frozenset(
     {".env.example", ".env.sample", ".env.template", ".env.dist"}
 )
 CLOUD_CONFIG_DIRS: tuple[str, ...] = (".aws", ".azure")
+SYSTEM_BIN_DIRS: frozenset[str] = frozenset(
+    {"/bin", "/usr/bin", "/sbin", "/usr/sbin", "/usr/local/bin", "/usr/libexec"}
+)
+_SYSTEM_SHELL_NAMES: frozenset[str] = frozenset({"sh", "bash", "zsh", "dash"})
+_SYSTEM_LAUNCHER_NAMES: frozenset[str] = _SYSTEM_SHELL_NAMES | frozenset({"env"})
 
 
 class WorkspaceAccessLog(TypedDict):
@@ -128,3 +135,40 @@ def access_log(
         logged_count=len(logged),
         warned_count=len(warned),
     )
+
+
+@lru_cache(maxsize=1)
+def _system_env_realpaths() -> frozenset[str]:
+    out: set[str] = set()
+    for candidate in ("/usr/bin/env", "/bin/env"):
+        try:
+            if os.path.lexists(candidate):
+                out.add(os.path.realpath(candidate))
+        except OSError:
+            continue
+    which = shutil.which("env")
+    if which:
+        try:
+            real = os.path.realpath(which)
+            parent = os.path.realpath(str(Path(real).parent))
+            if parent in SYSTEM_BIN_DIRS:
+                out.add(real)
+        except OSError:
+            pass
+    return frozenset(out)
+
+
+def is_system_launcher_path(resolved: str) -> bool:
+    """True for system shell/env binaries invoked as launchers, not paths merely named env."""
+    if not resolved.startswith("/"):
+        return False
+    name = Path(resolved).name.lower()
+    if name not in _SYSTEM_LAUNCHER_NAMES:
+        return False
+    if name == "env":
+        return resolved in _system_env_realpaths()
+    try:
+        parent = os.path.realpath(str(Path(resolved).parent))
+    except OSError:
+        return False
+    return parent in SYSTEM_BIN_DIRS
