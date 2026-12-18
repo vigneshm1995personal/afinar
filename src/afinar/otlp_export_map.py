@@ -76,27 +76,26 @@ def _label_of(passed: object) -> str:
 
 def evaluation_events(task: Mapping[str, object], *, time_ns: int) -> list[OtlpEvent]:
     case_id = str(task.get("id") or "")
+    passed = task.get("passed")
     status = str(task.get("status") or "").strip().lower()
-    if status == "not scored":
+    if passed is False:
+        overall_label = "fail"
+    elif status == "not scored":
         overall_label = "not_scored"
     elif status in {"pass", "fail", "unsure"}:
         overall_label = status
     else:
-        overall_label = _label_of(task.get("passed"))
+        overall_label = _label_of(passed)
 
-    passed = task.get("passed")
     raw_scores = task.get("scores")
     scores: list[Any] = raw_scores if isinstance(raw_scores, list) else []
     overall_score: float | None
-    if passed is None:
-        overall_score = None
-    elif scores:
-        overall_score = round(
-            sum(1 for s in scores if isinstance(s, dict) and s.get("passed") is True) / len(scores),
-            4,
-        )
+    if overall_label == "pass":
+        overall_score = 1.0
+    elif overall_label == "fail":
+        overall_score = 0.0
     else:
-        overall_score = 1.0 if passed else 0.0
+        overall_score = None
 
     reason_raw = failure_reason(task)
     reason_redacted, _ = truncate_utf8(redact_harness_text(reason_raw), FIELD_MAX_BYTES)
@@ -145,7 +144,7 @@ def evaluation_events(task: Mapping[str, object], *, time_ns: int) -> list[OtlpE
             "gen_ai.evaluation.name": f"afinar.check.{scorer}",
             "gen_ai.evaluation.score.label": _label_of(sp),
         }
-        if sp is not None:
+        if isinstance(sp, bool):
             attrs["gen_ai.evaluation.score.value"] = 1.0 if sp else 0.0
         if expl:
             attrs["gen_ai.evaluation.explanation"] = expl
