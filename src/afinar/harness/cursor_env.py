@@ -13,7 +13,8 @@ from afinar.config import LLMConfig
 from afinar.sandbox import _sandbox_env
 
 CURSOR_HOME_DIRNAME = "cursor-home"
-CURSOR_ISOLATE_HOME_ENV = "CURSOR_ISOLATE_HOME"  # AFINAR_CURSOR_ISOLATE_HOME (SKILLGATE_ legacy)
+# AFINAR_CURSOR_ISOLATE_HOME; legacy alias via compat_env
+CURSOR_ISOLATE_HOME_ENV = "CURSOR_ISOLATE_HOME"
 
 _SAFE_PASSTHROUGH_EXACT = frozenset(
     {

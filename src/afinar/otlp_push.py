@@ -37,16 +37,12 @@ def parse_header_pairs(values: Iterable[str]) -> dict[str, str]:
     for raw in values:
         if "=" not in raw:
             key = raw.strip()
-            raise AfinarError(
-                f"Bad header {key!r}: use KEY=VALUE.", exit_code=2
-            )
+            raise AfinarError(f"Bad header {key!r}: use KEY=VALUE.", exit_code=2)
         key, value = raw.split("=", 1)
         key = key.strip()
         value = value.strip()
         if not _HEADER_NAME_RE.match(key):
-            raise AfinarError(
-                f"Bad header {key!r}: use KEY=VALUE.", exit_code=2
-            )
+            raise AfinarError(f"Bad header {key!r}: use KEY=VALUE.", exit_code=2)
         out[key] = value
     return out
 
@@ -65,9 +61,7 @@ def _parse_comma_headers(text: str) -> dict[str, str]:
         key, value = segment.split("=", 1)
         key = key.strip()
         if not _HEADER_NAME_RE.match(key):
-            raise AfinarError(
-                f"Bad header {key!r}: use KEY=VALUE.", exit_code=2
-            )
+            raise AfinarError(f"Bad header {key!r}: use KEY=VALUE.", exit_code=2)
         out[key] = urllib.parse.unquote(value.strip())
     return out
 
@@ -103,10 +97,7 @@ def validate_endpoint(url: str) -> str:
 def display_endpoint(url: str) -> str:
     parts = urllib.parse.urlsplit(url)
     host = parts.hostname or ""
-    if parts.port:
-        netloc = f"{host}:{parts.port}"
-    else:
-        netloc = host
+    netloc = f"{host}:{parts.port}" if parts.port else host
     return urllib.parse.urlunsplit((parts.scheme, netloc, parts.path, "", ""))
 
 
@@ -123,9 +114,7 @@ def push_batches(
     for batch in batches:
         body = encode_line(batch).encode("utf-8")
         try:
-            response = httpx.post(
-                endpoint, content=body, headers=dict(headers), timeout=timeout
-            )
+            response = httpx.post(endpoint, content=body, headers=dict(headers), timeout=timeout)
         except httpx.HTTPError as exc:
             raise OtlpPushError(
                 f"Couldn't reach {disp}.",

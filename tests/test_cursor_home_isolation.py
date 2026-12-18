@@ -9,6 +9,7 @@ import pytest
 from test_harness_auth import _FakeSandbox, _stub_run
 from test_judge import _cfg
 
+from afinar.compat_env import legacy_name
 from afinar.compat_paths import WORKSPACE_STATE_DIRNAME
 from afinar.harness import AUTH_API_KEY, CursorAgentHarness
 from afinar.harness.cursor_env import (
@@ -154,9 +155,7 @@ def test_runner_env_unchanged_for_diagnostics() -> None:
     assert cursor_runner_child_env(_cfg(cursor_api_key="cur-test"))["HOME"] == os.environ["HOME"]
 
 
-def test_macos_api_key_run_keeps_host_home(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_macos_api_key_run_keeps_host_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     _darwin(monkeypatch)
     ws = tmp_path / "ws"
     ws.mkdir()
@@ -208,7 +207,7 @@ def test_linux_opt_out_keeps_host_home(tmp_path: Path, monkeypatch: pytest.Monke
 
 
 def test_legacy_env_opt_out(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("SKILLGATE_CURSOR_ISOLATE_HOME", "false")
+    monkeypatch.setenv(legacy_name("CURSOR_ISOLATE_HOME"), "false")
     ws = tmp_path / "ws"
     ws.mkdir()
     sandbox = _FakeSandbox(ws)
@@ -228,11 +227,16 @@ def test_unrecognized_flag_uses_platform_default(
     assert "HOME" not in sandbox.env
 
 
-@pytest.mark.parametrize(("platform", "expected"), [("darwin", False), ("linux", True), ("win32", True)])
-def test_isolation_default_by_platform(monkeypatch: pytest.MonkeyPatch, platform: str, expected: bool) -> None:
+@pytest.mark.parametrize(
+    ("platform", "expected"),
+    [("darwin", False), ("linux", True), ("win32", True)],
+)
+def test_isolation_default_by_platform(
+    monkeypatch: pytest.MonkeyPatch, platform: str, expected: bool
+) -> None:
     monkeypatch.setattr("afinar.harness.cursor_env._host_platform", lambda: platform)
     monkeypatch.delenv("AFINAR_CURSOR_ISOLATE_HOME", raising=False)
-    monkeypatch.delenv("SKILLGATE_CURSOR_ISOLATE_HOME", raising=False)
+    monkeypatch.delenv(legacy_name("CURSOR_ISOLATE_HOME"), raising=False)
     assert cursor_home_isolation_enabled() is expected
 
 

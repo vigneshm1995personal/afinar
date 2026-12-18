@@ -6,10 +6,10 @@ import json
 from pathlib import Path
 
 from conftest import plain_text
+from test_otlp_export import _pack, _row, _stored_span, _task, _write_history
 from typer.testing import CliRunner
 
 from afinar.cli import app
-from tests.test_otlp_export import _pack, _row, _stored_span, _task, _write_history
 
 ROOT = Path(__file__).resolve().parents[1]
 runner = CliRunner()

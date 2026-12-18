@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 
 import pytest
+from test_otlp_export import _pack, _row, _stored_span, _task, _write_history
 
 from afinar.otlp_export import collect_export, render_jsonl
 from afinar.otlp_import import (
@@ -16,7 +17,6 @@ from afinar.otlp_import import (
     select_traces,
     trace_verdict,
 )
-from tests.test_otlp_export import _pack, _row, _stored_span, _task, _write_history
 
 
 def _export_bytes(tmp_path) -> bytes:

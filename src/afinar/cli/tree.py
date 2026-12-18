@@ -42,9 +42,9 @@ from afinar.cli.cmd_scaffold import (
     init_cmd,
     new_cmd,
 )
+from afinar.cli.cmd_traces import register_traces_commands
 from afinar.cli.cmd_try import try_cmd
 from afinar.cli.cmd_ui import ui_cmd
-from afinar.cli.cmd_traces import register_traces_commands
 from afinar.cli.cmd_verdict import register_verdict_commands
 from afinar.cli.pack_commands import register_pack_commands
 

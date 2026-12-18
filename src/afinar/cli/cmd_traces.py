@@ -5,12 +5,13 @@ from __future__ import annotations
 import os
 import sys
 from pathlib import Path
+from typing import cast
 
 import typer
 
 import afinar.cli.base as base
 from afinar.allow_root import set_cli_allow_root
-from afinar.case_import import CaseImportError, apply_case_rows
+from afinar.case_import import CaseImportError, OnConflict, apply_case_rows
 from afinar.cli.gate_output import _exit_with_error
 from afinar.errors import AfinarError
 from afinar.otlp_export import (
@@ -45,7 +46,9 @@ _ALLOW_ROOT_HELP = (
 
 def traces_export_cmd(
     pack: Path = typer.Argument(..., help="Skill pack with evals/history"),
-    out: Path | None = typer.Option(None, "--out", help="Write spans to this file (default: stdout)"),
+    out: Path | None = typer.Option(
+        None, "--out", help="Write spans to this file (default: stdout)"
+    ),
     fmt: str = typer.Option(
         "otlp-jsonl",
         "--format",
@@ -68,9 +71,13 @@ def traces_export_cmd(
         None, "--run-id", help="Export this run only (default: every run in history)"
     ),
     allow_root: Path | None = typer.Option(None, "--allow-root", help=_ALLOW_ROOT_HELP),
-    json_out: bool = typer.Option(False, "--json", help="Machine JSON summary (needs --out or --otlp-endpoint)"),
+    json_out: bool = typer.Option(
+        False,
+        "--json",
+        help="Machine JSON summary (needs --out or --otlp-endpoint)",
+    ),
 ) -> None:
-    """Export check runs as OTLP GenAI spans. Exit 0 exported, 1 nothing exported or push failed, 2 bad input."""
+    """Export check runs as OTLP GenAI spans (exit 0 ok, 1 no export/push fail, 2 input)."""
     if allow_root is not None:
         set_cli_allow_root(allow_root.expanduser().resolve())
     machine = json_out
@@ -152,7 +159,7 @@ def traces_export_cmd(
     nbytes = len(text.encode("utf-8"))
     if nbytes > MAX_FILE_BYTES:
         typer.echo(
-            "Output is over 300 MB, the Kubit sandbox upload limit. Export fewer runs with --run-id.",
+            "Output is over 300 MB (Kubit sandbox limit). Export fewer runs with --run-id.",
             err=True,
         )
 
@@ -217,7 +224,9 @@ def traces_export_cmd(
 
 def traces_import_cmd(
     pack: Path = typer.Argument(..., help="Skill pack to add checks to"),
-    file: Path = typer.Argument(..., help="OTLP JSON or JSONL file (resourceSpans or one span per line)"),
+    file: Path = typer.Argument(
+        ..., help="OTLP JSON or JSONL (resourceSpans or one span per line)"
+    ),
     include_all: bool = typer.Option(
         False, "--include-all", help="Import passing traces too (default: failed traces only)"
     ),
@@ -234,16 +243,17 @@ def traces_import_cmd(
     allow_root: Path | None = typer.Option(None, "--allow-root", help=_ALLOW_ROOT_HELP),
     json_out: bool = typer.Option(False, "--json", help="Machine JSON"),
 ) -> None:
-    """Turn failed OTLP traces into checks in evals/cases.yaml. Exit 0 ok, 1 import errors, 2 bad input."""
+    """Turn failed OTLP traces into evals/cases.yaml checks (0 ok, 1 import err, 2 input)."""
     if allow_root is not None:
         set_cli_allow_root(allow_root.expanduser().resolve())
     machine = json_out
-    conflict = on_conflict.strip().lower()
-    if conflict not in {"fail", "skip", "replace"}:
+    conflict_raw = on_conflict.strip().lower()
+    if conflict_raw not in {"fail", "skip", "replace"}:
         _exit_with_error(
             AfinarError("--on-conflict must be fail, skip, or replace.", exit_code=2),
             machine=machine,
         )
+    conflict: OnConflict = cast(OnConflict, conflict_raw)
 
     try:
         dest = resolve_user_path(pack, project_root())
@@ -308,14 +318,18 @@ def traces_import_cmd(
             )
         else:
             if not include_all:
-                typer.echo("No failed traces to import (use --include-all to import passing traces).")
+                typer.echo("No failed traces to import (use --include-all for passing traces).")
             else:
                 typer.echo("No traces with a user prompt to import.")
         raise typer.Exit(0)
 
     try:
         plan = apply_case_rows(
-            dest, rows, format_name="otlp", on_conflict=conflict, dry_run=dry_run
+            dest,
+            rows,
+            format_name="otlp",
+            on_conflict=conflict,
+            dry_run=dry_run,
         )
     except CaseImportError as exc:
         if machine:
@@ -382,9 +396,7 @@ def traces_import_cmd(
             preview = plan.rows[i] if i < len(plan.rows) else None
             action = preview.action if preview else "add"
             prompt = case.prompt[:48]
-            typer.echo(
-                f"row {i + 1:<3}  id:{case.case_id:<24}  {action:<8}  {prompt}"
-            )
+            typer.echo(f"row {i + 1:<3}  id:{case.case_id:<24}  {action:<8}  {prompt}")
         for warn in selection.warnings:
             typer.echo(warn, err=True)
         verb = "Would import" if dry_run else "Imported"

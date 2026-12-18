@@ -57,7 +57,7 @@ class ImportRowPreview:
 class ImportPlan:
     format: str
     rows: list[ImportRowPreview] = field(default_factory=list)
-    checks: list[dict[str, Any]] = field(default_factory=list)
+    checks: list[dict] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
 
     @property
@@ -95,7 +95,7 @@ def parse_import_bytes(
     *,
     filename: str | None = None,
     format_hint: str | None = None,
-) -> tuple[str, list[dict[str, Any]]]:
+) -> tuple[str, list[dict]]:
     fmt = (format_hint or detect_format(filename, content)).lower()
     text = content.decode("utf-8-sig")
     if fmt == "csv":
@@ -109,7 +109,7 @@ def parse_import_bytes(
 
 def plan_case_rows(
     skill_path: str | Path,
-    raw_rows: list[dict[str, Any]],
+    raw_rows: list[dict],
     *,
     format_name: str,
     on_conflict: OnConflict = "fail",
@@ -190,14 +190,12 @@ def plan_case_import(
     on_conflict: OnConflict = "fail",
 ) -> ImportPlan:
     fmt, raw_rows = parse_import_bytes(content, filename=filename, format_hint=format_hint)
-    return plan_case_rows(
-        skill_path, raw_rows, format_name=fmt, on_conflict=on_conflict
-    )
+    return plan_case_rows(skill_path, raw_rows, format_name=fmt, on_conflict=on_conflict)
 
 
 def apply_case_rows(
     skill_path: str | Path,
-    raw_rows: list[dict[str, Any]],
+    raw_rows: list[dict],
     *,
     format_name: str,
     on_conflict: OnConflict = "fail",

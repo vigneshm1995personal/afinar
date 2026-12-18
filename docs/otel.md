@@ -46,8 +46,8 @@ Imported checks get tag `otlp-import` and a `pass_rubric` describing the prior f
 Opt-in integration tests (never CI):
 
 ```bash
-export SKILLGATE_LIVE_SMOKE=1
-export SKILLGATE_LIVE_SMOKE_ROOT="$PWD"   # workspace with `afinar keys set`
+export AFINAR_LIVE_SMOKE=1
+export AFINAR_LIVE_SMOKE_ROOT="$PWD"   # workspace with `afinar keys set`
 pytest -q -m integration tests/integration/test_live_smoke.py
 ```
 

@@ -38,7 +38,8 @@ def test_any_value_to_python_scalars() -> None:
 
 
 def test_any_value_to_python_array_and_kvlist() -> None:
-    assert any_value_to_python({"arrayValue": {"values": [{"stringValue": "a"}, {"intValue": "1"}]}}) == '["a",1]'
+    array_val = {"arrayValue": {"values": [{"stringValue": "a"}, {"intValue": "1"}]}}
+    assert any_value_to_python(array_val) == '["a",1]'
     kv = {
         "kvlistValue": {
             "values": [

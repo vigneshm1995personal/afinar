@@ -5,12 +5,12 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from test_otlp_export import _pack, _row, _stored_span, _task, _write_history
 
 from afinar.case_import import CaseImportError, apply_case_rows, plan_case_rows
 from afinar.case_pack import load_case_pack
 from afinar.otlp_export import collect_export, render_jsonl
 from afinar.otlp_import import IMPORT_TAG, case_rows, select_traces
-from tests.test_otlp_export import _pack, _row, _stored_span, _task, _write_history
 
 
 def _otlp_rows(pack) -> list[dict]:
