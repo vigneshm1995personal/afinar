@@ -85,4 +85,4 @@ With keys present, the live smoke runs real harness `check`, `traces export`, an
 - 4 MB max per JSONL line (spans are truncated or drop large string attributes).
 - 300 MB max export file / import file (Kubit sandbox upload cap).
 
-See `afinar traces export --help` and `afinar traces import --help` for all flags.
+See `afinar traces export --help` and `afinar traces import --help` for all flags, or [mcp.md](mcp.md#opentelemetry-traces) for the `trace_import` and `trace_export` MCP tools.

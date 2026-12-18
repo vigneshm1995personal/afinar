@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 import sys
 from pathlib import Path
 from typing import cast
@@ -18,6 +17,7 @@ from afinar.otlp_export import (
     EXPORT_FORMATS,
     MAX_FILE_BYTES,
     OtlpExportError,
+    atomic_write_text,
     collect_export,
     envelope_batches,
     render_envelope,
@@ -164,9 +164,7 @@ def traces_export_cmd(
         )
 
     if out_path is not None:
-        tmp = out_path.with_name(f".{out_path.name}.tmp")
-        tmp.write_text(text, encoding="utf-8", newline="\n")
-        os.replace(tmp, out_path)
+        atomic_write_text(out_path, text)
     elif endpoint is None:
         sys.stdout.write(text)
         sys.stdout.flush()
@@ -308,6 +306,7 @@ def traces_import_cmd(
                     "format": "otlp",
                     "traces_total": selection.traces_total,
                     "traces_failed": selection.traces_failed,
+                    "planned": 0,
                     "imported": 0,
                     "rows": [],
                     "skipped": [
@@ -359,7 +358,9 @@ def traces_import_cmd(
     except PathTraversalError as exc:
         _exit_with_error(AfinarError(str(exc), exit_code=2), machine=machine)
 
-    imported = 0 if dry_run else len(plan.checks)
+    planned = len(plan.checks)
+    imported = 0 if dry_run else planned
+    warnings = list(dict.fromkeys([*selection.warnings, *plan.warnings]))
     row_payloads = []
     for i, case in enumerate(selection.cases):
         preview = plan.rows[i] if i < len(plan.rows) else None
@@ -383,12 +384,13 @@ def traces_import_cmd(
                 "format": "otlp",
                 "traces_total": selection.traces_total,
                 "traces_failed": selection.traces_failed,
+                "planned": planned,
                 "imported": imported,
                 "rows": row_payloads,
                 "skipped": [
                     {"trace_id": s.trace_id, "reason": s.reason} for s in selection.skipped
                 ],
-                "warnings": selection.warnings,
+                "warnings": warnings,
             }
         )
     else:
@@ -397,10 +399,12 @@ def traces_import_cmd(
             action = preview.action if preview else "add"
             prompt = case.prompt[:48]
             typer.echo(f"row {i + 1:<3}  id:{case.case_id:<24}  {action:<8}  {prompt}")
-        for warn in selection.warnings:
+        for warn in warnings:
             typer.echo(warn, err=True)
-        verb = "Would import" if dry_run else "Imported"
-        typer.echo(f"{verb} {imported} check(s) from otlp.")
+        if dry_run:
+            typer.echo(f"Would import {planned} check(s) from otlp.")
+        else:
+            typer.echo(f"Imported {imported} check(s) from otlp.")
         if selection.skipped:
             typer.echo(f"Skipped {len(selection.skipped)} trace(s).")
     raise typer.Exit(0)

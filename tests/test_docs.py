@@ -461,6 +461,8 @@ MCP_DOC_TOOLS = (
     "doctor",
     "baseline_compare",
     "version_compare",
+    "trace_import",
+    "trace_export",
 )
 
 

@@ -81,8 +81,43 @@ def test_traces_import_dry_run(tmp_path: Path) -> None:
         ["traces", "import", str(pack), str(out), "--dry-run"],
     )
     assert result.exit_code == 0, result.output
-    assert "Would import" in plain_text(result.stdout) or "row" in plain_text(result.stdout)
+    stdout = plain_text(result.stdout)
+    assert "Would import 1 check(s) from otlp." in stdout
     assert (pack / "evals" / "cases.yaml").read_text(encoding="utf-8") == before
+
+
+def test_traces_import_dry_run_json_reports_planned_count(tmp_path: Path) -> None:
+    pack = _history_pack(tmp_path)
+    out = tmp_path / "spans.jsonl"
+    runner.invoke(app, ["traces", "export", str(pack), "--out", str(out)])
+    before = (pack / "evals" / "cases.yaml").read_text(encoding="utf-8")
+    result = runner.invoke(
+        app,
+        ["traces", "import", str(pack), str(out), "--dry-run", "--json"],
+    )
+    assert result.exit_code == 0, result.output
+    payload = json.loads(result.stdout)
+    assert payload["ok"] is True
+    assert payload["dry_run"] is True
+    assert payload["planned"] == 1
+    assert payload["imported"] == 0
+    assert len(payload["rows"]) == 1
+    assert payload["rows"][0]["action"] == "add"
+    assert (pack / "evals" / "cases.yaml").read_text(encoding="utf-8") == before
+
+
+def test_traces_import_dry_run_skip_conflict_reports_zero_planned(tmp_path: Path) -> None:
+    pack = _history_pack(tmp_path)
+    out = tmp_path / "spans.jsonl"
+    runner.invoke(app, ["traces", "export", str(pack), "--out", str(out)])
+    first = runner.invoke(app, ["traces", "import", str(pack), str(out)])
+    assert first.exit_code == 0, first.output
+    result = runner.invoke(
+        app,
+        ["traces", "import", str(pack), str(out), "--dry-run", "--on-conflict", "skip"],
+    )
+    assert result.exit_code == 0, result.output
+    assert "Would import 0 check(s) from otlp." in plain_text(result.stdout)
 
 
 def test_traces_export_bad_format_exit_2(tmp_path: Path) -> None:
