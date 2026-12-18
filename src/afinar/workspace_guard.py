@@ -127,6 +127,10 @@ _FALLBACK_WRITE = re.compile(
     r">|\b(?:rm|mv|cp|tee|touch|mkdir|dd|truncate|install|ln|chmod|chown)\b"
 )
 _SHELL_WRAPPERS = frozenset({"sh", "bash", "zsh", "dash"})
+_SYSTEM_BIN_DIRS: frozenset[str] = frozenset(
+    {"/bin", "/usr/bin", "/sbin", "/usr/sbin", "/usr/local/bin"}
+)
+_SYSTEM_LAUNCHERS: frozenset[str] = _SHELL_WRAPPERS | frozenset({"env"})
 _CMD_SPLITTERS = re.compile(r"&&|\|\||;|\||&|\(|\)")
 _FALLBACK_PATH = re.compile(r"(?:^|[\s=:'\"(])((?:~|/)[^\s'\";|&<>()]*)")
 
@@ -260,6 +264,20 @@ def resolve_tool_path(raw: str, *, base: str, scope: WorkspaceScope) -> str | No
         return None
 
 
+def is_system_launcher_path(resolved: str) -> bool:
+    """True for /bin/zsh-style interpreters invoked as executables, not workspace file reads."""
+    if not resolved.startswith("/"):
+        return False
+    name = Path(resolved).name.lower()
+    if name not in _SYSTEM_LAUNCHERS:
+        return False
+    try:
+        parent = os.path.realpath(str(Path(resolved).parent))
+    except OSError:
+        return False
+    return parent in _SYSTEM_BIN_DIRS
+
+
 def glob_literal_prefix(pattern: str) -> str:
     parts = pattern.replace("\\", "/").split("/")
     literal: list[str] = []
@@ -279,6 +297,8 @@ def is_escape(resolved: str, scope: WorkspaceScope) -> bool:
     if _within(resolved, scope.workspace):
         return False
     if resolved in DEVICE_ALLOW or resolved.startswith("/dev/fd/"):
+        return False
+    if is_system_launcher_path(resolved):
         return False
     for prot in scope.protected:
         if _within(resolved, prot):
@@ -382,6 +402,7 @@ def _shell_segment(
                 nested, _ = _shell_segment(script, cwd=cwd, scope=scope, track_cd=False)
                 out.extend(nested)
                 return out, cwd
+        return out, cwd
     if prog == "cd" and track_cd:
         arg = tokens[1] if len(tokens) > 1 else os.environ.get("HOME", cwd)
         resolved = resolve_tool_path(arg, base=cwd, scope=scope)

@@ -34,7 +34,10 @@ def _finish_baseline(comp, *, machine: bool, summary: str) -> None:
     else:
         base.console.print(table, markup=False)
     if comp.message:
-        base.console.print(comp.message, markup=False)
+        if machine:
+            typer.echo(comp.message, err=True)
+        else:
+            base.console.print(comp.message, markup=False)
     raise typer.Exit(comp.exit_code)
 
 

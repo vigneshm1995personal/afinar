@@ -297,6 +297,78 @@ def test_scratch_under_protected_root_is_escape(tmp_path: Path) -> None:
     assert escapes == [os.path.realpath(str(victim))]
 
 
+def test_codex_zsh_launcher_inside_workspace_is_clean(tmp_path: Path) -> None:
+    tree = _setup_tree(tmp_path)
+    ws, protected = tree["ws"], [tree["protected"]]
+    (ws / "hello.txt").write_text("hi\n", encoding="utf-8")
+    stdout = json.dumps(
+        {
+            "type": "item.completed",
+            "item": {
+                "type": "command_execution",
+                "command": "/bin/zsh -lc 'cat hello.txt'",
+            },
+        }
+    )
+    assert _escapes(stdout, ws, protected) == []
+
+
+def test_codex_zsh_binary_without_script_is_clean(tmp_path: Path) -> None:
+    tree = _setup_tree(tmp_path)
+    ws, protected = tree["ws"], [tree["protected"]]
+    stdout = json.dumps(
+        {
+            "type": "item.completed",
+            "item": {"type": "command_execution", "command": "/bin/zsh"},
+        }
+    )
+    assert _escapes(stdout, ws, protected) == []
+
+
+def test_codex_zsh_lc_still_flags_outside_passwd(tmp_path: Path) -> None:
+    tree = _setup_tree(tmp_path)
+    ws, protected = tree["ws"], [tree["protected"]]
+    passwd = "/etc/passwd"
+    if not os.path.isfile(passwd):
+        pytest.skip("no /etc/passwd on this host")
+    stdout = json.dumps(
+        {
+            "type": "item.completed",
+            "item": {
+                "type": "command_execution",
+                "command": f"/bin/zsh -lc 'cat {passwd}'",
+            },
+        }
+    )
+    outcome = _outcome(stdout, ws, protected, scratch_roots=())
+    assert os.path.realpath(passwd) in outcome.logged or os.path.realpath(passwd) in outcome.void
+
+
+def test_shell_parsing_result_bin_zsh_path_wrapper(tmp_path: Path) -> None:
+    tree = _setup_tree(tmp_path)
+    ws, other, protected = tree["ws"], tree["other"], [tree["protected"]]
+    target = other / "SKILL.md"
+    stdout = _cursor(
+        "shell",
+        {
+            "command": "ignored",
+            "parsingResult": {
+                "executableCommands": [
+                    {
+                        "name": "/bin/zsh",
+                        "args": [
+                            {"type": "word", "value": "-lc"},
+                            {"type": "string", "value": f"cat {target}"},
+                        ],
+                    }
+                ],
+            },
+        },
+    )
+    escapes = _escapes(stdout, ws, protected)
+    assert escapes == [os.path.realpath(str(target))]
+
+
 def test_shell_wrapper_dash_c_is_unwrapped(tmp_path: Path) -> None:
     tree = _setup_tree(tmp_path)
     ws, other, protected = tree["ws"], tree["other"], [tree["protected"]]
@@ -619,7 +691,9 @@ def test_system_dir_listing_and_binary_read_are_logged_not_void(tmp_path: Path) 
     outcome = _outcome(stdout, ws, protected, scratch_roots=())
     assert os.path.realpath("/opt") in outcome.logged
     assert os.path.realpath("/usr/bin") in outcome.logged
-    assert os.path.realpath("/usr/bin/env") in outcome.logged
+    env_bin = os.path.realpath("/usr/bin/env")
+    assert env_bin not in outcome.void
+    assert env_bin not in outcome.logged
 
 
 def test_which_and_command_v_lookups_are_not_void(tmp_path: Path) -> None:

@@ -7,6 +7,7 @@ import os
 import re
 import shlex
 from collections.abc import Sequence
+from pathlib import Path
 from typing import Any, cast
 
 from afinar.workspace_guard import (
@@ -17,7 +18,6 @@ from afinar.workspace_guard import (
     _PATH_ARG_KEYS,
     _READ_FILE_TOOLS,
     _SHELL_TOOLS,
-    _SHELL_WRAPPERS,
     _SKIP_RESULT_KEYS,
     _WRITE_FILE_TOOLS,
     PathAccess,
@@ -153,7 +153,8 @@ def _parse_executable_commands(
     for entry in commands:
         if not isinstance(entry, dict):
             continue
-        name = str(entry.get("name") or "").lower()
+        raw_name = str(entry.get("name") or "")
+        name = Path(raw_name).name.lower()
         args_list = entry.get("args")
         if name == "cd" and isinstance(args_list, list) and args_list:
             val = str(args_list[0].get("value") if isinstance(args_list[0], dict) else args_list[0])
@@ -162,14 +163,7 @@ def _parse_executable_commands(
                 out.append((val, resolved, "read"))
                 cwd_track = resolved
             continue
-        if name in _SHELL_WRAPPERS and isinstance(args_list, list):
-            for arg in args_list:
-                if not isinstance(arg, dict):
-                    continue
-                flag = str(arg.get("value") or "")
-                if flag in {"-c", "-lc", "-ic"}:
-                    continue
-        argv: list[str] = [name]
+        argv: list[str] = [raw_name or name]
         if isinstance(args_list, list):
             for arg in args_list:
                 if isinstance(arg, dict):
