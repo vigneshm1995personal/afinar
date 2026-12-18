@@ -33,6 +33,8 @@ EXPECTED_TOOLS = frozenset(
         "doctor",
         "baseline_compare",
         "version_compare",
+        "trace_import",
+        "trace_export",
     }
 )
 
@@ -45,7 +47,7 @@ def ctx(tmp_path: Path) -> McpContext:
     return McpContext.for_root(tmp_path)
 
 
-def test_build_server_registers_seventeen_tools(ctx: McpContext) -> None:
+def test_build_server_registers_nineteen_tools(ctx: McpContext) -> None:
     server = build_server(ctx)
     names = {tool.name for tool in server._tool_manager.list_tools()}
     assert names == EXPECTED_TOOLS
@@ -55,7 +57,7 @@ def test_server_name_and_instructions_say_afinar(ctx: McpContext) -> None:
     server = build_server(ctx)
     assert server.name == "afinar"
     assert "Afinar AI" in SERVER_INSTRUCTIONS
-    assert len(EXPECTED_TOOLS) == 17
+    assert len(EXPECTED_TOOLS) == 19
     assert {t.name for t in server._tool_manager.list_tools()} == EXPECTED_TOOLS
 
 

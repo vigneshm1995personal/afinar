@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import contextlib
 import copy
-from collections.abc import Mapping
+import os
+import tempfile
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Final, Literal
@@ -47,25 +50,76 @@ class ExportResult:
     skipped_tasks: int
 
 
+def atomic_write_text(dest: Path, text: str) -> None:
+    """Write UTF-8 text atomically via an exclusive temp file in dest's parent."""
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{dest.name}.", suffix=".tmp", dir=dest.parent)
+    tmp_path = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
+            handle.write(text)
+        os.replace(tmp_path, dest)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            tmp_path.unlink(missing_ok=True)
+        raise
+
+
 def collect_export(
-    pack_root: Path, *, run_id: str | None = None, labels: bool = True
+    pack_root: Path,
+    *,
+    run_id: str | None = None,
+    run_ids: Sequence[str] | None = None,
+    latest_only: bool = False,
+    labels: bool = True,
 ) -> ExportResult:
+    if run_id is not None and run_ids is not None:
+        raise OtlpExportError("Pass run_id or run_ids, not both.", exit_code=2)
+    if latest_only and (run_id is not None or run_ids is not None):
+        raise OtlpExportError("Pass latest_only or run_id/run_ids, not both.", exit_code=2)
+
+    run_id_norm = run_id.strip() if run_id is not None else None
+    wanted_ids: list[str] | None = None
+    if run_ids is not None:
+        wanted_ids = [str(rid).strip() for rid in run_ids if str(rid).strip()]
+        if not wanted_ids:
+            raise OtlpExportError("run_ids must contain at least one run id.", exit_code=2)
+
     rows = load_all_history(pack_root, require_readable=True)
     skipped_rows = 0
     skipped_tasks = 0
     run_rows: list[dict] = []
+    wanted_set = set(wanted_ids) if wanted_ids is not None else None
     for row in rows:
         if row.get("kind", "run") != "run":
             continue
-        if run_id is not None and str(row.get("run_id")) != run_id:
+        rid = str(row.get("run_id") or "")
+        if run_id_norm is not None and rid != run_id_norm:
+            continue
+        if wanted_set is not None and rid not in wanted_set:
             continue
         run_rows.append(row)
-    if run_id is not None and not run_rows:
+    if run_id_norm is not None and not run_rows:
         raise OtlpExportError(
-            f"No run {run_id} in this pack's history.",
+            f"No run {run_id_norm} in this pack's history.",
             hint="Run `afinar history` to list run ids.",
             exit_code=2,
         )
+    if wanted_ids is not None:
+        found_ids = {str(r.get("run_id") or "") for r in run_rows}
+        missing = [rid for rid in wanted_ids if rid not in found_ids]
+        if missing:
+            raise OtlpExportError(
+                f"No run {missing[0]} in this pack's history.",
+                hint="Run `afinar history` to list run ids.",
+                exit_code=2,
+            )
+    if latest_only and run_rows:
+        exportable = [
+            r
+            for r in run_rows
+            if isinstance(r.get("report"), dict) and isinstance(r["report"].get("tasks"), list)
+        ]
+        run_rows = exportable[-1:] if exportable else run_rows[-1:]
 
     resource = {
         "attributes": otlp_attributes(
@@ -218,6 +272,7 @@ __all__ = [
     "OtlpExportError",
     "SCOPE_NAME",
     "TRUNCATION_MARKER_PREFIX",
+    "atomic_write_text",
     "collect_export",
     "encode_line",
     "envelope_batches",

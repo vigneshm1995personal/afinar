@@ -13,16 +13,20 @@ from afinar.errors import AfinarError
 from afinar.mcp import tools as mcp_tools
 from afinar.mcp.context import McpContext
 from afinar.mcp.stdio_guard import ProtocolStreams
+from afinar.mcp.traces import TraceExportResult, TraceImportResult
 
 SERVER_INSTRUCTIONS = (
     "Local Afinar AI. Tools act on skill packs under the project root. "
     "dataset_get is compact; use case_get for one case in full. "
     "Start a check with check_start, then poll check_poll until status is not 'running'. "
     "Then use report_get for the full report. One check at a time. "
-    "Partial case_ids run as tryouts and never move the Deploy gate."
+    "Partial case_ids run as tryouts and never move the Deploy gate. "
+    "Use trace_import to turn failed OTLP traces into checks and "
+    "trace_export to export runs as OTLP."
 )
 
 _F = TypeVar("_F", bound=Callable[..., dict[str, Any]])
+_R = TypeVar("_R")
 
 
 def _render(exc: AfinarError) -> str:
@@ -32,6 +36,13 @@ def _render(exc: AfinarError) -> str:
 
 
 def _call(ctx: McpContext, fn: Callable[..., dict[str, Any]], **kwargs: Any) -> dict[str, Any]:
+    try:
+        return fn(ctx, **kwargs)
+    except AfinarError as exc:
+        raise ToolError(_render(exc)) from exc
+
+
+def _call_typed(ctx: McpContext, fn: Callable[..., _R], **kwargs: object) -> _R:
     try:
         return fn(ctx, **kwargs)
     except AfinarError as exc:
@@ -250,6 +261,54 @@ def build_server(ctx: McpContext) -> FastMCP:
             baseline_skill=baseline_skill,
             skill_version=skill_version,
             no_judge=no_judge,
+        )
+
+    @server.tool()
+    def trace_import(
+        skill: str,
+        path: str | None = None,
+        content: str | None = None,
+        include_all: bool = False,
+        on_conflict: Literal["fail", "skip", "replace"] = "fail",
+        fail_labels: list[str] | None = None,
+        any_skill: bool = False,
+        dry_run: bool = False,
+    ) -> TraceImportResult:
+        """Import failed OTLP traces (JSON/JSONL path or content) into regression checks."""
+        return _call_typed(
+            ctx,
+            mcp_tools.trace_import,
+            skill=skill,
+            path=path,
+            content=content,
+            include_all=include_all,
+            on_conflict=on_conflict,
+            fail_labels=fail_labels,
+            any_skill=any_skill,
+            dry_run=dry_run,
+        )
+
+    @server.tool()
+    def trace_export(
+        skill: str,
+        out_path: str,
+        format: Literal["otlp-jsonl", "otlp-json"] = "otlp-jsonl",
+        run_id: str | None = None,
+        run_ids: list[str] | None = None,
+        latest_only: bool = False,
+        no_labels: bool = False,
+    ) -> TraceExportResult:
+        """Export check runs for a skill as OTLP JSONL/JSON to a workspace file outside the pack."""
+        return _call_typed(
+            ctx,
+            mcp_tools.trace_export,
+            skill=skill,
+            out_path=out_path,
+            format=format,
+            run_id=run_id,
+            run_ids=run_ids,
+            latest_only=latest_only,
+            no_labels=no_labels,
         )
 
     @server.tool()

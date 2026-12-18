@@ -9,7 +9,7 @@ Afinar AI ships a **local Model Context Protocol (MCP) server** over **stdio**. 
 
 Use **`afinar mcp`** when an IDE or headless agent needs programmatic access (Cursor, Claude Code, Codex, custom MCP clients). Use the **CLI** for scripts and CI (`afinar check`, `afinar deploy`). Use **`afinar ui`** when you want the browser UI.
 
-Seventeen tools are registered (see [Tools](#tools)). Checks need `afinar login` or a configured provider key.
+Nineteen tools are registered (see [Tools](#tools)). Checks need `afinar login` or a configured provider key.
 
 ## Install
 
@@ -161,6 +161,7 @@ Transport: stdio. Initialize the session, then `tools/list` and `tools/call`. To
 5. `check_start` → `check_poll` until `status` is not `running` (use `include_report` when finished; optional `wait_seconds` long-poll up to 120s).
 6. Optional: `baseline_compare` / `version_compare` for with-vs-without-skill or two folder versions.
 7. `report_get` for the full saved report shape, or `report_latest` for the newest run on a pack.
+8. Optional observability loop: `trace_import` failed OTLP traces into checks (`dry_run` first), fix and re-check the skill, then `trace_export` post-fix runs to an OTLP JSONL/JSON file inside the workspace.
 
 ## Tools
 
@@ -185,6 +186,8 @@ Summary:
 | `doctor` | Agents, key presence (booleans), version |
 | `baseline_compare` | With/without-skill baseline on the pack |
 | `version_compare` | Compare two skill versions (delta-style) |
+| `trace_import` | Turn failed OTLP traces (JSON/JSONL) into regression checks |
+| `trace_export` | Export check runs as OTLP JSONL/JSON to a workspace file |
 
 Pack-editing tools return a compact `dataset` (`include_files=false`) unless noted. For `tool_checks` schema details see [writing-a-dataset.md#tool-call-checks](writing-a-dataset.md#tool-call-checks) and [pack.md](pack.md).
 
@@ -375,6 +378,41 @@ Compares the pack against a `baseline_skill` folder (or alternate version path).
 | `include_report` | boolean | true | `false` compacts like `check_poll` |
 
 Matches `afinar history show --json` when `include_report` is true. Falls back to on-disk run status for in-flight runs (same snapshot as **`check_poll`**). Error: `No run named <id>.`
+
+### OpenTelemetry traces
+
+#### `trace_import`
+
+Turns failed OTLP traces (JSON or JSONL) into pinned regression checks in `evals/cases.yaml`, matching `afinar traces import`. Pass **exactly one** of `path` (workspace file) or `content` (inline JSON/JSONL).
+
+| Parameter | Type | Default | Notes |
+| --- | --- | --- | --- |
+| `skill` | string | (required) | Pack name, path, or `SKILL.md` path |
+| `path` | string \| null | null | OTLP JSON/JSONL file path inside the project root |
+| `content` | string \| null | null | Raw OTLP JSON/JSONL content (mutually exclusive with `path`) |
+| `include_all` | boolean | false | Import passing traces too (default: failed traces only) |
+| `on_conflict` | `fail` \| `skip` \| `replace` | `fail` | Handling when a check ID already exists |
+| `fail_labels` | string[] \| null | null | Extra evaluation labels that mark a trace failed |
+| `any_skill` | boolean | false | Also import traces recorded for a different skill |
+| `dry_run` | boolean | false | Plan only, no writes (`planned` reports queued count; `imported` is `0`) |
+
+**Returns:** `{ok, dry_run, format, source, traces_total, traces_failed, planned, imported, rows, skipped, warnings, dataset}`.
+
+#### `trace_export`
+
+Exports check runs for a skill as OTLP GenAI spans to a file inside the project root (and outside the skill pack so the pack fingerprint stays unchanged), matching `afinar traces export`.
+
+| Parameter | Type | Default | Notes |
+| --- | --- | --- | --- |
+| `skill` | string | (required) | Pack name, path, or `SKILL.md` path |
+| `out_path` | string | (required) | Destination `.jsonl`/`.ndjson`/`.json` file inside the workspace root, outside any skill pack |
+| `format` | `otlp-jsonl` \| `otlp-json` | `otlp-jsonl` | One span per line or single `resourceSpans` document |
+| `run_id` | string \| null | null | Export one specific run ID |
+| `run_ids` | string[] \| null | null | Export multiple specific run IDs (mutually exclusive with `run_id`) |
+| `latest_only` | boolean | false | Export only the newest run in history (mutually exclusive with `run_id`/`run_ids`) |
+| `no_labels` | boolean | false | Omit `gen_ai.evaluation.result` events |
+
+**Returns:** `{ok, format, out, out_path, runs, traces, spans, truncated_spans, labels, bytes, skipped_rows, skipped_tasks, warnings}`.
 
 ### Diagnostics
 

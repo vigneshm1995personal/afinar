@@ -99,8 +99,24 @@ def _exercise_all_tools(
         config={"harness": "cursor-agent", "judge": {"provider": "skip"}},
     )
     outputs.append(mcp_tools.report_get(ctx, run_id="all13-hist", skill="pdf"))
+    exported = mcp_tools.trace_export(
+        ctx,
+        skill="pdf",
+        out_path="traces/all-tools.jsonl",
+        run_id=run_id,
+    )
+    outputs.append(exported)
+    outputs.append(
+        mcp_tools.trace_import(
+            ctx,
+            skill="pdf",
+            path="traces/all-tools.jsonl",
+            include_all=True,
+            dry_run=True,
+        )
+    )
     outputs.append(mcp_tools.doctor(ctx))
-    assert len(outputs) == 15
+    assert len(outputs) == 17
     return outputs
 
 
