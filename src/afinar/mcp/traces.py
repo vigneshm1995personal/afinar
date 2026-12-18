@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Literal, TypedDict, cast
+from typing import Literal, cast
+
+from typing_extensions import TypedDict
 
 from afinar.case_import import OnConflict, apply_case_rows
 from afinar.case_pack import dataset_view
