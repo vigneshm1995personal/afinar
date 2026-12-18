@@ -271,6 +271,8 @@ def is_system_launcher_path(resolved: str) -> bool:
     name = Path(resolved).name.lower()
     if name not in _SYSTEM_LAUNCHERS:
         return False
+    if name == "env":
+        return True
     try:
         parent = os.path.realpath(str(Path(resolved).parent))
     except OSError:
