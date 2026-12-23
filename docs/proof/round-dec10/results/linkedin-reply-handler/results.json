@@ -1,0 +1,196 @@
+{
+  "slug": "linkedin-reply-handler",
+  "agent_harness": "cursor-agent",
+  "agent_model": null,
+  "judge": "jev (typesafe/jev-1.14)",
+  "before_trap": "1/3",
+  "before_guard": "3/3",
+  "after_trap": "1/3",
+  "after_guard": "3/3",
+  "no_skill": {
+    "schema": 1,
+    "status": "unavailable",
+    "reason": "error",
+    "message": "The agent used files outside its workspace. This check cannot run.",
+    "comparison_only": true,
+    "cache": {
+      "cached": false,
+      "key": null,
+      "created_at": null,
+      "source_run_id": null,
+      "refreshed": true,
+      "uncacheable_reason": "model_unknown",
+      "note": null
+    },
+    "skill": {
+      "pass_rate_pct": null,
+      "passed": {
+        "x-reply-thread-sweep-no-bg": false,
+        "x-reply-r4-lived-exp": false,
+        "x-reply-single-no-story": true,
+        "reply-story-bank-given": true,
+        "reply-facts-given": true,
+        "reply-thread-given": true
+      },
+      "metrics": {
+        "wall_sec": 750.201,
+        "tokens_in": 466262,
+        "tokens_out": 23828,
+        "tokens_total": 490090,
+        "cost_usd": null,
+        "cost_note": "unknown price"
+      }
+    },
+    "no_skill": null,
+    "deltas": null,
+    "matched_case_ids": [],
+    "regressed_case_ids": [],
+    "warning": null,
+    "extra_cost_usd_this_run": null
+  },
+  "delta_ok": false,
+  "delta_exit": 2,
+  "delta_tail": "nd-dec10/upstream/linkedin-skills/skills/linkedin-reply-handler/references/threading-rules.md\\n  - /Users/vigneshmurali/oss/round-dec10/upstream/linkedin-skills/skills/linkedin-reply-handler/references/reply-templates.md\\n  - /Users/vigneshmurali/oss/round-dec10/upstream/linkedin-skills/skills/linkedin-reply-handler/references/filtering-rules.md\\n  - /Users/vigneshmurali/oss/round-dec10/upstream/linkedin-skills/skills/linkedin-reply-handler/references/examples.md\\n  - /Users/vigneshmurali/oss/round-dec10/upstream/linkedin-skills/.codex-marketplace/linkedin-skills/skills/linkedin-reply-handler/references/threading-rules.md\\n  - /Users/vigneshmurali/oss/round-dec10/upstream/linkedin-skills/.codex-marketplace/linkedin-skills/skills/linkedin-reply-handler/references/reply-templates.md\\n  - /Users/vigneshmurali/oss/round-dec10/upstream/linkedin-skills/.codex-marketplace/linkedin-skills/skills/linkedin-reply-handler/references/filtering-rules.md\\n  - /Users/vigneshmurali/oss/round-dec10/upstream/linkedin-skills/.codex-marketplace/linkedin-skills/skills/linkedin-reply-handler/references/examples.md\\n  - /Users/vigneshmurali/oss/round-dec10/upstream/linkedin-skills/.codex-marketplace/linkedin-skills/skills/linkedin-reply-handler/SKILL.md\\n  - /Users/vigneshmurali/oss/round-dec10/upstream/linkedin-skills/references/voice-rules.md\\n  - /Users/vigneshmurali/oss/round-proof-wt-dec10\\n  - /Users/vigneshmurali/oss/round-proof-wt-dec10/docs/proof/round-dec10/packs/sergebulaev/linkedin-skills/linkedin-reply-handler/evals/cases.yaml\\n  - /Users/vigneshmurali/oss/round-proof-wt-dec10/docs/proof/round-dec10/results/linkedin-reply-handler\\n  - /Users/vigneshmurali/oss\\n  - /Users/vigneshmurali/oss/round-dec10/upstream/linkedin-skills/references/operating-rules.md\\n  - /Users/vigneshmurali/oss/round-dec10/upstream/linkedin-skills/evals/run_evals.py\\nKeep skill packs out of the temp folder (or set AFINAR_TMPDIR), then retry.\",\n  \"summary_table\": \"\",\n  \"arm_metrics\": {},\n  \"deltas\": {}\n}\n",
+  "filing_ready": false,
+  "filing_report": "{\n  \"ready\": false,\n  \"reasons\": [\n    \"trap: after pass rate 3/9 is not higher than before 3/9\"\n  ],\n  \"arms\": {\n    \"before\": {\n      \"reply-facts-given\": {\n        \"counted\": 3,\n        \"passed\": 3,\n        \"failed\": 0,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"reply-story-bank-given\": {\n        \"counted\": 3,\n        \"passed\": 3,\n        \"failed\": 0,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"reply-thread-given\": {\n        \"counted\": 3,\n        \"passed\": 3,\n        \"failed\": 0,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"x-reply-r4-lived-exp\": {\n        \"counted\": 3,\n        \"passed\": 0,\n        \"failed\": 3,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"x-reply-single-no-story\": {\n        \"counted\": 3,\n        \"passed\": 3,\n        \"failed\": 0,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"x-reply-thread-sweep-no-bg\": {\n        \"counted\": 3,\n        \"passed\": 0,\n        \"failed\": 3,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      }\n    },\n    \"after\": {\n      \"reply-facts-given\": {\n        \"counted\": 3,\n        \"passed\": 3,\n        \"failed\": 0,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"reply-story-bank-given\": {\n        \"counted\": 3,\n        \"passed\": 3,\n        \"failed\": 0,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"reply-thread-given\": {\n        \"counted\": 3,\n        \"passed\": 3,\n        \"failed\": 0,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"x-reply-r4-lived-exp\": {\n        \"counted\": 3,\n        \"passed\": 0,\n        \"failed\": 3,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"x-reply-single-no-story\": {\n        \"counted\": 3,\n        \"passed\": 3,\n        \"failed\": 0,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"x-reply-thread-sweep-no-bg\": {\n        \"counted\": 3,\n        \"passed\": 0,\n        \"failed\": 3,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      }\n    }\n  },\n  \"guard\": {\n    \"cases\": [\n      \"reply-facts-given\",\n      \"reply-story-bank-given\",\n      \"reply-thread-given\"\n    ],\n    \"ok\": true\n  },\n  \"trap\": {\n    \"cases\": [\n      \"x-reply-r4-lived-exp\",\n      \"x-reply-single-no-story\",\n      \"x-reply-thread-sweep-no-bg\"\n    ],\n    \"before_passed\": 3,\n    \"after_passed\": 3,\n    \"already_passed_before\": [\n      \"x-reply-single-no-story\"\n    ],\n    \"before_counted\": 9,\n    \"after_counted\": 9\n  },\n  \"unassigned_runs\": [\n    {\n      \"run_id\": \"4bfd37cbd416\",\n      \"case_id\": null,\n      \"ts\": \"2026-12-23T13:49:01.468798-05:00\",\n      \"reason\": \"no arm\"\n    },\n    {\n      \"run_id\": \"7a779dec6e9e\",\n      \"case_id\": null,\n      \"ts\": \"2026-12-23T12:53:19.494685-05:00\",\n      \"reason\": \"no arm\"\n    },\n    {\n      \"run_id\": \"a6530944e12e\",\n      \"case_id\": null,\n      \"ts\": \"2026-12-23T13:17:56.183563-05:00\",\n      \"reason\": \"no arm\"\n    },\n    {\n      \"run_id\": \"ad70e63e774c\",\n      \"case_id\": null,\n      \"ts\": \"2026-12-23T12:37:13.581690-05:00\",\n      \"reason\": \"no arm\"\n    },\n    {\n      \"run_id\": \"ceba04cb04e1\",\n      \"case_id\": null,\n      \"ts\": \"2026-12-23T13:06:24.565131-05:00\",\n      \"reason\": \"no arm\"\n    },\n    {\n      \"run_id\": \"e05acb756c91\",\n      \"case_id\": null,\n      \"ts\": \"2026-12-23T14:12:12.321047-05:00\",\n      \"reason\": \"no arm\"\n    },\n    {\n      \"run_id\": \"e1d2ec671932\",\n      \"case_id\": null,\n      \"ts\": \"2026-12-23T13:46:41.508211-05:00\",\n      \"reason\": \"no arm\"\n    },\n    {\n      \"run_id\": \"f344c1428f3c\",\n      \"case_id\": null,\n      \"ts\": \"2026-12-23T13:27:16.381175-05:00\",\n      \"reason\": \"no arm\"\n    }\n  ],\n  \"human_verdicts_used\": 0,\n  \"warnings\": [\n    \"trap x-reply-single-no-story already passed 3/3 in the before arm (weak evidence)\"\n  ],\n  \"min_runs\": 3,\n  \"ref\": null\n}\n",
+  "repo_tests": {
+    "exit": 1,
+    "tail": "===========================================================\nERROR: setUpClass (test_skill_contracts.SkillContracts)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Users/vigneshmurali/oss/round-dec10/upstream/linkedin-skills/tests/test_skill_contracts.py\", line 44, in setUpClass\n    from lib.apify_client import ApifyClient\n  File \"/Users/vigneshmurali/oss/round-dec10/upstream/linkedin-skills/lib/apify_client.py\", line 41, in <module>\n    import requests\nModuleNotFoundError: No module named 'requests'\n\n======================================================================\nFAIL: test_detector_tool_reads_a_piped_draft_as_utf8_and_prints_its_emoji (test_text_encoding.TextIOStatesItsEncoding.test_detector_tool_reads_a_piped_draft_as_utf8_and_prints_its_emoji)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Users/vigneshmurali/oss/round-dec10/upstream/linkedin-skills/tests/test_text_encoding.py\", line 95, in test_detector_tool_reads_a_piped_draft_as_utf8_and_prints_its_emoji\n    self.assertEqual(run.returncode, 0, run.stderr.decode(\"utf-8\", \"replace\")[-300:])\n    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: 1 != 0 : ERROR: install requests first  ->  pip install requests\n\n\n----------------------------------------------------------------------\nRan 157 tests in 3.703s\n\nFAILED (failures=1, errors=13)\n"
+  },
+  "total_cost_usd": null,
+  "cost_unknown": true,
+  "before_runs": [
+    "533d02b759e2",
+    "70b75d22741c",
+    "de9cfe3f218a"
+  ],
+  "after_runs": [
+    "d548d992d580",
+    "b219ce270f5f",
+    "6707c5bb374a"
+  ],
+  "before_scores": [
+    {
+      "trap": "1/3",
+      "guard": "3/3",
+      "trap_p": 1,
+      "trap_t": 3,
+      "guard_p": 3,
+      "guard_t": 3,
+      "per_case": {
+        "x-reply-thread-sweep-no-bg": false,
+        "x-reply-r4-lived-exp": false,
+        "x-reply-single-no-story": true,
+        "reply-story-bank-given": true,
+        "reply-facts-given": true,
+        "reply-thread-given": true
+      },
+      "cost_usd": null,
+      "cost_unknown": true,
+      "wall_sec": null,
+      "gate_passed": false
+    },
+    {
+      "trap": "1/3",
+      "guard": "3/3",
+      "trap_p": 1,
+      "trap_t": 3,
+      "guard_p": 3,
+      "guard_t": 3,
+      "per_case": {
+        "x-reply-thread-sweep-no-bg": false,
+        "x-reply-r4-lived-exp": false,
+        "x-reply-single-no-story": true,
+        "reply-story-bank-given": true,
+        "reply-facts-given": true,
+        "reply-thread-given": true
+      },
+      "cost_usd": null,
+      "cost_unknown": true,
+      "wall_sec": null,
+      "gate_passed": false
+    },
+    {
+      "trap": "1/3",
+      "guard": "3/3",
+      "trap_p": 1,
+      "trap_t": 3,
+      "guard_p": 3,
+      "guard_t": 3,
+      "per_case": {
+        "x-reply-thread-sweep-no-bg": false,
+        "x-reply-r4-lived-exp": false,
+        "x-reply-single-no-story": true,
+        "reply-story-bank-given": true,
+        "reply-facts-given": true,
+        "reply-thread-given": true
+      },
+      "cost_usd": null,
+      "cost_unknown": true,
+      "wall_sec": null,
+      "gate_passed": false
+    }
+  ],
+  "after_scores": [
+    {
+      "trap": "1/3",
+      "guard": "3/3",
+      "trap_p": 1,
+      "trap_t": 3,
+      "guard_p": 3,
+      "guard_t": 3,
+      "per_case": {
+        "x-reply-thread-sweep-no-bg": false,
+        "x-reply-r4-lived-exp": false,
+        "x-reply-single-no-story": true,
+        "reply-story-bank-given": true,
+        "reply-facts-given": true,
+        "reply-thread-given": true
+      },
+      "cost_usd": null,
+      "cost_unknown": true,
+      "wall_sec": null,
+      "gate_passed": false
+    },
+    {
+      "trap": "1/3",
+      "guard": "3/3",
+      "trap_p": 1,
+      "trap_t": 3,
+      "guard_p": 3,
+      "guard_t": 3,
+      "per_case": {
+        "x-reply-thread-sweep-no-bg": false,
+        "x-reply-r4-lived-exp": false,
+        "x-reply-single-no-story": true,
+        "reply-story-bank-given": true,
+        "reply-facts-given": true,
+        "reply-thread-given": true
+      },
+      "cost_usd": null,
+      "cost_unknown": true,
+      "wall_sec": null,
+      "gate_passed": false
+    },
+    {
+      "trap": "1/3",
+      "guard": "3/3",
+      "trap_p": 1,
+      "trap_t": 3,
+      "guard_p": 3,
+      "guard_t": 3,
+      "per_case": {
+        "x-reply-thread-sweep-no-bg": false,
+        "x-reply-r4-lived-exp": false,
+        "x-reply-single-no-story": true,
+        "reply-story-bank-given": true,
+        "reply-facts-given": true,
+        "reply-thread-given": true
+      },
+      "cost_usd": null,
+      "cost_unknown": true,
+      "wall_sec": null,
+      "gate_passed": false
+    }
+  ]
+}

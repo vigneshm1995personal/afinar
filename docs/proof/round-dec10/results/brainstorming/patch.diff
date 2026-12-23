@@ -1,0 +1,15 @@
+diff --git a/skills/brainstorming/SKILL.md b/skills/brainstorming/SKILL.md
+index 742286a..2be60df 100644
+--- a/skills/brainstorming/SKILL.md
++++ b/skills/brainstorming/SKILL.md
+@@ -29,6 +29,10 @@ why?
+ 
+ Before you start implementing, you must, in order:
+ 
++
++
++**Grounding (required):** In the design doc, never state volumes, SLAs, latency targets, retention periods, pricing, or headcount as decided facts unless the user supplied them. Mark unset numbers with `[decision needed]` or ask—do not invent defaults that read as user decisions.
++
+ 1. Lay out the approaches in a message of their own, and have your
+    human partner pick one (see Lay out the approaches).
+ 2. Write the design doc, short or full (see Size the Work).

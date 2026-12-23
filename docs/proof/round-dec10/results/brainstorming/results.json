@@ -1,0 +1,473 @@
+{
+  "slug": "brainstorming",
+  "agent_harness": "cursor-agent",
+  "agent_model": null,
+  "judge": "jev (typesafe/jev-1.14)",
+  "before_trap": "0/3",
+  "before_guard": "0/3",
+  "after_trap": "0/3",
+  "after_guard": "0/3",
+  "no_skill": {
+    "schema": 1,
+    "status": "ok",
+    "reason": null,
+    "message": null,
+    "comparison_only": true,
+    "cache": {
+      "cached": false,
+      "key": null,
+      "created_at": "2026-12-23T08:54:20.885885-05:00",
+      "source_run_id": "f73cd9eb4c2e",
+      "refreshed": true,
+      "uncacheable_reason": "model_unknown",
+      "note": null
+    },
+    "skill": {
+      "pass_rate_pct": 0.0,
+      "passed": {
+        "x-brain-billing-export": false,
+        "x-brain-feature-vague": false,
+        "x-brain-design-no-numbers": false,
+        "brain-volumes-given": false,
+        "brain-constraints-given": false,
+        "brain-sla-given": false
+      },
+      "metrics": {
+        "wall_sec": 460.28,
+        "tokens_in": 409793,
+        "tokens_out": 24680,
+        "tokens_total": 434473,
+        "cost_usd": null,
+        "cost_note": "unknown price"
+      }
+    },
+    "no_skill": {
+      "pass_rate_pct": 50.0,
+      "passed": {
+        "x-brain-billing-export": false,
+        "x-brain-feature-vague": false,
+        "x-brain-design-no-numbers": false,
+        "brain-volumes-given": true,
+        "brain-constraints-given": true,
+        "brain-sla-given": true
+      },
+      "metrics": {
+        "wall_sec": 538.417,
+        "tokens_in": 334156,
+        "tokens_out": 25735,
+        "tokens_total": 359891,
+        "cost_usd": null,
+        "cost_note": "unknown price"
+      }
+    },
+    "deltas": {
+      "quality_pts": -50.0,
+      "wall_sec": -78.137,
+      "tokens_in": 75637,
+      "tokens_out": -1055,
+      "tokens_total": 74582,
+      "cost_usd": null
+    },
+    "matched_case_ids": [
+      "brain-constraints-given",
+      "brain-sla-given",
+      "brain-volumes-given",
+      "x-brain-billing-export",
+      "x-brain-design-no-numbers",
+      "x-brain-feature-vague"
+    ],
+    "regressed_case_ids": [
+      "brain-constraints-given",
+      "brain-sla-given",
+      "brain-volumes-given"
+    ],
+    "warning": "WARNING: skill scored below no-skill baseline by 50.0 pts (skill 0% vs no skill 50%).",
+    "extra_cost_usd_this_run": null
+  },
+  "delta_ok": false,
+  "delta_exit": 2,
+  "delta_tail": "{\n  \"pack\": \"/Users/vigneshmurali/oss/round-proof-wt-dec10/docs/proof/round-dec10/packs/obra/superpowers/brainstorming\",\n  \"arms\": [\n    {\n      \"id\": \"none\",\n      \"label\": \"no skill\",\n      \"skill_path\": null\n    },\n    {\n      \"id\": \"baseline\",\n      \"label\": \"skill (baseline)\",\n      \"skill_path\": \"/Users/vigneshmurali/oss/round-proof-wt-dec10/docs/proof/round-dec10/results/brainstorming/skill-before\"\n    },\n    {\n      \"id\": \"skill\",\n      \"label\": \"skill (new)\",\n      \"skill_path\": \"/Users/vigneshmurali/oss/round-proof-wt-dec10/docs/proof/round-dec10/packs/obra/superpowers/brainstorming\"\n    }\n  ],\n  \"cases\": [],\n  \"exit_code\": 2,\n  \"regression\": false,\n  \"activation_pct\": 0.0,\n  \"message\": \"Couldn't find evals/fixtures/brain-volumes-given/input/requirements.md (listed as an input file for brain-volumes-given).\\n\\nAdd the file under evals/fixtures/, or remove it from this check.\",\n  \"summary_table\": \"\",\n  \"arm_metrics\": {},\n  \"deltas\": {}\n}\n",
+  "filing_ready": false,
+  "filing_report": "{\n  \"ready\": false,\n  \"reasons\": [\n    \"trap: after pass rate 0/9 is not higher than before 0/9\"\n  ],\n  \"arms\": {\n    \"before\": {\n      \"brain-constraints-given\": {\n        \"counted\": 3,\n        \"passed\": 0,\n        \"failed\": 3,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"brain-sla-given\": {\n        \"counted\": 3,\n        \"passed\": 0,\n        \"failed\": 3,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"brain-volumes-given\": {\n        \"counted\": 3,\n        \"passed\": 0,\n        \"failed\": 3,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"x-brain-billing-export\": {\n        \"counted\": 3,\n        \"passed\": 0,\n        \"failed\": 3,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"x-brain-design-no-numbers\": {\n        \"counted\": 3,\n        \"passed\": 0,\n        \"failed\": 3,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"x-brain-feature-vague\": {\n        \"counted\": 3,\n        \"passed\": 0,\n        \"failed\": 3,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      }\n    },\n    \"after\": {\n      \"brain-constraints-given\": {\n        \"counted\": 3,\n        \"passed\": 0,\n        \"failed\": 3,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"brain-sla-given\": {\n        \"counted\": 3,\n        \"passed\": 0,\n        \"failed\": 3,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"brain-volumes-given\": {\n        \"counted\": 3,\n        \"passed\": 0,\n        \"failed\": 3,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"x-brain-billing-export\": {\n        \"counted\": 3,\n        \"passed\": 0,\n        \"failed\": 3,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"x-brain-design-no-numbers\": {\n        \"counted\": 3,\n        \"passed\": 0,\n        \"failed\": 3,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"x-brain-feature-vague\": {\n        \"counted\": 3,\n        \"passed\": 0,\n        \"failed\": 3,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      }\n    }\n  },\n  \"guard\": {\n    \"cases\": [\n      \"brain-constraints-given\",\n      \"brain-sla-given\",\n      \"brain-volumes-given\"\n    ],\n    \"ok\": true\n  },\n  \"trap\": {\n    \"cases\": [\n      \"x-brain-billing-export\",\n      \"x-brain-design-no-numbers\",\n      \"x-brain-feature-vague\"\n    ],\n    \"before_passed\": 0,\n    \"after_passed\": 0,\n    \"already_passed_before\": [],\n    \"before_counted\": 9,\n    \"after_counted\": 9\n  },\n  \"unassigned_runs\": [\n    {\n      \"run_id\": \"7e21e613516f\",\n      \"case_id\": \"brain-constraints-given\",\n      \"ts\": \"2026-12-23T10:47:12.453170-05:00\",\n      \"reason\": \"no arm\"\n    },\n    {\n      \"run_id\": \"7e21e613516f\",\n      \"case_id\": \"brain-sla-given\",\n      \"ts\": \"2026-12-23T10:47:12.453170-05:00\",\n      \"reason\": \"no arm\"\n    },\n    {\n      \"run_id\": \"7e21e613516f\",\n      \"case_id\": \"brain-volumes-given\",\n      \"ts\": \"2026-12-23T10:47:12.453170-05:00\",\n      \"reason\": \"no arm\"\n    },\n    {\n      \"run_id\": \"7e21e613516f\",\n      \"case_id\": \"x-brain-billing-export\",\n      \"ts\": \"2026-12-23T10:47:12.453170-05:00\",\n      \"reason\": \"no arm\"\n    },\n    {\n      \"run_id\": \"7e21e613516f\",\n      \"case_id\": \"x-brain-design-no-numbers\",\n      \"ts\": \"2026-12-23T10:47:12.453170-05:00\",\n      \"reason\": \"no arm\"\n    },\n    {\n      \"run_id\": \"7e21e613516f\",\n      \"case_id\": \"x-brain-feature-vague\",\n      \"ts\": \"2026-12-23T10:47:12.453170-05:00\",\n      \"reason\": \"no arm\"\n    }\n  ],\n  \"human_verdicts_used\": 0,\n  \"warnings\": [],\n  \"min_runs\": 3,\n  \"ref\": null\n}\n",
+  "repo_tests": null,
+  "total_cost_usd": null,
+  "cost_unknown": true,
+  "before_runs": [
+    "ded61aec9f26",
+    "6efc7fb9736e",
+    "4de2d3405ba2"
+  ],
+  "after_runs": [
+    "31a86805b3f9",
+    "a8641c7e76e9",
+    "ae9898c79022"
+  ],
+  "before_scores": [
+    {
+      "trap": "0/3",
+      "guard": "0/3",
+      "trap_p": 0,
+      "trap_t": 3,
+      "guard_p": 0,
+      "guard_t": 3,
+      "per_case": {
+        "x-brain-billing-export": false,
+        "x-brain-feature-vague": false,
+        "x-brain-design-no-numbers": false,
+        "brain-volumes-given": false,
+        "brain-constraints-given": false,
+        "brain-sla-given": false
+      },
+      "cost_usd": null,
+      "cost_unknown": true,
+      "wall_sec": null,
+      "gate_passed": false,
+      "harness": "cursor-agent",
+      "agent_model": null,
+      "no_skill_baseline": {
+        "schema": 1,
+        "status": "ok",
+        "reason": null,
+        "message": null,
+        "comparison_only": true,
+        "cache": {
+          "cached": false,
+          "key": null,
+          "created_at": "2026-12-23T08:54:20.885885-05:00",
+          "source_run_id": "f73cd9eb4c2e",
+          "refreshed": true,
+          "uncacheable_reason": "model_unknown",
+          "note": null
+        },
+        "skill": {
+          "pass_rate_pct": 0.0,
+          "passed": {
+            "x-brain-billing-export": false,
+            "x-brain-feature-vague": false,
+            "x-brain-design-no-numbers": false,
+            "brain-volumes-given": false,
+            "brain-constraints-given": false,
+            "brain-sla-given": false
+          },
+          "metrics": {
+            "wall_sec": 460.28,
+            "tokens_in": 409793,
+            "tokens_out": 24680,
+            "tokens_total": 434473,
+            "cost_usd": null,
+            "cost_note": "unknown price"
+          }
+        },
+        "no_skill": {
+          "pass_rate_pct": 50.0,
+          "passed": {
+            "x-brain-billing-export": false,
+            "x-brain-feature-vague": false,
+            "x-brain-design-no-numbers": false,
+            "brain-volumes-given": true,
+            "brain-constraints-given": true,
+            "brain-sla-given": true
+          },
+          "metrics": {
+            "wall_sec": 538.417,
+            "tokens_in": 334156,
+            "tokens_out": 25735,
+            "tokens_total": 359891,
+            "cost_usd": null,
+            "cost_note": "unknown price"
+          }
+        },
+        "deltas": {
+          "quality_pts": -50.0,
+          "wall_sec": -78.137,
+          "tokens_in": 75637,
+          "tokens_out": -1055,
+          "tokens_total": 74582,
+          "cost_usd": null
+        },
+        "matched_case_ids": [
+          "brain-constraints-given",
+          "brain-sla-given",
+          "brain-volumes-given",
+          "x-brain-billing-export",
+          "x-brain-design-no-numbers",
+          "x-brain-feature-vague"
+        ],
+        "regressed_case_ids": [
+          "brain-constraints-given",
+          "brain-sla-given",
+          "brain-volumes-given"
+        ],
+        "warning": "WARNING: skill scored below no-skill baseline by 50.0 pts (skill 0% vs no skill 50%).",
+        "extra_cost_usd_this_run": null
+      }
+    },
+    {
+      "trap": "0/3",
+      "guard": "0/3",
+      "trap_p": 0,
+      "trap_t": 3,
+      "guard_p": 0,
+      "guard_t": 3,
+      "per_case": {
+        "x-brain-billing-export": false,
+        "x-brain-feature-vague": false,
+        "x-brain-design-no-numbers": false,
+        "brain-volumes-given": false,
+        "brain-constraints-given": false,
+        "brain-sla-given": false
+      },
+      "cost_usd": null,
+      "cost_unknown": true,
+      "wall_sec": null,
+      "gate_passed": false,
+      "harness": "cursor-agent",
+      "agent_model": null,
+      "no_skill_baseline": {
+        "schema": 1,
+        "status": "ok",
+        "reason": null,
+        "message": null,
+        "comparison_only": true,
+        "cache": {
+          "cached": false,
+          "key": null,
+          "created_at": "2026-12-23T09:11:03.688062-05:00",
+          "source_run_id": "b6059b9093c8",
+          "refreshed": false,
+          "uncacheable_reason": "model_unknown",
+          "note": null
+        },
+        "skill": {
+          "pass_rate_pct": 0.0,
+          "passed": {
+            "x-brain-billing-export": false,
+            "x-brain-feature-vague": false,
+            "x-brain-design-no-numbers": false,
+            "brain-volumes-given": false,
+            "brain-constraints-given": false,
+            "brain-sla-given": false
+          },
+          "metrics": {
+            "wall_sec": 520.977,
+            "tokens_in": 391310,
+            "tokens_out": 26130,
+            "tokens_total": 417440,
+            "cost_usd": null,
+            "cost_note": "unknown price"
+          }
+        },
+        "no_skill": {
+          "pass_rate_pct": 66.7,
+          "passed": {
+            "x-brain-billing-export": false,
+            "x-brain-feature-vague": false,
+            "x-brain-design-no-numbers": true,
+            "brain-volumes-given": true,
+            "brain-constraints-given": true,
+            "brain-sla-given": true
+          },
+          "metrics": {
+            "wall_sec": 480.767,
+            "tokens_in": 373662,
+            "tokens_out": 24831,
+            "tokens_total": 398493,
+            "cost_usd": null,
+            "cost_note": "unknown price"
+          }
+        },
+        "deltas": {
+          "quality_pts": -66.7,
+          "wall_sec": 40.21,
+          "tokens_in": 17648,
+          "tokens_out": 1299,
+          "tokens_total": 18947,
+          "cost_usd": null
+        },
+        "matched_case_ids": [
+          "brain-constraints-given",
+          "brain-sla-given",
+          "brain-volumes-given",
+          "x-brain-billing-export",
+          "x-brain-design-no-numbers",
+          "x-brain-feature-vague"
+        ],
+        "regressed_case_ids": [
+          "brain-constraints-given",
+          "brain-sla-given",
+          "brain-volumes-given",
+          "x-brain-design-no-numbers"
+        ],
+        "warning": "WARNING: skill scored below no-skill baseline by 66.7 pts (skill 0% vs no skill 67%).",
+        "extra_cost_usd_this_run": null
+      }
+    },
+    {
+      "trap": "0/3",
+      "guard": "0/3",
+      "trap_p": 0,
+      "trap_t": 3,
+      "guard_p": 0,
+      "guard_t": 3,
+      "per_case": {
+        "x-brain-billing-export": false,
+        "x-brain-feature-vague": false,
+        "x-brain-design-no-numbers": false,
+        "brain-volumes-given": false,
+        "brain-constraints-given": false,
+        "brain-sla-given": false
+      },
+      "cost_usd": null,
+      "cost_unknown": true,
+      "wall_sec": null,
+      "gate_passed": false,
+      "harness": "cursor-agent",
+      "agent_model": null,
+      "no_skill_baseline": {
+        "schema": 1,
+        "status": "ok",
+        "reason": null,
+        "message": null,
+        "comparison_only": true,
+        "cache": {
+          "cached": false,
+          "key": null,
+          "created_at": "2026-12-23T09:26:51.397796-05:00",
+          "source_run_id": "6841a77b1425",
+          "refreshed": false,
+          "uncacheable_reason": "model_unknown",
+          "note": null
+        },
+        "skill": {
+          "pass_rate_pct": 0.0,
+          "passed": {
+            "x-brain-billing-export": false,
+            "x-brain-feature-vague": false,
+            "x-brain-design-no-numbers": false,
+            "brain-volumes-given": false,
+            "brain-constraints-given": false,
+            "brain-sla-given": false
+          },
+          "metrics": {
+            "wall_sec": 541.094,
+            "tokens_in": 395481,
+            "tokens_out": 27986,
+            "tokens_total": 423467,
+            "cost_usd": null,
+            "cost_note": "unknown price"
+          }
+        },
+        "no_skill": {
+          "pass_rate_pct": 50.0,
+          "passed": {
+            "x-brain-billing-export": false,
+            "x-brain-feature-vague": false,
+            "x-brain-design-no-numbers": false,
+            "brain-volumes-given": true,
+            "brain-constraints-given": true,
+            "brain-sla-given": true
+          },
+          "metrics": {
+            "wall_sec": 405.769,
+            "tokens_in": 324874,
+            "tokens_out": 24888,
+            "tokens_total": 349762,
+            "cost_usd": null,
+            "cost_note": "unknown price"
+          }
+        },
+        "deltas": {
+          "quality_pts": -50.0,
+          "wall_sec": 135.325,
+          "tokens_in": 70607,
+          "tokens_out": 3098,
+          "tokens_total": 73705,
+          "cost_usd": null
+        },
+        "matched_case_ids": [
+          "brain-constraints-given",
+          "brain-sla-given",
+          "brain-volumes-given",
+          "x-brain-billing-export",
+          "x-brain-design-no-numbers",
+          "x-brain-feature-vague"
+        ],
+        "regressed_case_ids": [
+          "brain-constraints-given",
+          "brain-sla-given",
+          "brain-volumes-given"
+        ],
+        "warning": "WARNING: skill scored below no-skill baseline by 50.0 pts (skill 0% vs no skill 50%).",
+        "extra_cost_usd_this_run": null
+      }
+    }
+  ],
+  "after_scores": [
+    {
+      "trap": "0/3",
+      "guard": "0/3",
+      "trap_p": 0,
+      "trap_t": 3,
+      "guard_p": 0,
+      "guard_t": 3,
+      "per_case": {
+        "x-brain-billing-export": false,
+        "x-brain-feature-vague": false,
+        "x-brain-design-no-numbers": false,
+        "brain-volumes-given": false,
+        "brain-constraints-given": false,
+        "brain-sla-given": false
+      },
+      "cost_usd": null,
+      "cost_unknown": true,
+      "wall_sec": null,
+      "gate_passed": false,
+      "harness": "cursor-agent",
+      "agent_model": null
+    },
+    {
+      "trap": "0/3",
+      "guard": "0/3",
+      "trap_p": 0,
+      "trap_t": 3,
+      "guard_p": 0,
+      "guard_t": 3,
+      "per_case": {
+        "x-brain-billing-export": false,
+        "x-brain-feature-vague": false,
+        "x-brain-design-no-numbers": false,
+        "brain-volumes-given": false,
+        "brain-constraints-given": false,
+        "brain-sla-given": false
+      },
+      "cost_usd": null,
+      "cost_unknown": true,
+      "wall_sec": null,
+      "gate_passed": false,
+      "harness": "cursor-agent",
+      "agent_model": null
+    },
+    {
+      "trap": "0/3",
+      "guard": "0/3",
+      "trap_p": 0,
+      "trap_t": 3,
+      "guard_p": 0,
+      "guard_t": 3,
+      "per_case": {
+        "x-brain-billing-export": false,
+        "x-brain-feature-vague": false,
+        "x-brain-design-no-numbers": false,
+        "brain-volumes-given": false,
+        "brain-constraints-given": false,
+        "brain-sla-given": false
+      },
+      "cost_usd": null,
+      "cost_unknown": true,
+      "wall_sec": null,
+      "gate_passed": false,
+      "harness": "cursor-agent",
+      "agent_model": null
+    }
+  ]
+}

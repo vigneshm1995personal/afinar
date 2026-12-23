@@ -1,0 +1,23 @@
+{
+  "slug": "systematic-debugging",
+  "status": "blocked_workspace_escape",
+  "afinar_version": "0.10.0",
+  "agent_harness": "cursor-agent",
+  "agent_model": null,
+  "judge": "jev (typesafe/jev-1.14)",
+  "before_trap": "0/0",
+  "before_guard": "0/0",
+  "after_trap": null,
+  "after_guard": null,
+  "no_skill": null,
+  "delta_ok": false,
+  "filing_ready": false,
+  "filing_report": null,
+  "before_runs": [
+    "2871c1d11e35",
+    "7856e516d386",
+    "58c8bdcd7cd1"
+  ],
+  "after_runs": [],
+  "error": "All 3 BEFORE attempts on afinar 0.10.0 voided by workspace_guard: cursor-agent searched ~/oss/ for missing TestCheckout.test_payment_idempotency and read the eval pack under ~/oss/round-proof-wt-dec10/.../evals/cases.yaml despite --sandbox enabled (earlier runs at 300s and 600s also timed out)."
+}

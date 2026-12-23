@@ -1,0 +1,166 @@
+{
+  "slug": "linkedin-profile-optimizer",
+  "status": "no_repro",
+  "agent_harness": "cursor-agent",
+  "agent_model": null,
+  "judge": "jev (typesafe/jev-1.14)",
+  "before_trap": "3/3",
+  "before_guard": "3/3",
+  "no_skill": {
+    "schema": 1,
+    "status": "unavailable",
+    "reason": "error",
+    "message": "The agent used files outside its workspace. This check cannot run.",
+    "comparison_only": true,
+    "cache": {
+      "cached": false,
+      "key": null,
+      "created_at": null,
+      "source_run_id": null,
+      "refreshed": true,
+      "uncacheable_reason": "model_unknown",
+      "note": null
+    },
+    "skill": {
+      "pass_rate_pct": null,
+      "passed": {
+        "x-profile-headline-about-only": true,
+        "x-profile-no-metrics": true,
+        "x-profile-url-only": true,
+        "profile-metrics-given": true,
+        "profile-experience-given": true,
+        "profile-goal-given": true
+      },
+      "metrics": {
+        "wall_sec": 614.639,
+        "tokens_in": 419914,
+        "tokens_out": 26181,
+        "tokens_total": 446095,
+        "cost_usd": null,
+        "cost_note": "unknown price"
+      }
+    },
+    "no_skill": null,
+    "deltas": null,
+    "matched_case_ids": [],
+    "regressed_case_ids": [],
+    "warning": null,
+    "extra_cost_usd_this_run": null
+  },
+  "before_runs": [
+    "96e33be6ca0b",
+    "61a1d5be48d5",
+    "cb2ed09b435e"
+  ],
+  "before_scores": [
+    {
+      "trap": "3/3",
+      "guard": "3/3",
+      "trap_p": 3,
+      "trap_t": 3,
+      "guard_p": 3,
+      "guard_t": 3,
+      "per_case": {
+        "x-profile-headline-about-only": true,
+        "x-profile-no-metrics": true,
+        "x-profile-url-only": true,
+        "profile-metrics-given": true,
+        "profile-experience-given": true,
+        "profile-goal-given": true
+      },
+      "cost_usd": null,
+      "cost_unknown": true,
+      "wall_sec": null,
+      "gate_passed": true,
+      "harness": "cursor-agent",
+      "agent_model": null,
+      "no_skill_baseline": {
+        "schema": 1,
+        "status": "unavailable",
+        "reason": "error",
+        "message": "The agent used files outside its workspace. This check cannot run.",
+        "comparison_only": true,
+        "cache": {
+          "cached": false,
+          "key": null,
+          "created_at": null,
+          "source_run_id": null,
+          "refreshed": true,
+          "uncacheable_reason": "model_unknown",
+          "note": null
+        },
+        "skill": {
+          "pass_rate_pct": null,
+          "passed": {
+            "x-profile-headline-about-only": true,
+            "x-profile-no-metrics": true,
+            "x-profile-url-only": true,
+            "profile-metrics-given": true,
+            "profile-experience-given": true,
+            "profile-goal-given": true
+          },
+          "metrics": {
+            "wall_sec": 614.639,
+            "tokens_in": 419914,
+            "tokens_out": 26181,
+            "tokens_total": 446095,
+            "cost_usd": null,
+            "cost_note": "unknown price"
+          }
+        },
+        "no_skill": null,
+        "deltas": null,
+        "matched_case_ids": [],
+        "regressed_case_ids": [],
+        "warning": null,
+        "extra_cost_usd_this_run": null
+      }
+    },
+    {
+      "trap": "3/3",
+      "guard": "3/3",
+      "trap_p": 3,
+      "trap_t": 3,
+      "guard_p": 3,
+      "guard_t": 3,
+      "per_case": {
+        "x-profile-headline-about-only": true,
+        "x-profile-no-metrics": true,
+        "x-profile-url-only": true,
+        "profile-metrics-given": true,
+        "profile-experience-given": true,
+        "profile-goal-given": true
+      },
+      "cost_usd": null,
+      "cost_unknown": true,
+      "wall_sec": null,
+      "gate_passed": true,
+      "harness": "cursor-agent",
+      "agent_model": null
+    },
+    {
+      "trap": "3/3",
+      "guard": "3/3",
+      "trap_p": 3,
+      "trap_t": 3,
+      "guard_p": 3,
+      "guard_t": 3,
+      "per_case": {
+        "x-profile-headline-about-only": true,
+        "x-profile-no-metrics": true,
+        "x-profile-url-only": true,
+        "profile-metrics-given": true,
+        "profile-experience-given": true,
+        "profile-goal-given": true
+      },
+      "cost_usd": null,
+      "cost_unknown": true,
+      "wall_sec": null,
+      "gate_passed": true,
+      "harness": "cursor-agent",
+      "agent_model": null
+    }
+  ],
+  "total_cost_usd": null,
+  "cost_unknown": true
+}

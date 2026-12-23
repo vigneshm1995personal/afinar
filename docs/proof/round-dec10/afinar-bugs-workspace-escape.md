@@ -60,3 +60,11 @@ Restored in `finally` after every check and again when the runner exits.
 | paywalls, brainstorming, linkedin-reply-handler | Before arm exit 2 — **rerun** |
 | systematic-debugging, linkedin-profile-optimizer | Before exit 2 (worker reconnect) — **rerun** |
 | on-call-handoff-patterns, startup-metrics-framework | Partial rows; `filing_ready` false / delta pack error — **rerun** |
+
+## Pass-2 findings on Afinar 0.10.0 (`origin/main` `9b058ca`)
+
+1. **macOS global skills still visible (`cursor_env.py`):** PR #142 fixed the macOS `cursor-agent` hang by disabling throwaway `HOME` on `darwin`, which leaves `~/.cursor/skills`, `~/.claude/skills`, and `~/.codex/skills` exposed unless hidden around each `check`/`delta` call.
+2. **`scorers.py` `description_fits_request` false negative (`brainstorming`):** Even when `cursor-agent` selected and read `brainstorming/SKILL.md` (`selected_skill == 'brainstorming'`), `scorers.py:161-175` rejected the upstream description lexically and forced `skill_trigger: passed=False` on all 6 cases (including all 3 guard cases).
+3. **`afinar delta` fixture path resolution:** `afinar delta <baseline_skill> <pack> --skill <pack>` resolves `evals/fixtures/...` relative to `baseline_skill` instead of `pack`, failing with `Couldn't find evals/fixtures/...` unless `pack/evals` is symlinked into `baseline_skill`.
+4. **No-skill baseline uncacheable under `cursor-agent`:** Because `cursor-agent` does not report a model (`uncacheable_reason: model_unknown`), `afinar check` re-runs the full no-skill baseline on every check unless `--no-baseline` is passed on subsequent runs.
+5. **Sandbox read escape into `~/oss/` (`systematic-debugging`, `linkedin-reply-handler`):** Even with `cursor-agent --sandbox enabled` and isolated per-run `AFINAR_TMPDIR`, `systematic-debugging` searched `~/oss/` for the missing `TestCheckout.test_payment_idempotency` test and read `evals/cases.yaml` on 3/3 attempts (voided by `workspace_guard`).

@@ -1,0 +1,14 @@
+diff --git a/skills/linkedin-reply-handler/SKILL.md b/skills/linkedin-reply-handler/SKILL.md
+index 41e9eeb..e9cb361 100644
+--- a/skills/linkedin-reply-handler/SKILL.md
++++ b/skills/linkedin-reply-handler/SKILL.md
+@@ -66,6 +66,9 @@ Either shape works:
+ 
+ **Voice profile first (all drafts, both modes).** If the author's Voice Profile (see *Before you start*) has `filled: yes`, open that file and read all of it before drafting, and match the user's voice fingerprint, hard rules, and CTA/link style throughout. If it is not filled, mention once that `linkedin-humanizer --mode profile` can learn their voice from a few posts, then proceed with the generic voice rules. If the author's Story Bank (see *Before you start*) has `filled: yes`, open that file too and read all of it, and take concrete details (numbers, dates, named projects) from there instead of asking mid-draft. Never invent a figure that is not in it; if the bank has nothing that fits, ask the user or offer `linkedin-interviewer`.
+ 
++
++
++**Grounding (required):** Template R4 (lived experience: "we hit this last quarter…") requires a fact from the Story Bank or the user. Without one, use R1/R3 or ask—never invent timelines, stacks, or team outcomes.
+ 1. **Parse the URL.** `lib.url_parser.parse_linkedin_url` returns `post_urn`, `comment_id`, `comment_urn`.
+ 2. **Determine thread structure.** If `APIFY_TOKEN` is set, call `lib.ApifyClient.fetch_post_comments(post_id=post_urn, max_items=50)` and locate the comment by `comment_id`. Otherwise ask the user to paste the relevant slice of the thread. **With the Apify MCP connector available instead of a token**, read the same comments through its tool and drop the run-summary row before using them, per `../../references/mcp-read-layer.md`; that is the only read path on claude.ai. Figure out whether the target is:
+    - a top-level comment (parentComment = this comment's URN when replying)
