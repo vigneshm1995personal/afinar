@@ -374,3 +374,4 @@ Announce document completion. Provide a few final tips:
 - Each iteration should make meaningful improvements
 - The goal is a document that actually works for readers
 
+**Grounding:** In freeform mode, mark unset numbers, names, and decisions with `[needs input]`—do not invent stakeholders, timelines, or metrics.

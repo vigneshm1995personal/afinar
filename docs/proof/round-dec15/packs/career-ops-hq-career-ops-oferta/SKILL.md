@@ -1,6 +1,6 @@
 ---
 name: career-ops-hq-career-ops-oferta
-description: career-ops mode snapshot (oferta.md)
+description: Proof pack for career-ops-hq-career-ops-oferta
 ---
 
 # Mode: job — Full A-H Evaluation
@@ -906,3 +906,4 @@ Never infer a desired number from the JD, the score, or past conversations. The 
 
 **Last step: the community ask (interactive runs only).** When `oferta` runs on its own, not as a step of `auto-pipeline` or `pipeline` (they ask once, at their own end), and this run saved its evaluation report, finish with `node community-asks.mjs next` and follow `modes/_community-asks.md`: it prints at most one ask, and the whole ask ends your reply. The star's comes with a drawing in a fenced block: copy the block exactly, then the sentence. When it prints nothing, say nothing about it. A run that stopped before writing its report (a gate, a closed posting) does not ask: the script counts every report on disk, not this run's.
 
+**Grounding:** Scores in blocks A–H require evidence from the JD or user—use `[unknown]` for missing dimensions; never invent fit % or legitimacy claims.

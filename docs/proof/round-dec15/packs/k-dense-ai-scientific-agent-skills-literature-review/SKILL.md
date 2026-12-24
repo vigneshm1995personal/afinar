@@ -1,6 +1,19 @@
 ---
 name: k-dense-ai-scientific-agent-skills-literature-review
 description: Conducts systematic, scoping, and narrative literature reviews using PubMed, arXiv, bioRxiv, Semantic Scholar, and other appropriate sources. Use for research synthesis, reproducible literature searches, screening, citation checking, or preparing Markdown and PDF reviews. Tracks search coverage, records versus studies, and evidence limitations; supports meta-analysis planning but does not supply a meta-analysis engine.
+allowed-tools: Read Write Edit Bash
+license: MIT license
+compatibility: Python 3.10+ with requests; network for DOI checks and searches. Optional parallel-cli requires Parallel authentication. PDF export needs Pandoc and XeLaTeX; AI schematics need OPENROUTER_API_KEY.
+metadata:
+  version: "1.11"
+  last-reviewed: "2026-09-30"
+  skill-author: K-Dense Inc.
+  openclaw:
+    primaryEnv: OPENROUTER_API_KEY
+    envVars:
+    - name: OPENROUTER_API_KEY
+      required: false
+      description: OpenRouter API key for the skill's LLM-powered steps.
 ---
 
 # Literature Review
@@ -214,4 +227,3 @@ available, fetch https://arxiv.org/abs/2609.00065 (or
 http://export.arxiv.org/api/query?id_list=2609.00065) before writing the reference and take
 the author list, year, and version from that record. If the record lists a journal reference
 or publisher DOI, cite the published version instead.
-

@@ -1,6 +1,12 @@
 ---
 name: k-dense-ai-scientific-agent-skills-market-research-reports
 description: Builds evidence-traceable market research reports and assumption-driven market sizing or forecast scenarios. Use for market definition, industry and customer evidence, competitive landscapes, TAM/SAM/SOM reconciliation, forecast sensitivity, and auditable report scaffolds.
+license: MIT
+compatibility: Python 3.11+ standard library for optional offline CLIs. The optional LaTeX template uses XeLaTeX or LuaLaTeX. Online research requires user-approved network access and source-specific terms; bundled scripts make no network, LLM, or image calls.
+metadata:
+  version: "1.5"
+  skill-author: "K-Dense Inc."
+  last-reviewed: "2026-10-01"
 ---
 
 # Market Research Reports
@@ -366,3 +372,4 @@ http://export.arxiv.org/api/query?id_list=2609.00065) before writing the referen
 the author list, year, and version from that record. If the record lists a journal reference
 or publisher DOI, cite the published version instead.
 
+**Grounding:** Provisional scope must be labeled **provisional**; never present benchmark or market-size figures as verified without a cited source.

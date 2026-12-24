@@ -1,6 +1,6 @@
 ---
 name: mvanhorn-last30days-skill-synthesis
-description: last30days research synthesis reference (upstream references/synthesis.md)
+description: Proof pack for mvanhorn-last30days-skill-synthesis
 ---
 
 # Research synthesis
@@ -283,4 +283,3 @@ For `/last30days kanye west` (GENERAL):
 > - Compare how Reddit vs X are reacting to the Bianca narrative
 
 ---
-

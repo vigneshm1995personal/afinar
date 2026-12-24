@@ -4,7 +4,7 @@ Grounding fix for `obsidianmd-obsidian-skills-knap` (obsidianmd/obsidian-skills@
 
 | Arm | Trap pass | Guard pass |
 |-----|-----------|------------|
-| Before | 0/0 | 0/0 |
+| Before | 1/3 | 1/3 |
 | After | 0/0 | 0/0 |
 
 `afinar filing-ready`: **False**

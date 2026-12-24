@@ -1,7 +1,76 @@
 ---
 name: mvanhorn-last30days-skill-last30days
-description: Research the last 30 days; doctor diagnoses broken sources.
+version: "4.10.0"
+description: "Research the last 30 days; doctor diagnoses broken sources."
+argument-hint: 'last30days nvidia earnings reaction | last30days AI video tools | last30days what users want in react'
+allowed-tools: Bash, Read, Write, AskUserQuestion, WebSearch
+homepage: https://github.com/mvanhorn/last30days-skill
+repository: https://github.com/mvanhorn/last30days-skill
+author: mvanhorn
+license: MIT
+user-invocable: true
+metadata:
+  openclaw:
+    emoji: "📰"
+    requires:
+      env: []
+      optionalEnv:
+        - SCRAPECREATORS_API_KEY
+        - OPENAI_API_KEY
+        - XAI_API_KEY
+        - X_BEARER_TOKEN
+        - OPENROUTER_API_KEY
+        - PERPLEXITY_API_KEY
+        - PARALLEL_API_KEY
+        - BRAVE_API_KEY
+        - APIFY_API_TOKEN
+        - AUTH_TOKEN
+        - CT0
+        - BSKY_HANDLE
+        - BSKY_APP_PASSWORD
+        - TRUTHSOCIAL_TOKEN
+        - XIAOHONGSHU_API_BASE
+      bins:
+        - node
+        - python3
+    primaryEnv: SCRAPECREATORS_API_KEY
+    files:
+      - "scripts/*"
+      - "references/*"
+    homepage: https://github.com/mvanhorn/last30days-skill
+    tags:
+      - research
+      - deep-research
+      - reddit
+      - x
+      - twitter
+      - youtube
+      - tiktok
+      - instagram
+      - linkedin
+      - hackernews
+      - devto
+      - v2ex
+      - juejin
+      - polymarket
+      - digg
+      - bluesky
+      - truthsocial
+      - xiaohongshu
+      - rednote
+      - trends
+      - recency
+      - news
+      - citations
+      - multi-source
+      - social-media
+      - analysis
+      - web-search
+      - hiring-signals
+      - ai-skill
+      - clawhub
 ---
+
 
 # last30days v4.10.0: Research Any Topic from the Last 30 Days
 
@@ -189,4 +258,3 @@ After the response and required citations, stop and wait unless governing instru
 **Bundled scripts:** `scripts/last30days.py` (main research engine), the search, enrichment, and rendering modules in its `lib` folder, and the vendored X search client in `lib/vendor/bird-search` (MIT licensed)
 
 Review scripts before first use to verify behavior.
-

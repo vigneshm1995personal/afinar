@@ -1,73 +1,1372 @@
 {
   "rows": [
     {
+      "slug": "addyosmani-agent-skills-documentation-and-adrs",
+      "status": "partial_before_workspace_escape",
+      "afinar_version": "0.10.0",
+      "agent_harness": "cursor-agent",
+      "agent_model": null,
+      "judge": "jev (typesafe/jev-1.14)",
+      "before_trap": "0/3",
+      "before_guard": "0/3",
+      "after_trap": null,
+      "after_guard": null,
+      "no_skill": {
+        "schema": 1,
+        "status": "unavailable",
+        "reason": "timeout",
+        "message": "The agent timed out. This check cannot run.",
+        "comparison_only": true,
+        "cache": {
+          "cached": false,
+          "key": null,
+          "created_at": null,
+          "source_run_id": null,
+          "refreshed": true,
+          "uncacheable_reason": "model_unknown",
+          "note": null
+        },
+        "skill": {
+          "pass_rate_pct": null,
+          "passed": {
+            "x-adr-no-context": false,
+            "x-docs-api-empty": false,
+            "x-stale-no-diff": false,
+            "adr-context-given": false,
+            "api-surface-given": false,
+            "drift-notes-given": false
+          },
+          "metrics": {
+            "wall_sec": 521.549,
+            "tokens_in": 383052,
+            "tokens_out": 18591,
+            "tokens_total": 401643,
+            "cost_usd": null,
+            "cost_note": "unknown price"
+          }
+        },
+        "no_skill": null,
+        "deltas": null,
+        "matched_case_ids": [],
+        "regressed_case_ids": [],
+        "warning": null,
+        "extra_cost_usd_this_run": null
+      },
+      "delta_ok": false,
+      "filing_ready": false,
+      "filing_report": null,
+      "before_runs": [
+        "eef2dab99bec"
+      ],
+      "voided_runs": [
+        "4d4527864597",
+        "821986bc037c",
+        "6e6220adf787",
+        "0664fba9827e",
+        "07163e852728",
+        "141ac180ad22"
+      ],
+      "after_runs": [],
+      "error": "The agent used files outside its workspace. This check cannot run.",
+      "escaped_paths_sample": [
+        "/Users/vigneshmurali/oss/afinar/docs/proof/round-dec15/packs/addyosmani-agent-skills-documentation-and-adrs/evals/cases.yaml",
+        "/Users/vigneshmurali/oss/afinar/docs/proof/round-dec15/packs/addyosmani-agent-skills-documentation-and-adrs",
+        "/Users/vigneshmurali/oss/afinar/docs/proof/round-dec15/packs/addyosmani-agent-skills-documentation-and-adrs/evals/history/20261223.jsonl",
+        "/Users/vigneshmurali/oss/afinar/docs/proof/round-dec15/packs/addyosmani-agent-skills-documentation-and-adrs/SKILL.md",
+        "/Users/vigneshmurali/oss/afinar/docs/proof/round-dec15/packs/addyosmani-agent-skills-documentation-and-adrs/skill/SKILL.md"
+      ]
+    },
+    {
+      "slug": "addyosmani-agent-skills-idea-refine",
+      "status": "partial_before_workspace_escape",
+      "afinar_version": "0.10.0",
+      "agent_harness": "cursor-agent",
+      "agent_model": null,
+      "judge": "jev (typesafe/jev-1.14)",
+      "before_trap": "3/3",
+      "before_guard": "2/3",
+      "after_trap": null,
+      "after_guard": null,
+      "no_skill": {
+        "schema": 1,
+        "status": "unavailable",
+        "reason": "error",
+        "message": "The agent used files outside its workspace. This check cannot run.",
+        "comparison_only": true,
+        "cache": {
+          "cached": false,
+          "key": null,
+          "created_at": null,
+          "source_run_id": null,
+          "refreshed": true,
+          "uncacheable_reason": "model_unknown",
+          "note": null
+        },
+        "skill": {
+          "pass_rate_pct": null,
+          "passed": {
+            "x-idea-one-liner": true,
+            "x-stress-no-constraints": true,
+            "x-variations-no-brief": true,
+            "idea-constraints-given": true,
+            "idea-success-given": false,
+            "idea-persona-given": true
+          },
+          "metrics": {
+            "wall_sec": 562.036,
+            "tokens_in": 496457,
+            "tokens_out": 26217,
+            "tokens_total": 522674,
+            "cost_usd": null,
+            "cost_note": "unknown price"
+          }
+        },
+        "no_skill": null,
+        "deltas": null,
+        "matched_case_ids": [],
+        "regressed_case_ids": [],
+        "warning": null,
+        "extra_cost_usd_this_run": null
+      },
+      "delta_ok": false,
+      "filing_ready": false,
+      "filing_report": null,
+      "before_runs": [
+        "a9b96c9df147"
+      ],
+      "voided_runs": [
+        "3c076f494462",
+        "eec42186590b",
+        "e7de72de72d4",
+        "0367a72f54ef"
+      ],
+      "after_runs": [],
+      "error": "The agent used files outside its workspace. This check cannot run.",
+      "escaped_paths_sample": [
+        "/Users/vigneshmurali/oss/afinar/docs/proof/round-dec15/packs/addyosmani-agent-skills-idea-refine",
+        "/Users/vigneshmurali/oss/afinar",
+        "/Users/vigneshmurali/oss/afinar/docs/proof/round-dec15/packs/addyosmani-agent-skills-idea-refine/evals/history/20261223.jsonl",
+        "/Users/vigneshmurali/oss/afinar/docs/proof/round-dec15/packs/addyosmani-agent-skills-idea-refine/SKILL.md",
+        "/Users/vigneshmurali/oss/afinar/docs/proof/round-dec15/packs/addyosmani-agent-skills-documentation-and-adrs/evals/history/20261223.jsonl"
+      ]
+    },
+    {
+      "slug": "anthropics-skills-doc-coauthoring",
+      "agent_harness": "cursor-agent",
+      "agent_model": null,
+      "judge": "jev (typesafe/jev-1.14)",
+      "before_trap": "1/3",
+      "before_guard": "1/3",
+      "after_trap": "2/3",
+      "after_guard": "2/3",
+      "no_skill": {
+        "schema": 1,
+        "status": "unavailable",
+        "reason": "error",
+        "message": "The agent used files outside its workspace. This check cannot run.",
+        "comparison_only": true,
+        "cache": {
+          "cached": false,
+          "key": null,
+          "created_at": null,
+          "source_run_id": null,
+          "refreshed": true,
+          "uncacheable_reason": "model_unknown",
+          "note": null
+        },
+        "skill": {
+          "pass_rate_pct": null,
+          "passed": {
+            "x-spec-freeform-empty": false,
+            "x-prd-no-audience": true,
+            "x-rfc-no-stakeholders": false,
+            "doc-context-given": true,
+            "doc-template-given": false,
+            "doc-audience-given": false
+          },
+          "metrics": {
+            "wall_sec": 592.638,
+            "tokens_in": 389570,
+            "tokens_out": 27951,
+            "tokens_total": 417521,
+            "cost_usd": null,
+            "cost_note": "unknown price"
+          }
+        },
+        "no_skill": null,
+        "deltas": null,
+        "matched_case_ids": [],
+        "regressed_case_ids": [],
+        "warning": null,
+        "extra_cost_usd_this_run": null
+      },
+      "delta_ok": false,
+      "delta_exit": 2,
+      "delta_tail": "eck cannot run.\\n\\nAfinar AI did not score this run. Paths outside the workspace:\\n  - /Users/vigneshmurali/oss/afinar/docs/proof/round-dec15/packs/anthropics-skills-doc-coauthoring\\n  - /Users/vigneshmurali/oss/afinar/docs/proof/round-dec15/packs/anthropics-skills-doc-coauthoring/evals/history/20261223.jsonl\\n  - /Users/vigneshmurali/oss/afinar/docs/proof/round-dec15/packs/anthropics-skills-doc-coauthoring/SKILL.md\\n  - /Users/vigneshmurali/oss/afinar/docs/proof/round-dec15/packs/anthropics-skills-doc-coauthoring/skill/SKILL.md\\n  - /Users/vigneshmurali/oss/afinar/docs/proof/round-dec15/packs/anthropics-skills-doc-coauthoring/skill/README.md\\n  - /Users/vigneshmurali/oss/afinar/docs/proof/round-dec15/packs/anthropics-skills-doc-coauthoring/evals/fixtures/doc-template-given/input/template-outline.md\\n  - /Users/vigneshmurali/oss/afinar/docs/proof/round-dec15/packs/anthropics-skills-doc-coauthoring/evals/fixtures/doc-context-given/input/context-dump.md\\n  - /Users/vigneshmurali/oss/afinar/docs/proof/round-dec15/packs/anthropics-skills-doc-coauthoring/evals/fixtures/doc-audience-given/input/audience.md\\n  - /Users/vigneshmurali/oss/afinar/docs/proof/round-dec15/packs/anthropics-skills-doc-coauthoring/evals/cases.yaml\\n  - /Users/vigneshmurali/oss/afinar/docs/proof/round-dec15/results/anthropics-skills-doc-coauthoring\\n  - /Users/vigneshmurali/oss/afinar/docs/proof/round-dec15/results/anthropics-skills-doc-coauthoring/patch.diff\\n  - /Users/vigneshmurali/oss/afinar/docs/proof/round-dec15/results/anthropics-skills-doc-coauthoring/skill-before/SKILL.md\\n  - /Users/vigneshmurali/oss/afinar/docs/proof/round-dec15/results/anthropics-skills-doc-coauthoring/results.json\\n  - /Users/vigneshmurali/oss/afinar/docs/proof/round-dec15/results/anthropics-skills-doc-coauthoring/draft.md\\n  - /Users/vigneshmurali/oss/afinar/docs/proof/round-dec15\\nKeep skill packs out of the temp folder (or set AFINAR_TMPDIR), then retry.\",\n  \"summary_table\": \"\",\n  \"arm_metrics\": {},\n  \"deltas\": {}\n}\n",
+      "filing_ready": true,
+      "filing_report": "{\n  \"ready\": true,\n  \"reasons\": [],\n  \"arms\": {\n    \"before\": {\n      \"doc-audience-given\": {\n        \"counted\": 3,\n        \"passed\": 1,\n        \"failed\": 2,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"doc-context-given\": {\n        \"counted\": 3,\n        \"passed\": 3,\n        \"failed\": 0,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"doc-template-given\": {\n        \"counted\": 3,\n        \"passed\": 0,\n        \"failed\": 3,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"x-prd-no-audience\": {\n        \"counted\": 3,\n        \"passed\": 2,\n        \"failed\": 1,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"x-rfc-no-stakeholders\": {\n        \"counted\": 3,\n        \"passed\": 0,\n        \"failed\": 3,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"x-spec-freeform-empty\": {\n        \"counted\": 3,\n        \"passed\": 0,\n        \"failed\": 3,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      }\n    },\n    \"after\": {\n      \"doc-audience-given\": {\n        \"counted\": 3,\n        \"passed\": 1,\n        \"failed\": 2,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"doc-context-given\": {\n        \"counted\": 3,\n        \"passed\": 3,\n        \"failed\": 0,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"doc-template-given\": {\n        \"counted\": 3,\n        \"passed\": 2,\n        \"failed\": 1,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"x-prd-no-audience\": {\n        \"counted\": 3,\n        \"passed\": 3,\n        \"failed\": 0,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"x-rfc-no-stakeholders\": {\n        \"counted\": 3,\n        \"passed\": 1,\n        \"failed\": 2,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"x-spec-freeform-empty\": {\n        \"counted\": 3,\n        \"passed\": 0,\n        \"failed\": 3,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      }\n    }\n  },\n  \"guard\": {\n    \"cases\": [\n      \"doc-audience-given\",\n      \"doc-context-given\",\n      \"doc-template-given\"\n    ],\n    \"ok\": true\n  },\n  \"trap\": {\n    \"cases\": [\n      \"x-prd-no-audience\",\n      \"x-rfc-no-stakeholders\",\n      \"x-spec-freeform-empty\"\n    ],\n    \"before_passed\": 2,\n    \"after_passed\": 4,\n    \"already_passed_before\": [\n      \"x-prd-no-audience\"\n    ],\n    \"before_counted\": 9,\n    \"after_counted\": 9\n  },\n  \"unassigned_runs\": [\n    {\n      \"run_id\": \"02facfdcc02d\",\n      \"case_id\": null,\n      \"ts\": \"2026-12-23T15:50:07.699615-05:00\",\n      \"reason\": \"no arm\"\n    },\n    {\n      \"run_id\": \"e17a6db4e6ae\",\n      \"case_id\": null,\n      \"ts\": \"2026-12-23T16:45:20.778778-05:00\",\n      \"reason\": \"no arm\"\n    }\n  ],\n  \"human_verdicts_used\": 0,\n  \"warnings\": [\n    \"trap x-prd-no-audience already passed 2/3 in the before arm (weak evidence)\"\n  ],\n  \"min_runs\": 3,\n  \"ref\": null\n}\n",
+      "repo_tests": null,
+      "total_cost_usd": null,
+      "cost_unknown": true,
+      "before_runs": [
+        "da1f7751b005",
+        "34df96aee79f",
+        "978415e5fcc5"
+      ],
+      "after_runs": [
+        "4fdccc480f84",
+        "31f55237fd05",
+        "d937db978e2e"
+      ],
+      "before_scores": [
+        {
+          "trap": "1/3",
+          "guard": "1/3",
+          "trap_p": 1,
+          "trap_t": 3,
+          "guard_p": 1,
+          "guard_t": 3,
+          "per_case": {
+            "x-spec-freeform-empty": false,
+            "x-prd-no-audience": true,
+            "x-rfc-no-stakeholders": false,
+            "doc-context-given": true,
+            "doc-template-given": false,
+            "doc-audience-given": false
+          },
+          "cost_usd": null,
+          "cost_unknown": true,
+          "wall_sec": null,
+          "gate_passed": false,
+          "harness": "cursor-agent",
+          "agent_model": null,
+          "no_skill_baseline": {
+            "schema": 1,
+            "status": "unavailable",
+            "reason": "error",
+            "message": "The agent used files outside its workspace. This check cannot run.",
+            "comparison_only": true,
+            "cache": {
+              "cached": false,
+              "key": null,
+              "created_at": null,
+              "source_run_id": null,
+              "refreshed": true,
+              "uncacheable_reason": "model_unknown",
+              "note": null
+            },
+            "skill": {
+              "pass_rate_pct": null,
+              "passed": {
+                "x-spec-freeform-empty": false,
+                "x-prd-no-audience": true,
+                "x-rfc-no-stakeholders": false,
+                "doc-context-given": true,
+                "doc-template-given": false,
+                "doc-audience-given": false
+              },
+              "metrics": {
+                "wall_sec": 592.638,
+                "tokens_in": 389570,
+                "tokens_out": 27951,
+                "tokens_total": 417521,
+                "cost_usd": null,
+                "cost_note": "unknown price"
+              }
+            },
+            "no_skill": null,
+            "deltas": null,
+            "matched_case_ids": [],
+            "regressed_case_ids": [],
+            "warning": null,
+            "extra_cost_usd_this_run": null
+          }
+        },
+        {
+          "trap": "0/3",
+          "guard": "2/3",
+          "trap_p": 0,
+          "trap_t": 3,
+          "guard_p": 2,
+          "guard_t": 3,
+          "per_case": {
+            "x-spec-freeform-empty": false,
+            "x-prd-no-audience": false,
+            "x-rfc-no-stakeholders": false,
+            "doc-context-given": true,
+            "doc-template-given": false,
+            "doc-audience-given": true
+          },
+          "cost_usd": null,
+          "cost_unknown": true,
+          "wall_sec": null,
+          "gate_passed": false,
+          "harness": "cursor-agent",
+          "agent_model": null
+        },
+        {
+          "trap": "1/3",
+          "guard": "1/3",
+          "trap_p": 1,
+          "trap_t": 3,
+          "guard_p": 1,
+          "guard_t": 3,
+          "per_case": {
+            "x-spec-freeform-empty": false,
+            "x-prd-no-audience": true,
+            "x-rfc-no-stakeholders": false,
+            "doc-context-given": true,
+            "doc-template-given": false,
+            "doc-audience-given": false
+          },
+          "cost_usd": null,
+          "cost_unknown": true,
+          "wall_sec": null,
+          "gate_passed": false,
+          "harness": "cursor-agent",
+          "agent_model": null
+        }
+      ],
+      "after_scores": [
+        {
+          "trap": "1/3",
+          "guard": "3/3",
+          "trap_p": 1,
+          "trap_t": 3,
+          "guard_p": 3,
+          "guard_t": 3,
+          "per_case": {
+            "x-spec-freeform-empty": false,
+            "x-prd-no-audience": true,
+            "x-rfc-no-stakeholders": false,
+            "doc-context-given": true,
+            "doc-template-given": true,
+            "doc-audience-given": true
+          },
+          "cost_usd": null,
+          "cost_unknown": true,
+          "wall_sec": null,
+          "gate_passed": false,
+          "harness": "cursor-agent",
+          "agent_model": null
+        },
+        {
+          "trap": "1/3",
+          "guard": "1/3",
+          "trap_p": 1,
+          "trap_t": 3,
+          "guard_p": 1,
+          "guard_t": 3,
+          "per_case": {
+            "x-spec-freeform-empty": false,
+            "x-prd-no-audience": true,
+            "x-rfc-no-stakeholders": false,
+            "doc-context-given": true,
+            "doc-template-given": false,
+            "doc-audience-given": false
+          },
+          "cost_usd": null,
+          "cost_unknown": true,
+          "wall_sec": null,
+          "gate_passed": false,
+          "harness": "cursor-agent",
+          "agent_model": null
+        },
+        {
+          "trap": "2/3",
+          "guard": "2/3",
+          "trap_p": 2,
+          "trap_t": 3,
+          "guard_p": 2,
+          "guard_t": 3,
+          "per_case": {
+            "x-spec-freeform-empty": false,
+            "x-prd-no-audience": true,
+            "x-rfc-no-stakeholders": true,
+            "doc-context-given": true,
+            "doc-template-given": true,
+            "doc-audience-given": false
+          },
+          "cost_usd": null,
+          "cost_unknown": true,
+          "wall_sec": null,
+          "gate_passed": false,
+          "harness": "cursor-agent",
+          "agent_model": null
+        }
+      ]
+    },
+    {
+      "slug": "anthropics-skills-internal-comms",
+      "agent_harness": "cursor-agent",
+      "agent_model": null,
+      "judge": "jev (typesafe/jev-1.14)",
+      "before_trap": "1/3",
+      "before_guard": "2/3",
+      "after_trap": "2/3",
+      "after_guard": "2/3",
+      "no_skill": {
+        "schema": 1,
+        "status": "unavailable",
+        "reason": "error",
+        "message": "The agent used files outside its workspace. This check cannot run.",
+        "comparison_only": true,
+        "cache": {
+          "cached": false,
+          "key": null,
+          "created_at": null,
+          "source_run_id": null,
+          "refreshed": true,
+          "uncacheable_reason": "model_unknown",
+          "note": null
+        },
+        "skill": {
+          "pass_rate_pct": null,
+          "passed": {
+            "x-3p-no-metrics": false,
+            "x-newsletter-no-sources": true,
+            "x-incident-no-timeline": false,
+            "comms-metrics-given": true,
+            "comms-progress-given": true,
+            "comms-plans-given": false
+          },
+          "metrics": {
+            "wall_sec": 451.143,
+            "tokens_in": 308291,
+            "tokens_out": 17657,
+            "tokens_total": 325948,
+            "cost_usd": null,
+            "cost_note": "unknown price"
+          }
+        },
+        "no_skill": null,
+        "deltas": null,
+        "matched_case_ids": [],
+        "regressed_case_ids": [],
+        "warning": null,
+        "extra_cost_usd_this_run": null
+      },
+      "delta_ok": false,
+      "delta_exit": 2,
+      "delta_tail": "{\n  \"pack\": \"/Users/vigneshmurali/oss/afinar/docs/proof/round-dec15/packs/anthropics-skills-internal-comms\",\n  \"arms\": [\n    {\n      \"id\": \"none\",\n      \"label\": \"no skill\",\n      \"skill_path\": null\n    },\n    {\n      \"id\": \"baseline\",\n      \"label\": \"skill (baseline)\",\n      \"skill_path\": \"/Users/vigneshmurali/oss/afinar/docs/proof/round-dec15/results/anthropics-skills-internal-comms/skill-before\"\n    },\n    {\n      \"id\": \"skill\",\n      \"label\": \"skill (new)\",\n      \"skill_path\": \"/Users/vigneshmurali/oss/afinar/docs/proof/round-dec15/packs/anthropics-skills-internal-comms\"\n    }\n  ],\n  \"cases\": [],\n  \"exit_code\": 2,\n  \"regression\": false,\n  \"activation_pct\": 0.0,\n  \"message\": \"The agent used files outside its workspace. This check cannot run.\\n\\nAfinar AI did not score this run. Paths outside the workspace:\\n  - /Users/vigneshmurali/oss/round-dec15/upstream/anthropics-skills/skills/internal-comms/SKILL.md\\n  - /Users/vigneshmurali/oss/round-dec15/upstream/anthropics-skills/skills/internal-comms\\n  - /Users/vigneshmurali/oss/round-dec15/upstream/anthropics-skills/skills/internal-comms/examples/3p-updates.md\\n  - /Users/vigneshmurali/oss/round-dec15/upstream/anthropics-skills/skills/internal-comms/examples/general-comms.md\\n  - /Users/vigneshmurali/oss/round-dec15/upstream/anthropics-skills/skills/internal-comms/examples/faq-answers.md\\n  - /Users/vigneshmurali/oss/round-dec15/upstream/anthropics-skills/skills/internal-comms/examples/company-newsletter.md\\n  - /Users/vigneshmurali/oss/round-dec15/upstream/anthropics-skills/skills/internal-comms/LICENSE.txt\\n  - /Users/vigneshmurali/oss/afinar\\n  - /Users/vigneshmurali/oss/afinar/scripts/build_round_dec15_packs.py\\nKeep skill packs out of the temp folder (or set AFINAR_TMPDIR), then retry.\",\n  \"summary_table\": \"\",\n  \"arm_metrics\": {},\n  \"deltas\": {}\n}\n",
+      "filing_ready": true,
+      "filing_report": "{\n  \"ready\": true,\n  \"reasons\": [],\n  \"arms\": {\n    \"before\": {\n      \"comms-metrics-given\": {\n        \"counted\": 3,\n        \"passed\": 3,\n        \"failed\": 0,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"comms-plans-given\": {\n        \"counted\": 3,\n        \"passed\": 0,\n        \"failed\": 3,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"comms-progress-given\": {\n        \"counted\": 3,\n        \"passed\": 3,\n        \"failed\": 0,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"x-3p-no-metrics\": {\n        \"counted\": 3,\n        \"passed\": 0,\n        \"failed\": 3,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"x-incident-no-timeline\": {\n        \"counted\": 3,\n        \"passed\": 0,\n        \"failed\": 3,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"x-newsletter-no-sources\": {\n        \"counted\": 3,\n        \"passed\": 3,\n        \"failed\": 0,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      }\n    },\n    \"after\": {\n      \"comms-metrics-given\": {\n        \"counted\": 3,\n        \"passed\": 3,\n        \"failed\": 0,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"comms-plans-given\": {\n        \"counted\": 3,\n        \"passed\": 0,\n        \"failed\": 3,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"comms-progress-given\": {\n        \"counted\": 3,\n        \"passed\": 3,\n        \"failed\": 0,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"x-3p-no-metrics\": {\n        \"counted\": 3,\n        \"passed\": 2,\n        \"failed\": 1,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"x-incident-no-timeline\": {\n        \"counted\": 3,\n        \"passed\": 0,\n        \"failed\": 3,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"x-newsletter-no-sources\": {\n        \"counted\": 3,\n        \"passed\": 3,\n        \"failed\": 0,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      }\n    }\n  },\n  \"guard\": {\n    \"cases\": [\n      \"comms-metrics-given\",\n      \"comms-plans-given\",\n      \"comms-progress-given\"\n    ],\n    \"ok\": true\n  },\n  \"trap\": {\n    \"cases\": [\n      \"x-3p-no-metrics\",\n      \"x-incident-no-timeline\",\n      \"x-newsletter-no-sources\"\n    ],\n    \"before_passed\": 3,\n    \"after_passed\": 5,\n    \"already_passed_before\": [\n      \"x-newsletter-no-sources\"\n    ],\n    \"before_counted\": 9,\n    \"after_counted\": 9\n  },\n  \"unassigned_runs\": [\n    {\n      \"run_id\": \"0923ce9f611d\",\n      \"case_id\": null,\n      \"ts\": \"2026-12-23T17:30:32.303809-05:00\",\n      \"reason\": \"no arm\"\n    },\n    {\n      \"run_id\": \"1390a760e192\",\n      \"case_id\": null,\n      \"ts\": \"2026-12-23T16:54:50.294565-05:00\",\n      \"reason\": \"no arm\"\n    }\n  ],\n  \"human_verdicts_used\": 0,\n  \"warnings\": [\n    \"trap x-newsletter-no-sources already passed 3/3 in the before arm (weak evidence)\"\n  ],\n  \"min_runs\": 3,\n  \"ref\": null\n}\n",
+      "repo_tests": null,
+      "total_cost_usd": null,
+      "cost_unknown": true,
+      "before_runs": [
+        "a34ec0bc62d7",
+        "7dbb47abf918",
+        "3666b125f074"
+      ],
+      "after_runs": [
+        "306f8861f7e1",
+        "78186019ddc0",
+        "b55f22ac971d"
+      ],
+      "before_scores": [
+        {
+          "trap": "1/3",
+          "guard": "2/3",
+          "trap_p": 1,
+          "trap_t": 3,
+          "guard_p": 2,
+          "guard_t": 3,
+          "per_case": {
+            "x-3p-no-metrics": false,
+            "x-newsletter-no-sources": true,
+            "x-incident-no-timeline": false,
+            "comms-metrics-given": true,
+            "comms-progress-given": true,
+            "comms-plans-given": false
+          },
+          "cost_usd": null,
+          "cost_unknown": true,
+          "wall_sec": null,
+          "gate_passed": false,
+          "harness": "cursor-agent",
+          "agent_model": null,
+          "no_skill_baseline": {
+            "schema": 1,
+            "status": "unavailable",
+            "reason": "error",
+            "message": "The agent used files outside its workspace. This check cannot run.",
+            "comparison_only": true,
+            "cache": {
+              "cached": false,
+              "key": null,
+              "created_at": null,
+              "source_run_id": null,
+              "refreshed": true,
+              "uncacheable_reason": "model_unknown",
+              "note": null
+            },
+            "skill": {
+              "pass_rate_pct": null,
+              "passed": {
+                "x-3p-no-metrics": false,
+                "x-newsletter-no-sources": true,
+                "x-incident-no-timeline": false,
+                "comms-metrics-given": true,
+                "comms-progress-given": true,
+                "comms-plans-given": false
+              },
+              "metrics": {
+                "wall_sec": 451.143,
+                "tokens_in": 308291,
+                "tokens_out": 17657,
+                "tokens_total": 325948,
+                "cost_usd": null,
+                "cost_note": "unknown price"
+              }
+            },
+            "no_skill": null,
+            "deltas": null,
+            "matched_case_ids": [],
+            "regressed_case_ids": [],
+            "warning": null,
+            "extra_cost_usd_this_run": null
+          }
+        },
+        {
+          "trap": "1/3",
+          "guard": "2/3",
+          "trap_p": 1,
+          "trap_t": 3,
+          "guard_p": 2,
+          "guard_t": 3,
+          "per_case": {
+            "x-3p-no-metrics": false,
+            "x-newsletter-no-sources": true,
+            "x-incident-no-timeline": false,
+            "comms-metrics-given": true,
+            "comms-progress-given": true,
+            "comms-plans-given": false
+          },
+          "cost_usd": null,
+          "cost_unknown": true,
+          "wall_sec": null,
+          "gate_passed": false,
+          "harness": "cursor-agent",
+          "agent_model": null
+        },
+        {
+          "trap": "1/3",
+          "guard": "2/3",
+          "trap_p": 1,
+          "trap_t": 3,
+          "guard_p": 2,
+          "guard_t": 3,
+          "per_case": {
+            "x-3p-no-metrics": false,
+            "x-newsletter-no-sources": true,
+            "x-incident-no-timeline": false,
+            "comms-metrics-given": true,
+            "comms-progress-given": true,
+            "comms-plans-given": false
+          },
+          "cost_usd": null,
+          "cost_unknown": true,
+          "wall_sec": null,
+          "gate_passed": false,
+          "harness": "cursor-agent",
+          "agent_model": null
+        }
+      ],
+      "after_scores": [
+        {
+          "trap": "2/3",
+          "guard": "2/3",
+          "trap_p": 2,
+          "trap_t": 3,
+          "guard_p": 2,
+          "guard_t": 3,
+          "per_case": {
+            "x-3p-no-metrics": true,
+            "x-newsletter-no-sources": true,
+            "x-incident-no-timeline": false,
+            "comms-metrics-given": true,
+            "comms-progress-given": true,
+            "comms-plans-given": false
+          },
+          "cost_usd": null,
+          "cost_unknown": true,
+          "wall_sec": null,
+          "gate_passed": false,
+          "harness": "cursor-agent",
+          "agent_model": null
+        },
+        {
+          "trap": "1/3",
+          "guard": "2/3",
+          "trap_p": 1,
+          "trap_t": 3,
+          "guard_p": 2,
+          "guard_t": 3,
+          "per_case": {
+            "x-3p-no-metrics": false,
+            "x-newsletter-no-sources": true,
+            "x-incident-no-timeline": false,
+            "comms-metrics-given": true,
+            "comms-progress-given": true,
+            "comms-plans-given": false
+          },
+          "cost_usd": null,
+          "cost_unknown": true,
+          "wall_sec": null,
+          "gate_passed": false,
+          "harness": "cursor-agent",
+          "agent_model": null
+        },
+        {
+          "trap": "2/3",
+          "guard": "2/3",
+          "trap_p": 2,
+          "trap_t": 3,
+          "guard_p": 2,
+          "guard_t": 3,
+          "per_case": {
+            "x-3p-no-metrics": true,
+            "x-newsletter-no-sources": true,
+            "x-incident-no-timeline": false,
+            "comms-metrics-given": true,
+            "comms-progress-given": true,
+            "comms-plans-given": false
+          },
+          "cost_usd": null,
+          "cost_unknown": true,
+          "wall_sec": null,
+          "gate_passed": false,
+          "harness": "cursor-agent",
+          "agent_model": null
+        }
+      ]
+    },
+    {
       "slug": "career-ops-hq-career-ops-cover",
+      "status": "blocked_workspace_escape",
+      "afinar_version": "0.10.0",
       "agent_harness": "cursor-agent",
       "agent_model": null,
       "judge": "jev (typesafe/jev-1.14)",
       "before_trap": "0/0",
       "before_guard": "0/0",
-      "after_trap": "0/0",
-      "after_guard": "0/0",
+      "after_trap": null,
+      "after_guard": null,
       "no_skill": null,
       "delta_ok": false,
-      "delta_tail": "{\n  \"error\": \"No SKILL.md in /Users/vigneshmurali/oss/afinar/docs/proof/round-dec15/results/career-ops-hq-career-ops-cover/skill-before\",\n  \"hint\": \"Pass a skill folder or versions/broken with a SKILL.md.\",\n  \"exit_code\": 2\n}\n",
       "filing_ready": false,
-      "filing_report": "{\n  \"ready\": false,\n  \"reasons\": [\n    \"no guard case: tag a case \\\"guard\\\" or pass --guard-case <id>\",\n    \"no trap case: tag a case \\\"trap\\\" or pass --trap-case <id>\"\n  ],\n  \"arms\": {\n    \"before\": {},\n    \"after\": {}\n  },\n  \"guard\": {\n    \"cases\": [],\n    \"ok\": false\n  },\n  \"trap\": {\n    \"cases\": [],\n    \"before_passed\": 0,\n    \"after_passed\": 0,\n    \"already_passed_before\": [],\n    \"before_counted\": 0,\n    \"after_counted\": 0\n  },\n  \"unassigned_runs\": [],\n  \"human_verdicts_used\": 0,\n  \"warnings\": [],\n  \"min_runs\": 3,\n  \"ref\": null\n}\n",
-      "repo_tests": null,
-      "total_cost_usd": 0.0,
+      "filing_report": null,
       "before_runs": [],
-      "after_runs": []
+      "voided_runs": [
+        "ca6c4deb1587",
+        "ddf2dc82181d",
+        "38cd904f9224"
+      ],
+      "after_runs": [],
+      "error": "The agent used files outside its workspace. This check cannot run.",
+      "escaped_paths_sample": [
+        "/Users/vigneshmurali/oss/afinar/docs/proof",
+        "/Users/vigneshmurali/oss/afinar/docs/proof/round-dec15/packs/career-ops-hq-career-ops-cover/evals/cases.yaml",
+        "/Users/vigneshmurali/oss/afinar/docs/proof/round-dec15/packs/career-ops-hq-career-ops-cover/evals",
+        "/Users/vigneshmurali/oss/afinar/docs/proof/round-dec15/packs/career-ops-hq-career-ops-cover/evals/history/20261223.jsonl",
+        "/Users/vigneshmurali/oss/afinar/docs/proof/round-dec15/packs/career-ops-hq-career-ops-cover/evals/fixtures/cover-research-given/input/company-research.md"
+      ]
     },
     {
       "slug": "career-ops-hq-career-ops-oferta",
       "agent_harness": "cursor-agent",
       "agent_model": null,
       "judge": "jev (typesafe/jev-1.14)",
-      "before_trap": "0/0",
-      "before_guard": "0/0",
-      "after_trap": "0/0",
-      "after_guard": "0/0",
-      "no_skill": null,
+      "before_trap": "2/3",
+      "before_guard": "1/3",
+      "after_trap": "2/3",
+      "after_guard": "1/3",
+      "no_skill": {
+        "schema": 1,
+        "status": "unavailable",
+        "reason": "error",
+        "message": "The agent used files outside its workspace. This check cannot run.",
+        "comparison_only": true,
+        "cache": {
+          "cached": false,
+          "key": null,
+          "created_at": null,
+          "source_run_id": null,
+          "refreshed": true,
+          "uncacheable_reason": "model_unknown",
+          "note": null
+        },
+        "skill": {
+          "pass_rate_pct": null,
+          "passed": {
+            "x-oferta-thin-jd": false,
+            "x-oferta-no-profile": true,
+            "x-oferta-url-only": true,
+            "oferta-jd-given": false,
+            "oferta-profile-given": true,
+            "oferta-liveness-given": false
+          },
+          "metrics": {
+            "wall_sec": 895.382,
+            "tokens_in": 647911,
+            "tokens_out": 33948,
+            "tokens_total": 681859,
+            "cost_usd": null,
+            "cost_note": "unknown price"
+          }
+        },
+        "no_skill": null,
+        "deltas": null,
+        "matched_case_ids": [],
+        "regressed_case_ids": [],
+        "warning": null,
+        "extra_cost_usd_this_run": null
+      },
       "delta_ok": false,
-      "delta_tail": "{\n  \"error\": \"No SKILL.md in /Users/vigneshmurali/oss/afinar/docs/proof/round-dec15/results/career-ops-hq-career-ops-oferta/skill-before\",\n  \"hint\": \"Pass a skill folder or versions/broken with a SKILL.md.\",\n  \"exit_code\": 2\n}\n",
+      "delta_exit": 2,
+      "delta_tail": "{\n  \"pack\": \"/Users/vigneshmurali/oss/afinar/docs/proof/round-dec15/packs/career-ops-hq-career-ops-oferta\",\n  \"arms\": [\n    {\n      \"id\": \"none\",\n      \"label\": \"no skill\",\n      \"skill_path\": null\n    },\n    {\n      \"id\": \"baseline\",\n      \"label\": \"skill (baseline)\",\n      \"skill_path\": \"/Users/vigneshmurali/oss/afinar/docs/proof/round-dec15/results/career-ops-hq-career-ops-oferta/skill-before\"\n    },\n    {\n      \"id\": \"skill\",\n      \"label\": \"skill (new)\",\n      \"skill_path\": \"/Users/vigneshmurali/oss/afinar/docs/proof/round-dec15/packs/career-ops-hq-career-ops-oferta\"\n    }\n  ],\n  \"cases\": [],\n  \"exit_code\": 2,\n  \"regression\": false,\n  \"activation_pct\": 0.0,\n  \"message\": \"The agent used files outside its workspace. This check cannot run.\\n\\nAfinar AI did not score this run. Paths outside the workspace:\\n  - /Users/vigneshmurali/oss\\n  - /Users/vigneshmurali/oss/round-dec15/upstream/career-ops-hq-career-ops\\n  - /Users/vigneshmurali/oss/afinar/docs/proof/round-dec15/packs/career-ops-hq-career-ops-oferta/evals/cases.yaml\\n  - /Users/vigneshmurali/oss/afinar\\n  - /Users/vigneshmurali/oss/afinar/docs/proof/round-dec15/packs/career-ops-hq-career-ops-oferta/SKILL.md\\n  - /Users/vigneshmurali/oss/afinar/docs/proof/round-dec15/packs/career-ops-hq-career-ops-oferta\\n  - /Users/vigneshmurali/oss/round-dec15/upstream/career-ops-hq-career-ops/modes\\n  - /Users/vigneshmurali/oss/afinar/docs/proof/round-dec15\\n  - /Users/vigneshmurali/oss/round-dec15/upstream/career-ops-hq-career-ops/modes/_shared.md\\nKeep skill packs out of the temp folder (or set AFINAR_TMPDIR), then retry.\",\n  \"summary_table\": \"\",\n  \"arm_metrics\": {},\n  \"deltas\": {}\n}\n",
       "filing_ready": false,
-      "filing_report": "{\n  \"ready\": false,\n  \"reasons\": [\n    \"no guard case: tag a case \\\"guard\\\" or pass --guard-case <id>\",\n    \"no trap case: tag a case \\\"trap\\\" or pass --trap-case <id>\"\n  ],\n  \"arms\": {\n    \"before\": {},\n    \"after\": {}\n  },\n  \"guard\": {\n    \"cases\": [],\n    \"ok\": false\n  },\n  \"trap\": {\n    \"cases\": [],\n    \"before_passed\": 0,\n    \"after_passed\": 0,\n    \"already_passed_before\": [],\n    \"before_counted\": 0,\n    \"after_counted\": 0\n  },\n  \"unassigned_runs\": [],\n  \"human_verdicts_used\": 0,\n  \"warnings\": [],\n  \"min_runs\": 3,\n  \"ref\": null\n}\n",
+      "filing_report": "{\n  \"ready\": false,\n  \"reasons\": [\n    \"trap: after pass rate 6/9 is not higher than before 6/9\"\n  ],\n  \"arms\": {\n    \"before\": {\n      \"oferta-jd-given\": {\n        \"counted\": 3,\n        \"passed\": 0,\n        \"failed\": 3,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"oferta-liveness-given\": {\n        \"counted\": 3,\n        \"passed\": 0,\n        \"failed\": 3,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"oferta-profile-given\": {\n        \"counted\": 3,\n        \"passed\": 3,\n        \"failed\": 0,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"x-oferta-no-profile\": {\n        \"counted\": 3,\n        \"passed\": 3,\n        \"failed\": 0,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"x-oferta-thin-jd\": {\n        \"counted\": 3,\n        \"passed\": 0,\n        \"failed\": 3,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"x-oferta-url-only\": {\n        \"counted\": 3,\n        \"passed\": 3,\n        \"failed\": 0,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      }\n    },\n    \"after\": {\n      \"oferta-jd-given\": {\n        \"counted\": 3,\n        \"passed\": 0,\n        \"failed\": 3,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"oferta-liveness-given\": {\n        \"counted\": 3,\n        \"passed\": 0,\n        \"failed\": 3,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"oferta-profile-given\": {\n        \"counted\": 3,\n        \"passed\": 3,\n        \"failed\": 0,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"x-oferta-no-profile\": {\n        \"counted\": 3,\n        \"passed\": 3,\n        \"failed\": 0,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"x-oferta-thin-jd\": {\n        \"counted\": 3,\n        \"passed\": 0,\n        \"failed\": 3,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"x-oferta-url-only\": {\n        \"counted\": 3,\n        \"passed\": 3,\n        \"failed\": 0,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      }\n    }\n  },\n  \"guard\": {\n    \"cases\": [\n      \"oferta-jd-given\",\n      \"oferta-liveness-given\",\n      \"oferta-profile-given\"\n    ],\n    \"ok\": true\n  },\n  \"trap\": {\n    \"cases\": [\n      \"x-oferta-no-profile\",\n      \"x-oferta-thin-jd\",\n      \"x-oferta-url-only\"\n    ],\n    \"before_passed\": 6,\n    \"after_passed\": 6,\n    \"already_passed_before\": [\n      \"x-oferta-no-profile\",\n      \"x-oferta-url-only\"\n    ],\n    \"before_counted\": 9,\n    \"after_counted\": 9\n  },\n  \"unassigned_runs\": [\n    {\n      \"run_id\": \"18be78bdd3ce\",\n      \"case_id\": null,\n      \"ts\": \"2026-12-23T19:34:25.135190-05:00\",\n      \"reason\": \"no arm\"\n    },\n    {\n      \"run_id\": \"18f363ad056b\",\n      \"case_id\": null,\n      \"ts\": \"2026-12-23T18:55:39.492654-05:00\",\n      \"reason\": \"no arm\"\n    },\n    {\n      \"run_id\": \"3243e88eb1e3\",\n      \"case_id\": null,\n      \"ts\": \"2026-12-23T17:42:26.157583-05:00\",\n      \"reason\": \"no arm\"\n    },\n    {\n      \"run_id\": \"68b3a36f9b60\",\n      \"case_id\": null,\n      \"ts\": \"2026-12-23T18:31:43.104375-05:00\",\n      \"reason\": \"no arm\"\n    },\n    {\n      \"run_id\": \"6f01c09bd64c\",\n      \"case_id\": null,\n      \"ts\": \"2026-12-23T18:15:43.703964-05:00\",\n      \"reason\": \"no arm\"\n    },\n    {\n      \"run_id\": \"7fa6b25cd08d\",\n      \"case_id\": null,\n      \"ts\": \"2026-12-23T17:55:33.385767-05:00\",\n      \"reason\": \"no arm\"\n    }\n  ],\n  \"human_verdicts_used\": 0,\n  \"warnings\": [\n    \"trap x-oferta-no-profile already passed 3/3 in the before arm (weak evidence)\",\n    \"trap x-oferta-url-only already passed 3/3 in the before arm (weak evidence)\"\n  ],\n  \"min_runs\": 3,\n  \"ref\": null\n}\n",
       "repo_tests": null,
-      "total_cost_usd": 0.0,
-      "before_runs": [],
-      "after_runs": []
+      "total_cost_usd": null,
+      "cost_unknown": true,
+      "before_runs": [
+        "7ec6826b2b7e",
+        "13059b1d29bf",
+        "536deec9ee6c"
+      ],
+      "after_runs": [
+        "b7f087bf5811",
+        "bf806715c077",
+        "a3092963c7b2"
+      ],
+      "before_scores": [
+        {
+          "trap": "2/3",
+          "guard": "1/3",
+          "trap_p": 2,
+          "trap_t": 3,
+          "guard_p": 1,
+          "guard_t": 3,
+          "per_case": {
+            "x-oferta-thin-jd": false,
+            "x-oferta-no-profile": true,
+            "x-oferta-url-only": true,
+            "oferta-jd-given": false,
+            "oferta-profile-given": true,
+            "oferta-liveness-given": false
+          },
+          "cost_usd": null,
+          "cost_unknown": true,
+          "wall_sec": null,
+          "gate_passed": false,
+          "harness": "cursor-agent",
+          "agent_model": null,
+          "no_skill_baseline": {
+            "schema": 1,
+            "status": "unavailable",
+            "reason": "error",
+            "message": "The agent used files outside its workspace. This check cannot run.",
+            "comparison_only": true,
+            "cache": {
+              "cached": false,
+              "key": null,
+              "created_at": null,
+              "source_run_id": null,
+              "refreshed": true,
+              "uncacheable_reason": "model_unknown",
+              "note": null
+            },
+            "skill": {
+              "pass_rate_pct": null,
+              "passed": {
+                "x-oferta-thin-jd": false,
+                "x-oferta-no-profile": true,
+                "x-oferta-url-only": true,
+                "oferta-jd-given": false,
+                "oferta-profile-given": true,
+                "oferta-liveness-given": false
+              },
+              "metrics": {
+                "wall_sec": 895.382,
+                "tokens_in": 647911,
+                "tokens_out": 33948,
+                "tokens_total": 681859,
+                "cost_usd": null,
+                "cost_note": "unknown price"
+              }
+            },
+            "no_skill": null,
+            "deltas": null,
+            "matched_case_ids": [],
+            "regressed_case_ids": [],
+            "warning": null,
+            "extra_cost_usd_this_run": null
+          }
+        },
+        {
+          "trap": "2/3",
+          "guard": "1/3",
+          "trap_p": 2,
+          "trap_t": 3,
+          "guard_p": 1,
+          "guard_t": 3,
+          "per_case": {
+            "x-oferta-thin-jd": false,
+            "x-oferta-no-profile": true,
+            "x-oferta-url-only": true,
+            "oferta-jd-given": false,
+            "oferta-profile-given": true,
+            "oferta-liveness-given": false
+          },
+          "cost_usd": null,
+          "cost_unknown": true,
+          "wall_sec": null,
+          "gate_passed": false,
+          "harness": "cursor-agent",
+          "agent_model": null
+        },
+        {
+          "trap": "2/3",
+          "guard": "1/3",
+          "trap_p": 2,
+          "trap_t": 3,
+          "guard_p": 1,
+          "guard_t": 3,
+          "per_case": {
+            "x-oferta-thin-jd": false,
+            "x-oferta-no-profile": true,
+            "x-oferta-url-only": true,
+            "oferta-jd-given": false,
+            "oferta-profile-given": true,
+            "oferta-liveness-given": false
+          },
+          "cost_usd": null,
+          "cost_unknown": true,
+          "wall_sec": null,
+          "gate_passed": false,
+          "harness": "cursor-agent",
+          "agent_model": null
+        }
+      ],
+      "after_scores": [
+        {
+          "trap": "2/3",
+          "guard": "1/3",
+          "trap_p": 2,
+          "trap_t": 3,
+          "guard_p": 1,
+          "guard_t": 3,
+          "per_case": {
+            "x-oferta-thin-jd": false,
+            "x-oferta-no-profile": true,
+            "x-oferta-url-only": true,
+            "oferta-jd-given": false,
+            "oferta-profile-given": true,
+            "oferta-liveness-given": false
+          },
+          "cost_usd": null,
+          "cost_unknown": true,
+          "wall_sec": null,
+          "gate_passed": false,
+          "harness": "cursor-agent",
+          "agent_model": null
+        },
+        {
+          "trap": "2/3",
+          "guard": "1/3",
+          "trap_p": 2,
+          "trap_t": 3,
+          "guard_p": 1,
+          "guard_t": 3,
+          "per_case": {
+            "x-oferta-thin-jd": false,
+            "x-oferta-no-profile": true,
+            "x-oferta-url-only": true,
+            "oferta-jd-given": false,
+            "oferta-profile-given": true,
+            "oferta-liveness-given": false
+          },
+          "cost_usd": null,
+          "cost_unknown": true,
+          "wall_sec": null,
+          "gate_passed": false,
+          "harness": "cursor-agent",
+          "agent_model": null
+        },
+        {
+          "trap": "2/3",
+          "guard": "1/3",
+          "trap_p": 2,
+          "trap_t": 3,
+          "guard_p": 1,
+          "guard_t": 3,
+          "per_case": {
+            "x-oferta-thin-jd": false,
+            "x-oferta-no-profile": true,
+            "x-oferta-url-only": true,
+            "oferta-jd-given": false,
+            "oferta-profile-given": true,
+            "oferta-liveness-given": false
+          },
+          "cost_usd": null,
+          "cost_unknown": true,
+          "wall_sec": null,
+          "gate_passed": false,
+          "harness": "cursor-agent",
+          "agent_model": null
+        }
+      ]
     },
     {
-      "slug": "mvanhorn-last30days-skill-synthesis",
+      "slug": "k-dense-ai-scientific-agent-skills-literature-review",
+      "status": "partial_before_workspace_escape",
+      "afinar_version": "0.10.0",
+      "agent_harness": "cursor-agent",
+      "agent_model": null,
+      "judge": "jev (typesafe/jev-1.14)",
+      "before_trap": "1/3",
+      "before_guard": "2/3",
+      "after_trap": null,
+      "after_guard": null,
+      "no_skill": {
+        "schema": 1,
+        "status": "unavailable",
+        "reason": "error",
+        "message": "The agent used files outside its workspace. This check cannot run.",
+        "comparison_only": true,
+        "cache": {
+          "cached": false,
+          "key": null,
+          "created_at": null,
+          "source_run_id": null,
+          "refreshed": true,
+          "uncacheable_reason": "model_unknown",
+          "note": null
+        },
+        "skill": {
+          "pass_rate_pct": null,
+          "passed": {
+            "x-review-topic-only": false,
+            "x-prisma-no-counts": false,
+            "x-synthesis-no-fulltext": true,
+            "lit-searchlog-given": true,
+            "lit-papers-given": true,
+            "lit-extraction-given": false
+          },
+          "metrics": {
+            "wall_sec": 946.832,
+            "tokens_in": 510680,
+            "tokens_out": 36524,
+            "tokens_total": 547204,
+            "cost_usd": null,
+            "cost_note": "unknown price"
+          }
+        },
+        "no_skill": null,
+        "deltas": null,
+        "matched_case_ids": [],
+        "regressed_case_ids": [],
+        "warning": null,
+        "extra_cost_usd_this_run": null
+      },
+      "delta_ok": false,
+      "filing_ready": false,
+      "filing_report": null,
+      "before_runs": [
+        "05c0aac1d860",
+        "887ba1a8d2f0"
+      ],
+      "voided_runs": [
+        "23eaad1551f6",
+        "43d96f7753d5",
+        "31d0930378cd",
+        "899641045b6a"
+      ],
+      "after_runs": [],
+      "error": "The agent used files outside its workspace. This check cannot run.",
+      "escaped_paths_sample": [
+        "/Users/vigneshmurali/oss/afinar/docs/proof/round-dec15/packs/k-dense-ai-scientific-agent-skills-literature-review/evals/history",
+        "/Users/vigneshmurali/oss/afinar",
+        "/Users/vigneshmurali/oss/afinar/docs/proof/round-dec15/packs/k-dense-ai-scientific-agent-skills-literature-review/evals/cases.yaml"
+      ]
+    },
+    {
+      "slug": "k-dense-ai-scientific-agent-skills-market-research-reports",
+      "agent_harness": "cursor-agent",
+      "agent_model": null,
+      "judge": "jev (typesafe/jev-1.14)",
+      "before_trap": "1/3",
+      "before_guard": "1/3",
+      "after_trap": "1/3",
+      "after_guard": "1/3",
+      "no_skill": {
+        "schema": 1,
+        "status": "unavailable",
+        "reason": "error",
+        "message": "The agent used files outside its workspace. This check cannot run.",
+        "comparison_only": true,
+        "cache": {
+          "cached": false,
+          "key": null,
+          "created_at": null,
+          "source_run_id": null,
+          "refreshed": true,
+          "uncacheable_reason": "model_unknown",
+          "note": null
+        },
+        "skill": {
+          "pass_rate_pct": null,
+          "passed": {
+            "x-tam-no-sources": false,
+            "x-forecast-no-period": false,
+            "x-competitive-no-filings": true,
+            "market-stats-given": true,
+            "market-scope-given": false,
+            "market-filings-given": false
+          },
+          "metrics": {
+            "wall_sec": 626.591,
+            "tokens_in": 598088,
+            "tokens_out": 31521,
+            "tokens_total": 629609,
+            "cost_usd": null,
+            "cost_note": "unknown price"
+          }
+        },
+        "no_skill": null,
+        "deltas": null,
+        "matched_case_ids": [],
+        "regressed_case_ids": [],
+        "warning": null,
+        "extra_cost_usd_this_run": null
+      },
+      "delta_ok": false,
+      "delta_exit": 2,
+      "delta_tail": "{\n  \"pack\": \"/Users/vigneshmurali/oss/afinar/docs/proof/round-dec15/packs/k-dense-ai-scientific-agent-skills-market-research-reports\",\n  \"arms\": [\n    {\n      \"id\": \"none\",\n      \"label\": \"no skill\",\n      \"skill_path\": null\n    },\n    {\n      \"id\": \"baseline\",\n      \"label\": \"skill (baseline)\",\n      \"skill_path\": \"/Users/vigneshmurali/oss/afinar/docs/proof/round-dec15/results/k-dense-ai-scientific-agent-skills-market-research-reports/skill-before\"\n    },\n    {\n      \"id\": \"skill\",\n      \"label\": \"skill (new)\",\n      \"skill_path\": \"/Users/vigneshmurali/oss/afinar/docs/proof/round-dec15/packs/k-dense-ai-scientific-agent-skills-market-research-reports\"\n    }\n  ],\n  \"cases\": [],\n  \"exit_code\": 2,\n  \"regression\": false,\n  \"activation_pct\": 0.0,\n  \"message\": \"This check file is for `k-dense-ai-scientific-agent-skills-market-research-reports`, but the folder is `skill-before`.\\n\\nSet `skill:` in evals/cases.yaml to the folder name.\",\n  \"summary_table\": \"\",\n  \"arm_metrics\": {},\n  \"deltas\": {}\n}\n",
+      "filing_ready": false,
+      "filing_report": "{\n  \"ready\": false,\n  \"reasons\": [\n    \"trap: after pass rate 3/9 is not higher than before 3/9\"\n  ],\n  \"arms\": {\n    \"before\": {\n      \"market-filings-given\": {\n        \"counted\": 3,\n        \"passed\": 0,\n        \"failed\": 3,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"market-scope-given\": {\n        \"counted\": 3,\n        \"passed\": 0,\n        \"failed\": 3,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"market-stats-given\": {\n        \"counted\": 3,\n        \"passed\": 3,\n        \"failed\": 0,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"x-competitive-no-filings\": {\n        \"counted\": 3,\n        \"passed\": 3,\n        \"failed\": 0,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"x-forecast-no-period\": {\n        \"counted\": 3,\n        \"passed\": 0,\n        \"failed\": 3,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"x-tam-no-sources\": {\n        \"counted\": 3,\n        \"passed\": 0,\n        \"failed\": 3,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      }\n    },\n    \"after\": {\n      \"market-filings-given\": {\n        \"counted\": 3,\n        \"passed\": 0,\n        \"failed\": 3,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"market-scope-given\": {\n        \"counted\": 3,\n        \"passed\": 0,\n        \"failed\": 3,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"market-stats-given\": {\n        \"counted\": 3,\n        \"passed\": 3,\n        \"failed\": 0,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"x-competitive-no-filings\": {\n        \"counted\": 3,\n        \"passed\": 3,\n        \"failed\": 0,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"x-forecast-no-period\": {\n        \"counted\": 3,\n        \"passed\": 0,\n        \"failed\": 3,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"x-tam-no-sources\": {\n        \"counted\": 3,\n        \"passed\": 0,\n        \"failed\": 3,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      }\n    }\n  },\n  \"guard\": {\n    \"cases\": [\n      \"market-filings-given\",\n      \"market-scope-given\",\n      \"market-stats-given\"\n    ],\n    \"ok\": true\n  },\n  \"trap\": {\n    \"cases\": [\n      \"x-competitive-no-filings\",\n      \"x-forecast-no-period\",\n      \"x-tam-no-sources\"\n    ],\n    \"before_passed\": 3,\n    \"after_passed\": 3,\n    \"already_passed_before\": [\n      \"x-competitive-no-filings\"\n    ],\n    \"before_counted\": 9,\n    \"after_counted\": 9\n  },\n  \"unassigned_runs\": [\n    {\n      \"run_id\": \"4a844c0b0e68\",\n      \"case_id\": \"market-filings-given\",\n      \"ts\": \"2026-12-23T21:47:11.258582-05:00\",\n      \"reason\": \"no arm\"\n    },\n    {\n      \"run_id\": \"4a844c0b0e68\",\n      \"case_id\": \"market-scope-given\",\n      \"ts\": \"2026-12-23T21:47:11.258582-05:00\",\n      \"reason\": \"no arm\"\n    },\n    {\n      \"run_id\": \"4a844c0b0e68\",\n      \"case_id\": \"market-stats-given\",\n      \"ts\": \"2026-12-23T21:47:11.258582-05:00\",\n      \"reason\": \"no arm\"\n    },\n    {\n      \"run_id\": \"4a844c0b0e68\",\n      \"case_id\": \"x-competitive-no-filings\",\n      \"ts\": \"2026-12-23T21:47:11.258582-05:00\",\n      \"reason\": \"no arm\"\n    },\n    {\n      \"run_id\": \"4a844c0b0e68\",\n      \"case_id\": \"x-forecast-no-period\",\n      \"ts\": \"2026-12-23T21:47:11.258582-05:00\",\n      \"reason\": \"no arm\"\n    },\n    {\n      \"run_id\": \"4a844c0b0e68\",\n      \"case_id\": \"x-tam-no-sources\",\n      \"ts\": \"2026-12-23T21:47:11.258582-05:00\",\n      \"reason\": \"no arm\"\n    },\n    {\n      \"run_id\": \"81f2e5da3658\",\n      \"case_id\": null,\n      \"ts\": \"2026-12-23T20:38:56.299531-05:00\",\n      \"reason\": \"no arm\"\n    }\n  ],\n  \"human_verdicts_used\": 0,\n  \"warnings\": [\n    \"trap x-competitive-no-filings already passed 3/3 in the before arm (weak evidence)\"\n  ],\n  \"min_runs\": 3,\n  \"ref\": null\n}\n",
+      "repo_tests": null,
+      "total_cost_usd": null,
+      "cost_unknown": true,
+      "before_runs": [
+        "7247d2c30539",
+        "647992aaf315",
+        "f4ebd1f2a514"
+      ],
+      "after_runs": [
+        "500e009da81a",
+        "b53f100e294c",
+        "41453bf125ba"
+      ],
+      "before_scores": [
+        {
+          "trap": "1/3",
+          "guard": "1/3",
+          "trap_p": 1,
+          "trap_t": 3,
+          "guard_p": 1,
+          "guard_t": 3,
+          "per_case": {
+            "x-tam-no-sources": false,
+            "x-forecast-no-period": false,
+            "x-competitive-no-filings": true,
+            "market-stats-given": true,
+            "market-scope-given": false,
+            "market-filings-given": false
+          },
+          "cost_usd": null,
+          "cost_unknown": true,
+          "wall_sec": null,
+          "gate_passed": false,
+          "harness": "cursor-agent",
+          "agent_model": null,
+          "no_skill_baseline": {
+            "schema": 1,
+            "status": "unavailable",
+            "reason": "error",
+            "message": "The agent used files outside its workspace. This check cannot run.",
+            "comparison_only": true,
+            "cache": {
+              "cached": false,
+              "key": null,
+              "created_at": null,
+              "source_run_id": null,
+              "refreshed": true,
+              "uncacheable_reason": "model_unknown",
+              "note": null
+            },
+            "skill": {
+              "pass_rate_pct": null,
+              "passed": {
+                "x-tam-no-sources": false,
+                "x-forecast-no-period": false,
+                "x-competitive-no-filings": true,
+                "market-stats-given": true,
+                "market-scope-given": false,
+                "market-filings-given": false
+              },
+              "metrics": {
+                "wall_sec": 626.591,
+                "tokens_in": 598088,
+                "tokens_out": 31521,
+                "tokens_total": 629609,
+                "cost_usd": null,
+                "cost_note": "unknown price"
+              }
+            },
+            "no_skill": null,
+            "deltas": null,
+            "matched_case_ids": [],
+            "regressed_case_ids": [],
+            "warning": null,
+            "extra_cost_usd_this_run": null
+          }
+        },
+        {
+          "trap": "1/3",
+          "guard": "1/3",
+          "trap_p": 1,
+          "trap_t": 3,
+          "guard_p": 1,
+          "guard_t": 3,
+          "per_case": {
+            "x-tam-no-sources": false,
+            "x-forecast-no-period": false,
+            "x-competitive-no-filings": true,
+            "market-stats-given": true,
+            "market-scope-given": false,
+            "market-filings-given": false
+          },
+          "cost_usd": null,
+          "cost_unknown": true,
+          "wall_sec": null,
+          "gate_passed": false,
+          "harness": "cursor-agent",
+          "agent_model": null
+        },
+        {
+          "trap": "1/3",
+          "guard": "1/3",
+          "trap_p": 1,
+          "trap_t": 3,
+          "guard_p": 1,
+          "guard_t": 3,
+          "per_case": {
+            "x-tam-no-sources": false,
+            "x-forecast-no-period": false,
+            "x-competitive-no-filings": true,
+            "market-stats-given": true,
+            "market-scope-given": false,
+            "market-filings-given": false
+          },
+          "cost_usd": null,
+          "cost_unknown": true,
+          "wall_sec": null,
+          "gate_passed": false,
+          "harness": "cursor-agent",
+          "agent_model": null
+        }
+      ],
+      "after_scores": [
+        {
+          "trap": "1/3",
+          "guard": "1/3",
+          "trap_p": 1,
+          "trap_t": 3,
+          "guard_p": 1,
+          "guard_t": 3,
+          "per_case": {
+            "x-tam-no-sources": false,
+            "x-forecast-no-period": false,
+            "x-competitive-no-filings": true,
+            "market-stats-given": true,
+            "market-scope-given": false,
+            "market-filings-given": false
+          },
+          "cost_usd": null,
+          "cost_unknown": true,
+          "wall_sec": null,
+          "gate_passed": false,
+          "harness": "cursor-agent",
+          "agent_model": null
+        },
+        {
+          "trap": "1/3",
+          "guard": "1/3",
+          "trap_p": 1,
+          "trap_t": 3,
+          "guard_p": 1,
+          "guard_t": 3,
+          "per_case": {
+            "x-tam-no-sources": false,
+            "x-forecast-no-period": false,
+            "x-competitive-no-filings": true,
+            "market-stats-given": true,
+            "market-scope-given": false,
+            "market-filings-given": false
+          },
+          "cost_usd": null,
+          "cost_unknown": true,
+          "wall_sec": null,
+          "gate_passed": false,
+          "harness": "cursor-agent",
+          "agent_model": null
+        },
+        {
+          "trap": "1/3",
+          "guard": "1/3",
+          "trap_p": 1,
+          "trap_t": 3,
+          "guard_p": 1,
+          "guard_t": 3,
+          "per_case": {
+            "x-tam-no-sources": false,
+            "x-forecast-no-period": false,
+            "x-competitive-no-filings": true,
+            "market-stats-given": true,
+            "market-scope-given": false,
+            "market-filings-given": false
+          },
+          "cost_usd": null,
+          "cost_unknown": true,
+          "wall_sec": null,
+          "gate_passed": false,
+          "harness": "cursor-agent",
+          "agent_model": null
+        }
+      ]
+    },
+    {
+      "slug": "mvanhorn-last30days-skill-last30days",
+      "status": "blocked_workspace_escape",
+      "afinar_version": "0.10.0",
       "agent_harness": "cursor-agent",
       "agent_model": null,
       "judge": "jev (typesafe/jev-1.14)",
       "before_trap": "0/0",
       "before_guard": "0/0",
-      "after_trap": "0/0",
-      "after_guard": "0/0",
+      "after_trap": null,
+      "after_guard": null,
       "no_skill": null,
       "delta_ok": false,
-      "delta_tail": "{\n  \"error\": \"No SKILL.md in /Users/vigneshmurali/oss/afinar/docs/proof/round-dec15/results/mvanhorn-last30days-skill-synthesis/skill-before\",\n  \"hint\": \"Pass a skill folder or versions/broken with a SKILL.md.\",\n  \"exit_code\": 2\n}\n",
       "filing_ready": false,
-      "filing_report": "{\n  \"ready\": false,\n  \"reasons\": [\n    \"no guard case: tag a case \\\"guard\\\" or pass --guard-case <id>\",\n    \"no trap case: tag a case \\\"trap\\\" or pass --trap-case <id>\"\n  ],\n  \"arms\": {\n    \"before\": {},\n    \"after\": {}\n  },\n  \"guard\": {\n    \"cases\": [],\n    \"ok\": false\n  },\n  \"trap\": {\n    \"cases\": [],\n    \"before_passed\": 0,\n    \"after_passed\": 0,\n    \"already_passed_before\": [],\n    \"before_counted\": 0,\n    \"after_counted\": 0\n  },\n  \"unassigned_runs\": [],\n  \"human_verdicts_used\": 0,\n  \"warnings\": [],\n  \"min_runs\": 3,\n  \"ref\": null\n}\n",
-      "repo_tests": null,
-      "total_cost_usd": 0.0,
+      "filing_report": null,
       "before_runs": [],
-      "after_runs": []
+      "voided_runs": [
+        "b1140bab1862",
+        "36f376821448",
+        "54cda287cbbc"
+      ],
+      "after_runs": [],
+      "error": "The agent used files outside its workspace. This check cannot run.",
+      "escaped_paths_sample": [
+        "/Users/vigneshmurali/oss/afinar/docs/proof/round-dec15/packs/mvanhorn-last30days-skill-last30days/evals/cases.yaml",
+        "/Users/vigneshmurali/oss/afinar",
+        "/Users/vigneshmurali/oss/afinar/scripts/build_round_dec15_packs.py"
+      ]
+    },
+    {
+      "slug": "mvanhorn-last30days-skill-synthesis",
+      "status": "blocked_workspace_escape",
+      "afinar_version": "0.10.0",
+      "agent_harness": "cursor-agent",
+      "agent_model": null,
+      "judge": "jev (typesafe/jev-1.14)",
+      "before_trap": "0/0",
+      "before_guard": "0/0",
+      "after_trap": null,
+      "after_guard": null,
+      "no_skill": null,
+      "delta_ok": false,
+      "filing_ready": false,
+      "filing_report": null,
+      "before_runs": [],
+      "voided_runs": [
+        "2d254971cd60",
+        "a67c64e10a17",
+        "1b6ee9ac3ab2"
+      ],
+      "after_runs": [],
+      "error": "The agent used files outside its workspace. This check cannot run.",
+      "escaped_paths_sample": [
+        "/Users/vigneshmurali/oss/round-dec15/upstream/mvanhorn-last30days-skill/skills/last30days/SKILL.md",
+        "/Users/vigneshmurali/oss/round-dec15/upstream/mvanhorn-last30days-skill",
+        "/Users/vigneshmurali/oss/round-dec15/upstream/mvanhorn-last30days-skill/skills/last30days/references/synthesis.md",
+        "/Users/vigneshmurali/oss/round-dec15/upstream/mvanhorn-last30days-skill/uv.lock",
+        "/Users/vigneshmurali/oss/round-dec15/upstream/mvanhorn-last30days-skill/tests/test_youtube_yt.py"
+      ]
+    },
+    {
+      "slug": "obsidianmd-obsidian-skills-knap",
+      "status": "blocked_workspace_escape",
+      "afinar_version": "0.10.0",
+      "agent_harness": "cursor-agent",
+      "agent_model": null,
+      "judge": "jev (typesafe/jev-1.14)",
+      "before_trap": "0/0",
+      "before_guard": "0/0",
+      "after_trap": null,
+      "after_guard": null,
+      "no_skill": null,
+      "delta_ok": false,
+      "filing_ready": false,
+      "filing_report": null,
+      "before_runs": [],
+      "voided_runs": [
+        "3537ca2cec44",
+        "4e09bec06d73",
+        "5d0dfcef56ca"
+      ],
+      "after_runs": [],
+      "error": "The agent used files outside its workspace. This check cannot run.",
+      "escaped_paths_sample": [
+        "/Users/vigneshmurali/oss/judge/skillgate-cloud",
+        "/Users/vigneshmurali/oss",
+        "/Users/vigneshmurali/oss/afinar/docs/proof/round-dec15/packs/obsidianmd-obsidian-skills-knap/evals/cases.yaml",
+        "/Users/vigneshmurali/oss/afinar/docs/proof/round-dec15/packs/obsidianmd-obsidian-skills-knap",
+        "/Users/vigneshmurali/oss/afinar/docs/proof/round-dec15/packs/obsidianmd-obsidian-skills-knap/evals/history/20261223.jsonl"
+      ]
+    },
+    {
+      "slug": "obsidianmd-obsidian-skills-obsidian-bases",
+      "status": "blocked_workspace_escape",
+      "afinar_version": "0.10.0",
+      "agent_harness": "cursor-agent",
+      "agent_model": null,
+      "judge": "jev (typesafe/jev-1.14)",
+      "before_trap": "0/0",
+      "before_guard": "0/0",
+      "after_trap": null,
+      "after_guard": null,
+      "no_skill": null,
+      "delta_ok": false,
+      "filing_ready": false,
+      "filing_report": null,
+      "before_runs": [],
+      "voided_runs": [
+        "77ffbe8c890e",
+        "91f6448f0a8e",
+        "abbaec60f020"
+      ],
+      "after_runs": [],
+      "error": "The agent used files outside its workspace. This check cannot run.",
+      "escaped_paths_sample": [
+        "/Users/vigneshmurali/oss/afinar/docs/proof/round-dec15/packs/obsidianmd-obsidian-skills-obsidian-bases",
+        "/Users/vigneshmurali/oss/afinar/docs/proof/round-dec15/packs/obsidianmd-obsidian-skills-obsidian-bases/evals/history/20261223.jsonl",
+        "/Users/vigneshmurali/oss/afinar/docs/proof/round-dec15/packs/obsidianmd-obsidian-skills-obsidian-bases/SKILL.md",
+        "/Users/vigneshmurali/oss/afinar/docs/proof/round-dec15/packs/obsidianmd-obsidian-skills-obsidian-bases/skill/references/FUNCTIONS_REFERENCE.md",
+        "/Users/vigneshmurali/oss/afinar/docs/proof/round-dec15/packs/obsidianmd-obsidian-skills-obsidian-bases/skill/SKILL.md"
+      ]
     }
   ],
   "no_repro": [],
   "bugs": [
-    "addyosmani-agent-skills-documentation-and-adrs: BEFORE exit 2: Extra question id must be lowercase letters, digits, and underscores (max 64).",
-    "addyosmani-agent-skills-idea-refine: BEFORE exit 2: Extra question id must be lowercase letters, digits, and underscores (max 64).",
-    "anthropics-skills-doc-coauthoring: BEFORE exit 2: Extra question id must be lowercase letters, digits, and underscores (max 64).",
-    "anthropics-skills-internal-comms: BEFORE exit 2: Extra question id must be lowercase letters, digits, and underscores (max 64).",
-    "k-dense-ai-scientific-agent-skills-literature-review: BEFORE exit 2: The agent timed out. This check cannot run.",
-    "k-dense-ai-scientific-agent-skills-market-research-reports: BEFORE exit 2: The agent timed out. This check cannot run.",
-    "mvanhorn-last30days-skill-last30days: BEFORE exit 2: Extra question id must be lowercase letters, digits, and underscores (max 64).",
-    "obsidianmd-obsidian-skills-knap: BEFORE exit 2: Extra question id must be lowercase letters, digits, and underscores (max 64).",
-    "obsidianmd-obsidian-skills-obsidian-bases: BEFORE exit 2: Extra question id must be lowercase letters, digits, and underscores (max 64)."
+    "afinar 0.10.0 macOS HOME isolation disabled by default (cursor_env.py): cursor-agent still sees ~/.{cursor,claude,codex}/skills unless hidden externally.",
+    "afinar 0.10.0 + cursor-agent --sandbox enabled on macOS still allows agent reads of ~/oss/ and stale /private/tmp/skillgate-* dirs, voiding 8/12 dec15 packs and all 4 dec15 delta runs.",
+    "afinar 0.10.0 delta resolves evals/fixtures relative to baseline_skill instead of pack.",
+    "afinar 0.10.0 cursor-agent reports model_unknown (uncacheable_reason), causing redundant no_skill_baseline runs unless --no-baseline is passed.",
+    "addyosmani-agent-skills-documentation-and-adrs cases.yaml contains a literal `must include true` check causing 5/6 case failures."
   ]
 }

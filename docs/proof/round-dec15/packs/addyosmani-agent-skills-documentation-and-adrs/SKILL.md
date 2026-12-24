@@ -322,4 +322,3 @@ After documenting:
 - [ ] Prose edits preserve source details, decision trade-offs, and qualifiers without adding unsupported guarantees
 - [ ] Change logs were appended to rather than rewritten
 - [ ] A doc whose staleness could not be determined is reported as "can't tell", not as current
-

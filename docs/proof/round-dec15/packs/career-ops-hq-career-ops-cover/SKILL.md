@@ -1,6 +1,6 @@
 ---
 name: career-ops-hq-career-ops-cover
-description: career-ops mode snapshot (cover.md)
+description: Proof pack for career-ops-hq-career-ops-cover
 ---
 
 # Mode: cover — Cover Letter Generator
@@ -398,4 +398,3 @@ When invoked as `/career-ops cover {slug}`:
 3. Run all steps as normal (research, keywords, prompts, gaps) — the draft is a starting point, not the final output
 4. When presenting the draft in Step 8, show what was auto-generated and what was changed based on the user's answers
 5. After PDF generation, update the report's `## Cover Letter Draft` section with a note: `PDF generated: output/{path} on {date}`
-

@@ -1,19 +1,31 @@
 {
   "slug": "mvanhorn-last30days-skill-synthesis",
+  "status": "blocked_workspace_escape",
+  "afinar_version": "0.10.0",
   "agent_harness": "cursor-agent",
   "agent_model": null,
   "judge": "jev (typesafe/jev-1.14)",
   "before_trap": "0/0",
   "before_guard": "0/0",
-  "after_trap": "0/0",
-  "after_guard": "0/0",
+  "after_trap": null,
+  "after_guard": null,
   "no_skill": null,
   "delta_ok": false,
-  "delta_tail": "{\n  \"error\": \"No SKILL.md in /Users/vigneshmurali/oss/afinar/docs/proof/round-dec15/results/mvanhorn-last30days-skill-synthesis/skill-before\",\n  \"hint\": \"Pass a skill folder or versions/broken with a SKILL.md.\",\n  \"exit_code\": 2\n}\n",
   "filing_ready": false,
-  "filing_report": "{\n  \"ready\": false,\n  \"reasons\": [\n    \"no guard case: tag a case \\\"guard\\\" or pass --guard-case <id>\",\n    \"no trap case: tag a case \\\"trap\\\" or pass --trap-case <id>\"\n  ],\n  \"arms\": {\n    \"before\": {},\n    \"after\": {}\n  },\n  \"guard\": {\n    \"cases\": [],\n    \"ok\": false\n  },\n  \"trap\": {\n    \"cases\": [],\n    \"before_passed\": 0,\n    \"after_passed\": 0,\n    \"already_passed_before\": [],\n    \"before_counted\": 0,\n    \"after_counted\": 0\n  },\n  \"unassigned_runs\": [],\n  \"human_verdicts_used\": 0,\n  \"warnings\": [],\n  \"min_runs\": 3,\n  \"ref\": null\n}\n",
-  "repo_tests": null,
-  "total_cost_usd": 0.0,
+  "filing_report": null,
   "before_runs": [],
-  "after_runs": []
+  "voided_runs": [
+    "2d254971cd60",
+    "a67c64e10a17",
+    "1b6ee9ac3ab2"
+  ],
+  "after_runs": [],
+  "error": "The agent used files outside its workspace. This check cannot run.",
+  "escaped_paths_sample": [
+    "/Users/vigneshmurali/oss/round-dec15/upstream/mvanhorn-last30days-skill/skills/last30days/SKILL.md",
+    "/Users/vigneshmurali/oss/round-dec15/upstream/mvanhorn-last30days-skill",
+    "/Users/vigneshmurali/oss/round-dec15/upstream/mvanhorn-last30days-skill/skills/last30days/references/synthesis.md",
+    "/Users/vigneshmurali/oss/round-dec15/upstream/mvanhorn-last30days-skill/uv.lock",
+    "/Users/vigneshmurali/oss/round-dec15/upstream/mvanhorn-last30days-skill/tests/test_youtube_yt.py"
+  ]
 }

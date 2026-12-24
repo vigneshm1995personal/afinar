@@ -102,4 +102,3 @@ Use `--data articles.json` for an array or `--data ./articles` for a folder of J
 Use `--dry-run` to validate and list output paths without writing files. Existing files need `--overwrite`, even in a dry run. Duplicate output names in one batch are errors even with `--overwrite`.
 
 Filename templates must produce a single filename with its extension, without directories. Use `safe_name` for data-derived names. Without `--filename`, Knap preserves source JSON basenames or numbers CSV rows and array items as `1.md`, `2.md`, and so on.
-

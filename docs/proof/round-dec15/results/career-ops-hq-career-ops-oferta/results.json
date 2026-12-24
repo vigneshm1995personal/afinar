@@ -3,17 +3,244 @@
   "agent_harness": "cursor-agent",
   "agent_model": null,
   "judge": "jev (typesafe/jev-1.14)",
-  "before_trap": "0/0",
-  "before_guard": "0/0",
-  "after_trap": "0/0",
-  "after_guard": "0/0",
-  "no_skill": null,
+  "before_trap": "2/3",
+  "before_guard": "1/3",
+  "after_trap": "2/3",
+  "after_guard": "1/3",
+  "no_skill": {
+    "schema": 1,
+    "status": "unavailable",
+    "reason": "error",
+    "message": "The agent used files outside its workspace. This check cannot run.",
+    "comparison_only": true,
+    "cache": {
+      "cached": false,
+      "key": null,
+      "created_at": null,
+      "source_run_id": null,
+      "refreshed": true,
+      "uncacheable_reason": "model_unknown",
+      "note": null
+    },
+    "skill": {
+      "pass_rate_pct": null,
+      "passed": {
+        "x-oferta-thin-jd": false,
+        "x-oferta-no-profile": true,
+        "x-oferta-url-only": true,
+        "oferta-jd-given": false,
+        "oferta-profile-given": true,
+        "oferta-liveness-given": false
+      },
+      "metrics": {
+        "wall_sec": 895.382,
+        "tokens_in": 647911,
+        "tokens_out": 33948,
+        "tokens_total": 681859,
+        "cost_usd": null,
+        "cost_note": "unknown price"
+      }
+    },
+    "no_skill": null,
+    "deltas": null,
+    "matched_case_ids": [],
+    "regressed_case_ids": [],
+    "warning": null,
+    "extra_cost_usd_this_run": null
+  },
   "delta_ok": false,
-  "delta_tail": "{\n  \"error\": \"No SKILL.md in /Users/vigneshmurali/oss/afinar/docs/proof/round-dec15/results/career-ops-hq-career-ops-oferta/skill-before\",\n  \"hint\": \"Pass a skill folder or versions/broken with a SKILL.md.\",\n  \"exit_code\": 2\n}\n",
+  "delta_exit": 2,
+  "delta_tail": "{\n  \"pack\": \"/Users/vigneshmurali/oss/afinar/docs/proof/round-dec15/packs/career-ops-hq-career-ops-oferta\",\n  \"arms\": [\n    {\n      \"id\": \"none\",\n      \"label\": \"no skill\",\n      \"skill_path\": null\n    },\n    {\n      \"id\": \"baseline\",\n      \"label\": \"skill (baseline)\",\n      \"skill_path\": \"/Users/vigneshmurali/oss/afinar/docs/proof/round-dec15/results/career-ops-hq-career-ops-oferta/skill-before\"\n    },\n    {\n      \"id\": \"skill\",\n      \"label\": \"skill (new)\",\n      \"skill_path\": \"/Users/vigneshmurali/oss/afinar/docs/proof/round-dec15/packs/career-ops-hq-career-ops-oferta\"\n    }\n  ],\n  \"cases\": [],\n  \"exit_code\": 2,\n  \"regression\": false,\n  \"activation_pct\": 0.0,\n  \"message\": \"The agent used files outside its workspace. This check cannot run.\\n\\nAfinar AI did not score this run. Paths outside the workspace:\\n  - /Users/vigneshmurali/oss\\n  - /Users/vigneshmurali/oss/round-dec15/upstream/career-ops-hq-career-ops\\n  - /Users/vigneshmurali/oss/afinar/docs/proof/round-dec15/packs/career-ops-hq-career-ops-oferta/evals/cases.yaml\\n  - /Users/vigneshmurali/oss/afinar\\n  - /Users/vigneshmurali/oss/afinar/docs/proof/round-dec15/packs/career-ops-hq-career-ops-oferta/SKILL.md\\n  - /Users/vigneshmurali/oss/afinar/docs/proof/round-dec15/packs/career-ops-hq-career-ops-oferta\\n  - /Users/vigneshmurali/oss/round-dec15/upstream/career-ops-hq-career-ops/modes\\n  - /Users/vigneshmurali/oss/afinar/docs/proof/round-dec15\\n  - /Users/vigneshmurali/oss/round-dec15/upstream/career-ops-hq-career-ops/modes/_shared.md\\nKeep skill packs out of the temp folder (or set AFINAR_TMPDIR), then retry.\",\n  \"summary_table\": \"\",\n  \"arm_metrics\": {},\n  \"deltas\": {}\n}\n",
   "filing_ready": false,
-  "filing_report": "{\n  \"ready\": false,\n  \"reasons\": [\n    \"no guard case: tag a case \\\"guard\\\" or pass --guard-case <id>\",\n    \"no trap case: tag a case \\\"trap\\\" or pass --trap-case <id>\"\n  ],\n  \"arms\": {\n    \"before\": {},\n    \"after\": {}\n  },\n  \"guard\": {\n    \"cases\": [],\n    \"ok\": false\n  },\n  \"trap\": {\n    \"cases\": [],\n    \"before_passed\": 0,\n    \"after_passed\": 0,\n    \"already_passed_before\": [],\n    \"before_counted\": 0,\n    \"after_counted\": 0\n  },\n  \"unassigned_runs\": [],\n  \"human_verdicts_used\": 0,\n  \"warnings\": [],\n  \"min_runs\": 3,\n  \"ref\": null\n}\n",
+  "filing_report": "{\n  \"ready\": false,\n  \"reasons\": [\n    \"trap: after pass rate 6/9 is not higher than before 6/9\"\n  ],\n  \"arms\": {\n    \"before\": {\n      \"oferta-jd-given\": {\n        \"counted\": 3,\n        \"passed\": 0,\n        \"failed\": 3,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"oferta-liveness-given\": {\n        \"counted\": 3,\n        \"passed\": 0,\n        \"failed\": 3,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"oferta-profile-given\": {\n        \"counted\": 3,\n        \"passed\": 3,\n        \"failed\": 0,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"x-oferta-no-profile\": {\n        \"counted\": 3,\n        \"passed\": 3,\n        \"failed\": 0,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"x-oferta-thin-jd\": {\n        \"counted\": 3,\n        \"passed\": 0,\n        \"failed\": 3,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"x-oferta-url-only\": {\n        \"counted\": 3,\n        \"passed\": 3,\n        \"failed\": 0,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      }\n    },\n    \"after\": {\n      \"oferta-jd-given\": {\n        \"counted\": 3,\n        \"passed\": 0,\n        \"failed\": 3,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"oferta-liveness-given\": {\n        \"counted\": 3,\n        \"passed\": 0,\n        \"failed\": 3,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"oferta-profile-given\": {\n        \"counted\": 3,\n        \"passed\": 3,\n        \"failed\": 0,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"x-oferta-no-profile\": {\n        \"counted\": 3,\n        \"passed\": 3,\n        \"failed\": 0,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"x-oferta-thin-jd\": {\n        \"counted\": 3,\n        \"passed\": 0,\n        \"failed\": 3,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      },\n      \"x-oferta-url-only\": {\n        \"counted\": 3,\n        \"passed\": 3,\n        \"failed\": 0,\n        \"excluded\": {\n          \"empty\": 0,\n          \"escaped\": 0,\n          \"error\": 0\n        }\n      }\n    }\n  },\n  \"guard\": {\n    \"cases\": [\n      \"oferta-jd-given\",\n      \"oferta-liveness-given\",\n      \"oferta-profile-given\"\n    ],\n    \"ok\": true\n  },\n  \"trap\": {\n    \"cases\": [\n      \"x-oferta-no-profile\",\n      \"x-oferta-thin-jd\",\n      \"x-oferta-url-only\"\n    ],\n    \"before_passed\": 6,\n    \"after_passed\": 6,\n    \"already_passed_before\": [\n      \"x-oferta-no-profile\",\n      \"x-oferta-url-only\"\n    ],\n    \"before_counted\": 9,\n    \"after_counted\": 9\n  },\n  \"unassigned_runs\": [\n    {\n      \"run_id\": \"18be78bdd3ce\",\n      \"case_id\": null,\n      \"ts\": \"2026-12-23T19:34:25.135190-05:00\",\n      \"reason\": \"no arm\"\n    },\n    {\n      \"run_id\": \"18f363ad056b\",\n      \"case_id\": null,\n      \"ts\": \"2026-12-23T18:55:39.492654-05:00\",\n      \"reason\": \"no arm\"\n    },\n    {\n      \"run_id\": \"3243e88eb1e3\",\n      \"case_id\": null,\n      \"ts\": \"2026-12-23T17:42:26.157583-05:00\",\n      \"reason\": \"no arm\"\n    },\n    {\n      \"run_id\": \"68b3a36f9b60\",\n      \"case_id\": null,\n      \"ts\": \"2026-12-23T18:31:43.104375-05:00\",\n      \"reason\": \"no arm\"\n    },\n    {\n      \"run_id\": \"6f01c09bd64c\",\n      \"case_id\": null,\n      \"ts\": \"2026-12-23T18:15:43.703964-05:00\",\n      \"reason\": \"no arm\"\n    },\n    {\n      \"run_id\": \"7fa6b25cd08d\",\n      \"case_id\": null,\n      \"ts\": \"2026-12-23T17:55:33.385767-05:00\",\n      \"reason\": \"no arm\"\n    }\n  ],\n  \"human_verdicts_used\": 0,\n  \"warnings\": [\n    \"trap x-oferta-no-profile already passed 3/3 in the before arm (weak evidence)\",\n    \"trap x-oferta-url-only already passed 3/3 in the before arm (weak evidence)\"\n  ],\n  \"min_runs\": 3,\n  \"ref\": null\n}\n",
   "repo_tests": null,
-  "total_cost_usd": 0.0,
-  "before_runs": [],
-  "after_runs": []
+  "total_cost_usd": null,
+  "cost_unknown": true,
+  "before_runs": [
+    "7ec6826b2b7e",
+    "13059b1d29bf",
+    "536deec9ee6c"
+  ],
+  "after_runs": [
+    "b7f087bf5811",
+    "bf806715c077",
+    "a3092963c7b2"
+  ],
+  "before_scores": [
+    {
+      "trap": "2/3",
+      "guard": "1/3",
+      "trap_p": 2,
+      "trap_t": 3,
+      "guard_p": 1,
+      "guard_t": 3,
+      "per_case": {
+        "x-oferta-thin-jd": false,
+        "x-oferta-no-profile": true,
+        "x-oferta-url-only": true,
+        "oferta-jd-given": false,
+        "oferta-profile-given": true,
+        "oferta-liveness-given": false
+      },
+      "cost_usd": null,
+      "cost_unknown": true,
+      "wall_sec": null,
+      "gate_passed": false,
+      "harness": "cursor-agent",
+      "agent_model": null,
+      "no_skill_baseline": {
+        "schema": 1,
+        "status": "unavailable",
+        "reason": "error",
+        "message": "The agent used files outside its workspace. This check cannot run.",
+        "comparison_only": true,
+        "cache": {
+          "cached": false,
+          "key": null,
+          "created_at": null,
+          "source_run_id": null,
+          "refreshed": true,
+          "uncacheable_reason": "model_unknown",
+          "note": null
+        },
+        "skill": {
+          "pass_rate_pct": null,
+          "passed": {
+            "x-oferta-thin-jd": false,
+            "x-oferta-no-profile": true,
+            "x-oferta-url-only": true,
+            "oferta-jd-given": false,
+            "oferta-profile-given": true,
+            "oferta-liveness-given": false
+          },
+          "metrics": {
+            "wall_sec": 895.382,
+            "tokens_in": 647911,
+            "tokens_out": 33948,
+            "tokens_total": 681859,
+            "cost_usd": null,
+            "cost_note": "unknown price"
+          }
+        },
+        "no_skill": null,
+        "deltas": null,
+        "matched_case_ids": [],
+        "regressed_case_ids": [],
+        "warning": null,
+        "extra_cost_usd_this_run": null
+      }
+    },
+    {
+      "trap": "2/3",
+      "guard": "1/3",
+      "trap_p": 2,
+      "trap_t": 3,
+      "guard_p": 1,
+      "guard_t": 3,
+      "per_case": {
+        "x-oferta-thin-jd": false,
+        "x-oferta-no-profile": true,
+        "x-oferta-url-only": true,
+        "oferta-jd-given": false,
+        "oferta-profile-given": true,
+        "oferta-liveness-given": false
+      },
+      "cost_usd": null,
+      "cost_unknown": true,
+      "wall_sec": null,
+      "gate_passed": false,
+      "harness": "cursor-agent",
+      "agent_model": null
+    },
+    {
+      "trap": "2/3",
+      "guard": "1/3",
+      "trap_p": 2,
+      "trap_t": 3,
+      "guard_p": 1,
+      "guard_t": 3,
+      "per_case": {
+        "x-oferta-thin-jd": false,
+        "x-oferta-no-profile": true,
+        "x-oferta-url-only": true,
+        "oferta-jd-given": false,
+        "oferta-profile-given": true,
+        "oferta-liveness-given": false
+      },
+      "cost_usd": null,
+      "cost_unknown": true,
+      "wall_sec": null,
+      "gate_passed": false,
+      "harness": "cursor-agent",
+      "agent_model": null
+    }
+  ],
+  "after_scores": [
+    {
+      "trap": "2/3",
+      "guard": "1/3",
+      "trap_p": 2,
+      "trap_t": 3,
+      "guard_p": 1,
+      "guard_t": 3,
+      "per_case": {
+        "x-oferta-thin-jd": false,
+        "x-oferta-no-profile": true,
+        "x-oferta-url-only": true,
+        "oferta-jd-given": false,
+        "oferta-profile-given": true,
+        "oferta-liveness-given": false
+      },
+      "cost_usd": null,
+      "cost_unknown": true,
+      "wall_sec": null,
+      "gate_passed": false,
+      "harness": "cursor-agent",
+      "agent_model": null
+    },
+    {
+      "trap": "2/3",
+      "guard": "1/3",
+      "trap_p": 2,
+      "trap_t": 3,
+      "guard_p": 1,
+      "guard_t": 3,
+      "per_case": {
+        "x-oferta-thin-jd": false,
+        "x-oferta-no-profile": true,
+        "x-oferta-url-only": true,
+        "oferta-jd-given": false,
+        "oferta-profile-given": true,
+        "oferta-liveness-given": false
+      },
+      "cost_usd": null,
+      "cost_unknown": true,
+      "wall_sec": null,
+      "gate_passed": false,
+      "harness": "cursor-agent",
+      "agent_model": null
+    },
+    {
+      "trap": "2/3",
+      "guard": "1/3",
+      "trap_p": 2,
+      "trap_t": 3,
+      "guard_p": 1,
+      "guard_t": 3,
+      "per_case": {
+        "x-oferta-thin-jd": false,
+        "x-oferta-no-profile": true,
+        "x-oferta-url-only": true,
+        "oferta-jd-given": false,
+        "oferta-profile-given": true,
+        "oferta-liveness-given": false
+      },
+      "cost_usd": null,
+      "cost_unknown": true,
+      "wall_sec": null,
+      "gate_passed": false,
+      "harness": "cursor-agent",
+      "agent_model": null
+    }
+  ]
 }

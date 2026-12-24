@@ -1,3 +1,8 @@
+---
+name: career-ops-hq-career-ops-oferta
+description: Baseline snapshot for career-ops-hq-career-ops-oferta
+---
+
 # Mode: job — Full A-H Evaluation
 
 When the candidate pastes a job (text or URL), ALWAYS deliver the 7 blocks (A-F evaluation + G legitimacy), plus Block H (draft application answers) only when the score meets the threshold in the `## H)` section of the report template below:

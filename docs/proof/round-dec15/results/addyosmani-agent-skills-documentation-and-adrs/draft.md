@@ -4,7 +4,7 @@ Grounding fix for `addyosmani-agent-skills-documentation-and-adrs` (addyosmani/a
 
 | Arm | Trap pass | Guard pass |
 |-----|-----------|------------|
-| Before | 0/0 | 0/0 |
+| Before | 0/3 | 0/3 |
 | After | 0/0 | 0/0 |
 
 `afinar filing-ready`: **False**
