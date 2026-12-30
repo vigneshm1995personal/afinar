@@ -76,6 +76,37 @@ def _codex_used_model(stdout: str, default: str | None) -> str | None:
     return (default or "").strip() or None
 
 
+def _cursor_used_model(stdout: str, default: str | None = None) -> str | None:
+    """Model Cursor Agent actually used, from stream-json output, else configured model."""
+    fallback: str | None = None
+    for raw in (stdout or "").splitlines():
+        line = raw.strip()
+        if not line.startswith("{"):
+            continue
+        try:
+            obj = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(obj, dict):
+            continue
+        kind = obj.get("type")
+        if kind == "result" and isinstance(obj.get("modelUsage"), dict):
+            chosen = _busiest_model_usage(obj["modelUsage"])
+            if chosen:
+                return chosen
+        model_id = obj.get("model") or obj.get("model_id") or obj.get("modelId")
+        if not isinstance(model_id, str) or not model_id.strip():
+            msg = obj.get("message")
+            if isinstance(msg, dict):
+                model_id = msg.get("model") or msg.get("model_id") or msg.get("modelId")
+        if isinstance(model_id, str) and model_id.strip():
+            cleaned = model_id.strip()
+            if kind == "result":
+                return cleaned
+            fallback = cleaned
+    return fallback or ((default or "").strip() or None)
+
+
 def _jsonl_spans(stdout: str) -> list[dict]:
     """OTLP-shaped spans from the same JSONL that feeds the transcript."""
     return spans_from_jsonl(stdout or "")

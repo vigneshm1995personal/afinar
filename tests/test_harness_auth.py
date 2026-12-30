@@ -1359,10 +1359,16 @@ def test_cursor_harness_run_argv_uses_run_workspace(
     _stub_run(monkeypatch)
     monkeypatch.setattr("afinar.harness.auth._cursor_ready", lambda _c: True)
     monkeypatch.setattr("afinar.harness.bins._resolve_agent_bin", lambda _p: "/bin/agent")
+    from afinar.harness.cursor_env import MACOS_SANDBOX_EXEC, cursor_macos_seatbelt_enabled
+
     harness = CursorAgentHarness(_cfg(cursor_api_key=None))
     harness.run(sandbox, "task", [], timeout_sec=5)
     idx = sandbox.command.index("--sandbox")
-    assert sandbox.command[idx : idx + 2] == ["--sandbox", "enabled"]
+    if cursor_macos_seatbelt_enabled():
+        assert sandbox.command[0] == MACOS_SANDBOX_EXEC
+        assert sandbox.command[idx : idx + 2] == ["--sandbox", "disabled"]
+    else:
+        assert sandbox.command[idx : idx + 2] == ["--sandbox", "enabled"]
     assert sandbox.command[sandbox.command.index("--workspace") + 1] == str(sandbox.workspace)
 
 

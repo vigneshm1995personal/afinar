@@ -19,10 +19,16 @@ def _workspace_trigger_mode(workspace: Path) -> bool:
     return marker.read_text(encoding="utf-8").strip() == "trigger"
 
 
+_WORKSPACE_CONFINEMENT_RULE = (
+    "Stay inside this workspace; do not read, search, or write files outside it."
+)
+
+
 def _trigger_mode_prompt(task: str) -> str:
     """Install is on disk. The prompt does not name a skill."""
     return (
         "You are running inside Skill Gate.\n"
+        f"{_WORKSPACE_CONFINEMENT_RULE}\n"
         "Skills may be installed under `.skillgate/skills/`. "
         "Use one only if it fits the task. Do not assume a skill was pre-selected. "
         "If you use a skill, read its SKILL.md.\n"
@@ -74,6 +80,7 @@ def _claude_prompt(
         skill_md, entry = _claude_skill_paths(pinned_skill)
         parts = [
             "You are running inside Skill Gate.",
+            _WORKSPACE_CONFINEMENT_RULE,
             f"The skill `{pinned_skill}` is already selected "
             "and written to `.skillgate/selected.json` for scorers. "
             "Do **not** read `.skillgate/catalog.md` or `.skillgate/selected.json`, "
@@ -143,6 +150,7 @@ def _cursor_discover_prompt(task: str, skills: list[Skill]) -> str:
     catalog = "\n".join(f"- {s.name}: {s.description}" for s in skills)
     return (
         "You are running inside Skill Gate.\n"
+        f"{_WORKSPACE_CONFINEMENT_RULE}\n"
         "No skill is pre-selected. Read `.skillgate/catalog.md` if it exists, "
         "or use the skill names and descriptions below, and pick at most one "
         "skill for the user task. If none fits, complete the task without using "
@@ -173,6 +181,7 @@ def _cursor_prompt(
         entry = f".skillgate/skills/{pinned_skill}/scripts/agent_entry.py"
         parts = [
             "You are running inside Skill Gate.",
+            _WORKSPACE_CONFINEMENT_RULE,
             f"The skill `{pinned_skill}` is already selected "
             "and written to `.skillgate/selected.json` for scorers. "
             "Do **not** read `.skillgate/catalog.md` or `.skillgate/selected.json`, "
@@ -202,6 +211,7 @@ def _cursor_prompt(
         return "\n".join(parts)
     return (
         "You are running inside Skill Gate.\n"
+        f"{_WORKSPACE_CONFINEMENT_RULE}\n"
         "No skill is selected for this check "
         '(.skillgate/selected.json has {"skill": null}). '
         "Do **not** browse `.skillgate/catalog.md`, open anything under "

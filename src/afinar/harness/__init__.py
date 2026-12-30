@@ -159,5 +159,6 @@ from afinar.harness.transcripts import _claude_used_model as _claude_used_model
 from afinar.harness.transcripts import _codex_transcript as _codex_transcript
 from afinar.harness.transcripts import _codex_used_model as _codex_used_model
 from afinar.harness.transcripts import _cursor_transcript as _cursor_transcript
+from afinar.harness.transcripts import _cursor_used_model as _cursor_used_model
 from afinar.harness.transcripts import _jsonl_spans as _jsonl_spans
 from afinar.harness.transcripts import _jsonl_transcript as _jsonl_transcript

@@ -8,13 +8,20 @@ import sys
 from pathlib import Path
 
 from afinar.compat_env import child_env, env_flag
-from afinar.compat_paths import WORKSPACE_STATE_DIRNAME
+from afinar.compat_paths import (
+    LEGACY_CACHE_DIRNAME,
+    NEW_CACHE_DIRNAME,
+    WORKSPACE_STATE_DIRNAME,
+)
 from afinar.config import LLMConfig
 from afinar.sandbox import _sandbox_env
 
 CURSOR_HOME_DIRNAME = "cursor-home"
 # AFINAR_CURSOR_ISOLATE_HOME; legacy alias via compat_env
 CURSOR_ISOLATE_HOME_ENV = "CURSOR_ISOLATE_HOME"
+CURSOR_MACOS_SEATBELT_ENV = "CURSOR_MACOS_SEATBELT"
+MACOS_SANDBOX_EXEC = "/usr/bin/sandbox-exec"
+SEATBELT_PROFILE_FILENAME = "seatbelt.sb"
 
 _SAFE_PASSTHROUGH_EXACT = frozenset(
     {
@@ -97,3 +104,104 @@ def cursor_runner_child_env(cfg: LLMConfig, *, task: str | None = None) -> dict[
     if task is not None:
         base.update(child_env("TASK", task))
     return _sandbox_env(base)
+
+
+def cursor_macos_seatbelt_enabled() -> bool:
+    """Wrap local macOS cursor-agent runs in Seatbelt so built-in file reads stay in workspace."""
+    if _host_platform() != "darwin":
+        return False
+    if not Path(MACOS_SANDBOX_EXEC).is_file():
+        return False
+    return env_flag(CURSOR_MACOS_SEATBELT_ENV, True)
+
+
+def _sbpl_quote(path: str) -> str:
+    return path.replace("\\", "\\\\").replace('"', '\\"')
+
+
+def build_cursor_seatbelt_profile(
+    workspace: Path,
+    binary: str,
+    *,
+    home_dir: Path | None = None,
+) -> str:
+    """Seatbelt SBPL profile confining cursor-agent (including built-in file tools) to workspace.
+
+    Denies file reads and writes under ``$HOME``, ``/private/tmp``, and the workspace's parent
+    temp folder (blocking sibling/stale temp workspaces), while allowing Cursor's runtime
+    binary, minimal non-skill Cursor config/cache paths (avoiding the empty-HOME hang), and
+    full read/write inside ``workspace``.
+    """
+    ws_real = os.path.realpath(str(workspace))
+    ws_parent = os.path.dirname(ws_real)
+    home = os.path.realpath(str(home_dir or Path.home()))
+    bin_real = os.path.realpath(binary)
+    bin_real_dir = os.path.dirname(bin_real)
+    new_cache_tmp = _sbpl_quote(str(Path(home) / "Library" / "Caches" / NEW_CACHE_DIRNAME / "tmp"))
+    old_cache_tmp = _sbpl_quote(
+        str(Path(home) / "Library" / "Caches" / LEGACY_CACHE_DIRNAME / "tmp")
+    )
+
+    lines = [
+        "(version 1)",
+        "(allow default)",
+        f'(deny file-read-data (subpath "{_sbpl_quote(home)}"))',
+        f'(deny file-write* (subpath "{_sbpl_quote(home)}"))',
+        '(deny file-read-data (subpath "/private/tmp"))',
+        '(deny file-write* (subpath "/private/tmp"))',
+    ]
+    if ws_parent and ws_parent not in ("/", "/private/tmp", home):
+        lines.append(f'(deny file-read-data (subpath "{_sbpl_quote(ws_parent)}"))')
+        lines.append(f'(deny file-write* (subpath "{_sbpl_quote(ws_parent)}"))')
+
+    lines.extend(
+        [
+            f'(allow file-read-data (subpath "{_sbpl_quote(bin_real_dir)}"))',
+            f'(allow file-read-data (literal "{_sbpl_quote(binary)}"))',
+            f'(allow file-read-data (subpath "{_sbpl_quote(home)}/.cursor"))',
+            f'(allow file-write* (subpath "{_sbpl_quote(home)}/.cursor"))',
+            f'(allow file-read-data (subpath "{_sbpl_quote(home)}/Library"))',
+            f'(allow file-write* (subpath "{_sbpl_quote(home)}/Library/Caches"))',
+            "(deny file-read-data",
+            f'    (subpath "{_sbpl_quote(home)}/.cursor/skills")',
+            f'    (subpath "{_sbpl_quote(home)}/.cursor/skills-cursor")',
+            f'    (subpath "{_sbpl_quote(home)}/.cursor/chats")',
+            f'    (subpath "{_sbpl_quote(home)}/.cursor/rules")',
+            f'    (subpath "{new_cache_tmp}")',
+            f'    (subpath "{old_cache_tmp}"))',
+            "(deny file-write*",
+            f'    (subpath "{_sbpl_quote(home)}/.cursor/skills")',
+            f'    (subpath "{_sbpl_quote(home)}/.cursor/skills-cursor")',
+            f'    (subpath "{_sbpl_quote(home)}/.cursor/chats")',
+            f'    (subpath "{_sbpl_quote(home)}/.cursor/rules"))',
+            '(allow file-read-data (subpath "/private/tmp/.cursor"))',
+            '(allow file-write* (subpath "/private/tmp/.cursor"))',
+            f'(allow file-read-data (subpath "{_sbpl_quote(ws_real)}"))',
+            f'(allow file-write* (subpath "{_sbpl_quote(ws_real)}"))',
+        ]
+    )
+    return "\n".join(lines) + "\n"
+
+
+def prepare_cursor_macos_seatbelt(
+    workspace: Path,
+    binary: str,
+) -> tuple[list[str], dict[str, str]]:
+    """Write the Seatbelt profile under the workspace state dir and return (prefix, env)."""
+    state_dir = workspace / WORKSPACE_STATE_DIRNAME
+    state_dir.mkdir(parents=True, exist_ok=True)
+    tmp_dir = state_dir / "tmp"
+    tmp_dir.mkdir(parents=True, exist_ok=True)
+    profile_path = state_dir / SEATBELT_PROFILE_FILENAME
+    profile_path.write_text(
+        build_cursor_seatbelt_profile(workspace, binary),
+        encoding="utf-8",
+    )
+    tmp_str = str(tmp_dir)
+    extra_env = {
+        "TMPDIR": tmp_str,
+        "TMP": tmp_str,
+        "TEMP": tmp_str,
+        "NODE_COMPILE_CACHE": str(tmp_dir / "compile-cache"),
+    }
+    return [MACOS_SANDBOX_EXEC, "-f", str(profile_path)], extra_env
