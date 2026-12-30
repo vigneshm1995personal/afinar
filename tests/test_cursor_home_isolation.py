@@ -177,8 +177,15 @@ def test_macos_api_key_run_sets_config_dirs(
     ws.mkdir()
     sandbox = _FakeSandbox(ws)
     CursorAgentHarness(_cfg(cursor_api_key="cur-test")).run(sandbox, "task", [], timeout_sec=5)
+    from afinar.harness.cursor_env import cursor_macos_seatbelt_enabled
+
     expected = str(Path(os.environ["HOME"]) / ".cursor")
-    assert sandbox.env["CURSOR_CONFIG_DIR"] == expected
+    if cursor_macos_seatbelt_enabled():
+        assert sandbox.env["CURSOR_CONFIG_DIR"] == str(
+            ws / WORKSPACE_STATE_DIRNAME / "cursor-config"
+        )
+    else:
+        assert sandbox.env["CURSOR_CONFIG_DIR"] == expected
     assert sandbox.env["CURSOR_DATA_DIR"] == expected
 
 

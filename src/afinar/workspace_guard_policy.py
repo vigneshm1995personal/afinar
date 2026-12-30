@@ -172,3 +172,46 @@ def is_system_launcher_path(resolved: str) -> bool:
     except OSError:
         return False
     return parent in SYSTEM_BIN_DIRS
+
+
+def split_shell_segments(command: str) -> list[str]:
+    """Split a shell command on unquoted separators without breaking quotes or >&/&>."""
+    segments: list[str] = []
+    buf: list[str] = []
+    quote: str | None = None
+    escaped = False
+    i, n = 0, len(command)
+    while i < n:
+        ch = command[i]
+        if escaped:
+            buf.append(ch)
+            escaped = False
+        elif ch == "\\" and quote != "'":
+            buf.append(ch)
+            escaped = True
+        elif quote is not None:
+            buf.append(ch)
+            if ch == quote:
+                quote = None
+        elif ch in ("'", '"'):
+            buf.append(ch)
+            quote = ch
+        elif ch in (";", "\n", "(", ")"):
+            segments.append("".join(buf))
+            buf.clear()
+        elif ch in ("&", "|"):
+            prev = command[i - 1] if i > 0 else ""
+            nxt = command[i + 1] if i + 1 < n else ""
+            if ch == "&" and (prev == ">" or nxt == ">"):
+                buf.append(ch)
+            else:
+                segments.append("".join(buf))
+                buf.clear()
+                if nxt == ch:
+                    i += 1
+        else:
+            buf.append(ch)
+        i += 1
+    if buf:
+        segments.append("".join(buf))
+    return [seg.strip() for seg in segments if seg.strip()]

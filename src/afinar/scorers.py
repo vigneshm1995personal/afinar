@@ -123,9 +123,12 @@ def score_skill_trigger(
 ) -> Score:
     """Did the expected skill activate for this request?
 
-    Gate pre-selects ``selected.json``, so selection alone is not enough: the
-    skill's name+description must still be a valid progressive-disclosure
-    trigger for the prompt (keeps sabotaged-description suites red).
+    In pinned mode Gate pre-selects ``selected.json`` and tells the agent to
+    read ``SKILL.md`` first, so selection/reading alone is not enough: the
+    skill's description must still fit the prompt (keeps sabotaged-description
+    suites red). In trigger mode the agent genuinely chose the skill from disk,
+    so a real read of the expected ``SKILL.md`` is not vetoed by lexical
+    description matching.
 
     For ``expect_skill is None`` (no-trigger negatives): any resolved skill —
     including one inferred solely from a real skill-folder read in
@@ -159,11 +162,10 @@ def score_skill_trigger(
             actual=inferred or "none",
         )
 
-    if (
-        inferred == expected
-        and skills
-        and not _read_expected_skill_md(evidence.read_paths, expected)
-    ):
+    skip_desc_veto = bool(task.trigger_mode) and _read_expected_skill_md(
+        evidence.read_paths, expected
+    )
+    if inferred == expected and skills and not skip_desc_veto:
         from afinar.harness import description_fits_request
 
         matched = next(

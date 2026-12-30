@@ -489,13 +489,20 @@ def evaluate_filing_readiness(
                 arms[arm][bucket_key] = CaseArmCounts()
             counts = arms[arm][bucket_key]
             bucket, verdict, from_human = _bucket_for(row, task, hv_case, hv_run)
-            if bucket in {"escaped", "error", "empty"}:
-                setattr(counts.excluded, bucket, getattr(counts.excluded, bucket) + 1)
+            if bucket == "escaped":
+                counts.excluded.escaped += 1
+            elif bucket == "error":
+                counts.excluded.error += 1
+            elif bucket == "empty":
+                counts.excluded.empty += 1
             else:
                 counts.counted += 1
-                counts.passed += int(verdict == "pass")
-                counts.failed += int(verdict != "pass")
-                human_used += int(from_human)
+                if verdict == "pass":
+                    counts.passed += 1
+                else:
+                    counts.failed += 1
+                if from_human:
+                    human_used += 1
 
     reasons: list[str] = []
     warnings: list[str] = []
@@ -551,7 +558,6 @@ def evaluate_filing_readiness(
             and a.counted > 0
             and b.passed * 2 < b.counted
             and a.passed * 3 >= a.counted * 2
-            and a.passed * b.counted > b.passed * a.counted
             for b, a in ((_cnt("before", c), _cnt("after", c)) for c in trap_ids)
         )
         if trap_before_counted == 0 or trap_after_counted == 0:

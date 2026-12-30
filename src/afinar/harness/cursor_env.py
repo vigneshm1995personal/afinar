@@ -2,17 +2,14 @@
 
 from __future__ import annotations
 
+import hashlib
 import os
 import re
 import sys
 from pathlib import Path
 
 from afinar.compat_env import child_env, env_flag
-from afinar.compat_paths import (
-    LEGACY_CACHE_DIRNAME,
-    NEW_CACHE_DIRNAME,
-    WORKSPACE_STATE_DIRNAME,
-)
+from afinar.compat_paths import WORKSPACE_STATE_DIRNAME
 from afinar.config import LLMConfig
 from afinar.sandbox import _sandbox_env
 
@@ -119,6 +116,30 @@ def _sbpl_quote(path: str) -> str:
     return path.replace("\\", "\\\\").replace('"', '\\"')
 
 
+def _cursor_project_dirs(home: str, ws_real: str) -> list[str]:
+    """Exact `~/.cursor/projects/<slug>` dirs cursor-agent uses for this workspace only.
+
+    Cursor writes `.workspace-trusted` under the full slug and creates its IPC socket
+    under a shortened `prefix[:83]-sha256[:7]` sibling when the path exceeds 91 chars
+    (falling back to `/private/tmp/.cursor/<slug>` when `$HOME/.cursor` itself is > 83 chars).
+    """
+    slug = re.sub(r"[^A-Za-z0-9-]+", "-", ws_real.lstrip("/")).strip("-")
+    base = f"{home}/.cursor/projects"
+    full = f"{base}/{slug}"
+    paths = [full]
+    if len(base) > 83:
+        fallback_base = "/private/tmp/.cursor"
+        fb_full = f"{fallback_base}/{slug}"
+        paths.append(fb_full)
+        if len(fb_full) > 91:
+            digest = hashlib.sha256(fb_full.encode("utf-8")).hexdigest()[:7]
+            paths.append(f"{fb_full[:83]}-{digest}")
+    elif len(full) > 91:
+        digest = hashlib.sha256(full.encode("utf-8")).hexdigest()[:7]
+        paths.append(f"{full[:83]}-{digest}")
+    return paths
+
+
 def build_cursor_seatbelt_profile(
     workspace: Path,
     binary: str,
@@ -127,55 +148,60 @@ def build_cursor_seatbelt_profile(
 ) -> str:
     """Seatbelt SBPL profile confining cursor-agent (including built-in file tools) to workspace.
 
-    Denies file reads and writes under ``$HOME``, ``/private/tmp``, and the workspace's parent
-    temp folder (blocking sibling/stale temp workspaces), while allowing Cursor's runtime
-    binary, minimal non-skill Cursor config/cache paths (avoiding the empty-HOME hang), and
-    full read/write inside ``workspace``.
+    Denies all file writes by default and denies file reads under ``$HOME``, ``/private/tmp``,
+    and the workspace's parent temp folder (blocking sibling/stale temp workspaces,
+    ``~/Library``, ``~/.cursor/mcp.json``, ``cli-config.json``, ``mcp-auth.json``, and all
+    other ``~/.cursor/projects/*`` folders). Allows only:
+    - ``workspace`` (read/write);
+    - standard stdio/pty devices (``/dev/null``, ``/dev/tty``, ``/dev/ptmx``, ``/dev/ttys*``);
+    - Apple ``xcrun`` cache files (``/private/var/folders/.../T/xcrun_db*``) so ``git`` and
+      Xcode CLI shims work cleanly;
+    - the ``cursor-agent`` binary directory (read-only);
+    - the current workspace's exact ``~/.cursor/projects/<slug>`` dir(s) (read/write, required
+      for ``--trust`` and Cursor's per-workspace IPC socket);
+    - ``~/.cursor/ai-tracking`` (read/write, required by Cursor's ``editToolCall``, which hangs
+      indefinitely on macOS when its SQLite tracking DB cannot be opened/written).
+
+    Note: ``(allow default)`` keeps networking and Mach IPC working, so launcher/IPC tools
+    such as ``osascript``, ``open``, or ``launchctl`` are not blocked by Seatbelt itself;
+    ``workspace_guard`` remains the check on tool/shell transcripts.
     """
     ws_real = os.path.realpath(str(workspace))
     ws_parent = os.path.dirname(ws_real)
     home = os.path.realpath(str(home_dir or Path.home()))
     bin_real = os.path.realpath(binary)
     bin_real_dir = os.path.dirname(bin_real)
-    new_cache_tmp = _sbpl_quote(str(Path(home) / "Library" / "Caches" / NEW_CACHE_DIRNAME / "tmp"))
-    old_cache_tmp = _sbpl_quote(
-        str(Path(home) / "Library" / "Caches" / LEGACY_CACHE_DIRNAME / "tmp")
-    )
+    project_dirs = _cursor_project_dirs(home, ws_real)
 
     lines = [
         "(version 1)",
         "(allow default)",
+        "(deny file-write*)",
         f'(deny file-read-data (subpath "{_sbpl_quote(home)}"))',
-        f'(deny file-write* (subpath "{_sbpl_quote(home)}"))',
         '(deny file-read-data (subpath "/private/tmp"))',
-        '(deny file-write* (subpath "/private/tmp"))',
     ]
     if ws_parent and ws_parent not in ("/", "/private/tmp", home):
         lines.append(f'(deny file-read-data (subpath "{_sbpl_quote(ws_parent)}"))')
-        lines.append(f'(deny file-write* (subpath "{_sbpl_quote(ws_parent)}"))')
 
     lines.extend(
         [
+            '(allow file-write* (literal "/dev/null") (literal "/dev/tty") '
+            '(literal "/dev/ptmx") (regex #"^/dev/ttys[0-9]+$"))',
+            '(allow file-read-data (regex #"^/private/var/folders/[^/]+/[^/]+/T/xcrun_db[^/]*$"))',
+            '(allow file-write* (regex #"^/private/var/folders/[^/]+/[^/]+/T/xcrun_db[^/]*$"))',
             f'(allow file-read-data (subpath "{_sbpl_quote(bin_real_dir)}"))',
             f'(allow file-read-data (literal "{_sbpl_quote(binary)}"))',
-            f'(allow file-read-data (subpath "{_sbpl_quote(home)}/.cursor"))',
-            f'(allow file-write* (subpath "{_sbpl_quote(home)}/.cursor"))',
-            f'(allow file-read-data (subpath "{_sbpl_quote(home)}/Library"))',
-            f'(allow file-write* (subpath "{_sbpl_quote(home)}/Library/Caches"))',
-            "(deny file-read-data",
-            f'    (subpath "{_sbpl_quote(home)}/.cursor/skills")',
-            f'    (subpath "{_sbpl_quote(home)}/.cursor/skills-cursor")',
-            f'    (subpath "{_sbpl_quote(home)}/.cursor/chats")',
-            f'    (subpath "{_sbpl_quote(home)}/.cursor/rules")',
-            f'    (subpath "{new_cache_tmp}")',
-            f'    (subpath "{old_cache_tmp}"))',
-            "(deny file-write*",
-            f'    (subpath "{_sbpl_quote(home)}/.cursor/skills")',
-            f'    (subpath "{_sbpl_quote(home)}/.cursor/skills-cursor")',
-            f'    (subpath "{_sbpl_quote(home)}/.cursor/chats")',
-            f'    (subpath "{_sbpl_quote(home)}/.cursor/rules"))',
-            '(allow file-read-data (subpath "/private/tmp/.cursor"))',
-            '(allow file-write* (subpath "/private/tmp/.cursor"))',
+        ]
+    )
+    for proj in project_dirs:
+        qproj = _sbpl_quote(proj)
+        lines.append(f'(allow file-read-data (subpath "{qproj}"))')
+        lines.append(f'(allow file-write* (subpath "{qproj}"))')
+    ai_tracking = _sbpl_quote(f"{home}/.cursor/ai-tracking")
+    lines.extend(
+        [
+            f'(allow file-read-data (subpath "{ai_tracking}"))',
+            f'(allow file-write* (subpath "{ai_tracking}"))',
             f'(allow file-read-data (subpath "{_sbpl_quote(ws_real)}"))',
             f'(allow file-write* (subpath "{_sbpl_quote(ws_real)}"))',
         ]
@@ -192,6 +218,8 @@ def prepare_cursor_macos_seatbelt(
     state_dir.mkdir(parents=True, exist_ok=True)
     tmp_dir = state_dir / "tmp"
     tmp_dir.mkdir(parents=True, exist_ok=True)
+    cfg_dir = state_dir / "cursor-config"
+    cfg_dir.mkdir(parents=True, exist_ok=True)
     profile_path = state_dir / SEATBELT_PROFILE_FILENAME
     profile_path.write_text(
         build_cursor_seatbelt_profile(workspace, binary),
@@ -199,9 +227,12 @@ def prepare_cursor_macos_seatbelt(
     )
     tmp_str = str(tmp_dir)
     extra_env = {
+        "CURSOR_CONFIG_DIR": str(cfg_dir),
         "TMPDIR": tmp_str,
         "TMP": tmp_str,
         "TEMP": tmp_str,
         "NODE_COMPILE_CACHE": str(tmp_dir / "compile-cache"),
+        "GIT_CONFIG_GLOBAL": "/dev/null",
+        "GIT_CONFIG_NOSYSTEM": "1",
     }
     return [MACOS_SANDBOX_EXEC, "-f", str(profile_path)], extra_env

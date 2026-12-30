@@ -36,6 +36,7 @@ from afinar.workspace_guard_policy import (
     is_cloud_config_path,
     is_private_user_path,
     is_system_launcher_path,
+    split_shell_segments,
 )
 
 if TYPE_CHECKING:
@@ -128,7 +129,6 @@ _FALLBACK_WRITE = re.compile(
     r">|\b(?:rm|mv|cp|tee|touch|mkdir|dd|truncate|install|ln|chmod|chown)\b"
 )
 _SHELL_WRAPPERS = frozenset({"sh", "bash", "zsh", "dash"})
-_CMD_SPLITTERS = re.compile(r"&&|\|\||;|\||&|\(|\)")
 _FALLBACK_PATH = re.compile(r"(?:^|[\s=:'\"(])((?:~|/)[^\s'\";|&<>()]*)")
 
 
@@ -343,10 +343,7 @@ def shell_path_args(
     out: list[tuple[str, str, AccessKind]] = []
     cwd_local = cwd
     try:
-        for segment in _CMD_SPLITTERS.split(command or ""):
-            segment = segment.strip()
-            if not segment:
-                continue
+        for segment in split_shell_segments(command or ""):
             seg_out, cwd_local = _shell_segment(segment, cwd=cwd_local, scope=scope, track_cd=True)
             out.extend(seg_out)
     except ValueError:

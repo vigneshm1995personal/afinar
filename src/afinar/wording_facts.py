@@ -164,11 +164,13 @@ def resolve_wording_facts(
     }
 
 
-_FENCE_OPEN = re.compile(r"^[ ]{0,3}(`{3,}|~{3,})")
+_FENCE_OPEN = re.compile(r"^[ \t]*(`{3,}|~{3,})")
+_SCHEMA_LITERALS = frozenset({"true", "false", "null", "none"})
+_NUMERIC_LITERAL = re.compile(r"^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$")
 
 
 def _strip_fenced_code_blocks(text: str) -> str:
-    """Remove Markdown fenced code blocks (``` or ~~~) so schema/code examples aren't rules."""
+    """Remove Markdown fenced code blocks (at any indent) so code examples aren't rules."""
     if not text:
         return ""
     out: list[str] = []
@@ -184,11 +186,9 @@ def _strip_fenced_code_blocks(text: str) -> str:
                 continue
             out.append(line)
         else:
-            stripped = line.lstrip(" ")
-            indent = len(line) - len(stripped)
+            stripped = line.lstrip(" \t")
             if (
-                indent <= 3
-                and stripped.startswith(fence_char * fence_len)
+                stripped.startswith(fence_char * fence_len)
                 and not stripped.lstrip(fence_char).strip()
             ):
                 fence_char = None
@@ -253,7 +253,8 @@ def _usable(phrase: str) -> bool:
     token = phrase.strip()
     if len(token) < 3:
         return False
-    if token.lower() in _STOP:
+    lower = token.lower()
+    if lower in _STOP or lower in _SCHEMA_LITERALS or _NUMERIC_LITERAL.match(token):
         return False
     return len(token.split()) <= 12
 

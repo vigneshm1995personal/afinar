@@ -166,6 +166,26 @@ def select_skill_from_descriptions(prompt: str, skills: list[Skill]) -> str | No
     return best.name
 
 
+_BROAD_TRIGGER_RE = re.compile(
+    r"\b(?:before any|whenever asked|general[- ]purpose|any (?:creative|coding|engineering|"
+    r"software|design|writing|feature|project|task))\b",
+    re.IGNORECASE,
+)
+
+
+def _stem(token: str) -> str:
+    """Lightweight suffix stemmer so morphological variants match (plans/plan, creating/create)."""
+    if len(token) <= 4:
+        return token
+    for suffix in ("ingly", "ation", "ments", "ment", "ings", "ing", "ies", "ied", "ed", "es", "s"):
+        if token.endswith(suffix) and len(token) - len(suffix) >= 3:
+            base = token[: -len(suffix)]
+            if suffix in ("ies", "ied"):
+                return base + "y"
+            return base
+    return token
+
+
 def description_fits_request(prompt: str, skill: Skill) -> bool:
     """True unless the description is a different job (no meaningful overlap).
 
@@ -179,6 +199,10 @@ def description_fits_request(prompt: str, skill: Skill) -> bool:
     if not task_tokens or not desc_tokens:
         return False
     if task_tokens & desc_tokens:
+        return True
+    if {_stem(t) for t in task_tokens} & {_stem(t) for t in desc_tokens}:
+        return True
+    if _BROAD_TRIGGER_RE.search(skill.description):
         return True
     return "pdf" in task_tokens and "pdf" in desc_tokens
 

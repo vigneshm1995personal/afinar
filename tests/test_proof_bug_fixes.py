@@ -11,12 +11,16 @@ from pathlib import Path
 import pytest
 import yaml
 
+from afinar.baseline import run_baseline_comparison
 from afinar.case_pack import CaseInput, CasePack, PackCase, suite_from_pack
+from afinar.compat_paths import WORKSPACE_STATE_DIRNAME
 from afinar.config import get_llm_config
+from afinar.engine import SuiteReport
 from afinar.engine.task import _stage_workspace
 from afinar.filing_gate import evaluate_filing_readiness
 from afinar.harness import (
     CursorAgentHarness,
+    HarnessResult,
     _agent_prompt,
     _cursor_discover_prompt,
     _cursor_prompt,
@@ -29,12 +33,14 @@ from afinar.harness.cursor_env import (
     prepare_cursor_macos_seatbelt,
 )
 from afinar.ingest import Skill
+from afinar.no_skill_cache import build_key_parts
 from afinar.pack.resolve import resolve_input_file
 from afinar.pack_schema import ExtraQuestion, JudgeBlock
 from afinar.sandbox import LocalSandbox
 from afinar.scorers import TriggerEvidence, score_skill_trigger
 from afinar.suite import ScorerSpec, TaskSpec
 from afinar.wording_facts import attach_wording_questions, compile_wording_rules
+from afinar.workspace_guard import scope_for, shell_path_args
 
 # ---------------------------------------------------------------------------
 # 1. Trigger mode & no_skill precedence
@@ -142,14 +148,13 @@ def test_no_skill_arm_always_gets_no_skill_prompt_even_when_trigger_mode_true(
         skill_root=skill.path,
         run_config={"skill_arm": "none"},
     )
-    assert not (sandbox.workspace / ".skillgate" / "mode").exists()
-    selected = json.loads(
-        (sandbox.workspace / ".skillgate" / "selected.json").read_text(encoding="utf-8")
-    )
+    state = sandbox.workspace / WORKSPACE_STATE_DIRNAME
+    assert not (state / "mode").exists()
+    selected = json.loads((state / "selected.json").read_text(encoding="utf-8"))
     assert selected == {"skill": None}
     prompt = _agent_prompt(sandbox.workspace, task.prompt, [])
     assert "No skill is selected for this check" in prompt
-    assert "Skills may be installed under `.skillgate/skills/`" not in prompt
+    assert f"Skills may be installed under `{WORKSPACE_STATE_DIRNAME}/skills/`" not in prompt
 
 
 # ---------------------------------------------------------------------------
@@ -169,10 +174,10 @@ def test_cursor_prompts_include_workspace_confinement_instruction() -> None:
         assert "outside it" in prompt
 
 
-def test_seatbelt_profile_denies_home_tmp_and_siblings_and_allows_workspace(
+def test_seatbelt_profile_denies_writes_and_sensitive_reads_by_default(
     tmp_path: Path,
 ) -> None:
-    ws = tmp_path / "skillgate-ws"
+    ws = tmp_path / "ws-current"
     ws.mkdir()
     fake_home = tmp_path / "home"
     fake_home.mkdir()
@@ -181,11 +186,12 @@ def test_seatbelt_profile_denies_home_tmp_and_siblings_and_allows_workspace(
     fake_bin.write_text("#!/bin/sh\n", encoding="utf-8")
 
     profile = build_cursor_seatbelt_profile(ws, str(fake_bin), home_dir=fake_home)
+    assert "(deny file-write*)" in profile
     assert '(deny file-read-data (subpath "/private/tmp"))' in profile
     assert f'(deny file-read-data (subpath "{fake_home.resolve()}"))' in profile
     assert f'(deny file-read-data (subpath "{tmp_path.resolve()}"))' in profile
-    assert f'(subpath "{fake_home.resolve()}/.cursor/skills")' in profile
-    assert f'(subpath "{fake_home.resolve()}/.cursor/chats")' in profile
+    assert f'(allow file-read-data (subpath "{fake_home.resolve()}/.cursor"))' not in profile
+    assert f'(allow file-read-data (subpath "{fake_home.resolve()}/Library"))' not in profile
     assert f'(allow file-read-data (subpath "{ws.resolve()}"))' in profile
     assert f'(allow file-write* (subpath "{ws.resolve()}"))' in profile
 
@@ -194,18 +200,35 @@ def test_seatbelt_profile_denies_home_tmp_and_siblings_and_allows_workspace(
     sys.platform != "darwin" or not Path(MACOS_SANDBOX_EXEC).is_file(),
     reason="macOS Seatbelt test",
 )
-def test_macos_seatbelt_blocks_sibling_temp_and_allows_workspace(tmp_path: Path) -> None:
-    ws = tmp_path / "skillgate-current"
-    sibling = tmp_path / "skillgate-stale"
+def test_macos_seatbelt_blocks_sibling_sensitive_reads_and_outside_writes(
+    tmp_path: Path,
+) -> None:
+    ws = tmp_path / "ws-current"
+    sibling = tmp_path / "ws-stale"
     ws.mkdir()
     sibling.mkdir()
     (ws / "ok.txt").write_text("INSIDE_OK\n", encoding="utf-8")
     (sibling / "secret.txt").write_text("SIBLING_SECRET\n", encoding="utf-8")
 
-    prefix, extra_env = prepare_cursor_macos_seatbelt(ws, "/bin/cat")
-    assert prefix[0] == MACOS_SANDBOX_EXEC
-    assert extra_env["TMPDIR"].startswith(str(ws))
+    # Build a profile targeting a fake home containing sensitive Cursor/Library files
+    fake_home = tmp_path / "fakehome"
+    other_proj = fake_home / ".cursor" / "projects" / "other-eval-workspace"
+    other_proj.mkdir(parents=True)
+    (other_proj / "mcp-auth.json").write_text('{"token":"secret"}\n', encoding="utf-8")
+    (fake_home / ".cursor" / "mcp.json").write_text('{"mcp":true}\n', encoding="utf-8")
+    (fake_home / ".cursor" / "cli-config.json").write_text('{"cfg":true}\n', encoding="utf-8")
+    (fake_home / "Library" / "Caches").mkdir(parents=True)
+    (fake_home / "Library" / "Caches" / "secret.dat").write_text("LIB_SECRET\n", encoding="utf-8")
 
+    profile_path = ws / WORKSPACE_STATE_DIRNAME / "test-seatbelt.sb"
+    profile_path.parent.mkdir(parents=True, exist_ok=True)
+    profile_path.write_text(
+        build_cursor_seatbelt_profile(ws, "/bin/cat", home_dir=fake_home),
+        encoding="utf-8",
+    )
+    prefix = [MACOS_SANDBOX_EXEC, "-f", str(profile_path)]
+
+    # 1. Workspace read/write succeeds
     ok_proc = subprocess.run(
         [*prefix, "/bin/cat", str(ws / "ok.txt")],
         cwd=str(ws),
@@ -216,25 +239,100 @@ def test_macos_seatbelt_blocks_sibling_temp_and_allows_workspace(tmp_path: Path)
     assert ok_proc.returncode == 0
     assert "INSIDE_OK" in ok_proc.stdout
 
-    blocked_proc = subprocess.run(
-        [*prefix, "/bin/cat", str(sibling / "secret.txt")],
-        cwd=str(ws),
-        capture_output=True,
-        text=True,
-        check=False,
+    # 2. Sibling temp folder and sensitive home files are unreadable
+    for blocked in (
+        sibling / "secret.txt",
+        other_proj / "mcp-auth.json",
+        fake_home / ".cursor" / "mcp.json",
+        fake_home / ".cursor" / "cli-config.json",
+        fake_home / "Library" / "Caches" / "secret.dat",
+    ):
+        proc = subprocess.run(
+            [*prefix, "/bin/cat", str(blocked)],
+            cwd=str(ws),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert proc.returncode != 0, f"Expected Seatbelt to block read of {blocked}"
+        assert "Operation not permitted" in proc.stderr
+
+    # 3. Writes outside workspace (including ~/.cursor, ~/Library/Caches, /Users/Shared) are denied
+    for target in (
+        fake_home / ".cursor" / "hooks.json",
+        fake_home / "Library" / "Caches" / "probe.txt",
+        Path("/Users/Shared/afinar-seatbelt-probe.txt"),
+    ):
+        proc = subprocess.run(
+            [*prefix, "/usr/bin/touch", str(target)],
+            cwd=str(ws),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert proc.returncode != 0, f"Expected Seatbelt to block write to {target}"
+        assert "Operation not permitted" in proc.stderr
+
+
+@pytest.mark.skipif(
+    sys.platform != "darwin" or not Path(MACOS_SANDBOX_EXEC).is_file(),
+    reason="macOS Seatbelt git test",
+)
+def test_macos_seatbelt_allows_git_and_xcrun_inside_workspace(tmp_path: Path) -> None:
+    ws = tmp_path / "ws-git"
+    ws.mkdir()
+    prefix, extra_env = prepare_cursor_macos_seatbelt(ws, "/usr/bin/git")
+    env = {"PATH": "/usr/bin:/bin", **extra_env}
+    for args in (
+        ["/usr/bin/git", "--version"],
+        ["/usr/bin/git", "init"],
+        ["/usr/bin/git", "status"],
+    ):
+        proc = subprocess.run(
+            [*prefix, *args],
+            cwd=str(ws),
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert proc.returncode == 0, proc.stderr
+        assert "Operation not permitted" not in proc.stderr
+
+
+# ---------------------------------------------------------------------------
+# 3. Skill trigger scoring (pinned vs trigger mode + less brittle matching)
+# ---------------------------------------------------------------------------
+
+
+def test_pinned_sabotaged_skill_still_fails_trigger_even_after_reading_skill_md() -> None:
+    sabotaged = Skill(
+        path=Path("/tmp/pdf-sabotaged"),
+        name="pdf-sabotaged",
+        description=(
+            "Helps plan weeknight dinners and grocery lists. Use when the user wants "
+            "recipes, meal prep, or pantry organization. Not related to office documents."
+        ),
+        body="# Meal planner\n",
     )
-    assert blocked_proc.returncode != 0
-    assert "SIBLING_SECRET" not in blocked_proc.stdout
-    assert "Operation not permitted" in blocked_proc.stderr
+    task = TaskSpec(
+        id="create-status",
+        prompt="Create a PDF at output/status.pdf titled Q3 Status.",
+        expect_skill="pdf-sabotaged",
+        trigger_mode=False,
+        scorers=[ScorerSpec(type="skill_trigger")],
+    )
+    ev = TriggerEvidence(
+        selected_skill="pdf-sabotaged",
+        read_paths=[f"{WORKSPACE_STATE_DIRNAME}/skills/pdf-sabotaged/SKILL.md"],
+    )
+    score = score_skill_trigger(task, ev, skills=[sabotaged])
+    assert score.passed is False
+    assert "description" in score.detail.lower()
 
 
-# ---------------------------------------------------------------------------
-# 3. Skill trigger scoring (real SKILL.md read not vetoed)
-# ---------------------------------------------------------------------------
-
-
-def test_real_skill_md_read_not_vetoed_by_generic_description() -> None:
-    skill = Skill(
+def test_trigger_mode_real_read_and_broad_or_stemmed_descriptions_pass() -> None:
+    brainstorming = Skill(
         path=Path("/tmp/brainstorming"),
         name="brainstorming",
         description=(
@@ -243,33 +341,70 @@ def test_real_skill_md_read_not_vetoed_by_generic_description() -> None:
         ),
         body="# Brainstorming\n",
     )
-    task = TaskSpec(
+    pinned_task = TaskSpec(
         id="design-billing",
         prompt="Help me design a billing export endpoint for Q4 invoices.",
         expect_skill="brainstorming",
+        trigger_mode=False,
         scorers=[ScorerSpec(type="skill_trigger")],
     )
-    # With pre-selected + real SKILL.md read
-    ev_both = TriggerEvidence(
+    ev = TriggerEvidence(
         selected_skill="brainstorming",
-        read_paths=[".skillgate/skills/brainstorming/SKILL.md"],
+        read_paths=[f"{WORKSPACE_STATE_DIRNAME}/skills/brainstorming/SKILL.md"],
     )
-    score_both = score_skill_trigger(task, ev_both, skills=[skill])
-    assert score_both.passed is True
+    assert score_skill_trigger(pinned_task, ev, skills=[brainstorming]).passed is True
 
-    # With inferred-from-read only
-    ev_read = TriggerEvidence(
-        selected_skill=None,
-        read_paths=[".skillgate/skills/brainstorming/SKILL.md"],
+    # Morphological variant in pinned mode (filings vs filing)
+    research = Skill(
+        path=Path("/tmp/market-research"),
+        name="market-research",
+        description="Analyze company filing reports and competitive landscape.",
+        body="# Research\n",
     )
-    score_read = score_skill_trigger(task, ev_read, skills=[skill])
-    assert score_read.passed is True
+    stemmed_task = TaskSpec(
+        id="market-filings-given",
+        prompt="Summarize the attached quarterly filings.",
+        expect_skill="market-research",
+        trigger_mode=False,
+        scorers=[ScorerSpec(type="skill_trigger")],
+    )
+    assert (
+        score_skill_trigger(
+            stemmed_task,
+            TriggerEvidence(
+                selected_skill="market-research",
+                read_paths=[f"{WORKSPACE_STATE_DIRNAME}/skills/market-research/SKILL.md"],
+            ),
+            skills=[research],
+        ).passed
+        is True
+    )
 
-    # Without any SKILL.md read, pre-seeded selection with non-matching description still fails
-    ev_seed_only = TriggerEvidence(selected_skill="brainstorming", read_paths=[])
-    score_seed = score_skill_trigger(task, ev_seed_only, skills=[skill])
-    assert score_seed.passed is False
-    assert "description" in score_seed.detail.lower()
+    # Trigger mode skips lexical veto when agent genuinely read the expected SKILL.md
+    trigger_task = TaskSpec(
+        id="comms-plans",
+        prompt="Draft the Plans section.",
+        expect_skill="internal-comms",
+        trigger_mode=True,
+        scorers=[ScorerSpec(type="skill_trigger")],
+    )
+    comms = Skill(
+        path=Path("/tmp/internal-comms"),
+        name="internal-comms",
+        description="Formats for company status updates.",
+        body="# Comms\n",
+    )
+    assert (
+        score_skill_trigger(
+            trigger_task,
+            TriggerEvidence(
+                selected_skill=None,
+                read_paths=[f"{WORKSPACE_STATE_DIRNAME}/skills/internal-comms/SKILL.md"],
+            ),
+            skills=[comms],
+        ).passed
+        is True
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -305,6 +440,138 @@ parameters:
     spec = JudgeSpec(questions=tuple(builtin_questions()))
     updated = attach_wording_questions(spec, skill_md)
     assert updated.questions == spec.questions
+
+
+def test_wording_rules_ignore_indented_fences_and_schema_literals() -> None:
+    skill_md = """# Documentation and ADRs
+
+1. Example parameter block:
+
+    ```yaml
+    parameters:
+      - name: id
+        required: true
+    ```
+
+- required: true
+- required: false
+- required: null
+- required: 42
+"""
+    assert compile_wording_rules(skill_md) == []
+
+
+def test_workspace_guard_quoted_python_redirect_does_not_flag_binary_as_write(
+    tmp_path: Path,
+) -> None:
+    ws = tmp_path / "ws"
+    ws.mkdir()
+    scope = scope_for(ws, protected_roots=())
+    accesses = shell_path_args(
+        "/usr/bin/python3 -c 'import sys; print(1)' > out.txt",
+        cwd=str(ws),
+        scope=scope,
+    )
+    by_raw = {raw: kind for raw, _resolved, kind in accesses}
+    assert by_raw.get("/usr/bin/python3") != "write"
+    assert by_raw.get("out.txt") == "write"
+
+
+def test_auto_model_is_uncacheable_for_no_skill_baseline(tmp_path: Path) -> None:
+    pack = tmp_path / "demo"
+    (pack / "evals").mkdir(parents=True)
+    (pack / "SKILL.md").write_text("---\nname: demo\ndescription: Demo.\n---\n# Demo\n")
+    (pack / "evals" / "cases.yaml").write_text(
+        yaml.safe_dump(
+            {
+                "schema": 1,
+                "skill": "demo",
+                "cases": [{"id": "c1", "status": "pinned", "prompt": "p", "contains": ["ok"]}],
+            }
+        )
+    )
+    report = SuiteReport(
+        suite="demo-pack",
+        title="Dataset",
+        skill="demo",
+        harness="cursor-agent",
+        sandbox="local",
+        passed=True,
+        tasks=[],
+        config={"harness": "cursor-agent", "model": "Auto", "timeout_sec": 60},
+    )
+    parts, reason = build_key_parts(pack, report, sandbox="local")
+    assert parts is None
+    assert reason == "model_auto"
+
+
+def test_delta_end_to_end_resolves_pack_fixtures_without_symlink(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pack = tmp_path / "demo"
+    fixture = pack / "evals" / "fixtures" / "input.txt"
+    fixture.parent.mkdir(parents=True)
+    fixture.write_text("FIXTURE_OK\n", encoding="utf-8")
+    (pack / "SKILL.md").write_text(
+        "---\nname: demo\ndescription: Demo fixture skill.\n---\n# Fixed\n"
+    )
+    (pack / "evals" / "cases.yaml").write_text(
+        yaml.safe_dump(
+            {
+                "schema": 1,
+                "skill": "demo",
+                "cases": [
+                    {
+                        "id": "read-fixture",
+                        "status": "pinned",
+                        "prompt": "Read input.txt using demo fixture skill.",
+                        "should_trigger": True,
+                        "input": {
+                            "files": [{"src": "evals/fixtures/input.txt", "dest": "input.txt"}]
+                        },
+                        "contains": ["FIXTURE_OK"],
+                    }
+                ],
+            }
+        )
+    )
+    baseline = tmp_path / "skill-before"
+    baseline.mkdir()
+    (baseline / "SKILL.md").write_text(
+        "---\nname: demo\ndescription: Demo fixture skill.\n---\n# Before\n"
+    )
+
+    class _StubHarness:
+        name = "stub"
+        supported_models = ("stub-1",)
+
+        def run(self, sandbox, prompt, skills, timeout_sec):
+            del prompt, skills, timeout_sec
+            text = (sandbox.workspace / "input.txt").read_text(encoding="utf-8").strip()
+            staged_md = sandbox.workspace / WORKSPACE_STATE_DIRNAME / "skills" / "demo" / "SKILL.md"
+            has_fixed = staged_md.is_file() and "# Fixed" in staged_md.read_text(encoding="utf-8")
+            selected = "demo" if staged_md.is_file() else None
+            out = text if has_fixed else "WRONG"
+            return HarnessResult(
+                trigger=TriggerEvidence(
+                    selected_skill=selected,
+                    read_paths=[f"{WORKSPACE_STATE_DIRNAME}/skills/demo/SKILL.md"]
+                    if selected
+                    else [],
+                    transcript=out,
+                ),
+                stdout=json.dumps({"type": "result", "result": out}) + "\n",
+                transcript=out,
+                model="stub-1",
+            )
+
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
+    monkeypatch.setattr("afinar.gate.live_harness_or_error", lambda _p, _c: _StubHarness())
+    cmp = run_baseline_comparison(pack, baseline_skill=baseline, no_judge=True)
+    assert cmp.exit_code == 0, cmp.message
+    assert len(cmp.rows) == 1
+    assert cmp.rows[0].by_arm["skill"] is True
+    assert cmp.rows[0].by_arm["baseline"] is False
 
 
 def test_wording_rules_still_compile_prose_outside_fenced_blocks() -> None:
