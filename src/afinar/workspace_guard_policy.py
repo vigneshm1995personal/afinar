@@ -215,3 +215,78 @@ def split_shell_segments(command: str) -> list[str]:
     if buf:
         segments.append("".join(buf))
     return [seg.strip() for seg in segments if seg.strip()]
+
+
+def extract_command_substitutions(command: str) -> list[str]:
+    """Extract inner commands from unquoted or double-quoted `$(...)` and backticks."""
+    subs: list[str] = []
+    in_single = False
+    in_double = False
+    escaped = False
+    i, n = 0, len(command)
+    while i < n:
+        ch = command[i]
+        if escaped:
+            escaped = False
+            i += 1
+            continue
+        if ch == "\\" and not in_single:
+            escaped = True
+            i += 1
+            continue
+        if ch == "'" and not in_double:
+            in_single = not in_single
+            i += 1
+            continue
+        if ch == '"' and not in_single:
+            in_double = not in_double
+            i += 1
+            continue
+        if not in_single and ch == "$" and i + 1 < n and command[i + 1] == "(":
+            start = i + 2
+            depth = 1
+            j = start
+            sub_sq = sub_dq = sub_esc = False
+            while j < n and depth > 0:
+                c = command[j]
+                if sub_esc:
+                    sub_esc = False
+                elif c == "\\" and not sub_sq:
+                    sub_esc = True
+                elif c == "'" and not sub_dq:
+                    sub_sq = not sub_sq
+                elif c == '"' and not sub_sq:
+                    sub_dq = not sub_dq
+                elif not sub_sq and not sub_dq:
+                    if c == "(":
+                        depth += 1
+                    elif c == ")":
+                        depth -= 1
+                j += 1
+            if depth == 0:
+                inner = command[start : j - 1].strip()
+                if inner:
+                    subs.append(inner)
+                i = j
+                continue
+        if not in_single and ch == "`":
+            start = i + 1
+            j = start
+            sub_esc = False
+            while j < n:
+                c = command[j]
+                if sub_esc:
+                    sub_esc = False
+                elif c == "\\":
+                    sub_esc = True
+                elif c == "`":
+                    break
+                j += 1
+            if j < n and command[j] == "`":
+                inner = command[start:j].strip()
+                if inner:
+                    subs.append(inner)
+                i = j + 1
+                continue
+        i += 1
+    return subs

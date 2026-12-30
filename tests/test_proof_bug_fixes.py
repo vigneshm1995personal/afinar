@@ -12,7 +12,7 @@ import pytest
 import yaml
 
 from afinar.baseline import run_baseline_comparison
-from afinar.case_pack import CaseInput, CasePack, PackCase, suite_from_pack
+from afinar.case_pack import CaseInput, CasePack, PackCase, load_case_pack, suite_from_pack
 from afinar.compat_paths import WORKSPACE_STATE_DIRNAME
 from afinar.config import get_llm_config
 from afinar.engine import SuiteReport
@@ -32,7 +32,7 @@ from afinar.harness.cursor_env import (
     build_cursor_seatbelt_profile,
     prepare_cursor_macos_seatbelt,
 )
-from afinar.ingest import Skill
+from afinar.ingest import Skill, ingest_skill
 from afinar.no_skill_cache import build_key_parts
 from afinar.pack.resolve import resolve_input_file
 from afinar.pack_schema import ExtraQuestion, JudgeBlock
@@ -40,7 +40,7 @@ from afinar.sandbox import LocalSandbox
 from afinar.scorers import TriggerEvidence, score_skill_trigger
 from afinar.suite import ScorerSpec, TaskSpec
 from afinar.wording_facts import attach_wording_questions, compile_wording_rules
-from afinar.workspace_guard import scope_for, shell_path_args
+from afinar.workspace_guard import PathAccess, classify_access, scope_for, shell_path_args
 
 # ---------------------------------------------------------------------------
 # 1. Trigger mode & no_skill precedence
@@ -306,29 +306,22 @@ def test_macos_seatbelt_allows_git_and_xcrun_inside_workspace(tmp_path: Path) ->
 
 
 def test_pinned_sabotaged_skill_still_fails_trigger_even_after_reading_skill_md() -> None:
-    sabotaged = Skill(
-        path=Path("/tmp/pdf-sabotaged"),
-        name="pdf-sabotaged",
-        description=(
-            "Helps plan weeknight dinners and grocery lists. Use when the user wants "
-            "recipes, meal prep, or pantry organization. Not related to office documents."
-        ),
-        body="# Meal planner\n",
-    )
-    task = TaskSpec(
-        id="create-status",
-        prompt="Create a PDF at output/status.pdf titled Q3 Status.",
-        expect_skill="pdf-sabotaged",
-        trigger_mode=False,
-        scorers=[ScorerSpec(type="skill_trigger")],
-    )
-    ev = TriggerEvidence(
-        selected_skill="pdf-sabotaged",
-        read_paths=[f"{WORKSPACE_STATE_DIRNAME}/skills/pdf-sabotaged/SKILL.md"],
-    )
-    score = score_skill_trigger(task, ev, skills=[sabotaged])
-    assert score.passed is False
-    assert "description" in score.detail.lower()
+    repo_root = Path(__file__).resolve().parents[1]
+    sabotaged_dir = repo_root / "skills" / "pdf-sabotaged"
+    sabotaged = ingest_skill(sabotaged_dir, strict=False)
+    pack = load_case_pack(sabotaged_dir)
+    assert pack is not None
+    spec = suite_from_pack(pack, str(sabotaged_dir))
+    positive_tasks = [t for t in spec.tasks if t.expect_skill == "pdf-sabotaged"]
+    assert any(t.id == "trigger-notes-pdf" for t in positive_tasks)
+    for task in positive_tasks:
+        ev = TriggerEvidence(
+            selected_skill="pdf-sabotaged",
+            read_paths=[f"{WORKSPACE_STATE_DIRNAME}/skills/pdf-sabotaged/SKILL.md"],
+        )
+        score = score_skill_trigger(task, ev, skills=[sabotaged])
+        assert score.passed is False, f"{task.id} should fail description veto in pinned mode"
+        assert "description" in score.detail.lower()
 
 
 def test_trigger_mode_real_read_and_broad_or_stemmed_descriptions_pass() -> None:
@@ -466,7 +459,7 @@ def test_workspace_guard_quoted_python_redirect_does_not_flag_binary_as_write(
 ) -> None:
     ws = tmp_path / "ws"
     ws.mkdir()
-    scope = scope_for(ws, protected_roots=())
+    scope = scope_for(ws, protected_roots=(), scratch_roots=())
     accesses = shell_path_args(
         "/usr/bin/python3 -c 'import sys; print(1)' > out.txt",
         cwd=str(ws),
@@ -475,6 +468,34 @@ def test_workspace_guard_quoted_python_redirect_does_not_flag_binary_as_write(
     by_raw = {raw: kind for raw, _resolved, kind in accesses}
     assert by_raw.get("/usr/bin/python3") != "write"
     assert by_raw.get("out.txt") == "write"
+
+
+@pytest.mark.parametrize(
+    ("command", "expected_bucket"),
+    [
+        ("bash -lc 'echo x && rm -rf ~/Documents/proj'", "void"),
+        ("bash -lc 'cd /opt/data && rm -rf build'", "void"),
+        ("bash -lc 'ls && cp notes.txt ~/oss/afinar/x.txt'", "void"),
+        ('echo "$(cat ~/.ssh/id_rsa)"', "void"),
+        ("bash -lc 'echo \"$(cat ~/.aws/credentials)\"'", "warned"),
+        ('echo "`cat ~/.ssh/id_rsa`"', "void"),
+    ],
+)
+def test_workspace_guard_compound_bash_lc_and_command_substitutions(
+    tmp_path: Path, command: str, expected_bucket: str
+) -> None:
+    ws = tmp_path / "ws"
+    ws.mkdir()
+    home = str(Path.home().resolve())
+    scope = scope_for(ws, protected_roots=(), scratch_roots=())
+    accesses = shell_path_args(command, cwd=str(ws), scope=scope)
+    buckets = [
+        classify_access(PathAccess(tool="bash", raw=raw, resolved=res, kind=kind), scope, home=home)
+        for raw, res, kind in accesses
+    ]
+    assert expected_bucket in buckets, (
+        f"{command!r} produced accesses={accesses}, buckets={buckets}"
+    )
 
 
 def test_auto_model_is_uncacheable_for_no_skill_baseline(tmp_path: Path) -> None:

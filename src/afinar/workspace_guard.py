@@ -32,6 +32,7 @@ from afinar.workspace_guard_policy import (
     AccessKind,
     WorkspaceAccessLog,
     access_log,
+    extract_command_substitutions,
     home_real,
     is_cloud_config_path,
     is_private_user_path,
@@ -338,13 +339,15 @@ def classify_access(access: PathAccess, scope: WorkspaceScope, *, home: str) -> 
 
 
 def shell_path_args(
-    command: str, *, cwd: str, scope: WorkspaceScope
+    command: str, *, cwd: str, scope: WorkspaceScope, _depth: int = 0
 ) -> list[tuple[str, str, AccessKind]]:
     out: list[tuple[str, str, AccessKind]] = []
     cwd_local = cwd
     try:
         for segment in split_shell_segments(command or ""):
-            seg_out, cwd_local = _shell_segment(segment, cwd=cwd_local, scope=scope, track_cd=True)
+            seg_out, cwd_local = _shell_segment(
+                segment, cwd=cwd_local, scope=scope, track_cd=True, _depth=_depth
+            )
             out.extend(seg_out)
     except ValueError:
         out.clear()
@@ -363,8 +366,12 @@ def _shell_segment(
     cwd: str,
     scope: WorkspaceScope,
     track_cd: bool,
+    _depth: int = 0,
 ) -> tuple[list[tuple[str, str, AccessKind]], str]:
     out: list[tuple[str, str, AccessKind]] = []
+    if _depth < 4:
+        for sub in extract_command_substitutions(segment):
+            out.extend(shell_path_args(sub, cwd=cwd, scope=scope, _depth=_depth + 1))
     lexer = shlex.shlex(segment, posix=True, punctuation_chars=True)
     lexer.whitespace_split = True
     tokens = list(lexer)
@@ -375,12 +382,11 @@ def _shell_segment(
     while prog in _CMD_PREFIXES and idx < len(tokens) and not tokens[idx].startswith("-"):
         prog = Path(tokens[idx]).name.lower()
         idx += 1
-    if prog in _SHELL_WRAPPERS and idx < len(tokens):
+    if prog in _SHELL_WRAPPERS and idx < len(tokens) and _depth < 4:
         for j in range(idx, len(tokens)):
             if tokens[j] in {"-c", "-lc", "-ic"} and j + 1 < len(tokens):
                 script = tokens[j + 1]
-                nested, _ = _shell_segment(script, cwd=cwd, scope=scope, track_cd=False)
-                out.extend(nested)
+                out.extend(shell_path_args(script, cwd=cwd, scope=scope, _depth=_depth + 1))
                 return out, cwd
     if prog == "cd" and track_cd:
         arg = tokens[1] if len(tokens) > 1 else os.environ.get("HOME", cwd)
