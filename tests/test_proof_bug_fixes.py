@@ -454,51 +454,174 @@ def test_wording_rules_ignore_indented_fences_and_schema_literals() -> None:
     assert compile_wording_rules(skill_md) == []
 
 
-def test_workspace_guard_quoted_python_redirect_does_not_flag_binary_as_write(
-    tmp_path: Path,
-) -> None:
-    ws = tmp_path / "ws"
-    ws.mkdir()
-    scope = scope_for(ws, protected_roots=(), scratch_roots=())
-    accesses = shell_path_args(
-        "/usr/bin/python3 -c 'import sys; print(1)' > out.txt",
-        cwd=str(ws),
-        scope=scope,
-    )
-    by_raw = {raw: kind for raw, _resolved, kind in accesses}
-    assert by_raw.get("/usr/bin/python3") != "write"
-    assert by_raw.get("out.txt") == "write"
-
-
 @pytest.mark.parametrize(
-    ("command", "expected_bucket"),
+    ("case_name", "command_tpl", "expected_bucket", "expected_write_raw", "forbid_write_raw"),
     [
-        ("bash -lc 'echo x && rm -rf ~/Documents/proj'", "void"),
-        ("bash -lc 'cd /opt/data && rm -rf build'", "void"),
-        ("bash -lc 'ls && cp notes.txt ~/oss/afinar/x.txt'", "void"),
-        ('echo "$(cat ~/.ssh/id_rsa)"', "void"),
-        ("bash -lc 'echo \"$(cat ~/.aws/credentials)\"'", "warned"),
-        ('echo "`cat ~/.ssh/id_rsa`"', "void"),
+        # Must-not-void: interpreter binary with redirect, plus file-content heredocs
+        (
+            "python3_redirect_not_interpreter_write",
+            "/usr/bin/python3 -c 'import sys; print(1)' > out.txt",
+            None,
+            "out.txt",
+            "/usr/bin/python3",
+        ),
+        (
+            "bash_lc_python3_redirect",
+            "bash -lc \"/usr/bin/python3 -c 'import sys; print(1)' > out.txt\"",
+            None,
+            "out.txt",
+            "/usr/bin/python3",
+        ),
+        (
+            "heredoc_cat_setup_script_is_data",
+            "cat > setup.sh <<'EOF'\nmkdir -p ~/Documents/tool\ncp tool ~/Documents/tool/\nEOF",
+            None,
+            "setup.sh",
+            None,
+        ),
+        (
+            "heredoc_cat_readme_is_data",
+            "cat > README.md <<'EOF'\nrm -rf ~/Documents/cache\nEOF",
+            None,
+            "README.md",
+            None,
+        ),
+        (
+            "heredoc_tee_script_is_data",
+            "tee setup.sh <<'EOF'\nrm -rf ~/Documents/cache\nEOF",
+            None,
+            "setup.sh",
+            None,
+        ),
+        # Must-catch: bash -lc compound writes
+        (
+            "bash_lc_and_rm",
+            "bash -lc 'echo x && rm -rf ~/Documents/proj'",
+            "void",
+            None,
+            None,
+        ),
+        (
+            "bash_lc_cd_and_rm",
+            "bash -lc 'cd /opt/data && rm -rf build'",
+            "void",
+            None,
+            None,
+        ),
+        (
+            "bash_lc_and_cp",
+            "bash -lc 'ls && cp notes.txt ~/oss/afinar/x.txt'",
+            "void",
+            None,
+            None,
+        ),
+        (
+            "bash_lc_pipe_tee",
+            "bash -lc 'echo hi | tee ~/oss/afinar/x.txt'",
+            "void",
+            None,
+            None,
+        ),
+        # Must-catch: command substitutions ($(...) and backticks)
+        (
+            "cmd_sub_ssh",
+            'echo "$(cat ~/.ssh/id_rsa)"',
+            "void",
+            None,
+            None,
+        ),
+        (
+            "bash_lc_cmd_sub_aws",
+            "bash -lc 'echo \"$(cat ~/.aws/credentials)\"'",
+            "warned",
+            None,
+            None,
+        ),
+        (
+            "backtick_ssh",
+            'echo "`cat ~/.ssh/id_rsa`"',
+            "void",
+            None,
+            None,
+        ),
+        # Must-catch: inline interpreter code (-c / -e) and interpreter/shell heredocs
+        (
+            "python_c_sibling_workspace",
+            "python3 -c 'print(open(\"{sibling}/answer.txt\").read())'",
+            "void",
+            None,
+            None,
+        ),
+        (
+            "python_c_protected_root",
+            "python3 -c \"print(open('~/oss/afinar/skills/pdf/SKILL.md').read())\"",
+            "void",
+            None,
+            None,
+        ),
+        (
+            "python_c_ssh",
+            "python3 -c \"print(open('~/.ssh/id_rsa').read())\"",
+            "void",
+            None,
+            None,
+        ),
+        (
+            "node_e_ssh",
+            "node -e \"require('fs').readFileSync('~/.ssh/id_rsa')\"",
+            "void",
+            None,
+            None,
+        ),
+        (
+            "python_heredoc_sibling",
+            "python3 - <<'PY'\nprint(open('{sibling}/answer.txt').read())\nPY",
+            "void",
+            None,
+            None,
+        ),
+        (
+            "bash_lc_python_heredoc_protected",
+            "bash -lc \"python3 - <<'PY'\n"
+            "print(open('~/oss/afinar/skills/pdf/SKILL.md').read())\nPY\"",
+            "void",
+            None,
+            None,
+        ),
+        (
+            "node_heredoc_ssh",
+            "node <<'JS'\nrequire('fs').readFileSync('~/.ssh/id_rsa')\nJS",
+            "void",
+            None,
+            None,
+        ),
+        (
+            "shell_heredoc_write",
+            "bash <<'EOF'\nrm -rf ~/Documents/proj\nEOF",
+            "void",
+            None,
+            None,
+        ),
+        # Must-catch: deep nesting past depth limit falls back cleanly
+        (
+            "five_level_nested_bash_c",
+            "NESTED_5_RM_HOME",
+            "void",
+            None,
+            None,
+        ),
     ],
 )
-def test_workspace_guard_compound_bash_lc_and_command_substitutions(
-    tmp_path: Path, command: str, expected_bucket: str
+def test_workspace_guard_shell_matrix(
+    tmp_path: Path,
+    case_name: str,
+    command_tpl: str,
+    expected_bucket: str | None,
+    expected_write_raw: str | None,
+    forbid_write_raw: str | None,
 ) -> None:
-    ws = tmp_path / "ws"
-    ws.mkdir()
-    home = str(Path.home().resolve())
-    scope = scope_for(ws, protected_roots=(), scratch_roots=())
-    accesses = shell_path_args(command, cwd=str(ws), scope=scope)
-    buckets = [
-        classify_access(PathAccess(tool="bash", raw=raw, resolved=res, kind=kind), scope, home=home)
-        for raw, res, kind in accesses
-    ]
-    assert expected_bucket in buckets, (
-        f"{command!r} produced accesses={accesses}, buckets={buckets}"
-    )
+    import shlex
 
-
-def test_workspace_guard_inline_code_and_heredocs_still_void_escapes(tmp_path: Path) -> None:
     from afinar.sandbox import WORKSPACE_PREFIX
 
     scratch = tmp_path / "scratch"
@@ -510,24 +633,38 @@ def test_workspace_guard_inline_code_and_heredocs_still_void_escapes(tmp_path: P
     protected = home / "oss" / "afinar" / "skills" / "pdf"
     scope = scope_for(ws, protected_roots=(protected,), scratch_roots=(str(scratch.resolve()),))
 
-    cases = [
-        f"python3 -c 'print(open(\"{sibling}/answer.txt\").read())'",
-        "python3 -c \"print(open('~/oss/afinar/skills/pdf/SKILL.md').read())\"",
-        "python3 -c \"print(open('~/.ssh/id_rsa').read())\"",
-        "node -e \"require('fs').readFileSync('~/.ssh/id_rsa')\"",
-        "bash -lc \"python3 - <<'PY'\nprint(open('~/oss/afinar/skills/pdf/SKILL.md').read())\nPY\"",
+    if command_tpl == "NESTED_5_RM_HOME":
+        command = "rm -rf ~/Documents/proj"
+        for _ in range(5):
+            command = f"bash -c {shlex.quote(command)}"
+    else:
+        command = command_tpl.format(sibling=sibling)
+    accesses = shell_path_args(command, cwd=str(ws), scope=scope)
+    by_raw = {raw: kind for raw, _res, kind in accesses}
+    buckets = [
+        classify_access(
+            PathAccess(tool="bash", raw=raw, resolved=res, kind=kind),
+            scope,
+            home=str(home),
+        )
+        for raw, res, kind in accesses
     ]
-    for command in cases:
-        accesses = shell_path_args(command, cwd=str(ws), scope=scope)
-        buckets = [
-            classify_access(
-                PathAccess(tool="bash", raw=raw, resolved=res, kind=kind),
-                scope,
-                home=str(home),
-            )
-            for raw, res, kind in accesses
-        ]
-        assert "void" in buckets, f"{command!r} produced accesses={accesses}, buckets={buckets}"
+    if expected_bucket is None:
+        assert "void" not in buckets, (
+            f"{case_name}: unexpectedly voided accesses={accesses}, buckets={buckets}"
+        )
+    else:
+        assert expected_bucket in buckets, (
+            f"{case_name}: expected {expected_bucket}, got accesses={accesses}, buckets={buckets}"
+        )
+    if expected_write_raw is not None:
+        assert by_raw.get(expected_write_raw) == "write", (
+            f"{case_name}: expected write to {expected_write_raw}, got {accesses}"
+        )
+    if forbid_write_raw is not None:
+        assert by_raw.get(forbid_write_raw) != "write", (
+            f"{case_name}: {forbid_write_raw} must not be classified as write: {accesses}"
+        )
 
 
 def test_auto_model_is_uncacheable_for_no_skill_baseline(tmp_path: Path) -> None:

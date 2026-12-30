@@ -294,21 +294,74 @@ def extract_command_substitutions(command: str) -> list[str]:
 
 
 _HEREDOC_START = re.compile(r"<<-?\s*['\"]?([A-Za-z_][A-Za-z0-9_]*)['\"]?")
+_HEREDOC_SHELLS = frozenset({"sh", "bash", "zsh", "dash"})
+_HEREDOC_INTERPRETERS = frozenset(
+    {"python", "python3", "python2", "node", "nodejs", "ruby", "perl", "php"}
+)
 
 
-def extract_heredoc_bodies(command: str) -> list[str]:
-    """Extract body lines of shell heredocs (`<<EOF ... EOF`) for path scanning."""
+def _heredoc_prog(header: str) -> str:
+    """First executable basename on the heredoc header line (skipping env/prefixes)."""
+    tokens = header.strip().split()
+    for tok in tokens:
+        if "=" in tok and not tok.startswith("-"):
+            continue
+        name = Path(tok.strip("'\"")).name.lower()
+        if name in {"env", "sudo", "nohup", "time", "exec"}:
+            continue
+        return name
+    return ""
+
+
+def heredoc_kind(header: str) -> Literal["shell", "interpreter", "data"]:
+    prog = _heredoc_prog(header)
+    if prog in _HEREDOC_SHELLS:
+        return "shell"
+    if prog in _HEREDOC_INTERPRETERS:
+        return "interpreter"
+    return "data"
+
+
+def _unquoted_heredoc_delim(line: str) -> str | None:
+    """Return heredoc delimiter if `<<DELIM` appears outside quotes on `line`."""
+    in_sq = in_dq = esc = False
+    i, n = 0, len(line)
+    while i < n:
+        ch = line[i]
+        if esc:
+            esc = False
+        elif ch == "\\" and not in_sq:
+            esc = True
+        elif ch == "'" and not in_dq:
+            in_sq = not in_sq
+        elif ch == '"' and not in_sq:
+            in_dq = not in_dq
+        elif not in_sq and not in_dq and ch == "<" and i + 1 < n and line[i + 1] == "<":
+            match = _HEREDOC_START.match(line, i)
+            if match:
+                return match.group(1)
+        i += 1
+    return None
+
+
+def split_heredocs(
+    command: str,
+) -> tuple[str, list[tuple[Literal["shell", "interpreter", "data"], str]]]:
+    """Remove unquoted heredoc bodies before splitting, returning (cleaned, [(kind, body)])."""
     if "<<" not in command or "\n" not in command:
-        return []
-    bodies: list[str] = []
+        return command, []
+    kept: list[str] = []
+    heredocs: list[tuple[Literal["shell", "interpreter", "data"], str]] = []
     lines = command.splitlines()
     i, n = 0, len(lines)
     while i < n:
-        match = _HEREDOC_START.search(lines[i])
-        if not match:
+        line = lines[i]
+        kept.append(line)
+        delim = _unquoted_heredoc_delim(line)
+        if not delim:
             i += 1
             continue
-        delim = match.group(1)
+        kind = heredoc_kind(line)
         body: list[str] = []
         i += 1
         while i < n:
@@ -317,6 +370,6 @@ def extract_heredoc_bodies(command: str) -> list[str]:
             body.append(lines[i])
             i += 1
         if body:
-            bodies.append("\n".join(body))
+            heredocs.append((kind, "\n".join(body)))
         i += 1
-    return bodies
+    return "\n".join(kept), heredocs

@@ -33,11 +33,11 @@ from afinar.workspace_guard_policy import (
     WorkspaceAccessLog,
     access_log,
     extract_command_substitutions,
-    extract_heredoc_bodies,
     home_real,
     is_cloud_config_path,
     is_private_user_path,
     is_system_launcher_path,
+    split_heredocs,
     split_shell_segments,
 )
 
@@ -342,13 +342,11 @@ def classify_access(access: PathAccess, scope: WorkspaceScope, *, home: str) -> 
 def _scan_embedded_paths(
     text: str, *, cwd: str, scope: WorkspaceScope, kind: AccessKind = "read"
 ) -> list[tuple[str, str, AccessKind]]:
-    found: list[tuple[str, str, AccessKind]] = []
-    for match in _FALLBACK_PATH.finditer(text or ""):
-        raw = match.group(1)
-        resolved = resolve_tool_path(raw, base=cwd, scope=scope)
-        if resolved:
-            found.append((raw, resolved, kind))
-    return found
+    return [
+        (raw, resolved, kind)
+        for match in _FALLBACK_PATH.finditer(text or "")
+        if (raw := match.group(1)) and (resolved := resolve_tool_path(raw, base=cwd, scope=scope))
+    ]
 
 
 def shell_path_args(
@@ -359,20 +357,22 @@ def shell_path_args(
     if _depth >= 4:
         kind: AccessKind = "write" if _FALLBACK_WRITE.search(command or "") else "read"
         return _scan_embedded_paths(command or "", cwd=cwd_local, scope=scope, kind=kind)
-    for body in extract_heredoc_bodies(command or ""):
-        out.extend(_scan_embedded_paths(body, cwd=cwd_local, scope=scope, kind="read"))
+    cleaned, heredocs = split_heredocs(command or "")
+    for hd_kind, body in heredocs:
+        if hd_kind == "shell":
+            out.extend(shell_path_args(body, cwd=cwd_local, scope=scope, _depth=_depth + 1))
+        elif hd_kind == "interpreter":
+            out.extend(_scan_embedded_paths(body, cwd=cwd_local, scope=scope, kind="read"))
     try:
-        for segment in split_shell_segments(command or ""):
+        for segment in split_shell_segments(cleaned):
             seg_out, cwd_local = _shell_segment(
                 segment, cwd=cwd_local, scope=scope, track_cd=True, _depth=_depth
             )
             out.extend(seg_out)
     except ValueError:
         out.clear()
-        fallback_kind: AccessKind = "write" if _FALLBACK_WRITE.search(command or "") else "read"
-        out.extend(
-            _scan_embedded_paths(command or "", cwd=cwd_local, scope=scope, kind=fallback_kind)
-        )
+        fallback_kind: AccessKind = "write" if _FALLBACK_WRITE.search(cleaned) else "read"
+        out.extend(_scan_embedded_paths(cleaned, cwd=cwd_local, scope=scope, kind=fallback_kind))
     return out
 
 
@@ -462,6 +462,8 @@ def _shell_segment(
             continue
         if any(ch in tok for ch in " \t\n'\"()"):
             out.extend(_scan_embedded_paths(tok, cwd=cwd, scope=scope, kind="read"))
+            pos += 1
+            continue
         resolved = resolve_tool_path(tok, base=cwd, scope=scope)
         if resolved:
             positionals.append((tok, resolved))
