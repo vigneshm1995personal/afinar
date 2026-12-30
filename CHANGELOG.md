@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Trigger mode: judge-graded cases (and fixture-backed cases) are no longer auto-forced into trigger mode; `no_skill` arms always receive the no-skill prompt and are never told to look for a skill.
+- Skill trigger scoring: a real read of the expected `SKILL.md` is no longer vetoed by the description word-overlap check, so skills with generic descriptions pass when actually loaded.
+- Wording rules: fenced Markdown code blocks (` ``` ` / `~~~`) in `SKILL.md` are ignored when compiling wording rules, so YAML/JSON examples like `required: true` do not become judge rules.
+- `afinar delta`: `evals/fixtures` (and goldens/cases) now resolve against the eval pack rather than the baseline skill folder, removing the need for symlinks.
+- Cursor agent: `CursorAgentHarness` records the used model from `stream-json` output (falling back to the configured model) so `no_skill` baselines can be cached; Cursor prompts include an explicit stay-in-workspace rule; on macOS, `cursor-agent` runs inside a Seatbelt profile that blocks reads outside the workspace (including built-in file tools and sibling/stale temp workspaces) without triggering the empty-`HOME` hang.
+- `afinar filing-ready` (stricter gate): every guard case must now meet a 2/3 minimum pass floor in the `after` arm (in addition to non-regression), and at least one previously failing trap (below 1/2 before) must pass consistently (at least 2/3 after) rather than accepting marginal aggregate lifts.
+
 ## [0.10.0] - 2026-12-17
 
 - Cursor agent (API key): no longer replaces `HOME` on macOS. A throwaway `HOME` made `cursor-agent -p` hang with no output. Credentials stay in memory (`AGENT_CLI_CREDENTIAL_STORE=memory`). Other platforms still use a workspace-local `HOME`. Set `AFINAR_CURSOR_ISOLATE_HOME=1` or `0` to choose.

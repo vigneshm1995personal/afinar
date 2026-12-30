@@ -167,8 +167,17 @@ def suite_from_pack(pack: CasePack, skill_rel: str) -> SuiteSpec:
                     "answer": list(case.contains),
                 }
             )
+        has_judge = (
+            (case.judge is not None and not case.judge.is_empty())
+            or (pack.judge is not None and not pack.judge.is_empty())
+            or bool((case.pass_rubric or "").strip())
+        )
         trigger_mode = bool(case.trigger_mode) or (
-            case.should_trigger and case.golden is None and not case.contains
+            case.should_trigger
+            and case.golden is None
+            and not case.contains
+            and not has_judge
+            and not case.input.files
         )
         task_raw: dict[str, Any] = {
             "id": case.id,

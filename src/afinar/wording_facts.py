@@ -164,6 +164,38 @@ def resolve_wording_facts(
     }
 
 
+_FENCE_OPEN = re.compile(r"^[ ]{0,3}(`{3,}|~{3,})")
+
+
+def _strip_fenced_code_blocks(text: str) -> str:
+    """Remove Markdown fenced code blocks (``` or ~~~) so schema/code examples aren't rules."""
+    if not text:
+        return ""
+    out: list[str] = []
+    fence_char: str | None = None
+    fence_len = 0
+    for line in text.splitlines():
+        if fence_char is None:
+            match = _FENCE_OPEN.match(line)
+            if match:
+                marker = match.group(1)
+                fence_char = marker[0]
+                fence_len = len(marker)
+                continue
+            out.append(line)
+        else:
+            stripped = line.lstrip(" ")
+            indent = len(line) - len(stripped)
+            if (
+                indent <= 3
+                and stripped.startswith(fence_char * fence_len)
+                and not stripped.lstrip(fence_char).strip()
+            ):
+                fence_char = None
+                fence_len = 0
+    return "\n".join(out)
+
+
 def _skill_body(text: str | None) -> str:
     raw = str(text or "")
     if _SKILL_MARK in raw:
@@ -172,18 +204,19 @@ def _skill_body(text: str | None) -> str:
 
 
 def _rules_from_text(text: str) -> list[WordingRule]:
+    cleaned = _strip_fenced_code_blocks(text or "")
     rules: list[WordingRule] = []
-    for match in _LABEL.finditer(text or ""):
+    for match in _LABEL.finditer(cleaned):
         kind: Literal["banned", "required"] = (
             "required" if match.group("kind").lower() == "required" else "banned"
         )
         rules.extend(_phrases(kind, match.group("body")))
-    for match in _DONE_LINE.finditer(text or ""):
+    for match in _DONE_LINE.finditer(cleaned):
         rules.extend(_phrases("banned", match.group(1)))
-    for match in _BAN_CLAIM.finditer(text or ""):
-        tail = _LIST_CUT.split(text[match.start() :], maxsplit=1)[0]
+    for match in _BAN_CLAIM.finditer(cleaned):
+        tail = _LIST_CUT.split(cleaned[match.start() :], maxsplit=1)[0]
         rules.extend(_quoted_only("banned", tail))
-    for match in _MUST_QUOTED.finditer(text or ""):
+    for match in _MUST_QUOTED.finditer(cleaned):
         rules.extend(_phrases("required", match.group(1)))
     return rules
 

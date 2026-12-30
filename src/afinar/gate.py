@@ -281,6 +281,7 @@ def _execute_check(
             control=control,
             judge=outcome_judge,
             strict_ingest=source == "cli",
+            pack_root=pack_root,
         )
         run_cfg = with_timeout_effective(run_cfg, report.timeout_effective)
         agent_model = next((t.model for t in report.tasks if t.model), None)

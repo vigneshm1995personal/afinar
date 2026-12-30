@@ -26,15 +26,18 @@ def _load_eval_inputs(
     project_root: Path,
     skill_override: str | Path | None,
     strict_ingest: bool,
+    *,
+    pack_root: Path | None = None,
 ) -> tuple[SuiteSpec, Path, list[Skill], list[str | Path]]:
     if spec is None:
         if suite_path is None:
             raise SuiteError("No eval suite given.")
         spec, suite_dir = load_suite(suite_path)
     else:
-        suite_dir = project_root / "evals"
+        suite_base = pack_root if pack_root is not None else project_root
+        suite_dir = suite_base / "evals"
         if not suite_dir.is_dir():
-            suite_dir = project_root
+            suite_dir = suite_base
     root = project_root
     skill_rel = skill_override or spec.skill
     skill_paths: list[str | Path] = []
@@ -57,6 +60,8 @@ def _eval_bootstrap(
     judge: Judge | None,
     pack_fingerprint: str | None,
     pack_case_ids: tuple[str, ...] | list[str] | None,
+    *,
+    pack_root: Path | None = None,
 ) -> tuple[
     Judge,
     SuiteSpec,
@@ -70,7 +75,12 @@ def _eval_bootstrap(
 ]:
     outcome_judge = judge if judge is not None else default_judge()
     spec, suite_dir, skills, skill_paths = _load_eval_inputs(
-        suite_path, spec, project_root, skill_override, strict_ingest
+        suite_path,
+        spec,
+        project_root,
+        skill_override,
+        strict_ingest,
+        pack_root=pack_root,
     )
     root = project_root
     reference = _reference_twin(root, skills[0] if skills else None)

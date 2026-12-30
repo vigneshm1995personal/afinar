@@ -489,20 +489,13 @@ def evaluate_filing_readiness(
                 arms[arm][bucket_key] = CaseArmCounts()
             counts = arms[arm][bucket_key]
             bucket, verdict, from_human = _bucket_for(row, task, hv_case, hv_run)
-            if bucket == "escaped":
-                counts.excluded.escaped += 1
-            elif bucket == "error":
-                counts.excluded.error += 1
-            elif bucket == "empty":
-                counts.excluded.empty += 1
+            if bucket in {"escaped", "error", "empty"}:
+                setattr(counts.excluded, bucket, getattr(counts.excluded, bucket) + 1)
             else:
                 counts.counted += 1
-                if verdict == "pass":
-                    counts.passed += 1
-                else:
-                    counts.failed += 1
-                if from_human:
-                    human_used += 1
+                counts.passed += int(verdict == "pass")
+                counts.failed += int(verdict != "pass")
+                human_used += int(from_human)
 
     reasons: list[str] = []
     warnings: list[str] = []
@@ -511,76 +504,77 @@ def evaluate_filing_readiness(
             f"Ignored {skipped_previews} preview/tryout run(s); they never count toward filing."
         )
 
+    def _cnt(arm: str, cid: str) -> CaseArmCounts:
+        return arms[arm].get(cid, CaseArmCounts())
+
     guard_ok = bool(guard_ids)
     if not guard_ids:
         reasons.append('no guard case: tag a case "guard" or pass --guard-case <id>')
-        guard_ok = False
     else:
-        per_guard_ok = []
         for g in guard_ids:
-            b = arms["before"].get(g, CaseArmCounts())
-            a = arms["after"].get(g, CaseArmCounts())
-            if b.counted == 0:
-                reasons.append(f"guard {g}: no counted runs in the before arm")
-                per_guard_ok.append(False)
-            elif a.counted == 0:
-                reasons.append(f"guard {g}: no counted runs in the after arm")
-                per_guard_ok.append(False)
-            elif a.passed * b.counted >= b.passed * a.counted:
-                per_guard_ok.append(True)
-            else:
+            b, a = _cnt("before", g), _cnt("after", g)
+            if b.counted == 0 or a.counted == 0:
+                arm_name = "before" if b.counted == 0 else "after"
+                reasons.append(f"guard {g}: no counted runs in the {arm_name} arm")
+                guard_ok = False
+            elif a.passed * 3 < a.counted * 2:
+                reasons.append(
+                    f"guard {g}: after pass rate {a.passed}/{a.counted} "
+                    "is below the 2/3 minimum floor"
+                )
+                guard_ok = False
+            elif a.passed * b.counted < b.passed * a.counted:
                 reasons.append(
                     f"guard {g}: after pass rate {a.passed}/{a.counted} "
                     f"is lower than before {b.passed}/{b.counted}"
                 )
-                per_guard_ok.append(False)
-        guard_ok = all(per_guard_ok)
+                guard_ok = False
 
-    role_cases = sorted(set(guard_ids) | set(trap_ids))
-    for cid in role_cases:
+    for cid in sorted(set(guard_ids) | set(trap_ids)):
         role = _role_label(cid, guard_ids, trap_ids)
         for arm in ARMS:
-            counted = arms[arm].get(cid, CaseArmCounts()).counted
-            if counted < min_runs:
+            if (counted := _cnt(arm, cid).counted) < min_runs:
                 reasons.append(
                     f"{role} {cid}: {counted} counted run(s) in the {arm} arm, need {min_runs}"
                 )
 
-    trap_before_passed = 0
-    trap_before_counted = 0
-    trap_after_passed = 0
-    trap_after_counted = 0
-    already: list[str] = []
+    trap_before_passed = sum(_cnt("before", c).passed for c in trap_ids)
+    trap_before_counted = sum(_cnt("before", c).counted for c in trap_ids)
+    trap_after_passed = sum(_cnt("after", c).passed for c in trap_ids)
+    trap_after_counted = sum(_cnt("after", c).counted for c in trap_ids)
+    already = [c for c in trap_ids if _cnt("before", c).passed > 0]
     if not trap_ids:
         reasons.append('no trap case: tag a case "trap" or pass --trap-case <id>')
     else:
-        for c in trap_ids:
-            trap_before_passed += arms["before"].get(c, CaseArmCounts()).passed
-            trap_before_counted += arms["before"].get(c, CaseArmCounts()).counted
-            trap_after_passed += arms["after"].get(c, CaseArmCounts()).passed
-            trap_after_counted += arms["after"].get(c, CaseArmCounts()).counted
-            b = arms["before"].get(c, CaseArmCounts())
-            if b.passed > 0:
-                already.append(c)
-        if trap_ids:
-            if trap_before_counted == 0 or trap_after_counted == 0:
-                reasons.append("trap: no counted runs in one arm")
-            elif trap_after_passed * trap_before_counted <= trap_before_passed * trap_after_counted:
-                reasons.append(
-                    f"trap: after pass rate {trap_after_passed}/{trap_after_counted} "
-                    f"is not higher than before {trap_before_passed}/{trap_before_counted}"
-                )
-        for c in sorted(already):
-            b = arms["before"][c]
-            warnings.append(
-                f"trap {c} already passed {b.passed}/{b.counted} in the before arm (weak evidence)"
+        consistent_fixed = any(
+            b.counted > 0
+            and a.counted > 0
+            and b.passed * 2 < b.counted
+            and a.passed * 3 >= a.counted * 2
+            and a.passed * b.counted > b.passed * a.counted
+            for b, a in ((_cnt("before", c), _cnt("after", c)) for c in trap_ids)
+        )
+        if trap_before_counted == 0 or trap_after_counted == 0:
+            reasons.append("trap: no counted runs in one arm")
+        elif trap_after_passed * trap_before_counted <= trap_before_passed * trap_after_counted:
+            reasons.append(
+                f"trap: after pass rate {trap_after_passed}/{trap_after_counted} "
+                f"is not higher than before {trap_before_passed}/{trap_before_counted}"
             )
+        elif not consistent_fixed:
+            reasons.append(
+                "trap: no previously failing trap passes consistently after the fix "
+                "(need at least one trap below 1/2 before and at least 2/3 after)"
+            )
+        warnings.extend(
+            f"trap {c} already passed {arms['before'][c].passed}/{arms['before'][c].counted} "
+            "in the before arm (weak evidence)"
+            for c in sorted(already)
+        )
 
-    ready = not reasons
     unassigned.sort(key=lambda u: (u.run_id, u.case_id or ""))
-
     return FilingReport(
-        ready=ready,
+        ready=not reasons,
         reasons=reasons,
         arms=arms,
         guard=GuardSummary(cases=guard_ids, ok=guard_ok),

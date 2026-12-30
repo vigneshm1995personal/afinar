@@ -55,6 +55,7 @@ def _run_tasks_loop(
     skill_name: str,
     stamp_fp: str | None,
     stamp_ids: tuple[str, ...] | None,
+    pack_root: Path | None = None,
 ) -> tuple[list[TaskReport], bool, int | None]:
     guard_skills = [*skills, *([reference] if reference is not None else [])]
     protected = protected_roots_for(root, suite_dir, guard_skills)
@@ -84,6 +85,7 @@ def _run_tasks_loop(
                     judge=outcome_judge,
                     run_config=config,
                     protected_roots=protected,
+                    pack_root=pack_root,
                 )
             )
         finally:
@@ -127,6 +129,7 @@ def run_eval(
     pack_case_ids: tuple[str, ...] | list[str] | None = None,
     judge: Judge | None = None,
     strict_ingest: bool = True,
+    pack_root: Path | None = None,
 ) -> SuiteReport:
     """Run every task. Hosted slice/poller kwargs are not part of the public gate."""
     (
@@ -148,6 +151,7 @@ def run_eval(
         judge,
         pack_fingerprint,
         pack_case_ids,
+        pack_root=pack_root,
     )
     failed_prompts = [t.prompt for t in spec.tasks if t.expect_skill]
     reports, start_index, skill_name, timeout_effective = _eval_run_preamble(
@@ -183,6 +187,7 @@ def run_eval(
         skill_name=skill_name,
         stamp_fp=stamp_fp,
         stamp_ids=stamp_ids,
+        pack_root=pack_root,
     )
     return _eval_finish(
         spec,
