@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import shutil
 from collections.abc import Sequence
 from functools import lru_cache
@@ -290,3 +291,32 @@ def extract_command_substitutions(command: str) -> list[str]:
                 continue
         i += 1
     return subs
+
+
+_HEREDOC_START = re.compile(r"<<-?\s*['\"]?([A-Za-z_][A-Za-z0-9_]*)['\"]?")
+
+
+def extract_heredoc_bodies(command: str) -> list[str]:
+    """Extract body lines of shell heredocs (`<<EOF ... EOF`) for path scanning."""
+    if "<<" not in command or "\n" not in command:
+        return []
+    bodies: list[str] = []
+    lines = command.splitlines()
+    i, n = 0, len(lines)
+    while i < n:
+        match = _HEREDOC_START.search(lines[i])
+        if not match:
+            i += 1
+            continue
+        delim = match.group(1)
+        body: list[str] = []
+        i += 1
+        while i < n:
+            if lines[i].strip() == delim:
+                break
+            body.append(lines[i])
+            i += 1
+        if body:
+            bodies.append("\n".join(body))
+        i += 1
+    return bodies

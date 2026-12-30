@@ -33,6 +33,7 @@ from afinar.workspace_guard_policy import (
     WorkspaceAccessLog,
     access_log,
     extract_command_substitutions,
+    extract_heredoc_bodies,
     home_real,
     is_cloud_config_path,
     is_private_user_path,
@@ -338,11 +339,28 @@ def classify_access(access: PathAccess, scope: WorkspaceScope, *, home: str) -> 
     return "logged"
 
 
+def _scan_embedded_paths(
+    text: str, *, cwd: str, scope: WorkspaceScope, kind: AccessKind = "read"
+) -> list[tuple[str, str, AccessKind]]:
+    found: list[tuple[str, str, AccessKind]] = []
+    for match in _FALLBACK_PATH.finditer(text or ""):
+        raw = match.group(1)
+        resolved = resolve_tool_path(raw, base=cwd, scope=scope)
+        if resolved:
+            found.append((raw, resolved, kind))
+    return found
+
+
 def shell_path_args(
     command: str, *, cwd: str, scope: WorkspaceScope, _depth: int = 0
 ) -> list[tuple[str, str, AccessKind]]:
     out: list[tuple[str, str, AccessKind]] = []
     cwd_local = cwd
+    if _depth >= 4:
+        kind: AccessKind = "write" if _FALLBACK_WRITE.search(command or "") else "read"
+        return _scan_embedded_paths(command or "", cwd=cwd_local, scope=scope, kind=kind)
+    for body in extract_heredoc_bodies(command or ""):
+        out.extend(_scan_embedded_paths(body, cwd=cwd_local, scope=scope, kind="read"))
     try:
         for segment in split_shell_segments(command or ""):
             seg_out, cwd_local = _shell_segment(
@@ -352,11 +370,9 @@ def shell_path_args(
     except ValueError:
         out.clear()
         fallback_kind: AccessKind = "write" if _FALLBACK_WRITE.search(command or "") else "read"
-        for match in _FALLBACK_PATH.finditer(command or ""):
-            raw = match.group(1)
-            resolved = resolve_tool_path(raw, base=cwd_local, scope=scope)
-            if resolved:
-                out.append((raw, resolved, fallback_kind))
+        out.extend(
+            _scan_embedded_paths(command or "", cwd=cwd_local, scope=scope, kind=fallback_kind)
+        )
     return out
 
 
@@ -382,7 +398,7 @@ def _shell_segment(
     while prog in _CMD_PREFIXES and idx < len(tokens) and not tokens[idx].startswith("-"):
         prog = Path(tokens[idx]).name.lower()
         idx += 1
-    if prog in _SHELL_WRAPPERS and idx < len(tokens) and _depth < 4:
+    if prog in _SHELL_WRAPPERS and idx < len(tokens):
         for j in range(idx, len(tokens)):
             if tokens[j] in {"-c", "-lc", "-ic"} and j + 1 < len(tokens):
                 script = tokens[j + 1]
@@ -444,6 +460,8 @@ def _shell_segment(
                 out.append((val, resolved, "read"))
             pos += 1
             continue
+        if any(ch in tok for ch in " \t\n'\"()"):
+            out.extend(_scan_embedded_paths(tok, cwd=cwd, scope=scope, kind="read"))
         resolved = resolve_tool_path(tok, base=cwd, scope=scope)
         if resolved:
             positionals.append((tok, resolved))

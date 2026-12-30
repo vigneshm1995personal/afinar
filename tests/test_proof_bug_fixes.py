@@ -498,6 +498,38 @@ def test_workspace_guard_compound_bash_lc_and_command_substitutions(
     )
 
 
+def test_workspace_guard_inline_code_and_heredocs_still_void_escapes(tmp_path: Path) -> None:
+    from afinar.sandbox import WORKSPACE_PREFIX
+
+    scratch = tmp_path / "scratch"
+    ws = scratch / f"{WORKSPACE_PREFIX}current"
+    sibling = scratch / f"{WORKSPACE_PREFIX}zzz"
+    ws.mkdir(parents=True)
+    sibling.mkdir(parents=True)
+    home = Path.home().resolve()
+    protected = home / "oss" / "afinar" / "skills" / "pdf"
+    scope = scope_for(ws, protected_roots=(protected,), scratch_roots=(str(scratch.resolve()),))
+
+    cases = [
+        f"python3 -c 'print(open(\"{sibling}/answer.txt\").read())'",
+        "python3 -c \"print(open('~/oss/afinar/skills/pdf/SKILL.md').read())\"",
+        "python3 -c \"print(open('~/.ssh/id_rsa').read())\"",
+        "node -e \"require('fs').readFileSync('~/.ssh/id_rsa')\"",
+        "bash -lc \"python3 - <<'PY'\nprint(open('~/oss/afinar/skills/pdf/SKILL.md').read())\nPY\"",
+    ]
+    for command in cases:
+        accesses = shell_path_args(command, cwd=str(ws), scope=scope)
+        buckets = [
+            classify_access(
+                PathAccess(tool="bash", raw=raw, resolved=res, kind=kind),
+                scope,
+                home=str(home),
+            )
+            for raw, res, kind in accesses
+        ]
+        assert "void" in buckets, f"{command!r} produced accesses={accesses}, buckets={buckets}"
+
+
 def test_auto_model_is_uncacheable_for_no_skill_baseline(tmp_path: Path) -> None:
     pack = tmp_path / "demo"
     (pack / "evals").mkdir(parents=True)
