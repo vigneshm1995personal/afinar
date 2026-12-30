@@ -422,3 +422,52 @@ def split_heredocs(
             heredocs.append((kind, "\n".join(body)))
         i += 1
     return "\n".join(kept), heredocs
+
+
+FALLBACK_PATH_RE = re.compile(r"(?:^|[\s=:'\"(])((?:~|/)[^\s'\";|&<>()]*)")
+_CMD_POS_BEFORE_RE = re.compile(
+    r"(?:^|(?:&&|\|\||[;{]|(?<!\\)\n|(?<!=)\(|(?<!>)\|))\s*"
+    r"(?:(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)*(?:sudo|env|nohup|time|exec)\s+)*$"
+)
+_FALLBACK_REDIRECT_TARGET_RE = re.compile(r"(?:>>?|>\||>&|&>)\s*['\"]?([^\s'\";|&<>()]+)")
+
+
+def is_fallback_command_position(text: str, pos: int) -> bool:
+    """True when ``pos`` is the leading executable token of a shell segment."""
+    return bool(_CMD_POS_BEFORE_RE.search(text[:pos]))
+
+
+def fallback_redirect_targets(text: str) -> list[str]:
+    """Extract non-fd output redirect targets from an unparseable shell command."""
+    targets: list[str] = []
+    for match in _FALLBACK_REDIRECT_TARGET_RE.finditer(text or ""):
+        raw = match.group(1)
+        if raw.isdigit() or (raw.startswith("&") and raw[1:].isdigit()):
+            continue
+        targets.append(raw)
+    return targets
+
+
+def scan_fallback_command_paths(
+    text: str, *, default_kind: AccessKind
+) -> list[tuple[str, AccessKind]]:
+    """Extract paths in fallback mode, keeping leading command executables as read."""
+    source = text or ""
+    out: list[tuple[str, AccessKind]] = []
+    seen_writes: set[str] = set()
+    if default_kind == "write":
+        for raw in fallback_redirect_targets(source):
+            seen_writes.add(raw)
+            out.append((raw, "write"))
+    for match in FALLBACK_PATH_RE.finditer(source):
+        raw = match.group(1)
+        if not raw or raw in seen_writes:
+            continue
+        is_non_write_cmd = (
+            default_kind == "write"
+            and is_fallback_command_position(source, match.start(1))
+            and Path(raw).name.lower() not in _FIND_WRITE_PROGS
+        )
+        item_kind: AccessKind = "read" if is_non_write_cmd else default_kind
+        out.append((raw, item_kind))
+    return out
