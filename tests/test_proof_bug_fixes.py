@@ -610,6 +610,63 @@ def test_wording_rules_ignore_indented_fences_and_schema_literals() -> None:
             None,
             None,
         ),
+        # Must-catch: here-strings (<<<), # comments with <<EOF, find -exec, ; & nested backticks
+        (
+            "herestring_python_then_rm",
+            "python3 - <<< 'print(1)'\nrm -rf ~/Documents/x",
+            "void",
+            None,
+            None,
+        ),
+        (
+            "herestring_wc_then_rm",
+            "wc -c <<< hello\nrm -rf ~/Documents/x",
+            "void",
+            None,
+            None,
+        ),
+        (
+            "comment_heredoc_then_rm",
+            "x=1 # <<EOF\nrm -rf ~/Documents/x",
+            "void",
+            None,
+            None,
+        ),
+        (
+            "find_exec_rm_semicolon",
+            "find ~/Documents -name '*.tmp' -exec rm {} \\;",
+            "void",
+            None,
+            None,
+        ),
+        (
+            "find_exec_rm_plus",
+            "find ~/Documents -name '*.tmp' -exec rm {} +",
+            "void",
+            None,
+            None,
+        ),
+        (
+            "bash_lc_find_exec_mv",
+            "bash -lc \"find ~/Documents -name '*.tmp' -exec mv {} ~/Documents/trash \\;\"",
+            "void",
+            None,
+            None,
+        ),
+        (
+            "cat_backtick_ssh",
+            "cat `echo ~/.ssh/id_rsa`",
+            "void",
+            None,
+            None,
+        ),
+        (
+            "bash_lc_semicolon_cd_rm",
+            "bash -lc 'cd ~/Documents; rm -rf proj'",
+            "void",
+            None,
+            None,
+        ),
     ],
 )
 def test_workspace_guard_shell_matrix(
@@ -638,7 +695,7 @@ def test_workspace_guard_shell_matrix(
         for _ in range(5):
             command = f"bash -c {shlex.quote(command)}"
     else:
-        command = command_tpl.format(sibling=sibling)
+        command = command_tpl.replace("{sibling}", str(sibling))
     accesses = shell_path_args(command, cwd=str(ws), scope=scope)
     by_raw = {raw: kind for raw, _res, kind in accesses}
     buckets = [

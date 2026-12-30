@@ -323,7 +323,7 @@ def heredoc_kind(header: str) -> Literal["shell", "interpreter", "data"]:
 
 
 def _unquoted_heredoc_delim(line: str) -> str | None:
-    """Return heredoc delimiter if `<<DELIM` appears outside quotes on `line`."""
+    """Return heredoc delimiter if `<<DELIM` (not `<<<`) appears outside quotes/comments."""
     in_sq = in_dq = esc = False
     i, n = 0, len(line)
     while i < n:
@@ -336,12 +336,61 @@ def _unquoted_heredoc_delim(line: str) -> str | None:
             in_sq = not in_sq
         elif ch == '"' and not in_sq:
             in_dq = not in_dq
-        elif not in_sq and not in_dq and ch == "<" and i + 1 < n and line[i + 1] == "<":
-            match = _HEREDOC_START.match(line, i)
-            if match:
-                return match.group(1)
+        elif not in_sq and not in_dq:
+            if ch == "#" and (i == 0 or line[i - 1].isspace()):
+                break
+            if ch == "<" and i + 1 < n and line[i + 1] == "<":
+                if i + 2 < n and line[i + 2] == "<":
+                    i += 3
+                    continue
+                match = _HEREDOC_START.match(line, i)
+                if match:
+                    return match.group(1)
         i += 1
     return None
+
+
+_FIND_WRITE_PROGS = frozenset(
+    {
+        "mv",
+        "rm",
+        "rmdir",
+        "mkdir",
+        "touch",
+        "tee",
+        "chmod",
+        "chown",
+        "chgrp",
+        "truncate",
+        "unlink",
+        "shred",
+        "cp",
+        "install",
+        "rsync",
+        "scp",
+        "ln",
+        "sed",
+        "perl",
+        "sh",
+        "bash",
+        "zsh",
+        "dash",
+    }
+)
+
+
+def find_has_write_exec(tokens: Sequence[str]) -> bool:
+    """True if a `find` invocation uses `-delete` or `-exec`/`-execdir`/`-ok` with a writer."""
+    for i, tok in enumerate(tokens):
+        if tok == "-delete":
+            return True
+        if (
+            tok in {"-exec", "-execdir", "-ok"}
+            and i + 1 < len(tokens)
+            and Path(tokens[i + 1]).name.lower() in _FIND_WRITE_PROGS
+        ):
+            return True
+    return False
 
 
 def split_heredocs(

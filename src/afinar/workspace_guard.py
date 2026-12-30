@@ -33,6 +33,7 @@ from afinar.workspace_guard_policy import (
     WorkspaceAccessLog,
     access_log,
     extract_command_substitutions,
+    find_has_write_exec,
     home_real,
     is_cloud_config_path,
     is_private_user_path,
@@ -480,7 +481,7 @@ def _shell_segment(
                 out.append((raw, res, "read"))
             last_raw, last_res = positionals[-1]
             out.append((last_raw, last_res, "write"))
-        elif inplace or prog == "find" and "-delete" in tokens:
+        elif inplace or (prog == "find" and find_has_write_exec(tokens)):
             for raw, res in positionals:
                 out.append((raw, res, "write"))
         else:
