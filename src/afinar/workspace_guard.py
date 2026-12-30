@@ -32,10 +32,14 @@ from afinar.workspace_guard_policy import (
     AccessKind,
     WorkspaceAccessLog,
     access_log,
+    extract_command_substitutions,
+    find_has_write_exec,
     home_real,
     is_cloud_config_path,
     is_private_user_path,
     is_system_launcher_path,
+    split_heredocs,
+    split_shell_segments,
 )
 
 if TYPE_CHECKING:
@@ -128,7 +132,6 @@ _FALLBACK_WRITE = re.compile(
     r">|\b(?:rm|mv|cp|tee|touch|mkdir|dd|truncate|install|ln|chmod|chown)\b"
 )
 _SHELL_WRAPPERS = frozenset({"sh", "bash", "zsh", "dash"})
-_CMD_SPLITTERS = re.compile(r"&&|\|\||;|\||&|\(|\)")
 _FALLBACK_PATH = re.compile(r"(?:^|[\s=:'\"(])((?:~|/)[^\s'\";|&<>()]*)")
 
 
@@ -337,26 +340,40 @@ def classify_access(access: PathAccess, scope: WorkspaceScope, *, home: str) -> 
     return "logged"
 
 
+def _scan_embedded_paths(
+    text: str, *, cwd: str, scope: WorkspaceScope, kind: AccessKind = "read"
+) -> list[tuple[str, str, AccessKind]]:
+    return [
+        (raw, resolved, kind)
+        for match in _FALLBACK_PATH.finditer(text or "")
+        if (raw := match.group(1)) and (resolved := resolve_tool_path(raw, base=cwd, scope=scope))
+    ]
+
+
 def shell_path_args(
-    command: str, *, cwd: str, scope: WorkspaceScope
+    command: str, *, cwd: str, scope: WorkspaceScope, _depth: int = 0
 ) -> list[tuple[str, str, AccessKind]]:
     out: list[tuple[str, str, AccessKind]] = []
     cwd_local = cwd
+    if _depth >= 4:
+        kind: AccessKind = "write" if _FALLBACK_WRITE.search(command or "") else "read"
+        return _scan_embedded_paths(command or "", cwd=cwd_local, scope=scope, kind=kind)
+    cleaned, heredocs = split_heredocs(command or "")
+    for hd_kind, body in heredocs:
+        if hd_kind == "shell":
+            out.extend(shell_path_args(body, cwd=cwd_local, scope=scope, _depth=_depth + 1))
+        elif hd_kind == "interpreter":
+            out.extend(_scan_embedded_paths(body, cwd=cwd_local, scope=scope, kind="read"))
     try:
-        for segment in _CMD_SPLITTERS.split(command or ""):
-            segment = segment.strip()
-            if not segment:
-                continue
-            seg_out, cwd_local = _shell_segment(segment, cwd=cwd_local, scope=scope, track_cd=True)
+        for segment in split_shell_segments(cleaned):
+            seg_out, cwd_local = _shell_segment(
+                segment, cwd=cwd_local, scope=scope, track_cd=True, _depth=_depth
+            )
             out.extend(seg_out)
     except ValueError:
         out.clear()
-        fallback_kind: AccessKind = "write" if _FALLBACK_WRITE.search(command or "") else "read"
-        for match in _FALLBACK_PATH.finditer(command or ""):
-            raw = match.group(1)
-            resolved = resolve_tool_path(raw, base=cwd_local, scope=scope)
-            if resolved:
-                out.append((raw, resolved, fallback_kind))
+        fallback_kind: AccessKind = "write" if _FALLBACK_WRITE.search(cleaned) else "read"
+        out.extend(_scan_embedded_paths(cleaned, cwd=cwd_local, scope=scope, kind=fallback_kind))
     return out
 
 
@@ -366,8 +383,12 @@ def _shell_segment(
     cwd: str,
     scope: WorkspaceScope,
     track_cd: bool,
+    _depth: int = 0,
 ) -> tuple[list[tuple[str, str, AccessKind]], str]:
     out: list[tuple[str, str, AccessKind]] = []
+    if _depth < 4:
+        for sub in extract_command_substitutions(segment):
+            out.extend(shell_path_args(sub, cwd=cwd, scope=scope, _depth=_depth + 1))
     lexer = shlex.shlex(segment, posix=True, punctuation_chars=True)
     lexer.whitespace_split = True
     tokens = list(lexer)
@@ -382,8 +403,7 @@ def _shell_segment(
         for j in range(idx, len(tokens)):
             if tokens[j] in {"-c", "-lc", "-ic"} and j + 1 < len(tokens):
                 script = tokens[j + 1]
-                nested, _ = _shell_segment(script, cwd=cwd, scope=scope, track_cd=False)
-                out.extend(nested)
+                out.extend(shell_path_args(script, cwd=cwd, scope=scope, _depth=_depth + 1))
                 return out, cwd
     if prog == "cd" and track_cd:
         arg = tokens[1] if len(tokens) > 1 else os.environ.get("HOME", cwd)
@@ -441,6 +461,10 @@ def _shell_segment(
                 out.append((val, resolved, "read"))
             pos += 1
             continue
+        if any(ch in tok for ch in " \t\n'\"()"):
+            out.extend(_scan_embedded_paths(tok, cwd=cwd, scope=scope, kind="read"))
+            pos += 1
+            continue
         resolved = resolve_tool_path(tok, base=cwd, scope=scope)
         if resolved:
             positionals.append((tok, resolved))
@@ -457,7 +481,7 @@ def _shell_segment(
                 out.append((raw, res, "read"))
             last_raw, last_res = positionals[-1]
             out.append((last_raw, last_res, "write"))
-        elif inplace or prog == "find" and "-delete" in tokens:
+        elif inplace or (prog == "find" and find_has_write_exec(tokens)):
             for raw, res in positionals:
                 out.append((raw, res, "write"))
         else:

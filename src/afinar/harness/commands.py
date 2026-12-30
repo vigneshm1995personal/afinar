@@ -22,10 +22,13 @@ def _cursor_exec_command(
     prompt: str,
     *,
     model: str | None = None,
+    sandbox_mode: str = "enabled",
 ) -> list[str]:
-    """Cursor sandbox on, scoped to `--workspace`; no extra roots.
+    """Cursor sandbox on by default, scoped to `--workspace`; no extra roots.
 
-    The sandbox does not stop built-in reads, so `workspace_guard` checks the transcript.
+    When an outer macOS Seatbelt profile wraps `cursor-agent`, pass
+    ``sandbox_mode="disabled"`` because macOS does not allow nested Seatbelt
+    profiles and the outer profile confines both built-in file tools and shells.
     """
     command = [
         binary,
@@ -33,7 +36,7 @@ def _cursor_exec_command(
         "--force",
         "--trust",
         "--sandbox",
-        "enabled",
+        sandbox_mode,
         "--workspace",
         str(workspace),
         "--output-format",

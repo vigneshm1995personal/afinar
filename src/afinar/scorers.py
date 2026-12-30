@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -122,9 +123,12 @@ def score_skill_trigger(
 ) -> Score:
     """Did the expected skill activate for this request?
 
-    Gate pre-selects ``selected.json``, so selection alone is not enough: the
-    skill's name+description must still be a valid progressive-disclosure
-    trigger for the prompt (keeps sabotaged-description suites red).
+    In pinned mode Gate pre-selects ``selected.json`` and tells the agent to
+    read ``SKILL.md`` first, so selection/reading alone is not enough: the
+    skill's description must still fit the prompt (keeps sabotaged-description
+    suites red). In trigger mode the agent genuinely chose the skill from disk,
+    so a real read of the expected ``SKILL.md`` is not vetoed by lexical
+    description matching.
 
     For ``expect_skill is None`` (no-trigger negatives): any resolved skill —
     including one inferred solely from a real skill-folder read in
@@ -158,7 +162,10 @@ def score_skill_trigger(
             actual=inferred or "none",
         )
 
-    if inferred == expected and skills:
+    skip_desc_veto = bool(task.trigger_mode) and _read_expected_skill_md(
+        evidence.read_paths, expected
+    )
+    if inferred == expected and skills and not skip_desc_veto:
         from afinar.harness import description_fits_request
 
         matched = next(
@@ -377,6 +384,16 @@ def _normalize_skill(value: str | None) -> str | None:
     if cleaned.lower() in {"", "none", "null", "n/a", "no-skill", "no_skill"}:
         return None
     return cleaned
+
+
+def _read_expected_skill_md(read_paths: Sequence[str], expected: str) -> bool:
+    for path in read_paths:
+        normalized = path.replace("\\", "/")
+        if Path(normalized).name.lower() != "skill.md":
+            continue
+        if _normalize_skill(_skill_from_path(normalized)) == expected:
+            return True
+    return False
 
 
 def _skill_from_path(path: str) -> str | None:

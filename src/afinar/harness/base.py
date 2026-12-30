@@ -166,6 +166,38 @@ def select_skill_from_descriptions(prompt: str, skills: list[Skill]) -> str | No
     return best.name
 
 
+_BROAD_TRIGGER_RE = re.compile(
+    r"\b(?:before any creative work|general[- ]purpose|whenever asked to write)\b",
+    re.IGNORECASE,
+)
+
+_STEM_STOP = _STOP | frozenset({"not", "only", "very", "some", "more", "most", "into", "that"})
+
+
+def _stem(token: str) -> str:
+    """Conservative suffix stemmer (plans/plan, filings/filing, notes/note -> never 'not')."""
+    if len(token) <= 4:
+        return token
+    for suffix in ("ingly", "ation", "ments", "ment", "ings", "ing", "ies", "ied", "ed"):
+        if token.endswith(suffix) and len(token) - len(suffix) >= 4:
+            base = token[: -len(suffix)]
+            return base + "y" if suffix in ("ies", "ied") else base
+    if token.endswith(("ches", "shes", "xes", "zes", "sses")) and len(token) >= 6:
+        return token[:-2]
+    if token.endswith("s") and not token.endswith("ss") and len(token) >= 5:
+        return token[:-1]
+    return token
+
+
+def _stemmed_tokens(tokens: set[str]) -> set[str]:
+    out: set[str] = set()
+    for token in tokens:
+        stem = _stem(token)
+        if len(stem) >= 4 and stem not in _STEM_STOP:
+            out.add(stem)
+    return out
+
+
 def description_fits_request(prompt: str, skill: Skill) -> bool:
     """True unless the description is a different job (no meaningful overlap).
 
@@ -179,6 +211,10 @@ def description_fits_request(prompt: str, skill: Skill) -> bool:
     if not task_tokens or not desc_tokens:
         return False
     if task_tokens & desc_tokens:
+        return True
+    if _stemmed_tokens(task_tokens) & _stemmed_tokens(desc_tokens):
+        return True
+    if _BROAD_TRIGGER_RE.search(skill.description):
         return True
     return "pdf" in task_tokens and "pdf" in desc_tokens
 

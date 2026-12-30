@@ -50,6 +50,7 @@ from afinar.harness.transcripts import (
     _codex_transcript,
     _codex_used_model,
     _cursor_transcript,
+    _cursor_used_model,
     _jsonl_spans,
 )
 from afinar.ingest import Skill
@@ -87,23 +88,34 @@ class CursorAgentHarness:
                 ),
             )
         agent_prompt = _agent_prompt(sandbox.workspace, prompt, skills)
+        from afinar.harness.cursor_env import (
+            _cursor_harness_extra,
+            cursor_isolated_home_env,
+            cursor_macos_seatbelt_enabled,
+            cursor_runner_child_env,
+            prepare_cursor_macos_seatbelt,
+        )
+        from afinar.harness.diagnostics import AuthFailureCapture
+
+        use_seatbelt = (
+            not getattr(sandbox, "workspace_aliases", ()) and cursor_macos_seatbelt_enabled()
+        )
         command = _cursor_exec_command(
             binary,
             sandbox.workspace,
             agent_prompt,
             model=(self.cfg.cursor_model or "").strip() or None,
+            sandbox_mode="disabled" if use_seatbelt else "enabled",
         )
-        from afinar.harness.cursor_env import (
-            _cursor_harness_extra,
-            cursor_isolated_home_env,
-            cursor_runner_child_env,
-        )
-        from afinar.harness.diagnostics import AuthFailureCapture
 
         env: dict[str, str] = child_env("TASK", prompt)
         env.update(_cursor_harness_extra(self.cfg))
         if not getattr(sandbox, "workspace_aliases", ()):
             env.update(cursor_isolated_home_env(sandbox.workspace, self.cfg))
+        if use_seatbelt:
+            prefix, sb_env = prepare_cursor_macos_seatbelt(sandbox.workspace, binary)
+            command = [*prefix, *command]
+            env.update(sb_env)
         runner_env = cursor_runner_child_env(self.cfg, task=prompt)
         auth_before: bool | None = None
         if not (self.cfg.cursor_api_key or "").strip():
@@ -146,6 +158,7 @@ class CursorAgentHarness:
             returncode=proc.returncode,
             usage=harness_usage(proc.stdout or ""),
             auth_mode=AUTH_API_KEY if (self.cfg.cursor_api_key or "").strip() else AUTH_CLI_LOGIN,
+            model=_cursor_used_model(proc.stdout or "", self.cfg.cursor_model),
         )
 
 

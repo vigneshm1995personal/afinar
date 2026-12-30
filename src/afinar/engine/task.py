@@ -113,6 +113,7 @@ def _stage_workspace(
     root: Path,
     suite_dir: Path,
     skill_root: Path | None,
+    pack_root: Path | None = None,
     run_config: Mapping[str, Any] | None = None,
 ) -> tuple[list[tuple[Path, str]], Any]:
     copies: list[tuple[Path, str]] = []
@@ -125,6 +126,7 @@ def _stage_workspace(
             skill_root=skill_root,
             root=root,
             suite_dir=suite_dir,
+            pack_root=pack_root,
         )
         if src is None or not src.is_file():
             raise SuiteError(
@@ -133,11 +135,9 @@ def _stage_workspace(
             )
         copies.append((src, item.dest))
     skill_arm = _skill_arm_from_config(run_config)
-    if skill_arm == "none" and task.expect_skill is not None:
-        staged: list[Skill] = []
-    else:
-        staged = skills if task.expect_skill is not None else []
+    staged = [] if (skill_arm == "none" or task.expect_skill is None) else skills
     from afinar.harness import claude_native_skills_enabled
+    from afinar.workspace_outputs import snapshot_workspace
 
     prepare_workspace(
         sandbox.workspace,
@@ -145,21 +145,18 @@ def _stage_workspace(
         copies,
         stage_claude_native=harness.name == "claude" and claude_native_skills_enabled(),
     )
-    if task.trigger_mode:
-        mode = sandbox.workspace / WORKSPACE_STATE_DIRNAME / "mode"
-        mode.parent.mkdir(parents=True, exist_ok=True)
-        mode.write_text("trigger\n", encoding="utf-8")
-        selected = sandbox.workspace / WORKSPACE_STATE_DIRNAME / "selected.json"
-        if selected.is_file():
-            selected.unlink()
-    elif skill_arm == "none" and task.expect_skill is not None:
+    state_dir = sandbox.workspace / WORKSPACE_STATE_DIRNAME
+    mode = state_dir / "mode"
+    if skill_arm == "none":
+        mode.unlink(missing_ok=True)
         _write_selection(sandbox.workspace, None)
+    elif task.trigger_mode:
+        state_dir.mkdir(parents=True, exist_ok=True)
+        mode.write_text("trigger\n", encoding="utf-8")
+        (state_dir / "selected.json").unlink(missing_ok=True)
     else:
         _seed_skill_selection(sandbox.workspace, task.expect_skill)
-    from afinar.workspace_outputs import snapshot_workspace
-
-    file_baseline = snapshot_workspace(sandbox.workspace)
-    return copies, file_baseline
+    return copies, snapshot_workspace(sandbox.workspace)
 
 
 def _raise_if_run_blocked(result: HarnessResult, *, timeout: int) -> HarnessResult:
@@ -504,6 +501,7 @@ def _run_task(
     judge: Judge | None = None,
     run_config: dict[str, Any] | None = None,
     protected_roots: Sequence[Path] | None = None,
+    pack_root: Path | None = None,
 ) -> TaskReport:
     if protected_roots is None:
         guard_skills = [*skills, *([reference] if reference is not None else [])]
@@ -514,7 +512,8 @@ def _run_task(
         control.begin_task(task.id, task.prompt)
     try:
         skill_root = skills[0].path if skills else None
-        missing = _missing_golden_report(task, skill_root) if skill_root is not None else None
+        eval_root = pack_root or skill_root
+        missing = _missing_golden_report(task, eval_root) if eval_root is not None else None
         if missing is not None:
             return missing
         _, file_baseline = _stage_workspace(
@@ -525,6 +524,7 @@ def _run_task(
             root=root,
             suite_dir=suite_dir,
             skill_root=skill_root,
+            pack_root=pack_root,
             run_config=run_config,
         )
         result, skipped = _harness_result_or_skip(
@@ -541,7 +541,7 @@ def _run_task(
             skills=skills,
             harness=harness,
             judge=judge,
-            skill_root=skill_root,
+            skill_root=eval_root,
             file_baseline=file_baseline,
             run_config=run_config,
         )

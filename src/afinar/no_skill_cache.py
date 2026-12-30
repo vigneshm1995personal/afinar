@@ -109,6 +109,8 @@ def build_key_parts(
     model = cfg.get("model")
     if not model:
         return None, "model_unknown"
+    if str(model).strip().lower() == "auto":
+        return None, "model_auto"
     harness = str(cfg.get("harness") or "")
     timeout = cfg.get("timeout_effective")
     if timeout is None:
