@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import subprocess
 import time
 from collections.abc import Mapping
@@ -29,6 +30,8 @@ from afinar.no_skill_types import (
     NoSkillCacheInfoDict,
 )
 from afinar.path_traversal import PathTraversalError
+
+logger = logging.getLogger(__name__)
 
 
 def _as_int(value: object) -> int | None:
@@ -384,6 +387,7 @@ def run_default_baseline(
         )
         control_wall = round(time.monotonic() - started, 3)
     except (AfinarError, PathTraversalError, subprocess.TimeoutExpired, OSError) as exc:
+        logger.exception("No-skill baseline failed: %s", exc)
         reason = "timeout" if isinstance(exc, subprocess.TimeoutExpired) else "error"
         block = unavailable_block(
             skill_result,

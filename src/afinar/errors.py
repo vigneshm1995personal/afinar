@@ -102,11 +102,17 @@ ESCAPED_PATHS_SHOWN = 50
 class WorkspaceEscapeError(HarnessError):
     exit_code = 2
 
-    def __init__(self, paths: Sequence[str]) -> None:
+    def __init__(
+        self,
+        paths: Sequence[str],
+        *,
+        details: Sequence[dict[str, Any]] = (),
+    ) -> None:
         shown = list(paths)[:ESCAPED_PATHS_SHOWN]
         total = len(paths)
         self.escaped_paths = shown
         self.escaped_path_count = total
+        self.escaped_details: list[dict[str, Any]] = list(details)[:ESCAPED_PATHS_SHOWN]
         hint = "Afinar AI did not score this run. Paths outside the workspace:\n"
         hint += "\n".join(f"  - {p}" for p in shown)
         if total > len(shown):
@@ -125,6 +131,9 @@ def error_payload(exc: AfinarError) -> dict[str, Any]:
     if escaped:
         payload["escaped_paths"] = list(escaped)
         payload["escaped_path_count"] = getattr(exc, "escaped_path_count", len(escaped))
+    escaped_details = getattr(exc, "escaped_details", None)
+    if escaped_details:
+        payload["escaped_details"] = list(escaped_details)
     return payload
 
 

@@ -319,3 +319,37 @@ def test_compare_models_does_not_run_default_baseline(
     )
     assert counts["n"] == 2
     assert not default_calls
+
+
+def test_run_default_baseline_logs_full_traceback_on_oserror(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    import errno
+    import logging
+
+    pack = make_pack(tmp_path)
+    skill_res = check_result(tasks=[task("c1", passed=True)], passed=True)
+
+    def boom(*_a, **_k):
+        raise OSError(errno.ENOTEMPTY, "Directory not empty")
+
+    monkeypatch.setattr("afinar.no_skill_baseline.run_check", boom)
+    with caplog.at_level(logging.ERROR, logger="afinar.no_skill_baseline"):
+        block = run_default_baseline(
+            pack,
+            skill_res,
+            skill_wall_sec=1.0,
+            harness="cursor-agent",
+            sandbox="local",
+            model="claude-sonnet-4",
+            timeout=60,
+            temperature=0.0,
+            reasoning_effort=None,
+            no_judge=False,
+            refresh=True,
+        )
+    assert block["status"] == "unavailable"
+    assert block["reason"] == "error"
+    assert any(
+        r.exc_info is not None and "Directory not empty" in r.getMessage() for r in caplog.records
+    )

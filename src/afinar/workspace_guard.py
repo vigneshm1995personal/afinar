@@ -31,6 +31,7 @@ from afinar.workspace_guard_policy import (
     FALLBACK_PATH_RE,
     AccessBucket,
     AccessKind,
+    EscapeDetail,
     WorkspaceAccessLog,
     _within,
     access_log,
@@ -40,6 +41,7 @@ from afinar.workspace_guard_policy import (
     is_cloud_config_path,
     is_private_user_path,
     is_system_launcher_path,
+    make_escape_detail,
     scan_fallback_command_paths,
     split_heredocs,
     split_shell_segments,
@@ -55,61 +57,6 @@ GUARDED_HARNESSES: frozenset[str] = frozenset({"cursor-agent", "codex", "claude"
 DEVICE_ALLOW: frozenset[str] = frozenset(
     {"/dev/null", "/dev/stdin", "/dev/stdout", "/dev/stderr", "/dev/tty"}
 )
-
-_PATH_ARG_KEYS = frozenset(
-    {
-        "path",
-        "file",
-        "files",
-        "filePath",
-        "file_path",
-        "absolutePath",
-        "relativePath",
-        "paths",
-        "directory",
-    }
-)
-_SKIP_RESULT_KEYS = frozenset(
-    {
-        "content",
-        "contents",
-        "text",
-        "output",
-        "stdout",
-        "stderr",
-        "interleavedOutput",
-        "snippet",
-        "line",
-        "lineContent",
-        "preview",
-    }
-)
-_FILE_KEYS = (
-    "path",
-    "file_path",
-    "filePath",
-    "target_file",
-    "targetFile",
-    "notebook_path",
-)
-_GLOB_BASE_KEYS = ("targetDirectory", "target_directory", "path", "cwd", "directory")
-_GLOB_PATTERN_KEYS = ("globPattern", "pattern", "glob_pattern")
-_GLOB_LIST_KEYS = ("paths", "target_directories")
-_SHELL_TOOLS = frozenset({"shell", "bash", "run", "terminal"})
-_WRITE_FILE_TOOLS = frozenset(
-    {
-        "write",
-        "edit",
-        "multiedit",
-        "notebookedit",
-        "delete",
-        "strreplace",
-        "searchreplace",
-        "applypatch",
-        "editnotebook",
-    }
-)
-_READ_FILE_TOOLS = frozenset({"read", "readfile", "readlints", "view", "skill"})
 _SHELL_WRITE_ALL = frozenset(
     {
         "mv",
@@ -143,6 +90,8 @@ class PathAccess:
     raw: str
     resolved: str
     kind: AccessKind = "read"
+    parse_path: str = "tool_arg"
+    command: str | None = None
 
 
 @dataclass(frozen=True)
@@ -150,6 +99,7 @@ class GuardOutcome:
     void: tuple[str, ...]
     logged: tuple[str, ...]
     warned: tuple[str, ...]
+    void_details: tuple[EscapeDetail, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -349,29 +299,52 @@ def _scan_fallback_paths(
 
 
 def shell_path_args(
-    command: str, *, cwd: str, scope: WorkspaceScope, _depth: int = 0
+    command: str,
+    *,
+    cwd: str,
+    scope: WorkspaceScope,
+    _depth: int = 0,
+    parse_paths: list[str] | None = None,
 ) -> list[tuple[str, str, AccessKind]]:
     out: list[tuple[str, str, AccessKind]] = []
     cwd_local = cwd
     if _depth >= 4:
         kind: AccessKind = "write" if _FALLBACK_WRITE.search(command or "") else "read"
-        return _scan_fallback_paths(command or "", cwd=cwd_local, scope=scope, kind=kind)
+        res = _scan_fallback_paths(command or "", cwd=cwd_local, scope=scope, kind=kind)
+        if parse_paths is not None:
+            parse_paths.extend(["shell_fallback_depth"] * len(res))
+        return res
     cleaned, heredocs = split_heredocs(command or "")
     for hd_kind, body in heredocs:
         if hd_kind == "shell":
-            out.extend(shell_path_args(body, cwd=cwd_local, scope=scope, _depth=_depth + 1))
+            out.extend(
+                shell_path_args(
+                    body, cwd=cwd_local, scope=scope, _depth=_depth + 1, parse_paths=parse_paths
+                )
+            )
         elif hd_kind == "interpreter":
-            out.extend(_scan_embedded_paths(body, cwd=cwd_local, scope=scope, kind="read"))
+            hd_res = _scan_embedded_paths(body, cwd=cwd_local, scope=scope, kind="read")
+            out.extend(hd_res)
+            if parse_paths is not None:
+                parse_paths.extend(["shell_heredoc_interpreter"] * len(hd_res))
+    base_len = len(parse_paths) if parse_paths is not None else 0
     try:
         for segment in split_shell_segments(cleaned):
             seg_out, cwd_local = _shell_segment(
                 segment, cwd=cwd_local, scope=scope, track_cd=True, _depth=_depth
             )
             out.extend(seg_out)
+            if parse_paths is not None:
+                parse_paths.extend(["shell_parsed"] * len(seg_out))
     except ValueError:
         out.clear()
+        if parse_paths is not None:
+            del parse_paths[base_len:]
         fallback_kind: AccessKind = "write" if _FALLBACK_WRITE.search(cleaned) else "read"
-        out.extend(_scan_fallback_paths(cleaned, cwd=cwd_local, scope=scope, kind=fallback_kind))
+        fb_res = _scan_fallback_paths(cleaned, cwd=cwd_local, scope=scope, kind=fallback_kind)
+        out.extend(fb_res)
+        if parse_paths is not None:
+            parse_paths.extend(["shell_fallback_unparseable"] * len(fb_res))
     return out
 
 
@@ -506,6 +479,7 @@ def evaluate_workspace_access(
     )
     home = home_real()
     bucket_by_path: dict[str, AccessBucket] = {}
+    void_detail_by_path: dict[str, EscapeDetail] = {}
     order: list[str] = []
     for access in tool_path_accesses(stdout, scope):
         resolved = access.resolved
@@ -517,18 +491,21 @@ def evaluate_workspace_access(
             order.append(resolved)
         elif BUCKET_RANK[bucket] > BUCKET_RANK[bucket_by_path[resolved]]:
             bucket_by_path[resolved] = bucket
-    void: list[str] = []
-    logged: list[str] = []
-    warned: list[str] = []
-    for path in order:
-        final = bucket_by_path[path]
-        if final == "void":
-            void.append(path)
-        elif final == "logged":
-            logged.append(path)
-        elif final == "warned":
-            warned.append(path)
-    return GuardOutcome(void=tuple(void), logged=tuple(logged), warned=tuple(warned))
+        if bucket == "void" and resolved not in void_detail_by_path:
+            void_detail_by_path[resolved] = make_escape_detail(
+                resolved,
+                kind=access.kind,
+                parse_path=access.parse_path,
+                tool=access.tool,
+                command=access.command,
+            )
+    void = [p for p in order if bucket_by_path[p] == "void"]
+    logged = [p for p in order if bucket_by_path[p] == "logged"]
+    warned = [p for p in order if bucket_by_path[p] == "warned"]
+    details = tuple(void_detail_by_path[p] for p in void if p in void_detail_by_path)
+    return GuardOutcome(
+        void=tuple(void), logged=tuple(logged), warned=tuple(warned), void_details=details
+    )
 
 
 def find_workspace_escapes(
@@ -594,5 +571,7 @@ def raise_if_workspace_escaped(
         scratch_roots=scratch_roots,
     )
     if outcome.void:
-        raise WorkspaceEscapeError(list(outcome.void))
+        raise WorkspaceEscapeError(
+            list(outcome.void), details=[dict(d) for d in outcome.void_details]
+        )
     return access_log(outcome.logged, outcome.warned, home=home_real())

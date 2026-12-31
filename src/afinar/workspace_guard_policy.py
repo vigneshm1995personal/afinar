@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Literal, TypedDict
 
 from afinar.compat_paths import LEGACY_PROJECT_DIRNAME, NEW_PROJECT_DIRNAME
+from afinar.redact import redact_harness_text
 
 AccessKind = Literal["read", "write"]
 AccessBucket = Literal["ignore", "logged", "warned", "void"]
@@ -61,6 +62,39 @@ class WorkspaceAccessLog(TypedDict):
     warned: list[str]
     logged_count: int
     warned_count: int
+
+
+class EscapeDetail(TypedDict, total=False):
+    path: str
+    kind: AccessKind
+    parse_path: str
+    tool: str
+    command: str
+
+
+_ESCAPE_COMMAND_MAX_CHARS = 1200
+
+
+def make_escape_detail(
+    path: str,
+    *,
+    kind: AccessKind,
+    parse_path: str,
+    tool: str,
+    command: str | None = None,
+) -> EscapeDetail:
+    detail: EscapeDetail = {
+        "path": path,
+        "kind": kind,
+        "parse_path": parse_path,
+        "tool": tool,
+    }
+    if command:
+        redacted = redact_harness_text(command)
+        if len(redacted) > _ESCAPE_COMMAND_MAX_CHARS:
+            redacted = redacted[:_ESCAPE_COMMAND_MAX_CHARS] + "…"
+        detail["command"] = redacted
+    return detail
 
 
 def _within(path: str, root: str) -> bool:

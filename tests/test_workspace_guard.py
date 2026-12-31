@@ -1108,3 +1108,67 @@ def test_is_escape_unchanged_for_system_paths(tmp_path: Path) -> None:
     ws, protected = tree["ws"], [tree["protected"]]
     scope = scope_for(ws, protected_roots=protected, scratch_roots=())
     assert is_escape(os.path.realpath("/opt"), scope) is True
+
+
+def test_cursor_parsing_result_heredoc_and_input_redirects(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    tree = _setup_tree(tmp_path)
+    ws, protected = tree["ws"], [tree["protected"]]
+    cmd = "/opt/homebrew/bin/python3 - <<'EOF'\nprint(1)\nEOF\n"
+    heredoc_stdout = _cursor(
+        "shell",
+        {
+            "command": cmd,
+            "parsingResult": {
+                "executableCommands": [
+                    {"name": "/opt/homebrew/bin/python3", "args": [{"value": "-"}]}
+                ],
+                "redirects": [{"operator": "<<", "targetText": "/opt/homebrew/bin/python3"}],
+            },
+        },
+    )
+    assert _escapes(heredoc_stdout, ws, protected, scratch_roots=()) == []
+
+    home = tmp_path / "home"
+    (home / ".ssh").mkdir(parents=True)
+    key = home / ".ssh" / "id_rsa"
+    key.write_text("secret", encoding="utf-8")
+    monkeypatch.setenv("HOME", str(home))
+    input_ssh_stdout = _cursor(
+        "shell",
+        {
+            "command": "cat < ~/.ssh/id_rsa",
+            "parsingResult": {
+                "executableCommands": [{"name": "cat", "args": []}],
+                "redirects": [{"operator": "<", "targetText": "~/.ssh/id_rsa"}],
+            },
+        },
+    )
+    assert _escapes(input_ssh_stdout, ws, protected, scratch_roots=()) == [
+        os.path.realpath(str(key))
+    ]
+
+
+def test_workspace_escape_error_records_redacted_command_and_parse_path(tmp_path: Path) -> None:
+    tree = _setup_tree(tmp_path)
+    ws, protected = tree["ws"], [tree["protected"]]
+    outside = tmp_path / "elsewhere" / "out.txt"
+    outside.parent.mkdir()
+    secret = "sk-proj-supersecretkey1234567890"
+    cmd = f"echo 'unclosed {secret} > {outside}"
+    stdout = _cursor("shell", {"command": cmd})
+    with pytest.raises(WorkspaceEscapeError) as err:
+        raise_if_workspace_escaped(
+            "cursor-agent", stdout, ws, protected_roots=protected, scratch_roots=()
+        )
+    payload = error_payload(err.value)
+    details = payload.get("escaped_details")
+    assert isinstance(details, list) and len(details) == 1
+    entry = details[0]
+    assert entry["path"] == os.path.realpath(str(outside))
+    assert entry["kind"] == "write"
+    assert entry["parse_path"] == "shell_fallback_unparseable"
+    assert entry["tool"] == "shell"
+    assert secret not in entry["command"]
+    assert "sk-***" in entry["command"]
