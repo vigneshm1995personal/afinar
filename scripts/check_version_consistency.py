@@ -182,13 +182,13 @@ def check_stale_release_pr(
     pr = data[0]
     if not isinstance(pr, dict):
         return None, None
-    updated_at = pr.get("updated_at") or pr.get("created_at")
+    created_at = pr.get("created_at")
     url = pr.get("html_url")
-    if not isinstance(updated_at, str) or not isinstance(url, str):
+    if not isinstance(created_at, str) or not isinstance(url, str):
         return None, None
-    updated_dt = datetime.fromisoformat(updated_at.replace("Z", "+00:00"))
+    created_dt = datetime.fromisoformat(created_at.replace("Z", "+00:00"))
     ref_now = now or datetime.now(UTC)
-    age_hours = (ref_now - updated_dt).total_seconds() / 3600.0
+    age_hours = (ref_now - created_dt).total_seconds() / 3600.0
     if age_hours > max_hours:
         return round(age_hours, 1), url
     return None, None
@@ -314,7 +314,23 @@ def evaluate_published_surfaces(
         ),
     ]
     if local_surfaces:
-        surfaces.extend(local_surfaces)
+        for surface in local_surfaces:
+            if (
+                surface.name == "repo:pyproject.toml"
+                and surface.version is not None
+                and expected is not None
+                and _semver_key(surface.version) < _semver_key(expected)
+            ):
+                surfaces.append(
+                    SurfaceStatus(
+                        surface.name,
+                        surface.version,
+                        False,
+                        f"local repo {surface.version} is behind published {expected}",
+                    )
+                )
+            else:
+                surfaces.append(surface)
 
     all_consistent = expected is not None and all(s.ok for s in surfaces)
     return ConsistencyReport(

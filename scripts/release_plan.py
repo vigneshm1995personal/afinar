@@ -177,13 +177,15 @@ def render_pr_body(
         f"### Changelog (`## [{target_version}]`)\n\n"
         f"{unreleased_notes}\n\n"
         "### Phase 1 Manual Release Checklist\n\n"
-        "- [ ] GitHub CI (`gate.yml`, `web-build`, `docker`) is green on this PR head\n"
+        "- [ ] Trigger CI on this PR head (pushes via `GITHUB_TOKEN` do not auto-trigger "
+        "`gate.yml`; close/reopen this PR or push an empty commit) and confirm "
+        "`gate.yml`, `web-build`, and `docker` are green\n"
         "- [ ] Mac mini 3-harness live smoke (`cursor-agent`, `claude`, `codex`) "
         "passed on this tree (`docs/releasing.md`)\n"
         f"- [ ] Squash-merge this PR to `main`, then manually tag `v{target_version}` "
         "and push the tag to trigger `release.yml`\n\n"
         "> Maintained automatically by `.github/workflows/release-pr.yml` "
-        "(Phase 1: never tags or publishes).\n"
+        "(Phase 1: never tags or publishes; force-pushes from `main` overwrite manual commits).\n"
     )
 
 
@@ -220,12 +222,27 @@ def build_release_plan(
     pypi_tuple = bump_release.parse_semver(pypi_version) if pypi_version else None
 
     if pypi_tuple is not None and current_tuple > pypi_tuple:
-        # Repo already bumped ahead of PyPI; use current_version as base.
-        base_version = current_version
-        tag_for_log = f"v{pypi_version}"
-    else:
-        base_version = pypi_version or current_version
-        tag_for_log = f"v{base_version}"
+        # A previous release PR was merged to main but not yet tagged/published to PyPI.
+        # Do not skip that version; wait for the owner to tag and publish it first.
+        return ReleasePlan(
+            should_release=False,
+            reason=(
+                f"main is already at {current_version} (ahead of PyPI {pypi_version}); "
+                f"tag and publish v{current_version} before preparing the next release"
+            ),
+            pypi_version=pypi_version,
+            current_version=current_version,
+            base_version=current_version,
+            bump="patch",
+            next_version=None,
+            commit_count=0,
+            unreleased_notes=unreleased_notes,
+            pr_title="",
+            pr_body="",
+        )
+
+    base_version = pypi_version or current_version
+    tag_for_log = f"v{base_version}"
 
     resolved_commits = (
         commits if commits is not None else git_commits_since_tag(repo_root, tag_for_log)

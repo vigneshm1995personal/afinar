@@ -3,8 +3,12 @@
 from __future__ import annotations
 
 import json
+import os
+import stat
+import subprocess
 import sys
 import tomllib
+from datetime import UTC, datetime
 from pathlib import Path
 from unittest import mock
 
@@ -64,8 +68,24 @@ def _make_fake_repo(
             json.dumps({"name": "afinar", "version": version}, indent=2) + "\n",
             encoding="utf-8",
         )
+    (tmp_path / "README.md").write_text(
+        f"pip install afinar=={version}\nThis repo tracks {version}.\n"
+        'version: "' + version + '"\nDo not use 0.7.13 or 0.7.14.\n',
+        encoding="utf-8",
+    )
+    (tmp_path / "docs").mkdir(parents=True, exist_ok=True)
+    (tmp_path / "docs" / "quickstart.md").write_text(
+        f'pip install afinar=={version}\nversion: "{version}"\n',
+        encoding="utf-8",
+    )
+    (tmp_path / "docs" / "judge.md").write_text(
+        f'pip install afinar=={version}\nversion: "{version}"\n',
+        encoding="utf-8",
+    )
     (tmp_path / "CHANGELOG.md").write_text(
-        f"# Changelog\n\n## Unreleased\n\n{unreleased}\n## [{version}] - 2026-12-17\n\n- Prior.\n",
+        f"# Changelog\n\n## Unreleased\n\n{unreleased}\n"
+        f"## [{version}] - 2026-12-17\n\n- Prior.\n\n"
+        "## [0.9.1] - 2026-12-17\n\n- Older.\n",
         encoding="utf-8",
     )
     if include_uv_lock:
@@ -106,7 +126,7 @@ def test_bump_release_updates_all_surfaces_and_is_idempotent(tmp_path: Path) -> 
     assert set(res1.changed_files) == set(bump_release.VERSION_SURFACES)
     assert "Fix something important." in res1.changelog_excerpt
 
-    # Verify every surface was updated consistently.
+    # Verify every surface was updated consistently (including docs pins and preserving 0.7.13).
     assert tomllib.loads((repo / "pyproject.toml").read_text())["project"]["version"] == "0.10.1"
     assert '__version__ = "0.10.1"' in (repo / "src/afinar/__init__.py").read_text()
     shim_toml = tomllib.loads((repo / "shim/skillgate-ai/pyproject.toml").read_text())
@@ -119,6 +139,12 @@ def test_bump_release_updates_all_surfaces_and_is_idempotent(tmp_path: Path) -> 
     assert "afinar>=0.10.1,<1" in (repo / "shim/skillgate-ai/README.md").read_text()
     for rel in (".claude-plugin/plugin.json", ".cursor-plugin/plugin.json"):
         assert json.loads((repo / "plugin" / rel).read_text())["version"] == "0.10.1"
+    readme = (repo / "README.md").read_text()
+    assert "afinar==0.10.1" in readme
+    assert "This repo tracks 0.10.1" in readme
+    assert "0.7.13 or 0.7.14" in readme
+    assert "afinar==0.10.1" in (repo / "docs/quickstart.md").read_text()
+    assert 'version: "0.10.1"' in (repo / "docs/judge.md").read_text()
 
     changelog = (repo / "CHANGELOG.md").read_text()
     assert "## Unreleased\n\n## [0.10.1] - 2026-12-31\n\n- Fix something important." in changelog
@@ -185,6 +211,47 @@ def test_bump_release_rolls_back_on_uv_lock_failure(tmp_path: Path) -> None:
 
     after = {rel: (repo / rel).read_bytes() for rel in (*bump_release.VERSION_SURFACES, "uv.lock")}
     assert before == after
+
+
+def test_bump_release_refuses_downgrade_and_historical_changelog_rewrite(tmp_path: Path) -> None:
+    repo = _make_fake_repo(tmp_path, version="0.10.0")
+    with pytest.raises(ValueError, match="Refusing to downgrade"):
+        bump_release.bump_release(repo, target_version="0.9.1", skip_uv_lock=True)
+
+    changelog = (repo / "CHANGELOG.md").read_text(encoding="utf-8")
+    with pytest.raises(ValueError, match="historical"):
+        bump_release.promote_changelog(changelog, "0.9.1", "2026-12-31", previous_version="0.10.0")
+
+
+def test_bump_release_preserves_file_mode_and_rolls_back_mid_write(tmp_path: Path) -> None:
+    repo = _make_fake_repo(tmp_path)
+    target_file = repo / "pyproject.toml"
+    os.chmod(target_file, 0o644)
+
+    # Mid-write failure on 3rd file must restore files 1 and 2.
+    before = {rel: (repo / rel).read_bytes() for rel in bump_release.VERSION_SURFACES}
+    real_write = bump_release._atomic_write_bytes
+    calls = 0
+
+    def flaky_write(path: Path, data: bytes) -> None:
+        nonlocal calls
+        calls += 1
+        if calls == 3:
+            raise OSError("disk full")
+        real_write(path, data)
+
+    with (
+        mock.patch.object(bump_release, "_atomic_write_bytes", side_effect=flaky_write),
+        pytest.raises(OSError, match="disk full"),
+    ):
+        bump_release.bump_release(repo, bump="patch", release_date="2026-12-31", skip_uv_lock=True)
+
+    after = {rel: (repo / rel).read_bytes() for rel in bump_release.VERSION_SURFACES}
+    assert before == after
+
+    # Successful bump preserves 0o644 mode (not 0o600 from mkstemp).
+    bump_release.bump_release(repo, bump="patch", release_date="2026-12-31", skip_uv_lock=True)
+    assert stat.S_IMODE(target_file.stat().st_mode) == 0o644
 
 
 def test_bump_release_cli_dry_run_json(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -263,13 +330,26 @@ def test_build_release_plan_scenarios(tmp_path: Path) -> None:
     assert plan_minor.bump == "minor"
     assert plan_minor.next_version == "0.11.0"
 
-    # Already bumped ahead of PyPI on main: next bump builds on current_version.
+    # Already bumped ahead of PyPI on main: wait for owner to tag/publish instead of skipping.
     repo_ahead = _make_fake_repo(tmp_path / "ahead", version="0.10.1", unreleased="- Extra fix.\n")
     plan_ahead = release_plan.build_release_plan(
         repo_ahead, pypi_version="0.10.0", commits=["fix: extra"]
     )
-    assert plan_ahead.should_release
-    assert plan_ahead.next_version == "0.10.2"
+    assert not plan_ahead.should_release
+    assert "tag and publish v0.10.1" in plan_ahead.reason
+
+    # Real temp git repo: no commits since v0.10.0 -> should_release is False.
+    git_repo = _make_fake_repo(tmp_path / "gitrepo", version="0.10.0", unreleased="- Note.\n")
+    subprocess.run(["git", "init"], cwd=git_repo, check=True, capture_output=True)
+    subprocess.run(["git", "config", "user.email", "test@example.com"], cwd=git_repo, check=True)
+    subprocess.run(["git", "config", "user.name", "Test"], cwd=git_repo, check=True)
+    subprocess.run(["git", "add", "-A"], cwd=git_repo, check=True, capture_output=True)
+    subprocess.run(["git", "commit", "-m", "init"], cwd=git_repo, check=True, capture_output=True)
+    subprocess.run(["git", "tag", "v0.10.0"], cwd=git_repo, check=True, capture_output=True)
+    assert release_plan.git_tag_exists(git_repo, "v0.10.0")
+    assert release_plan.git_commits_since_tag(git_repo, "v0.10.0") == []
+    plan_not_ahead = release_plan.build_release_plan(git_repo, pypi_version="0.10.0")
+    assert not plan_not_ahead.should_release
 
 
 # --- check_version_consistency tests ---
@@ -305,6 +385,38 @@ def test_local_repo_surfaces_are_consistent() -> None:
     surfaces = check_version_consistency.inspect_local_repo_surfaces(ROOT)
     assert all(s.ok for s in surfaces), surfaces
 
+    # Local repo behind PyPI must fail consistency check.
+    behind_local = [
+        check_version_consistency.SurfaceStatus("repo:pyproject.toml", "0.9.1", True, "local")
+    ]
+    report = check_version_consistency.evaluate_published_surfaces(
+        pypi_afinar="0.10.0",
+        pypi_shim="0.10.0",
+        latest_tag="0.10.0",
+        github_release="0.10.0",
+        ghcr_ok=True,
+        ghcr_detail="present",
+        local_surfaces=behind_local,
+    )
+    assert report.all_consistent is False
+
+    # Stale PR check uses created_at (ignores updated_at resets from force-pushes).
+    fake_prs = [
+        {
+            "created_at": "2026-12-28T00:00:00Z",
+            "updated_at": "2026-12-31T00:00:00Z",
+            "html_url": "https://github.com/vigneshm1995personal/afinar/pull/999",
+        }
+    ]
+    with mock.patch.object(check_version_consistency, "_http_json", return_value=fake_prs):
+        age_h, url = check_version_consistency.check_stale_release_pr(
+            "vigneshm1995personal/afinar",
+            "tok",
+            now=datetime(2026, 12, 31, 0, 0, tzinfo=UTC),
+        )
+    assert age_h == 72.0
+    assert url == "https://github.com/vigneshm1995personal/afinar/pull/999"
+
 
 # --- workflow guardrails ---
 
@@ -313,8 +425,13 @@ def test_phase1_workflows_respect_permissions_and_boundaries() -> None:
     release_pr_text = (ROOT / ".github/workflows/release-pr.yml").read_text(encoding="utf-8")
     release_pr = yaml.safe_load(release_pr_text)
     assert release_pr["permissions"] == {"contents": "write", "pull-requests": "write"}
-    assert "git tag" not in release_pr_text
-    assert "pypi-publish" not in release_pr_text
+    assert "concurrency" not in release_pr
+    assert release_pr["jobs"]["release-pr"]["concurrency"] == {
+        "group": "release-pr",
+        "cancel-in-progress": False,
+    }
+    for forbidden in ("git tag", "pypi-publish", "gh release", "git push --tags", "refs/tags/"):
+        assert forbidden not in release_pr_text
 
     consistency_text = (ROOT / ".github/workflows/version-consistency.yml").read_text(
         encoding="utf-8"
@@ -323,6 +440,5 @@ def test_phase1_workflows_respect_permissions_and_boundaries() -> None:
     assert consistency["permissions"] == {
         "contents": "read",
         "pull-requests": "read",
-        "packages": "read",
     }
     assert "schedule" in consistency[True] or "schedule" in consistency.get("on", {})

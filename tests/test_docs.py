@@ -102,14 +102,14 @@ def test_package_and_docs_pin_081() -> None:
     assert f'version = "{version}"' in pyproject_text
     assert f'__version__ = "{version}"' in init
     assert "pip install afinar" in readme
-    assert re.search(r"0\.\d+\.\d+", readme)
+    assert version in readme
     assert "0.7.13 or 0.7.14" in readme
     assert "Until 0.7.12 is published" not in quickstart
     assert "Until 0.7.12 is published" not in judge
-    assert re.search(r"afinar==0\.\d+\.\d+", quickstart)
-    assert re.search(r"afinar==0\.\d+\.\d+", judge)
-    assert re.search(r'version:\s*"?0\.\d+\.\d+"?', quickstart)
-    assert re.search(r'version:\s*"?0\.\d+\.\d+"?', judge)
+    assert f"afinar=={version}" in quickstart
+    assert f"afinar=={version}" in judge
+    assert f'version: "{version}"' in quickstart or f"version: {version}" in quickstart
+    assert f'version: "{version}"' in judge
     assert "# 10-minute" in quickstart
 
 

@@ -23,6 +23,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -37,6 +38,9 @@ BumpKind = Literal["patch", "minor", "major"]
 SEMVER_RE = re.compile(r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$")
 INIT_VERSION_RE = re.compile(r'(?m)^(__version__\s*=\s*")[^"]+(")$')
 SHIM_PIN_RE = re.compile(r"afinar(\[[a-zA-Z0-9_,]+\])?>=\d+\.\d+\.\d+,<\d+")
+DOC_PIP_PIN_RE = re.compile(r"(afinar==)\d+\.\d+\.\d+")
+DOC_ACTION_PIN_RE = re.compile(r'(version:\s*")\d+\.\d+\.\d+(")')
+DOC_TRACKS_RE = re.compile(r"(This repo tracks )\d+\.\d+\.\d+")
 UNRELEASED_HEADING_RE = re.compile(r"(?m)^## Unreleased[ \t]*\n")
 ANY_H2_RE = re.compile(r"(?m)^## ")
 
@@ -47,6 +51,9 @@ VERSION_SURFACES = (
     "shim/skillgate-ai/README.md",
     "plugin/.claude-plugin/plugin.json",
     "plugin/.cursor-plugin/plugin.json",
+    "README.md",
+    "docs/quickstart.md",
+    "docs/judge.md",
     "CHANGELOG.md",
 )
 
@@ -161,7 +168,15 @@ def update_plugin_json(text: str, target_version: str) -> str:
     if data["version"] == target_version:
         return text
     data["version"] = target_version
-    return json.dumps(data, indent=2) + "\n"
+    return json.dumps(data, indent=2, ensure_ascii=False) + "\n"
+
+
+def update_doc_pins(text: str, target_version: str) -> str:
+    """Update anchored `afinar==X.Y.Z`, `version: "X.Y.Z"`, and `This repo tracks X.Y.Z` pins."""
+    updated = DOC_PIP_PIN_RE.sub(rf"\g<1>{target_version}", text)
+    updated = DOC_ACTION_PIN_RE.sub(rf"\g<1>{target_version}\g<2>", updated)
+    updated = DOC_TRACKS_RE.sub(rf"\g<1>{target_version}", updated)
+    return updated
 
 
 def _find_section_bounds(
@@ -203,11 +218,13 @@ def promote_changelog(
     release_date: str,
     *,
     allow_empty: bool = False,
+    previous_version: str | None = None,
 ) -> tuple[str, str]:
     """Promote `## Unreleased` entries into `## [target_version] - release_date`.
 
     Returns `(updated_changelog_text, release_notes_excerpt)`.
-    Idempotent if `## [target_version]` already exists and `## Unreleased` is empty.
+    Idempotent if `## [target_version]` already exists as the latest release
+    and `## Unreleased` is empty. Refuses to rewrite older historical sections.
     """
     unreleased_bounds = _find_section_bounds(changelog_text, UNRELEASED_HEADING_RE)
     if unreleased_bounds is None:
@@ -221,22 +238,34 @@ def promote_changelog(
     existing_bounds = _find_section_bounds(changelog_text, existing_pattern)
 
     if existing_bounds is not None:
+        e_start, e_body_start, e_end = existing_bounds
         if not unreleased_body:
-            _, e_body_start, e_end = existing_bounds
+            if previous_version is not None and target_version != previous_version:
+                raise ValueError(
+                    f"CHANGELOG.md already contains historical section for {target_version}"
+                )
             return changelog_text, changelog_text[e_body_start:e_end].strip()
-        # Merge newly added Unreleased entries into the existing target_version section.
-        _, e_body_start, e_end = existing_bounds
+        # Only allow merging into an existing section if it is the immediately
+        # following H2 after ## Unreleased AND matches previous_version.
+        is_latest_section = changelog_text[u_end:e_start].strip() == ""
+        if not is_latest_section or (
+            previous_version is not None and target_version != previous_version
+        ):
+            raise ValueError(
+                "Refusing to merge ## Unreleased into historical CHANGELOG section "
+                f"{target_version}"
+            )
         existing_body = changelog_text[e_body_start:e_end].strip()
         merged_body = (
             f"{unreleased_body}\n{existing_body}".strip() if existing_body else unreleased_body
         )
-        # Rebuild: clear Unreleased first, then update existing section.
         before_u = changelog_text[:u_start]
         between = changelog_text[u_end:e_body_start]
-        after_e = changelog_text[e_end:]
-        updated = f"{before_u}## Unreleased\n\n{between}\n{merged_body}\n\n{after_e.lstrip()}"
-        if not updated.endswith("\n"):
-            updated += "\n"
+        after_e = changelog_text[e_end:].lstrip("\n")
+        parts = [f"{before_u}## Unreleased\n\n{between}\n{merged_body}\n"]
+        if after_e:
+            parts.append(f"\n{after_e}")
+        updated = "".join(parts).rstrip("\n") + "\n"
         return updated, merged_body
 
     if not unreleased_body and not allow_empty:
@@ -254,9 +283,7 @@ def promote_changelog(
     parts = [f"{before_u}## Unreleased\n\n{new_section}"]
     if after_u:
         parts.append(f"\n{after_u}")
-    updated = "".join(parts)
-    if not updated.endswith("\n"):
-        updated += "\n"
+    updated = "".join(parts).rstrip("\n") + "\n"
     return updated, unreleased_body
 
 
@@ -272,11 +299,14 @@ def _uv_lock_afinar_version(uv_lock_path: Path) -> str | None:
 
 
 def _atomic_write_bytes(path: Path, data: bytes) -> None:
+    orig_mode = stat.S_IMODE(path.stat().st_mode) if path.exists() else None
     fd, tmp_name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
     tmp_path = Path(tmp_name)
     try:
         with os.fdopen(fd, "wb") as handle:
             handle.write(data)
+        if orig_mode is not None:
+            os.chmod(tmp_path, orig_mode)
         os.replace(tmp_path, path)
     except BaseException:
         tmp_path.unlink(missing_ok=True)
@@ -304,7 +334,10 @@ def bump_release(
         if target_version is not None
         else next_version(base_version or previous_version, bump)  # type: ignore[arg-type]
     )
-    parse_semver(resolved_target)
+    if parse_semver(resolved_target) < parse_semver(previous_version):
+        raise ValueError(
+            f"Refusing to downgrade version from {previous_version} to {resolved_target}"
+        )
 
     resolved_date = release_date or datetime.now(UTC).date().isoformat()
     if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", resolved_date):
@@ -320,11 +353,16 @@ def bump_release(
         ("shim/skillgate-ai/README.md", update_shim_readme),
         ("plugin/.claude-plugin/plugin.json", update_plugin_json),
         ("plugin/.cursor-plugin/plugin.json", update_plugin_json),
+        ("README.md", update_doc_pins),
+        ("docs/quickstart.md", update_doc_pins),
+        ("docs/judge.md", update_doc_pins),
     )
 
     # Compute every change in memory before touching disk.
     for rel, updater in file_updaters:
         path = repo_root / rel
+        if rel in ("README.md", "docs/quickstart.md", "docs/judge.md") and not path.is_file():
+            continue
         original = path.read_text(encoding="utf-8")
         updated = updater(original, resolved_target)
         if updated != original:
@@ -337,6 +375,7 @@ def bump_release(
         resolved_target,
         resolved_date,
         allow_empty=allow_empty_changelog,
+        previous_version=previous_version,
     )
     if changelog_new != changelog_orig:
         transforms.append(("CHANGELOG.md", changelog_orig, changelog_new))

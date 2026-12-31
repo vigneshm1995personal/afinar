@@ -33,10 +33,6 @@ permissions:
   contents: write
   pull-requests: write
 
-concurrency:
-  group: release-pr
-  cancel-in-progress: true
-
 env:
   UV_PYTHON_DOWNLOADS: never
   UV_LINK_MODE: copy
@@ -48,6 +44,9 @@ jobs:
       github.event_name != 'pull_request'
       || (github.event.pull_request.head.ref == 'release/next'
           && github.event.pull_request.head.repo.full_name == github.repository)
+    concurrency:
+      group: release-pr
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -91,12 +90,28 @@ jobs:
             --json > /tmp/release-plan.json
           cat /tmp/release-plan.json
           should_release="$(python3 -c 'import json; print("true" if json.load(open("/tmp/release-plan.json"))["should_release"] else "false")')"
+          reason="$(python3 -c 'import json; print(json.load(open("/tmp/release-plan.json"))["reason"])')"
           next_version="$(python3 -c 'import json; print(json.load(open("/tmp/release-plan.json"))["next_version"] or "")')"
           pr_title="$(python3 -c 'import json; print(json.load(open("/tmp/release-plan.json"))["pr_title"])')"
           echo "should_release=${should_release}" >> "$GITHUB_OUTPUT"
+          echo "reason=${reason}" >> "$GITHUB_OUTPUT"
           echo "next_version=${next_version}" >> "$GITHUB_OUTPUT"
           echo "pr_title=${pr_title}" >> "$GITHUB_OUTPUT"
           python3 -c 'import json,pathlib; pathlib.Path("/tmp/release-pr-body.md").write_text(json.load(open("/tmp/release-plan.json"))["pr_body"], encoding="utf-8")'
+
+      - name: Close stale release/next PR when Unreleased is empty
+        if: >-
+          steps.plan.outputs.should_release != 'true'
+          && steps.existing.outputs.number != ''
+          && steps.plan.outputs.reason == 'CHANGELOG.md ## Unreleased is empty'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EXISTING_PR: ${{ steps.existing.outputs.number }}
+          REASON: ${{ steps.plan.outputs.reason }}
+        run: |
+          gh pr close "$EXISTING_PR" \
+            --comment "Closing stale release PR automatically: ${REASON}." \
+            --delete-branch
 
       - name: Prepare release/next branch and update PR
         if: steps.plan.outputs.should_release == 'true'

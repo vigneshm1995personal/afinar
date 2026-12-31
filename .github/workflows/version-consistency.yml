@@ -1,5 +1,5 @@
 # Weekly cross-surface version consistency check.
-# Verifies that PyPI `afinar`, PyPI `skillgate-ai`, latest `v0.*.*` tag,
+# Verifies that PyPI `afinar`, the PyPI compat shim, latest `v0.*.*` tag,
 # GitHub Latest Release, GHCR image tag, and local repo surfaces agree,
 # and alerts if a `release/next` PR has sat unmerged > 48h.
 
@@ -13,7 +13,6 @@ on:
 permissions:
   contents: read
   pull-requests: read
-  packages: read
 
 jobs:
   check:
@@ -31,18 +30,39 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: |
           set +e
-          python3 scripts/check_version_consistency.py --check-stale-pr --markdown | tee /tmp/consistency.md
-          rc=${PIPESTATUS[0]}
+          python3 scripts/check_version_consistency.py --check-stale-pr --json > /tmp/consistency.json
+          rc=$?
           set -e
-          cat /tmp/consistency.md >> "$GITHUB_STEP_SUMMARY"
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          data = json.load(open("/tmp/consistency.json", encoding="utf-8"))
+          print(f"## Cross-Surface Version Consistency (`{data.get('expected_version') or 'unknown'}`)\n")
+          print("| Surface | Version | Status | Detail |")
+          print("| --- | --- | --- | --- |")
+          for s in data.get("surfaces", []):
+              badge = "OK" if s["ok"] else "MISMATCH"
+              print(f"| `{s['name']}` | `{s['version'] or '-'}` | **{badge}** | {s['detail']} |")
+          if data.get("stale_release_pr_hours") is not None and data.get("stale_release_pr_url"):
+              print(
+                  f"\n> **Warning:** Open `release/next` PR has been waiting for "
+                  f"{data['stale_release_pr_hours']}h: {data['stale_release_pr_url']}"
+              )
+          PY
+          stale_url="$(python3 -c 'import json; print(json.load(open("/tmp/consistency.json")).get("stale_release_pr_url") or "")')"
+          stale_hours="$(python3 -c 'import json; h=json.load(open("/tmp/consistency.json")).get("stale_release_pr_hours"); print("" if h is None else h)')"
           echo "exit_code=${rc}" >> "$GITHUB_OUTPUT"
+          echo "stale_url=${stale_url}" >> "$GITHUB_OUTPUT"
+          echo "stale_hours=${stale_hours}" >> "$GITHUB_OUTPUT"
           exit "$rc"
-      - name: Notify webhook on mismatch (optional)
-        if: failure()
+      - name: Notify webhook on mismatch or stale release PR (optional)
+        if: always() && (steps.consistency.outcome == 'failure' || steps.consistency.outputs.stale_url != '')
         env:
           WEBHOOK_URL: ${{ secrets.GROK_BOT_WEBHOOK_URL_AFINAR }}
           WEBHOOK_KEY: ${{ secrets.GROK_BOT_WEBHOOK_KEY_AFINAR }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          OUTCOME: ${{ steps.consistency.outcome }}
+          STALE_URL: ${{ steps.consistency.outputs.stale_url }}
+          STALE_HOURS: ${{ steps.consistency.outputs.stale_hours }}
         run: |
           if [ -z "$WEBHOOK_URL" ] || [ -z "$WEBHOOK_KEY" ]; then
             echo "Webhook secrets not configured; skipping notification."
@@ -50,10 +70,15 @@ jobs:
           fi
           python3 - <<'PY'
           import json, os, urllib.request
+          reasons = []
+          if os.environ["OUTCOME"] == "failure":
+              reasons.append("cross-surface version mismatch")
+          if os.environ["STALE_URL"]:
+              reasons.append(f"stale release/next PR ({os.environ['STALE_HOURS']}h): {os.environ['STALE_URL']}")
           payload = {
-              "status": "blocked",
-              "summary": f"Weekly version-consistency check found a cross-surface mismatch: {os.environ['RUN_URL']}",
-              "next_step": "Inspect the version-consistency workflow summary and align PyPI, GitHub Release, tag, and GHCR.",
+              "status": "blocked" if os.environ["OUTCOME"] == "failure" else "progress",
+              "summary": f"Weekly version-consistency alert ({'; '.join(reasons)}): {os.environ['RUN_URL']}",
+              "next_step": "Inspect the version-consistency workflow summary.",
           }
           req = urllib.request.Request(
               os.environ["WEBHOOK_URL"],
