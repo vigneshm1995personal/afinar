@@ -9,6 +9,7 @@ from __future__ import annotations
 import shutil
 from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 
 from afinar.api import create_app
@@ -93,6 +94,7 @@ def test_resolve_input_file_does_not_read_another_skill(tmp_path: Path) -> None:
 
 
 def test_ensure_demo_pdfs_still_fills_the_pdf_example(tmp_path: Path) -> None:
+    pytest.importorskip("reportlab")
     dest = tmp_path / "pdf"
     shutil.copytree(ROOT / "skills" / "pdf", dest)
     (dest / "evals" / "fixtures" / "hello.pdf").unlink()

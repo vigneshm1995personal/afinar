@@ -186,10 +186,15 @@ jobs:
           cache-suffix: py3.12-${{ github.job }}
       - run: uv sync --locked --extra dev --python 3.12
       - run: echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
-      - name: Export locked dependency set (all extras, hashed)
-        run: uv export --locked --all-extras --no-emit-project --format requirements-txt -o "$RUNNER_TEMP/audit-requirements.txt"
+      - name: Export locked dependency set (default + ui, docs, mcp, all, dev extras, hashed)
+        run: uv export --locked --extra ui --extra docs --extra mcp --extra all --extra dev --no-emit-project --format requirements-txt -o "$RUNNER_TEMP/audit-requirements.txt"
       - name: pip-audit (fail on any known vulnerability)
         run: pip-audit --strict --disable-pip --require-hashes -r "$RUNNER_TEMP/audit-requirements.txt"
+      - name: Audit opt-in demo extra (reportlab/pillow, non-blocking advisory)
+        continue-on-error: true
+        run: |
+          uv export --locked --extra demo --no-emit-project --format requirements-txt -o "$RUNNER_TEMP/audit-demo-requirements.txt"
+          pip-audit --strict --disable-pip --require-hashes -r "$RUNNER_TEMP/audit-demo-requirements.txt"
 
   gate:
     runs-on: ubuntu-latest
@@ -223,6 +228,7 @@ jobs:
               "python-docx",
               "openpyxl",
               "reportlab",
+              "pillow",
           )
           installed = {(d.metadata["Name"] or "").lower() for d in distributions()}
           pulled = [n for n in names if n.lower() in installed]

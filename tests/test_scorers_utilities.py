@@ -134,7 +134,7 @@ def test_headline_for_scorer_branches(score: Score, snippet: str) -> None:
 
 
 def test_score_rubric_pdf_page_count(tmp_path: Path) -> None:
-    from reportlab.pdfgen import canvas
+    canvas = pytest.importorskip("reportlab.pdfgen.canvas")
 
     pdf = tmp_path / "output" / "report.pdf"
     pdf.parent.mkdir(parents=True)

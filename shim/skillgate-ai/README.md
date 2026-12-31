@@ -2,7 +2,7 @@
 
 `skillgate-ai` is now **`afinar`** ([Afinar AI](https://www.afinar-ai.app/)). This package is a compatibility shim:
 
-- It installs `afinar` (`afinar>=0.10.0,<1`). Extras forward too: `skillgate-ai[mcp]` installs `afinar[mcp]`.
+- It installs `afinar` (`afinar>=0.10.1,<1`). Extras forward too: `skillgate-ai[mcp]` installs `afinar[mcp]`.
 - It keeps the `skillgate` and `skillgate-ai` commands. They run `afinar` and print a one-line notice on stderr. `skillgate mcp` stays silent, so MCP client configs that run `skillgate mcp` keep working.
 - It keeps `import skillgate_ai` working as an alias of `afinar`, with a `DeprecationWarning`.
 
@@ -12,7 +12,7 @@ The commands and the `skillgate_ai` import stop working after 2027-03. This pack
 
 ```bash
 pip uninstall skillgate-ai
-pip install afinar            # extras: afinar[ui], afinar[docs], afinar[mcp], afinar[all]
+pip install afinar            # extras: afinar[ui], afinar[docs], afinar[mcp], afinar[all], afinar[demo]
 afinar --help
 ```
 

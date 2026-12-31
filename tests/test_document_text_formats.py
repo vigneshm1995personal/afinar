@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from afinar.document_text import extract_document_text
 
 
@@ -16,7 +18,7 @@ def test_extract_unsupported_binary_returns_none(tmp_path: Path) -> None:
 
 
 def test_extract_document_text_caps_long_pdf(tmp_path: Path) -> None:
-    from reportlab.pdfgen import canvas
+    canvas = pytest.importorskip("reportlab.pdfgen.canvas")
 
     pdf = tmp_path / "long.pdf"
     c = canvas.Canvas(str(pdf))

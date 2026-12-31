@@ -11,7 +11,7 @@ import afinar
 ROOT = Path(__file__).resolve().parents[1]
 SHIM = ROOT / "shim" / "skillgate-ai"
 SHIM_CLI_MODULE = "_skillgate_ai_cli"
-PIN = ">=0.10.0,<1"
+PIN = ">=0.10.1,<1"
 
 
 def _toml(path: Path) -> dict:
@@ -61,7 +61,9 @@ def test_shim_scripts_are_skillgate_and_skillgate_ai() -> None:
 
 def test_shim_extras_forward_to_afinar() -> None:
     extras = _shim()["project"]["optional-dependencies"]
-    assert extras == {name: [f"afinar[{name}]{PIN}"] for name in ("ui", "docs", "mcp", "all")}
+    assert extras == {
+        name: [f"afinar[{name}]{PIN}"] for name in ("ui", "docs", "demo", "mcp", "all")
+    }
     assert set(extras) == set(_root()["project"]["optional-dependencies"]) - {"dev"}
 
 

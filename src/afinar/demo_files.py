@@ -41,8 +41,8 @@ def ensure_demo_pdfs(fixtures_dir: Path) -> None:
 
 
 def write_pdf(path: Path, text: str) -> None:
-    canvas = import_extra("reportlab.pdfgen.canvas", extra="docs", feature=DEMO_PDF_FEATURE)
-    letter = import_extra("reportlab.lib.pagesizes", extra="docs", feature=DEMO_PDF_FEATURE).letter
+    canvas = import_extra("reportlab.pdfgen.canvas", extra="demo", feature=DEMO_PDF_FEATURE)
+    letter = import_extra("reportlab.lib.pagesizes", extra="demo", feature=DEMO_PDF_FEATURE).letter
     c = canvas.Canvas(str(path), pagesize=letter)
     width, height = letter
     c.setFont("Times-Roman", 18)
