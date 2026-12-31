@@ -61,9 +61,12 @@ To check a pack **outside** your project workspace (not under `skills/` or agent
 | Install | Adds | Needed for |
 | --- | --- | --- |
 | `pip install 'afinar[ui]'` | FastAPI, uvicorn, python-multipart | `afinar ui` |
-| `pip install 'afinar[docs]'` | pypdf, python-docx, openpyxl, reportlab | PDF checks, demo PDFs, document text for the decision model |
+| `pip install 'afinar[docs]'` | pypdf, python-docx, openpyxl | PDF checks, document text for the decision model |
 | `pip install 'afinar[mcp]'` | mcp | `afinar mcp` (stdio MCP tools; [MCP setup](https://github.com/vigneshm1995personal/afinar/blob/main/docs/mcp.md)) |
-| `pip install 'afinar[all]'` | ui, docs, mcp | everything |
+| `pip install 'afinar[all]'` | ui, docs, mcp | standard extras (no `demo`) |
+| `pip install 'afinar[demo]'` | reportlab | opt-in demo PDF generation (`write_pdf` / regenerating missing demo fixtures) |
+
+> **Advisory (`afinar[demo]`):** `afinar[demo]` is opt-in and excluded from the default install, `[docs]`, and `[all]`. `reportlab` transitively installs `pillow`, which currently has an unpatched upstream advisory (`CVE-2026-137940` in `PIL.ImageMath`, not called by Afinar AI). Install `[demo]` only if you need to synthesize new demo PDFs.
 
 **MCP for agents:** install `[mcp]`, run `afinar mcp`, wire your editor — full tool reference and client snippets in [MCP setup](https://github.com/vigneshm1995personal/afinar/blob/main/docs/mcp.md) ([plugin install](https://github.com/vigneshm1995personal/afinar/blob/main/docs/plugin.md)).
 

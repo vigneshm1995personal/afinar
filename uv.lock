@@ -32,8 +32,10 @@ all = [
     { name = "pypdf" },
     { name = "python-docx" },
     { name = "python-multipart" },
-    { name = "reportlab" },
     { name = "uvicorn" },
+]
+demo = [
+    { name = "reportlab" },
 ]
 dev = [
     { name = "fastapi" },
@@ -49,7 +51,6 @@ dev = [
     { name = "pytest-timeout" },
     { name = "python-docx" },
     { name = "python-multipart" },
-    { name = "reportlab" },
     { name = "ruff" },
     { name = "uvicorn" },
 ]
@@ -57,7 +58,6 @@ docs = [
     { name = "openpyxl" },
     { name = "pypdf" },
     { name = "python-docx" },
-    { name = "reportlab" },
 ]
 mcp = [
     { name = "mcp" },
@@ -89,14 +89,14 @@ requires-dist = [
     { name = "python-dotenv", specifier = ">=1.0" },
     { name = "python-multipart", marker = "extra == 'ui'", specifier = ">=0.0.9" },
     { name = "pyyaml", specifier = ">=6.0" },
-    { name = "reportlab", marker = "extra == 'docs'", specifier = ">=4.2" },
+    { name = "reportlab", marker = "extra == 'demo'", specifier = ">=4.2" },
     { name = "rich", specifier = ">=13.7" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.5" },
     { name = "tenacity", specifier = ">=8.2" },
     { name = "typer", specifier = ">=0.12" },
     { name = "uvicorn", marker = "extra == 'ui'", specifier = ">=0.30" },
 ]
-provides-extras = ["ui", "docs", "mcp", "all", "dev"]
+provides-extras = ["ui", "docs", "demo", "mcp", "all", "dev"]
 
 [[package]]
 name = "annotated-doc"

@@ -18,11 +18,12 @@ afinar version
 | Install | Adds | Needed for |
 | --- | --- | --- |
 | `pip install 'afinar[ui]'` | FastAPI, uvicorn, python-multipart | `afinar ui` |
-| `pip install 'afinar[docs]'` | pypdf, python-docx, openpyxl, reportlab | PDF checks, demo PDFs, document text for the decision model |
+| `pip install 'afinar[docs]'` | pypdf, python-docx, openpyxl | PDF checks, document text for the decision model |
 | `pip install 'afinar[mcp]'` | mcp | `afinar mcp` ([MCP guide](mcp.md)) |
-| `pip install 'afinar[all]'` | ui, docs, mcp | everything |
+| `pip install 'afinar[all]'` | ui, docs, mcp | standard extras (no `demo`) |
+| `pip install 'afinar[demo]'` | reportlab | opt-in demo PDF generation (`write_pdf` / regenerating missing demo fixtures) |
 
-Skill scripts run with that same Python — install the skill’s own packages there too. For Afinar AI PDF scoring and the pdf example fixtures, use `pip install 'afinar[docs]'` (or `[all]`).
+Skill scripts run with that same Python — install the skill’s own packages there too. For Afinar AI PDF scoring, use `pip install 'afinar[docs]'` (or `[all]`). The bundled `pdf` example already ships its fixture PDFs; install `pip install 'afinar[demo]'` only if you need to regenerate or synthesize demo PDFs. Note: `afinar[demo]` pulls `reportlab` (and transitively `pillow`, which currently has an unpatched upstream advisory `CVE-2026-137940` in `PIL.ImageMath`, unused by Afinar AI), so it is opt-in and excluded from the default install, `[docs]`, and `[all]`.
 
 ## Example datasets
 

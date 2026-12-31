@@ -12,7 +12,7 @@ The commands and the `skillgate_ai` import stop working after 2027-03. This pack
 
 ```bash
 pip uninstall skillgate-ai
-pip install afinar            # extras: afinar[ui], afinar[docs], afinar[mcp], afinar[all]
+pip install afinar            # extras: afinar[ui], afinar[docs], afinar[mcp], afinar[all], afinar[demo]
 afinar --help
 ```
 

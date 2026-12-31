@@ -21,7 +21,8 @@ ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src"
 
 UI_MODULES = ("fastapi", "starlette", "uvicorn", "multipart", "python_multipart")
-DOCS_MODULES = ("pypdf", "docx", "openpyxl", "reportlab")
+DOCS_MODULES = ("pypdf", "docx", "openpyxl")
+DEMO_MODULES = ("reportlab",)
 
 BLOCKER = """
 import sys
@@ -103,7 +104,7 @@ def test_import_extra_wraps_import_error(monkeypatch: pytest.MonkeyPatch) -> Non
 
 def test_core_cli_imports_without_ui_or_docs_extras(tmp_path: Path) -> None:
     proc = _run_without(
-        UI_MODULES + DOCS_MODULES,
+        UI_MODULES + DOCS_MODULES + DEMO_MODULES,
         "import afinar.cli; from typer.testing import CliRunner; "
         "from afinar.cli import app; "
         "r=CliRunner().invoke(app, ['--help']); "
@@ -128,7 +129,25 @@ def test_core_modules_import_without_extras(tmp_path: Path) -> None:
         "afinar.document_text",
     )
     code = ";".join(f"import {m}" for m in mods)
-    proc = _run_without(UI_MODULES + DOCS_MODULES, code, tmp_path)
+    proc = _run_without(UI_MODULES + DOCS_MODULES + DEMO_MODULES, code, tmp_path)
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+
+
+def test_write_pdf_without_demo_extra_raises_friendly_error(tmp_path: Path) -> None:
+    proc = _run_without(
+        DEMO_MODULES,
+        "from pathlib import Path\n"
+        "from afinar.demo_files import write_pdf\n"
+        "from afinar.extras import MissingExtraError\n"
+        "try:\n"
+        f" write_pdf(Path({str(tmp_path / 'out.pdf')!r}), 'hi')\n"
+        "except MissingExtraError as e:\n"
+        " import sys; print(e)\n"
+        " ok = e.extra == 'demo' and \"pip install 'afinar[demo]'\" in str(e)\n"
+        " sys.exit(0 if ok else 2)\n"
+        "raise SystemExit(9)",
+        tmp_path,
+    )
     assert proc.returncode == 0, proc.stdout + proc.stderr
 
 
@@ -219,9 +238,13 @@ def test_pyproject_core_dependencies_are_slim() -> None:
     deps = data["project"]["dependencies"]
     assert len(deps) == 7
     extras = data["project"]["optional-dependencies"]
-    assert "ui" in extras and "docs" in extras and "all" in extras
+    assert "ui" in extras and "docs" in extras and "demo" in extras and "all" in extras
     assert "fastapi>=" in " ".join(extras["ui"])
     assert "pypdf>=" in " ".join(extras["docs"])
+    assert "reportlab>=" in " ".join(extras["demo"])
+    assert "reportlab" not in " ".join(extras["docs"])
+    assert "demo" not in " ".join(extras["all"])
+    assert "reportlab" not in " ".join(extras["dev"])
 
 
 def test_dockerfile_installs_docs_extra_not_ui() -> None:
@@ -237,6 +260,7 @@ def test_readme_and_quickstart_document_extras() -> None:
     for needle in (
         "afinar[ui]",
         "afinar[docs]",
+        "afinar[demo]",
         "afinar[mcp]",
         "afinar[all]",
     ):

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from reportlab.pdfgen import canvas
+import pytest
 
 from afinar.document_text import extract_document_text
 from afinar.judge_context import (
@@ -16,6 +16,7 @@ from afinar.spans import make_span
 
 
 def test_extract_pdf_text(tmp_path: Path) -> None:
+    canvas = pytest.importorskip("reportlab.pdfgen.canvas")
     pdf_path = tmp_path / "memo.pdf"
     c = canvas.Canvas(str(pdf_path))
     c.drawString(72, 800, "Invoice total 42.50")
@@ -25,6 +26,7 @@ def test_extract_pdf_text(tmp_path: Path) -> None:
 
 
 def test_enrich_output_row_attaches_pdf_text(tmp_path: Path) -> None:
+    canvas = pytest.importorskip("reportlab.pdfgen.canvas")
     pdf_path = tmp_path / "output" / "out.pdf"
     pdf_path.parent.mkdir(parents=True)
     c = canvas.Canvas(str(pdf_path))

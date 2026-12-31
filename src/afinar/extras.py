@@ -19,9 +19,10 @@ MCP_FEATURE: Final = "the MCP server (afinar mcp)"
 
 EXTRA_MODULES: Final[dict[str, tuple[str, ...]]] = {
     "ui": ("fastapi", "uvicorn"),
-    "docs": ("pypdf", "docx", "openpyxl", "reportlab"),
+    "docs": ("pypdf", "docx", "openpyxl"),
+    "demo": ("reportlab",),
     "mcp": ("mcp",),
-    "all": ("fastapi", "uvicorn", "pypdf", "docx", "openpyxl", "reportlab", "mcp"),
+    "all": ("fastapi", "uvicorn", "pypdf", "docx", "openpyxl", "mcp"),
 }
 
 

@@ -27,6 +27,7 @@ dependencies = [
 [project.optional-dependencies]
 ui = ["afinar[ui]>=0.10.1,<1"]
 docs = ["afinar[docs]>=0.10.1,<1"]
+demo = ["afinar[demo]>=0.10.1,<1"]
 mcp = ["afinar[mcp]>=0.10.1,<1"]
 all = ["afinar[all]>=0.10.1,<1"]
 

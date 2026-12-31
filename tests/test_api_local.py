@@ -961,7 +961,12 @@ def test_generate_sample_writes_fixture(tmp_path: Path, monkeypatch) -> None:
     client = _client(tmp_path, monkeypatch)
     res = client.post(
         "/api/skills/pack-file",
-        json={"skill": "pdf", "generate": True, "prompt": "Extract notes from a text file"},
+        json={
+            "skill": "pdf",
+            "path": "evals/fixtures/notes.txt",
+            "generate": True,
+            "prompt": "Extract notes from a text file",
+        },
     )
     assert res.status_code == 200
     body = res.json()
@@ -975,6 +980,17 @@ def test_generate_sample_writes_fixture(tmp_path: Path, monkeypatch) -> None:
     assert photo.status_code == 200
     assert photo.json()["needs_upload"] is True
     assert photo.json()["file"] is None
+
+
+def test_generate_sample_pdf_without_demo_extra_hints_install(tmp_path: Path, monkeypatch) -> None:
+    _copy_pack(tmp_path)
+    client = _client(tmp_path, monkeypatch)
+    res = client.post(
+        "/api/skills/pack-file",
+        json={"skill": "pdf", "generate": True, "prompt": "Extract notes from a PDF"},
+    )
+    assert res.status_code == 400
+    assert "pip install 'afinar[demo]'" in res.text
 
 
 def _isolate_home(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
