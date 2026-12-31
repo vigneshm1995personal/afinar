@@ -2,6 +2,8 @@
 
 The owner runs this. Agents only edit this file; they never tag, publish or push images.
 
+> **Phase 1 release preparation:** `.github/workflows/release-pr.yml` maintains a rolling `release/next` PR using `scripts/bump_release.py` whenever `CHANGELOG.md` `## Unreleased` is non-empty and ahead of PyPI (`patch` by default; `minor` on `feat:` commits or `release:minor` label). You can also preview or run a bump locally with `python3 scripts/bump_release.py --bump patch --dry-run`. In Phase 1, the 3-harness live smoke and tagging `vX.Y.Z` stay manual; see [docs/plans/autonomous-release-design.md](plans/autonomous-release-design.md).
+
 One `v0.*.*` tag runs `.github/workflows/release.yml`: `gate` → `build` → `pypi-afinar` → `pypi-shim` and `ghcr`. `pypi-shim` and `ghcr` need `pypi-afinar`, so a failed `afinar` publish never ships a `skillgate-ai` package that points at a missing `afinar`.
 
 ## 0. Sign-ins (once)

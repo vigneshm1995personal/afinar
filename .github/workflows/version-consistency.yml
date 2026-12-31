@@ -1,0 +1,69 @@
+# Weekly cross-surface version consistency check.
+# Verifies that PyPI `afinar`, PyPI `skillgate-ai`, latest `v0.*.*` tag,
+# GitHub Latest Release, GHCR image tag, and local repo surfaces agree,
+# and alerts if a `release/next` PR has sat unmerged > 48h.
+
+name: version-consistency
+
+on:
+  schedule:
+    - cron: "0 14 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+  packages: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Check cross-surface version consistency
+        id: consistency
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          set +e
+          python3 scripts/check_version_consistency.py --check-stale-pr --markdown | tee /tmp/consistency.md
+          rc=${PIPESTATUS[0]}
+          set -e
+          cat /tmp/consistency.md >> "$GITHUB_STEP_SUMMARY"
+          echo "exit_code=${rc}" >> "$GITHUB_OUTPUT"
+          exit "$rc"
+      - name: Notify webhook on mismatch (optional)
+        if: failure()
+        env:
+          WEBHOOK_URL: ${{ secrets.GROK_BOT_WEBHOOK_URL_AFINAR }}
+          WEBHOOK_KEY: ${{ secrets.GROK_BOT_WEBHOOK_KEY_AFINAR }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -z "$WEBHOOK_URL" ] || [ -z "$WEBHOOK_KEY" ]; then
+            echo "Webhook secrets not configured; skipping notification."
+            exit 0
+          fi
+          python3 - <<'PY'
+          import json, os, urllib.request
+          payload = {
+              "status": "blocked",
+              "summary": f"Weekly version-consistency check found a cross-surface mismatch: {os.environ['RUN_URL']}",
+              "next_step": "Inspect the version-consistency workflow summary and align PyPI, GitHub Release, tag, and GHCR.",
+          }
+          req = urllib.request.Request(
+              os.environ["WEBHOOK_URL"],
+              data=json.dumps(payload).encode("utf-8"),
+              headers={
+                  "Authorization": f"Bearer {os.environ['WEBHOOK_KEY']}",
+                  "Content-Type": "application/json",
+              },
+              method="POST",
+          )
+          with urllib.request.urlopen(req, timeout=15):
+              pass
+          PY
