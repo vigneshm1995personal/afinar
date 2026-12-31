@@ -9,11 +9,11 @@ Requires **Python 3.11+**.
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate   # Windows: .venv\Scripts\activate
-pip install afinar==0.10.0
+pip install afinar==0.10.1
 afinar version
 ```
 
-(`pip install skillgate` is a different product.) Latest on PyPI is `afinar==0.10.0`. Releases up to 0.7.21 were published as `skillgate-ai` (do not use 0.7.13 or 0.7.14 — they regressed). To hack on this repo, clone it and `pip install -e .`.
+(`pip install skillgate` is a different product.) Latest on PyPI is `afinar==0.10.1`. Releases up to 0.7.21 were published as `skillgate-ai` (do not use 0.7.13 or 0.7.14 — they regressed). To hack on this repo, clone it and `pip install -e .`.
 
 | Install | Adds | Needed for |
 | --- | --- | --- |
@@ -215,13 +215,13 @@ jobs:
       - uses: vigneshm1995personal/afinar@v1
         with:
           path: skills/pdf
-          version: "0.10.0"
+          version: "0.10.1"
           judge: jev
         env:
           AFINAR_JEV_API_KEY: ${{ secrets.AFINAR_JEV_API_KEY }}
 ```
 
-Pin `version: "0.10.0"` on the action. Leave `version` unset only if you accept whatever PyPI lists as latest. Pass keys as `AFINAR_*` variables. Or set `AFINAR_OPENAI_API_KEY` instead of `--key-env`. The `AFINAR_*` key names are the documented CI/Docker path and are always read.
+Pin `version: "0.10.1"` on the action. Leave `version` unset only if you accept whatever PyPI lists as latest. Pass keys as `AFINAR_*` variables. Or set `AFINAR_OPENAI_API_KEY` instead of `--key-env`. The `AFINAR_*` key names are the documented CI/Docker path and are always read.
 
 ## Template lint (local)
 
@@ -247,6 +247,8 @@ Review draft cases by hand before moving anything into `evals/cases.yaml`. Pack 
 If the agent reads, globs, or shells paths outside its run workspace, `afinar check` exits **2** (cannot run) and lists the paths. This applies even with `--expect-fail`; the run is not scored.
 
 Run workspaces are created outside your project and skill pack folders. If your system temp directory lives inside the repo, Afinar AI picks another parent (or uses the user cache dir). Override the parent with `AFINAR_TMPDIR` pointing at a folder outside packs and the project.
+
+**Known limitation (Codex):** Codex runs can still write outside the workspace through its temp folder, so Codex is excluded from proof runs.
 
 Agents may write ad-hoc files directly under `/tmp` (for example `/tmp/status.txt`). Other `skillgate-*` workspace folders under temp are treated as escapes. Paths under protected project or pack folders are always flagged.
 
