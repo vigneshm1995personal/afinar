@@ -6,7 +6,6 @@ on:
 
 permissions:
   contents: read
-  pull-requests: read
 
 concurrency:
   group: pr-hygiene-${{ github.event.pull_request.number }}
@@ -21,6 +20,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
       - name: Check CHANGELOG.md or docs/ touched when src/ or web/src/ changes
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -46,11 +46,16 @@ jobs:
           )
           changed = [line.strip() for line in out.splitlines() if line.strip()]
 
-          code_touched = [
-              p for p in changed if p.startswith(("src/afinar/", "web/src/"))
-          ]
+          def is_code_path(path: str) -> bool:
+              if path.startswith("src/afinar/"):
+                  return not path.startswith("src/afinar/web_static/")
+              if path.startswith("web/src/"):
+                  return not path.endswith((".test.ts", ".test.tsx"))
+              return False
+
+          code_touched = [p for p in changed if is_code_path(p)]
           if not code_touched:
-              print("No src/afinar/ or web/src/ changes; changelog/docs check not required.")
+              print("No src/afinar/ or non-test web/src/ changes; changelog/docs check not required.")
               sys.exit(0)
 
           docs_or_changelog = [

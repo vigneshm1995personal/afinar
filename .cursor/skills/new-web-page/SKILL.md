@@ -19,7 +19,7 @@ Follow [AGENTS.md](../../../AGENTS.md) and `.cursor/skills/frontend-design/SKILL
 ## 2. Accessibility & motion
 
 - Preserve the keyboard skip-link targeting `#main` (`tabIndex={-1}`) and semantic landmarks (`<nav>`, `<main>`, `<footer>`, `aria-labelledby`).
-- Ensure every interactive element is keyboard-operable (`Enter`/`Space`), has a visible focus ring (`outline-ring/50`), and meets WCAG AA contrast (never use `/60` or `/70` washed-out ink or `disabled:opacity-50`).
+- Ensure every interactive element is keyboard-operable (`Enter`/`Space`), has a visible focus ring (`outline-ring/50`), and meets WCAG AA contrast (enforced by `web/src/lib/tokens.test.ts` and `web/src/lib/copy.test.ts`: never use `/60` or `/70` washed-out ink or `disabled:opacity-50`).
 - Honor `prefers-reduced-motion: reduce` for all CSS animations, transitions, and scroll reveals.
 - Include meaningful `alt`, `width`, and `height` on images and explicit `htmlFor` labels on form controls.
 

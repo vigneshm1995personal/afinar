@@ -9,8 +9,8 @@ Follow [AGENTS.md](../../AGENTS.md) as the single source of truth for coding sta
 
 ## Non-negotiable gates
 
-- **Python**: `ruff check`, `ruff format --check`, `mypy` (per `AGENTS.md`), `lint-imports`, `pytest -q -m "not integration" --cov` (≥ 84.0%).
-- **Structure & hygiene**: `src/afinar/**/*.py` ≤ 600 lines (target ≤ 300 for new modules); every `BLE001`/`S\d{3}` `# noqa` and `# type: ignore[code]` requires a reason; never weaken tests or ratchets.
+- **Python**: `ruff check`, `ruff format --check`, `mypy` (per `AGENTS.md`), `lint-imports`, `pytest -q -m "not integration" --cov` (see `pyproject.toml` for the coverage floor and `AGENTS.md` for module-size/typing ratchets).
+- **Hygiene**: every `BLE001`/`S\d{3}` `# noqa` and `# type: ignore[code]` requires a reason; never weaken tests or ratchets.
 - **Web (`web/`)**: use `web/src/tokens.css` OKLCH tokens, meet AA contrast and keyboard/reduced-motion accessibility, pass `pnpm typecheck && pnpm test && pnpm build` (and `pnpm exec eslint` on changed files).
 - **Docs & CHANGELOG**: update `CHANGELOG.md` (`## Unreleased`) and affected `docs/` when behavior changes; feature PRs never bump `version`.
 - **Skills**: apply `.cursor/skills/` (`plan-mode`, `clean-coder`, `test-driven-vibe`, `frontend-design`, `error-driven-debugger`, `pre-pr-checklist`, `new-web-page`, `code-review-rubric`).
