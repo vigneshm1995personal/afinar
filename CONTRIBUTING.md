@@ -1,9 +1,11 @@
 # Contributing
 
+See [AGENTS.md](AGENTS.md) for the canonical coding standards, architecture boundaries, naming, error handling, security, web/page conventions, commit/PR rules, and release process.
+
 ## Setup
 
 ```bash
-uv sync --locked --extra dev
+uv sync --locked --extra dev --python 3.12
 source .venv/bin/activate
 pre-commit install
 ```
@@ -14,7 +16,7 @@ Or with pip: `python3 -m venv .venv && source .venv/bin/activate && pip install 
 
 CI and Docker install from the committed `uv.lock` with `uv sync --locked`. After changing dependencies in `pyproject.toml`, run `uv lock` and commit the updated lockfile. The repo pins **uv 0.12.13** (same as `UV_VERSION` in `.github/workflows/gate.yml`).
 
-`pre-commit install` runs Ruff, Ruff format, mypy, and the basic file hooks on each commit.
+`pre-commit install` runs Ruff, Ruff format, mypy, `lint-imports`, and the basic file hooks on each commit.
 
 ## Tests
 
@@ -24,20 +26,26 @@ pytest -q -m "not integration" --cov   # enforces fail_under in pyproject.toml
 pytest -q -m integration tests/integration
 ```
 
-## Lint (required)
+For `web/` changes:
+
+```bash
+cd web && pnpm install --frozen-lockfile && pnpm typecheck && pnpm test && pnpm build
+```
+
+## Lint & architecture checks (required)
 
 ```bash
 ruff check
 ruff format --check
 mypy src shim/skillgate-ai/src
+lint-imports
 ```
 
 CI fails if those commands fail. Fix with `ruff check --fix` and `ruff format` (safe fixes only; do not pass `--unsafe-fixes`).
 
-## Releases (Phase 1)
+## Pull requests & releases
 
-- Add user-visible changes as bullets under `## Unreleased` in `CHANGELOG.md`.
-- On push to `main`, `.github/workflows/release-pr.yml` maintains a rolling `release/next` PR via `scripts/bump_release.py` whenever `## Unreleased` is non-empty and ahead of PyPI (`patch` by default; `minor` on `feat:` commits or a `release:minor` label, overridable with `release:patch`/`release:minor` on the `release/next` PR).
-- To preview or run a bump locally: `python3 scripts/bump_release.py --bump patch --dry-run` (or `--version X.Y.Z`).
-- `.github/workflows/version-consistency.yml` checks cross-surface version alignment weekly.
-- Tagging (`vX.Y.Z`), publishing (`.github/workflows/release.yml`), and the 3-harness live smoke remain manual owner steps in Phase 1 (see [docs/releasing.md](docs/releasing.md) and [docs/plans/autonomous-release-design.md](docs/plans/autonomous-release-design.md)).
+- Use Conventional Commits (`feat(scope):`, `fix(scope):`, `docs:`, `refactor:`, `test:`, `chore:`).
+- Update `CHANGELOG.md` (`## Unreleased`) and affected `docs/` when user-visible behavior changes (add the `no-changelog` label for internal-only changes).
+- Feature PRs never bump `version`. On push to `main`, `.github/workflows/release-pr.yml` maintains the rolling `release/next` PR via `scripts/bump_release.py` (see [AGENTS.md](AGENTS.md), [docs/releasing.md](docs/releasing.md), and [docs/plans/autonomous-release-design.md](docs/plans/autonomous-release-design.md)).
+- Complete the checklist in `.github/PULL_REQUEST_TEMPLATE.md`.
