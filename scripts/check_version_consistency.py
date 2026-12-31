@@ -196,11 +196,11 @@ def check_stale_release_pr(
 
 def inspect_local_repo_surfaces(repo_root: Path) -> list[SurfaceStatus]:
     """Verify all local repo version surfaces match root `pyproject.toml`."""
-    root_ver = tomllib.loads((repo_root / "pyproject.toml").read_text(encoding="utf-8"))["project"][
-        "version"
-    ]
+    root_toml = tomllib.loads((repo_root / "pyproject.toml").read_text(encoding="utf-8"))
+    root_ver = root_toml["project"]["version"]
     major = int(root_ver.split(".", 1)[0])
-    expected_pin = f"afinar>={root_ver},<{major + 1}"
+    pin_range = f">={root_ver},<{major + 1}"
+    expected_pin = f"afinar{pin_range}"
     results: list[SurfaceStatus] = [
         SurfaceStatus("repo:pyproject.toml", root_ver, True, "canonical local version")
     ]
@@ -221,13 +221,20 @@ def inspect_local_repo_surfaces(repo_root: Path) -> list[SurfaceStatus]:
         (repo_root / "shim" / "skillgate-ai" / "pyproject.toml").read_text(encoding="utf-8")
     )
     shim_ver = shim_toml["project"]["version"]
-    shim_ok = shim_ver == root_ver and shim_toml["project"]["dependencies"] == [expected_pin]
+    root_extras = set(root_toml["project"].get("optional-dependencies", {})) - {"dev"}
+    expected_shim_extras = {name: [f"afinar[{name}]{pin_range}"] for name in root_extras}
+    shim_extras = shim_toml["project"].get("optional-dependencies", {})
+    shim_ok = (
+        shim_ver == root_ver
+        and shim_toml["project"]["dependencies"] == [expected_pin]
+        and shim_extras == expected_shim_extras
+    )
     results.append(
         SurfaceStatus(
             "repo:shim/skillgate-ai/pyproject.toml",
             shim_ver,
             shim_ok,
-            "matches" if shim_ok else f"expected {root_ver} + {expected_pin}",
+            "matches" if shim_ok else f"expected {root_ver}, {expected_pin}, and synced extras",
         )
     )
 

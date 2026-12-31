@@ -38,6 +38,13 @@ def _make_fake_repo(
 
     (tmp_path / "pyproject.toml").write_text(
         f'[project]\nname = "afinar"\nversion = "{version}"\n\n'
+        "[project.optional-dependencies]\n"
+        'ui = ["fastapi>=0.115"]\n'
+        'docs = ["pypdf>=4.2"]\n'
+        'demo = ["reportlab>=4.2"]\n'
+        'mcp = ["mcp>=1.9,<2"]\n'
+        'all = ["afinar[ui,docs,mcp]"]\n'
+        'dev = ["afinar[all]"]\n\n'
         '[tool.ruff]\ntarget-version = "py311"\n',
         encoding="utf-8",
     )
@@ -53,6 +60,7 @@ def _make_fake_repo(
         "[project.optional-dependencies]\n"
         f'ui = ["afinar[ui]{pin}"]\n'
         f'docs = ["afinar[docs]{pin}"]\n'
+        f'demo = ["afinar[demo]{pin}"]\n'
         f'mcp = ["afinar[mcp]{pin}"]\n'
         f'all = ["afinar[all]{pin}"]\n',
         encoding="utf-8",
@@ -132,7 +140,7 @@ def test_bump_release_updates_all_surfaces_and_is_idempotent(tmp_path: Path) -> 
     shim_toml = tomllib.loads((repo / "shim/skillgate-ai/pyproject.toml").read_text())
     assert shim_toml["project"]["version"] == "0.10.1"
     assert shim_toml["project"]["dependencies"] == ["afinar>=0.10.1,<1"]
-    for extra in ("ui", "docs", "mcp", "all"):
+    for extra in ("ui", "docs", "demo", "mcp", "all"):
         assert shim_toml["project"]["optional-dependencies"][extra] == [
             f"afinar[{extra}]>=0.10.1,<1"
         ]
@@ -381,9 +389,23 @@ def test_consistency_report_matches_and_detects_drift() -> None:
     assert "52.5h" in md
 
 
-def test_local_repo_surfaces_are_consistent() -> None:
+def test_local_repo_surfaces_are_consistent(tmp_path: Path) -> None:
     surfaces = check_version_consistency.inspect_local_repo_surfaces(ROOT)
     assert all(s.ok for s in surfaces), surfaces
+
+    # Stale [demo] pin in shim/skillgate-ai/pyproject.toml must be caught.
+    drift_repo = _make_fake_repo(tmp_path / "demo_drift", version="0.10.1")
+    shim_path = drift_repo / "shim" / "skillgate-ai" / "pyproject.toml"
+    shim_path.write_text(
+        shim_path.read_text(encoding="utf-8").replace(
+            'demo = ["afinar[demo]>=0.10.1,<1"]', 'demo = ["afinar[demo]>=0.10.0,<1"]'
+        ),
+        encoding="utf-8",
+    )
+    drift_surfaces = {
+        s.name: s for s in check_version_consistency.inspect_local_repo_surfaces(drift_repo)
+    }
+    assert drift_surfaces["repo:shim/skillgate-ai/pyproject.toml"].ok is False
 
     # Local repo behind PyPI must fail consistency check.
     behind_local = [

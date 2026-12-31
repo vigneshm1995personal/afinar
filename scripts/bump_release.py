@@ -142,12 +142,15 @@ def update_init_py(text: str, target_version: str) -> str:
 
 
 def update_shim_pyproject(text: str, target_version: str) -> str:
+    shim_data = tomllib.loads(text)
+    extras = shim_data.get("project", {}).get("optional-dependencies", {})
+    expected_pins = 1 + (len(extras) if isinstance(extras, dict) else 0)
     updated = _replace_project_version(text, target_version, "shim/skillgate-ai/pyproject.toml")
     pin = shim_pin(target_version)
     updated, count = SHIM_PIN_RE.subn(lambda m: f"afinar{m.group(1) or ''}{pin}", updated)
-    if count < 5:
+    if count != expected_pins:
         raise ValueError(
-            "Expected at least 5 afinar version pins in "
+            f"Expected {expected_pins} afinar version pins in "
             f"shim/skillgate-ai/pyproject.toml, got {count}"
         )
     return updated
