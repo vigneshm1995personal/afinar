@@ -28,9 +28,11 @@ from afinar.errors import WorkspaceEscapeError
 from afinar.sandbox import WORKSPACE_PREFIX
 from afinar.workspace_guard_policy import (
     BUCKET_RANK,
+    FALLBACK_PATH_RE,
     AccessBucket,
     AccessKind,
     WorkspaceAccessLog,
+    _within,
     access_log,
     extract_command_substitutions,
     find_has_write_exec,
@@ -38,6 +40,7 @@ from afinar.workspace_guard_policy import (
     is_cloud_config_path,
     is_private_user_path,
     is_system_launcher_path,
+    scan_fallback_command_paths,
     split_heredocs,
     split_shell_segments,
 )
@@ -132,7 +135,6 @@ _FALLBACK_WRITE = re.compile(
     r">|\b(?:rm|mv|cp|tee|touch|mkdir|dd|truncate|install|ln|chmod|chown)\b"
 )
 _SHELL_WRAPPERS = frozenset({"sh", "bash", "zsh", "dash"})
-_FALLBACK_PATH = re.compile(r"(?:^|[\s=:'\"(])((?:~|/)[^\s'\";|&<>()]*)")
 
 
 @dataclass(frozen=True)
@@ -222,17 +224,6 @@ def scope_for(
         protected=protected,
         scratch=scratch,
     )
-
-
-def _within(path: str, root: str) -> bool:
-    try:
-        path_c = os.path.normcase(os.path.realpath(path))
-        root_c = os.path.normcase(os.path.realpath(root))
-        if path_c == root_c:
-            return True
-        return os.path.commonpath([path_c, root_c]) == root_c
-    except (ValueError, OSError):
-        return False
 
 
 def resolve_tool_path(raw: str, *, base: str, scope: WorkspaceScope) -> str | None:
@@ -345,9 +336,16 @@ def _scan_embedded_paths(
 ) -> list[tuple[str, str, AccessKind]]:
     return [
         (raw, resolved, kind)
-        for match in _FALLBACK_PATH.finditer(text or "")
+        for match in FALLBACK_PATH_RE.finditer(text or "")
         if (raw := match.group(1)) and (resolved := resolve_tool_path(raw, base=cwd, scope=scope))
     ]
+
+
+def _scan_fallback_paths(
+    text: str, *, cwd: str, scope: WorkspaceScope, kind: AccessKind
+) -> list[tuple[str, str, AccessKind]]:
+    pairs = scan_fallback_command_paths(text, default_kind=kind)
+    return [(r, res, k) for r, k in pairs if (res := resolve_tool_path(r, base=cwd, scope=scope))]
 
 
 def shell_path_args(
@@ -357,7 +355,7 @@ def shell_path_args(
     cwd_local = cwd
     if _depth >= 4:
         kind: AccessKind = "write" if _FALLBACK_WRITE.search(command or "") else "read"
-        return _scan_embedded_paths(command or "", cwd=cwd_local, scope=scope, kind=kind)
+        return _scan_fallback_paths(command or "", cwd=cwd_local, scope=scope, kind=kind)
     cleaned, heredocs = split_heredocs(command or "")
     for hd_kind, body in heredocs:
         if hd_kind == "shell":
@@ -373,7 +371,7 @@ def shell_path_args(
     except ValueError:
         out.clear()
         fallback_kind: AccessKind = "write" if _FALLBACK_WRITE.search(cleaned) else "read"
-        out.extend(_scan_embedded_paths(cleaned, cwd=cwd_local, scope=scope, kind=fallback_kind))
+        out.extend(_scan_fallback_paths(cleaned, cwd=cwd_local, scope=scope, kind=fallback_kind))
     return out
 
 
