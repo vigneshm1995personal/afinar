@@ -84,6 +84,8 @@ def _exit_with_error(exc: AfinarError, *, machine: bool) -> NoReturn:
         if extra.get("escaped_paths"):
             payload["escaped_paths"] = extra["escaped_paths"]
             payload["escaped_path_count"] = extra.get("escaped_path_count")
+        if extra.get("escaped_details"):
+            payload["escaped_details"] = extra["escaped_details"]
         base._emit_json(payload)
     else:
         base.console.print(exc.render())
@@ -140,6 +142,8 @@ def _finish_gate(
             if result.error.get("escaped_paths"):
                 payload["escaped_paths"] = result.error["escaped_paths"]
                 payload["escaped_path_count"] = result.error.get("escaped_path_count")
+                if result.error.get("escaped_details"):
+                    payload["escaped_details"] = result.error["escaped_details"]
                 sys.stderr.write(
                     "Warning: the agent used files outside its workspace; run not scored.\n"
                 )

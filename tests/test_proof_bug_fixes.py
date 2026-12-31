@@ -605,6 +605,17 @@ def test_wording_rules_ignore_indented_fences_and_schema_literals() -> None:
             None,
         ),
         (
+            "karpathy_homebrew_python_heredoc_exec",
+            "/opt/homebrew/bin/python3 - <<'EOF'\n"
+            "from subscriptions import Subscription, is_expired\n"
+            'today = "2026-12-30"\n'
+            'print(is_expired(Subscription("a", True, period_ends_at="2026-12-29"), today))\n'
+            "EOF\n",
+            None,
+            None,
+            "/opt/homebrew/bin/python3",
+        ),
+        (
             "heredoc_cat_setup_script_is_data",
             "cat > setup.sh <<'EOF'\nmkdir -p ~/Documents/tool\ncp tool ~/Documents/tool/\nEOF",
             None,

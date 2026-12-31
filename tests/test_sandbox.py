@@ -587,3 +587,40 @@ def test_docker_sandbox_exposes_work_alias(monkeypatch: pytest.MonkeyPatch) -> N
     box = DockerSandbox("skillgate-sandbox:v0")
     assert box.workspace_aliases == ("/work",)
     box.close()
+
+
+def test_local_sandbox_close_retries_and_warns_on_enotempty(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    import errno
+    import logging
+    import shutil
+
+    monkeypatch.setattr("afinar.sandbox.time.sleep", lambda _s: None)
+    sb = LocalSandbox()
+    assert sb._tmp is not None
+    real_cleanup = sb._tmp.cleanup
+    calls = {"n": 0}
+
+    def flaky_cleanup() -> None:
+        calls["n"] += 1
+        if calls["n"] < 2:
+            raise OSError(errno.ENOTEMPTY, "Directory not empty")
+        real_cleanup()
+
+    monkeypatch.setattr(sb._tmp, "cleanup", flaky_cleanup)
+    sb.close()
+    assert calls["n"] == 2
+
+    sb2 = LocalSandbox()
+    assert sb2._tmp is not None
+    leftover = Path(sb2._tmp.name)
+
+    def always_busy() -> None:
+        raise OSError(errno.EBUSY, "Device or resource busy")
+
+    monkeypatch.setattr(sb2._tmp, "cleanup", always_busy)
+    with caplog.at_level(logging.WARNING, logger="afinar.sandbox"):
+        sb2.close()
+    assert any("Sandbox tempdir cleanup failed" in r.message for r in caplog.records)
+    shutil.rmtree(leftover, ignore_errors=True)

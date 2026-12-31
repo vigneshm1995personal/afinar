@@ -4,12 +4,15 @@ from __future__ import annotations
 
 import atexit
 import contextlib
+import errno
+import logging
 import os
 import shutil
 import subprocess
 import sys
 import tempfile
 import threading
+import time
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -25,8 +28,12 @@ from afinar.pack import copy_skill_pack
 from afinar.suite import DEFAULT_TASK_TIMEOUT_SEC
 
 _PIPE_JOIN_SEC = 5.0
+_CLEANUP_RETRY_ERRNOS = frozenset({errno.ENOTEMPTY, errno.EBUSY})
+_CLEANUP_RETRIES = 4
+_CLEANUP_BACKOFF_SEC = 0.05
 _LIVE_LOCK = threading.Lock()
 _LIVE: set[subprocess.Popen[str]] = set()
+logger = logging.getLogger(__name__)
 
 
 def _kill_live_groups() -> None:
@@ -258,9 +265,29 @@ class LocalSandbox:
             raise agent_timeout_error(timeout) from None
 
     def close(self) -> None:
-        if self._tmp is not None:
-            self._tmp.cleanup()
-            self._tmp = None
+        tmp = self._tmp
+        if tmp is None:
+            return
+        self._tmp = None
+        for attempt in range(_CLEANUP_RETRIES):
+            try:
+                tmp.cleanup()
+                return
+            except OSError as exc:
+                if exc.errno not in _CLEANUP_RETRY_ERRNOS:
+                    raise
+                if attempt + 1 < _CLEANUP_RETRIES:
+                    time.sleep(_CLEANUP_BACKOFF_SEC * (attempt + 1))
+                    continue
+                if hasattr(tmp, "_finalizer"):
+                    tmp._finalizer.detach()
+                logger.warning(
+                    "Sandbox tempdir cleanup failed after %d attempts (%s); leaving %s",
+                    _CLEANUP_RETRIES,
+                    exc,
+                    tmp.name,
+                )
+                return
 
 
 class DockerSandbox:

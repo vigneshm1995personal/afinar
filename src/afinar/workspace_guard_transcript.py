@@ -11,15 +11,6 @@ from pathlib import Path
 from typing import Any, cast
 
 from afinar.workspace_guard import (
-    _FILE_KEYS,
-    _GLOB_BASE_KEYS,
-    _GLOB_LIST_KEYS,
-    _GLOB_PATTERN_KEYS,
-    _PATH_ARG_KEYS,
-    _READ_FILE_TOOLS,
-    _SHELL_TOOLS,
-    _SKIP_RESULT_KEYS,
-    _WRITE_FILE_TOOLS,
     PathAccess,
     WorkspaceScope,
     glob_literal_prefix,
@@ -27,6 +18,63 @@ from afinar.workspace_guard import (
     shell_path_args,
 )
 from afinar.workspace_guard_policy import AccessKind
+
+_PATH_ARG_KEYS = frozenset(
+    {
+        "path",
+        "file",
+        "files",
+        "filePath",
+        "file_path",
+        "absolutePath",
+        "relativePath",
+        "paths",
+        "directory",
+    }
+)
+_SKIP_RESULT_KEYS = frozenset(
+    {
+        "content",
+        "contents",
+        "text",
+        "output",
+        "stdout",
+        "stderr",
+        "interleavedOutput",
+        "snippet",
+        "line",
+        "lineContent",
+        "preview",
+    }
+)
+_FILE_KEYS = (
+    "path",
+    "file_path",
+    "filePath",
+    "target_file",
+    "targetFile",
+    "notebook_path",
+)
+_GLOB_BASE_KEYS = ("targetDirectory", "target_directory", "path", "cwd", "directory")
+_GLOB_PATTERN_KEYS = ("globPattern", "pattern", "glob_pattern")
+_GLOB_LIST_KEYS = ("paths", "target_directories")
+_SHELL_TOOLS = frozenset({"shell", "bash", "run", "terminal"})
+_WRITE_FILE_TOOLS = frozenset(
+    {
+        "write",
+        "edit",
+        "multiedit",
+        "notebookedit",
+        "delete",
+        "strreplace",
+        "searchreplace",
+        "applypatch",
+        "editnotebook",
+    }
+)
+_READ_FILE_TOOLS = frozenset({"read", "readfile", "readlints", "view", "skill"})
+_HEREDOC_REDIRECT_OPS = frozenset({"<<", "<<-", "<<<"})
+_INPUT_REDIRECT_OPS = frozenset({"<", "<&"})
 
 
 def _first_non_empty(args: dict[str, object], keys: Sequence[str]) -> str | None:
@@ -45,11 +93,14 @@ def _record_path(
     base: str,
     scope: WorkspaceScope,
     kind: AccessKind = "read",
+    parse_path: str = "tool_arg",
 ) -> None:
     resolved = resolve_tool_path(raw, base=base, scope=scope)
     if resolved is None:
         return
-    accesses.append(PathAccess(tool=tool, raw=raw, resolved=resolved, kind=kind))
+    accesses.append(
+        PathAccess(tool=tool, raw=raw, resolved=resolved, kind=kind, parse_path=parse_path)
+    )
 
 
 def _glob_paths(
@@ -129,7 +180,7 @@ def _walk_tool_results(
     )
     if not looks_path:
         return
-    _record_path(accesses, tool, text, base=base, scope=scope)
+    _record_path(accesses, tool, text, base=base, scope=scope, parse_path="tool_result")
 
 
 def _cursor_tool_payload(obj: dict[str, object]) -> tuple[str, dict[str, object]] | None:
@@ -144,8 +195,8 @@ def _cursor_tool_payload(obj: dict[str, object]) -> tuple[str, dict[str, object]
 
 def _parse_executable_commands(
     parsing: dict[str, object], *, cwd: str, scope: WorkspaceScope
-) -> list[tuple[str, str, AccessKind]]:
-    out: list[tuple[str, str, AccessKind]] = []
+) -> list[tuple[str, str, AccessKind, str]]:
+    out: list[tuple[str, str, AccessKind, str]] = []
     commands = parsing.get("executableCommands")
     if not isinstance(commands, list):
         return out
@@ -160,7 +211,7 @@ def _parse_executable_commands(
             val = str(args_list[0].get("value") if isinstance(args_list[0], dict) else args_list[0])
             resolved = resolve_tool_path(val, base=cwd_track, scope=scope)
             if resolved:
-                out.append((val, resolved, "read"))
+                out.append((val, resolved, "read", "shell_parsing_result"))
                 cwd_track = resolved
             continue
         argv: list[str] = [raw_name or name]
@@ -169,17 +220,27 @@ def _parse_executable_commands(
                 if isinstance(arg, dict):
                     argv.append(str(arg.get("value") or ""))
         seg = " ".join(shlex.quote(p) for p in argv if p)
-        out.extend(shell_path_args(seg, cwd=cwd_track, scope=scope))
+        sources: list[str] = []
+        items = shell_path_args(seg, cwd=cwd_track, scope=scope, parse_paths=sources)
+        for idx, (raw, resolved, kind) in enumerate(items):
+            src = sources[idx] if idx < len(sources) else "shell_parsing_result"
+            out.append((raw, resolved, kind, f"shell_parsing_result:{src}"))
     redirects = parsing.get("redirects")
     if isinstance(redirects, list):
         for item in redirects:
             if not isinstance(item, dict):
                 continue
+            op = str(item.get("operator") or "").strip()
+            if op in _HEREDOC_REDIRECT_OPS:
+                continue
             target = item.get("targetText")
             if isinstance(target, str) and target.strip() and not target.strip().isdigit():
                 resolved = resolve_tool_path(target.strip(), base=cwd_track, scope=scope)
                 if resolved:
-                    out.append((target.strip(), resolved, "write"))
+                    redir_kind: AccessKind = "read" if op in _INPUT_REDIRECT_OPS else "write"
+                    out.append(
+                        (target.strip(), resolved, redir_kind, "shell_parsing_result_redirect")
+                    )
     return out
 
 
@@ -208,8 +269,15 @@ def _claude_tool_use_block(
         _record_path(accesses, name, path, base=workspace, scope=scope)
     elif name == "bash":
         cmd = str(inp.get("command") or "")
-        for raw, resolved, kind in shell_path_args(cmd, cwd=workspace, scope=scope):
-            accesses.append(PathAccess(tool=name, raw=raw, resolved=resolved, kind=kind))
+        sources: list[str] = []
+        items = shell_path_args(cmd, cwd=workspace, scope=scope, parse_paths=sources)
+        for idx, (raw, resolved, kind) in enumerate(items):
+            src = sources[idx] if idx < len(sources) else "shell_parsed"
+            accesses.append(
+                PathAccess(
+                    tool=name, raw=raw, resolved=resolved, kind=kind, parse_path=src, command=cmd
+                )
+            )
 
 
 def tool_path_accesses(stdout: str, scope: WorkspaceScope) -> list[PathAccess]:
@@ -247,18 +315,35 @@ def tool_path_accesses(stdout: str, scope: WorkspaceScope) -> list[PathAccess]:
                     cmd = str(args.get("command") or "")
                     parsing = args.get("parsingResult")
                     if isinstance(parsing, dict) and parsing.get("executableCommands"):
-                        for raw, resolved, kind in _parse_executable_commands(
+                        for raw, resolved, kind, src in _parse_executable_commands(
                             parsing, cwd=shell_base, scope=scope
                         ):
                             accesses.append(
-                                PathAccess(tool=tool, raw=raw, resolved=resolved, kind=kind)
+                                PathAccess(
+                                    tool=tool,
+                                    raw=raw,
+                                    resolved=resolved,
+                                    kind=kind,
+                                    parse_path=src,
+                                    command=cmd,
+                                )
                             )
                     else:
-                        for raw, resolved, kind in shell_path_args(
-                            cmd, cwd=shell_base, scope=scope
-                        ):
+                        sources: list[str] = []
+                        items = shell_path_args(
+                            cmd, cwd=shell_base, scope=scope, parse_paths=sources
+                        )
+                        for idx, (raw, resolved, kind) in enumerate(items):
+                            src = sources[idx] if idx < len(sources) else "shell_parsed"
                             accesses.append(
-                                PathAccess(tool=tool, raw=raw, resolved=resolved, kind=kind)
+                                PathAccess(
+                                    tool=tool,
+                                    raw=raw,
+                                    resolved=resolved,
+                                    kind=kind,
+                                    parse_path=src,
+                                    command=cmd,
+                                )
                             )
                 elif tool == "glob":
                     _glob_paths(tool, args, workspace=workspace, scope=scope, accesses=accesses)
@@ -369,7 +454,9 @@ def tool_path_accesses(stdout: str, scope: WorkspaceScope) -> list[PathAccess]:
                         raw = ln.split(":", 1)[0]
                     else:
                         raw = ln
-                    _record_path(accesses, tool, raw, base=workspace, scope=scope)
+                    _record_path(
+                        accesses, tool, raw, base=workspace, scope=scope, parse_path="tool_result"
+                    )
         elif kind in {"item.started", "item.completed"}:
             item = obj.get("item")
             if not isinstance(item, dict):
@@ -377,8 +464,22 @@ def tool_path_accesses(stdout: str, scope: WorkspaceScope) -> list[PathAccess]:
             item_type = str(item.get("type") or "")
             if item_type == "command_execution":
                 cmd = str(item.get("command") or "")
-                for raw, resolved, kind in shell_path_args(cmd, cwd=workspace, scope=scope):
-                    accesses.append(PathAccess(tool="shell", raw=raw, resolved=resolved, kind=kind))
+                codex_sources: list[str] = []
+                codex_items = shell_path_args(
+                    cmd, cwd=workspace, scope=scope, parse_paths=codex_sources
+                )
+                for idx, (raw, resolved, kind) in enumerate(codex_items):
+                    src = codex_sources[idx] if idx < len(codex_sources) else "shell_parsed"
+                    accesses.append(
+                        PathAccess(
+                            tool="shell",
+                            raw=raw,
+                            resolved=resolved,
+                            kind=kind,
+                            parse_path=src,
+                            command=cmd,
+                        )
+                    )
             elif item_type == "file_change":
                 changes = item.get("changes")
                 if isinstance(changes, list):
