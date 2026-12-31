@@ -1,0 +1,154 @@
+# Maintain a rolling `release/next` PR whenever `main` has non-empty
+# `CHANGELOG.md` `## Unreleased` entries ahead of PyPI.
+#
+# Phase 1 scope (docs/plans/autonomous-release-design.md):
+# - Uses GITHUB_TOKEN only (contents: write, pull-requests: write).
+# - Default bump on 0.x is patch; promotes to minor on `release:minor` label
+#   (on a merged PR or on the `release/next` PR) or `feat:` commits.
+# - NEVER tags or publishes; 3-harness live smoke and tagging stay manual.
+
+name: release-pr
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    types:
+      - labeled
+      - unlabeled
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "Override bump kind (auto, patch, or minor)"
+        required: false
+        default: auto
+        type: choice
+        options:
+          - auto
+          - patch
+          - minor
+
+permissions:
+  contents: write
+  pull-requests: write
+
+env:
+  UV_PYTHON_DOWNLOADS: never
+  UV_LINK_MODE: copy
+  UV_VERSION: "0.12.13"
+
+jobs:
+  release-pr:
+    if: >-
+      github.event_name != 'pull_request'
+      || (github.event.pull_request.head.ref == 'release/next'
+          && github.event.pull_request.head.repo.full_name == github.repository)
+    concurrency:
+      group: release-pr
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          fetch-tags: true
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+          cache-suffix: py3.12-release-pr
+
+      - name: Inspect existing release/next PR
+        id: existing
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          pr_json="$(gh pr list --head release/next --base main --state open --json number,labels --limit 1)"
+          pr_number="$(python3 -c 'import json,sys; d=json.loads(sys.argv[1]); print(d[0]["number"] if d else "")' "$pr_json")"
+          pr_labels="$(python3 -c 'import json,sys; d=json.loads(sys.argv[1]); print(",".join(l["name"] for l in d[0]["labels"]) if d else "")' "$pr_json")"
+          echo "number=${pr_number}" >> "$GITHUB_OUTPUT"
+          echo "labels=${pr_labels}" >> "$GITHUB_OUTPUT"
+
+      - name: Compute release plan
+        id: plan
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          RELEASE_PR_LABELS: ${{ steps.existing.outputs.labels }}
+          OVERRIDE_BUMP: ${{ github.event.inputs.bump || 'auto' }}
+        run: |
+          python3 scripts/release_plan.py \
+            --release-pr-labels "$RELEASE_PR_LABELS" \
+            --override-bump "$OVERRIDE_BUMP" \
+            --json > /tmp/release-plan.json
+          cat /tmp/release-plan.json
+          should_release="$(python3 -c 'import json; print("true" if json.load(open("/tmp/release-plan.json"))["should_release"] else "false")')"
+          reason="$(python3 -c 'import json; print(json.load(open("/tmp/release-plan.json"))["reason"])')"
+          next_version="$(python3 -c 'import json; print(json.load(open("/tmp/release-plan.json"))["next_version"] or "")')"
+          pr_title="$(python3 -c 'import json; print(json.load(open("/tmp/release-plan.json"))["pr_title"])')"
+          echo "should_release=${should_release}" >> "$GITHUB_OUTPUT"
+          echo "reason=${reason}" >> "$GITHUB_OUTPUT"
+          echo "next_version=${next_version}" >> "$GITHUB_OUTPUT"
+          echo "pr_title=${pr_title}" >> "$GITHUB_OUTPUT"
+          python3 -c 'import json,pathlib; pathlib.Path("/tmp/release-pr-body.md").write_text(json.load(open("/tmp/release-plan.json"))["pr_body"], encoding="utf-8")'
+
+      - name: Close stale release/next PR when Unreleased is empty
+        if: >-
+          steps.plan.outputs.should_release != 'true'
+          && steps.existing.outputs.number != ''
+          && steps.plan.outputs.reason == 'CHANGELOG.md ## Unreleased is empty'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EXISTING_PR: ${{ steps.existing.outputs.number }}
+          REASON: ${{ steps.plan.outputs.reason }}
+        run: |
+          gh pr close "$EXISTING_PR" \
+            --comment "Closing stale release PR automatically: ${REASON}." \
+            --delete-branch
+
+      - name: Prepare release/next branch and update PR
+        if: steps.plan.outputs.should_release == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NEXT_VERSION: ${{ steps.plan.outputs.next_version }}
+          PR_TITLE: ${{ steps.plan.outputs.pr_title }}
+          EXISTING_PR: ${{ steps.existing.outputs.number }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git checkout -B release/next origin/main
+          python3 scripts/bump_release.py --version "$NEXT_VERSION"
+          git add -A
+          git commit -m "chore(release): prepare afinar ${NEXT_VERSION}"
+
+          # Skip force-push if origin/release/next already has the identical tree.
+          new_tree="$(git rev-parse HEAD^{tree})"
+          old_tree=""
+          if git ls-remote --exit-code --heads origin release/next >/dev/null 2>&1; then
+            git fetch origin release/next
+            old_tree="$(git rev-parse origin/release/next^{tree})"
+          fi
+
+          if [ "$new_tree" != "$old_tree" ]; then
+            git push --force origin HEAD:refs/heads/release/next
+          else
+            echo "release/next tree is unchanged (${new_tree}); skipping push."
+          fi
+
+          if [ -n "$EXISTING_PR" ]; then
+            gh pr edit "$EXISTING_PR" --title "$PR_TITLE" --body-file /tmp/release-pr-body.md
+          else
+            gh pr create \
+              --base main \
+              --head release/next \
+              --title "$PR_TITLE" \
+              --body-file /tmp/release-pr-body.md
+          fi

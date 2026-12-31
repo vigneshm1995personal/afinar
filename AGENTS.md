@@ -51,6 +51,14 @@ AFINAR_LIVE_SMOKE=1 AFINAR_LIVE_SMOKE_ROOT=/path/to/keyed-workspace \
 
 `AFINAR_LIVE_SMOKE_HARNESSES=cursor-agent,claude,codex` picks harnesses (default: all three). Agent and judge keys must be in the keyed workspace (`afinar keys set`): pytest clears key variables from the shell. CI stays keyless; the live smoke is skipped there. Paste the pass/fail line for each harness into the PR.
 
+## Release flow (Phase 1)
+
+- Design doc: [docs/plans/autonomous-release-design.md](docs/plans/autonomous-release-design.md); runbook: [docs/releasing.md](docs/releasing.md).
+- `scripts/bump_release.py` atomically updates all version surfaces (`pyproject.toml`, `src/afinar/__init__.py`, `shim/skillgate-ai/pyproject.toml` + pins, `shim/skillgate-ai/README.md`, both plugin manifests, `uv.lock`) and promotes `CHANGELOG.md` `## Unreleased` → `## [X.Y.Z] - YYYY-MM-DD`. Supports `--dry-run`, `--bump patch|minor|major`, and `--version X.Y.Z`, and is idempotent.
+- `.github/workflows/release-pr.yml` maintains a rolling `release/next` PR whenever `main` has non-empty `## Unreleased` entries ahead of PyPI (default `patch`; `minor` on `release:minor` label or `feat:` commits). It uses `GITHUB_TOKEN` only and never tags or publishes in Phase 1.
+- `.github/workflows/version-consistency.yml` runs weekly (`scripts/check_version_consistency.py`) to verify PyPI `afinar`, PyPI `skillgate-ai`, latest `v0.*.*` tag, GitHub Latest release, GHCR tag, and local repo surfaces agree.
+- In Phase 1, the 3-harness live smoke and tagging `vX.Y.Z` to trigger `.github/workflows/release.yml` remain manual owner steps.
+
 ## Agent skills
 
 Always apply the skills in `.cursor/skills`: plan-mode, clean-coder, test-driven-vibe, frontend-design (UI), error-driven-debugger (bugs). Run tests locally and push only when green.

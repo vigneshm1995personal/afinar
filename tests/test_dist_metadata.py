@@ -11,7 +11,12 @@ import afinar
 ROOT = Path(__file__).resolve().parents[1]
 SHIM = ROOT / "shim" / "skillgate-ai"
 SHIM_CLI_MODULE = "_skillgate_ai_cli"
-PIN = ">=0.10.1,<1"
+
+
+def _expected_pin() -> str:
+    version = _root()["project"]["version"]
+    major = int(version.split(".", 1)[0])
+    return f">={version},<{major + 1}"
 
 
 def _toml(path: Path) -> dict:
@@ -46,8 +51,9 @@ def test_main_dist_ships_no_skillgate_ai_package() -> None:
 
 def test_shim_pyproject_depends_on_afinar() -> None:
     project = _shim()["project"]
+    pin = _expected_pin()
     assert project["name"] == "skillgate-ai"
-    assert project["dependencies"] == [f"afinar{PIN}"]
+    assert project["dependencies"] == [f"afinar{pin}"]
     assert project["requires-python"] == ">=3.11"
     assert "Development Status :: 7 - Inactive" in project["classifiers"]
 
@@ -61,8 +67,9 @@ def test_shim_scripts_are_skillgate_and_skillgate_ai() -> None:
 
 def test_shim_extras_forward_to_afinar() -> None:
     extras = _shim()["project"]["optional-dependencies"]
+    pin = _expected_pin()
     assert extras == {
-        name: [f"afinar[{name}]{PIN}"] for name in ("ui", "docs", "demo", "mcp", "all")
+        name: [f"afinar[{name}]{pin}"] for name in ("ui", "docs", "demo", "mcp", "all")
     }
     assert set(extras) == set(_root()["project"]["optional-dependencies"]) - {"dev"}
 
@@ -78,11 +85,17 @@ def test_shim_ships_no_afinar_and_same_license() -> None:
 
 def test_versions_match() -> None:
     version = _root()["project"]["version"]
+    pin = _expected_pin()
     assert _shim()["project"]["version"] == version
+    assert f"afinar{pin}" in (SHIM / "README.md").read_text(encoding="utf-8")
     assert afinar.__version__ == version
     for rel in (".claude-plugin/plugin.json", ".cursor-plugin/plugin.json"):
         manifest = json.loads((ROOT / "plugin" / rel).read_text(encoding="utf-8"))
         assert manifest["version"] == version, rel
+    lock_packages = _toml(ROOT / "uv.lock")["package"]
+    afinar_entries = [p for p in lock_packages if p["name"] == "afinar"]
+    assert len(afinar_entries) == 1
+    assert afinar_entries[0]["version"] == version
 
 
 def test_shim_is_not_a_uv_workspace_member() -> None:

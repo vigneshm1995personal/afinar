@@ -89,26 +89,27 @@ def test_readme_points_at_docs() -> None:
 def test_release_yml_example_tag_is_current() -> None:
     text = RELEASE.read_text(encoding="utf-8")
     assert "v0.3.0" not in text
-    assert "v0.10.1" in text
+    assert re.search(r"v0\.\d+\.\d+", text)
 
 
 def test_package_and_docs_pin_081() -> None:
-    pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    pyproject_text = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    version = tomllib.loads(pyproject_text)["project"]["version"]
     init = (ROOT / "src" / "afinar" / "__init__.py").read_text(encoding="utf-8")
     readme = README.read_text(encoding="utf-8")
     quickstart = QUICKSTART.read_text(encoding="utf-8")
     judge = (ROOT / "docs" / "judge.md").read_text(encoding="utf-8")
-    assert 'version = "0.10.1"' in pyproject
-    assert '__version__ = "0.10.1"' in init
+    assert f'version = "{version}"' in pyproject_text
+    assert f'__version__ = "{version}"' in init
     assert "pip install afinar" in readme
-    assert "0.10.1" in readme
+    assert version in readme
     assert "0.7.13 or 0.7.14" in readme
     assert "Until 0.7.12 is published" not in quickstart
     assert "Until 0.7.12 is published" not in judge
-    assert "afinar==0.10.1" in quickstart
-    assert "afinar==0.10.1" in judge
-    assert 'version: "0.10.1"' in quickstart or "version: 0.10.1" in quickstart
-    assert 'version: "0.10.1"' in judge
+    assert f"afinar=={version}" in quickstart
+    assert f"afinar=={version}" in judge
+    assert f'version: "{version}"' in quickstart or f"version: {version}" in quickstart
+    assert f'version: "{version}"' in judge
     assert "# 10-minute" in quickstart
 
 

@@ -32,6 +32,9 @@ FIXED_BRAND_GLOBS = PKG_ALLOWLIST + (
     "tests/rename_allowlist.txt",
     ".pre-commit-config.yaml",  # mypy args include shim/skillgate-ai/src
     "CONTRIBUTING.md",  # mypy line includes shim/skillgate-ai/src
+    "scripts/bump_release.py",  # updates shim/skillgate-ai version and pins
+    "scripts/check_version_consistency.py",  # verifies PyPI and local shim/skillgate-ai
+    "tests/test_bump_release.py",  # tests shim/skillgate-ai bump and consistency
     "src/afinar/compat_env.py",
     "src/afinar/compat_paths.py",
     "tests/test_compat_*.py",

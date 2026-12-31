@@ -33,3 +33,11 @@ mypy src shim/skillgate-ai/src
 ```
 
 CI fails if those commands fail. Fix with `ruff check --fix` and `ruff format` (safe fixes only; do not pass `--unsafe-fixes`).
+
+## Releases (Phase 1)
+
+- Add user-visible changes as bullets under `## Unreleased` in `CHANGELOG.md`.
+- On push to `main`, `.github/workflows/release-pr.yml` maintains a rolling `release/next` PR via `scripts/bump_release.py` whenever `## Unreleased` is non-empty and ahead of PyPI (`patch` by default; `minor` on `feat:` commits or a `release:minor` label, overridable with `release:patch`/`release:minor` on the `release/next` PR).
+- To preview or run a bump locally: `python3 scripts/bump_release.py --bump patch --dry-run` (or `--version X.Y.Z`).
+- `.github/workflows/version-consistency.yml` checks cross-surface version alignment weekly.
+- Tagging (`vX.Y.Z`), publishing (`.github/workflows/release.yml`), and the 3-harness live smoke remain manual owner steps in Phase 1 (see [docs/releasing.md](docs/releasing.md) and [docs/plans/autonomous-release-design.md](docs/plans/autonomous-release-design.md)).
