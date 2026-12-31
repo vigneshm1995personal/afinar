@@ -15,7 +15,7 @@
 - `afinar filing-ready` (stricter gate): every guard case must now meet a 2/3 minimum pass floor in the `after` arm (in addition to non-regression), and at least one previously failing trap (below 1/2 before) must pass consistently (at least 2/3 after) rather than accepting marginal aggregate lifts. (#149)
 - OTLP & MCP: expose `trace_import` and `trace_export` MCP tools (fixing dry-run count) (#145) and emit `score.value = 0.0` for failed `afinar.check` evaluations (#146).
 - Dependencies & docs: bump `pypdf` floor to `>=7.2` (addressing CVE-2026-150312) and document the Codex workspace-isolation temp-folder limitation in `docs/quickstart.md`.
-- **Changed:** moved `reportlab` (and its transitive `pillow` dependency) out of `afinar[docs]`, `afinar[all]`, and `afinar[dev]` into a dedicated opt-in `afinar[demo]` extra (forwarded by `skillgate-ai[demo]`). Default, `[docs]`, `[all]`, and `[dev]` installs no longer pull `reportlab` or `pillow`; demo PDF synthesis (`write_pdf` / missing demo fixture regeneration) degrades with exit 2 and `pip install 'afinar[demo]'`.
+- **Changed:** moved `reportlab` (and its transitive `pillow` dependency, currently subject to upstream `CVE-2026-137940` in `PIL.ImageMath`) out of `afinar[docs]`, `afinar[all]`, and `afinar[dev]` into a dedicated opt-in `afinar[demo]` extra (forwarded by `skillgate-ai[demo]`). Default, `[docs]`, `[all]`, and `[dev]` installs no longer pull `reportlab` or `pillow`; demo PDF synthesis (`write_pdf`, missing demo fixture regeneration, and local UI sample-PDF generation) degrades with exit 2 / HTTP 400 and `pip install 'afinar[demo]'`.
 
 ## [0.10.0] - 2026-12-17
 

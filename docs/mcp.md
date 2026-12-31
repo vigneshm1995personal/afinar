@@ -22,7 +22,7 @@ pip install "afinar[mcp]"
 | `pip install "afinar[mcp]"` | `mcp` | `afinar mcp` |
 | `pip install "afinar[ui]"` | FastAPI, uvicorn | `afinar ui` |
 | `pip install "afinar[mcp,ui]"` | mcp + ui | MCP and local UI together |
-| `pip install "afinar[all]"` | ui, docs, mcp | everything |
+| `pip install "afinar[all]"` | ui, docs, mcp | standard extras (no `demo`) |
 
 Without the `mcp` extra, `afinar mcp` prints an install hint for `afinar[mcp]` and exits with code 2 (message on stderr).
 

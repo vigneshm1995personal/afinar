@@ -983,6 +983,10 @@ def test_generate_sample_writes_fixture(tmp_path: Path, monkeypatch) -> None:
 
 
 def test_generate_sample_pdf_without_demo_extra_hints_install(tmp_path: Path, monkeypatch) -> None:
+    import sys
+
+    for mod in ("reportlab", "reportlab.pdfgen", "reportlab.pdfgen.canvas", "reportlab.lib"):
+        monkeypatch.setitem(sys.modules, mod, None)
     _copy_pack(tmp_path)
     client = _client(tmp_path, monkeypatch)
     res = client.post(
