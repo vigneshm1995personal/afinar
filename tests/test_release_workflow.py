@@ -59,12 +59,24 @@ def test_tag_filter_unchanged() -> None:
 
 def test_jobs_and_needs() -> None:
     jobs = _jobs()
-    assert set(jobs) == {"gate", "build", "pypi-afinar", "pypi-shim", "ghcr"}
+    assert set(jobs) == {"gate", "build", "pypi-afinar", "pypi-shim", "ghcr", "github-release"}
     assert jobs["gate"]["uses"] == "./.github/workflows/gate.yml"
     assert _needs(jobs["build"]) == ["gate"]
     assert _needs(jobs["pypi-afinar"]) == ["build"]
     assert _needs(jobs["pypi-shim"]) == ["build", "pypi-afinar"]
     assert _needs(jobs["ghcr"]) == ["build", "pypi-afinar"]
+    assert _needs(jobs["github-release"]) == ["pypi-afinar", "pypi-shim", "ghcr"]
+
+
+def test_github_release_runs_the_script_from_the_workflow_commit() -> None:
+    """A re-run of an old tag must not check that tag out: it may predate the script."""
+    job = _jobs()["github-release"]
+    assert job["permissions"] == {"contents": "write"}
+    assert "ref" not in _step(job, "actions/checkout@").get("with", {})
+    assert "python3 scripts/github_release.py" in _runs(job)
+    assert "${{" not in _runs(job), "the tag reaches the shell through env only"
+    others = {n: j.get("permissions", {}) for n, j in _jobs().items() if n != "github-release"}
+    assert all(perms.get("contents") != "write" for perms in others.values())
 
 
 def test_id_token_only_on_pypi_jobs() -> None:
@@ -106,7 +118,7 @@ def test_build_makes_and_uploads_both_dists() -> None:
 
 
 def test_publish_jobs_accept_both_repository_names() -> None:
-    for name in ("pypi-afinar", "pypi-shim", "ghcr"):
+    for name in ("pypi-afinar", "pypi-shim", "ghcr", "github-release"):
         cond = _jobs()[name]["if"]
         assert "github.repository)" in cond, name
         for repo in REPOS:
@@ -116,7 +128,7 @@ def test_publish_jobs_accept_both_repository_names() -> None:
 
 
 def test_publish_jobs_accept_renamed_repository() -> None:
-    for name in ("pypi-afinar", "pypi-shim", "ghcr"):
+    for name in ("pypi-afinar", "pypi-shim", "ghcr", "github-release"):
         cond = _jobs()[name]["if"]
         match = re.search(r"fromJSON\('(\[[^']*\])'\)", cond)
         assert match, name

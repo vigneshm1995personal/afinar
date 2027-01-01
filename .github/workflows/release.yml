@@ -7,7 +7,8 @@
 #
 # Order: pypi-afinar publishes afinar first. pypi-shim and ghcr need it, so a
 # failed afinar publish never ships a skillgate-ai shim that depends on a
-# missing afinar. Re-run a tag with Actions → release → Run workflow.
+# missing afinar. github-release runs last, once everything is published, and always
+# sets Latest itself, so the v1.0.0 Action release can never win it. Re-run a tag with Actions → release → Run workflow.
 #
 # PyPI and GHCR stay on the 0.x package tags (v0.*.*). v1.x.y and the
 # floating v1 tag is the GitHub Action vigneshm1995personal/afinar@v1.
@@ -179,3 +180,21 @@ jobs:
             -t "$IMAGE:$RELEASE_TAG" -t "$IMAGE:latest" --target runtime .
           docker push "$IMAGE:$RELEASE_TAG"
           docker push "$IMAGE:latest"
+
+  github-release:
+    needs: [pypi-afinar, pypi-shim, ghcr]
+    runs-on: ubuntu-latest
+    if: >-
+      contains(fromJSON('["vigneshm1995personal/afinar", "vigneshm1995personal/skillgate", "afinar-ai/afinar"]'), github.repository)
+      && ((github.event_name == 'push' && startsWith(github.ref_name, 'v0.'))
+      || (github.event_name == 'workflow_dispatch' && startsWith(github.event.inputs.tag, 'v0.')))
+    permissions:
+      contents: write
+    steps:
+      # No `ref`: a re-run of an old tag must use this commit's script and CHANGELOG.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Create the GitHub Release from CHANGELOG.md
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: python3 scripts/github_release.py --tag "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY"

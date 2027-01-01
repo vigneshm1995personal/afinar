@@ -4,7 +4,9 @@ The owner runs this. Agents only edit this file; they never tag, publish or push
 
 > **Phase 1 release preparation:** `.github/workflows/release-pr.yml` maintains a rolling `release/next` PR using `scripts/bump_release.py` whenever `CHANGELOG.md` `## Unreleased` is non-empty and ahead of PyPI (`patch` by default; `minor` on `feat:` commits or `release:minor` label). You can also preview or run a bump locally with `python3 scripts/bump_release.py --bump patch --dry-run`. Notes: (1) enable **Settings → Actions → General → Allow GitHub Actions to create and approve pull requests**; (2) `release/next` is force-pushed from `main`, so do not add manual commits to it; (3) because `release-pr.yml` uses `GITHUB_TOKEN`, close/reopen the PR or push an empty commit to trigger `gate.yml` before merging. In Phase 1, the 3-harness live smoke and tagging `vX.Y.Z` stay manual; see [docs/plans/autonomous-release-design.md](plans/autonomous-release-design.md).
 
-One `v0.*.*` tag runs `.github/workflows/release.yml`: `gate` → `build` → `pypi-afinar` → `pypi-shim` and `ghcr`. `pypi-shim` and `ghcr` need `pypi-afinar`, so a failed `afinar` publish never ships a `skillgate-ai` package that points at a missing `afinar`.
+One `v0.*.*` tag runs `.github/workflows/release.yml`: `gate` → `build` → `pypi-afinar` → `pypi-shim` and `ghcr` → `github-release`. `pypi-shim` and `ghcr` need `pypi-afinar`, so a failed `afinar` publish never ships a `skillgate-ai` package that points at a missing `afinar`.
+
+`github-release` runs `scripts/github_release.py`: it creates the GitHub Release from that version's `CHANGELOG.md` section and marks it Latest only if no newer `v0.x.y` release exists. Never leave Latest to GitHub's automatic choice: it goes by date and version, so `v1.0.0` (the GitHub Action, marked as a pre-release so that it cannot be Latest) would win. To add a missing release by hand: `python3 scripts/github_release.py --tag vX.Y.Z --repo vigneshm1995personal/afinar`.
 
 ## 0. Sign-ins (once)
 
@@ -82,6 +84,7 @@ test -s /tmp/pdf-traces.jsonl
 - `pypi-afinar` failed: nothing was published. Fix, then re-run the workflow for the same tag.
 - `pypi-shim` failed after `afinar` published: `afinar` alone is fine; old users stay on `skillgate-ai` 0.7.21. Re-run the workflow (afinar is skipped as existing).
 - A bad release: yank it on PyPI (Manage → Releases → Options → Yank). PyPI never lets you re-upload the same version, so fix forward with 0.8.1. Yank the `skillgate-ai` release of the same version too if it depends on the bad one.
+- `github-release` failed: the packages are already published. Re-run that job, or run the script by hand.
 - A bad image: push a fixed tag; re-point `:latest` with a new release.
 
 ## 5. After the repo transfer (Phase 6, needs G1)
