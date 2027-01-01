@@ -11,7 +11,7 @@ Design context: [docs/plans/autonomous-release-design.md](plans/autonomous-relea
 - **Strict trust boundary:** The worker only checks out commits from same-repo PRs (`head.repo.full_name == vigneshm1995personal/afinar`) targeting `main`, authored by `github-actions[bot]` or `vigneshm1995personal`, after the latest GitHub Actions `all-gates` check passes (falling back to `main`'s `all-gates` check for bot-authored `release/next` PRs where `GITHUB_TOKEN` does not trigger workflows).
 - **Cost & concurrency control:**
   - Global non-blocking `flock` lockfile (`worker.lock`) prevents overlapping runs.
-  - Content-hash cache over `src/`, `shim/skillgate-ai/src/`, `web/`, `skills/`, `tests/{conftest.py,integration/{test_live_smoke.py,_live.py,_support.py}}`, and normalized `pyproject.toml` dependency/entrypoint/pytest blocks (excluding docs, `CHANGELOG.md`, and version-only bumps) so docs-only or version-only rebases reuse green smoke results (7-day TTL by default; note `uv pip install -e ".[dev]"` resolves unpinned ranges, bounded by the 7-day TTL).
+  - Content-hash cache over `src/`, `shim/`, `web/`, `skills/`, `tests/{conftest.py,integration/{test_live_smoke.py,_live.py,_support.py}}`, and normalized `pyproject.toml` dependency/entrypoint/pytest blocks (excluding docs, `CHANGELOG.md`, and version-only bumps) so docs-only or version-only rebases reuse green smoke results (7-day TTL by default; note `uv pip install -e ".[dev]"` resolves unpinned ranges, bounded by the 7-day TTL).
   - One automatic retry per harness (`--max-retries 1`) absorbs transient LLM/API flakes.
   - Public PR failure snippets are scrubbed for API keys, tokens, and local paths before posting.
 

@@ -239,24 +239,23 @@ def _extract_workspace_secrets(keyed_root: Path | None) -> list[str]:
     if keyed_root is None:
         return []
     secrets: list[str] = []
-    for folder in (".afinar", ".skillgate"):
-        keys_file = keyed_root / folder / "keys"
-        if not keys_file.is_file():
+    keys_file = keyed_root / ".afinar" / "keys"
+    if not keys_file.is_file():
+        return []
+    try:
+        text = keys_file.read_text(encoding="utf-8", errors="ignore")
+    except OSError:
+        return []
+    for line in text.splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
             continue
-        try:
-            text = keys_file.read_text(encoding="utf-8", errors="ignore")
-        except OSError:
-            continue
-        for line in text.splitlines():
-            stripped = line.strip()
-            if not stripped or stripped.startswith("#"):
-                continue
-            for sep in ("=", ":"):
-                if sep in stripped:
-                    val = stripped.split(sep, 1)[1].strip().strip("\"'")
-                    if len(val) >= 8:
-                        secrets.append(val)
-                    break
+        for sep in ("=", ":"):
+            if sep in stripped:
+                val = stripped.split(sep, 1)[1].strip().strip("\"'")
+                if len(val) >= 8:
+                    secrets.append(val)
+                break
     return secrets
 
 
@@ -343,7 +342,7 @@ def compute_content_hash(repo_dir: Path) -> str:
         hasher.update(data)
         hasher.update(b"\n")
 
-    for tree in (Path("src"), Path("shim/skillgate-ai/src"), Path("web"), Path("skills")):
+    for tree in (Path("src"), Path("web"), Path("skills")):
         for path in _iter_tree_files(repo_dir, tree):
             rel = path.relative_to(repo_dir).as_posix()
             raw = path.read_bytes()
@@ -352,6 +351,23 @@ def compute_content_hash(repo_dir: Path) -> str:
                 text = _VERSION_LINE_RE.sub('__version__ = "<normalized>"', text)
                 raw = text.encode("utf-8")
             feed(f"file:{rel}", raw)
+
+    shim_root = repo_dir / "shim"
+    if shim_root.is_dir():
+        for pkg_dir in sorted(p for p in shim_root.iterdir() if p.is_dir()):
+            rel_src = pkg_dir.relative_to(repo_dir) / "src"
+            for path in _iter_tree_files(repo_dir, rel_src):
+                rel = path.relative_to(repo_dir).as_posix()
+                feed(f"file:{rel}", path.read_bytes())
+            shim_pyproject = pkg_dir / "pyproject.toml"
+            if shim_pyproject.is_file():
+                rel_py = shim_pyproject.relative_to(repo_dir).as_posix()
+                feed(
+                    f"deps:{rel_py}",
+                    _normalized_deps_json(shim_pyproject, normalize_afinar_pin=True).encode(
+                        "utf-8"
+                    ),
+                )
 
     for single in (
         "tests/conftest.py",
@@ -364,13 +380,6 @@ def compute_content_hash(repo_dir: Path) -> str:
             feed(f"file:{single}", path.read_bytes())
 
     feed("deps:pyproject.toml", _normalized_deps_json(repo_dir / "pyproject.toml").encode("utf-8"))
-    feed(
-        "deps:shim/skillgate-ai/pyproject.toml",
-        _normalized_deps_json(
-            repo_dir / "shim" / "skillgate-ai" / "pyproject.toml",
-            normalize_afinar_pin=True,
-        ).encode("utf-8"),
-    )
     return hasher.hexdigest()
 
 
@@ -485,6 +494,7 @@ class GitHubClient:
             headers["Content-Type"] = "application/json"
         # S310: URL scheme and host validated to https://api.github.com in __init__.
         req = urllib.request.Request(url, data=data, headers=headers, method=method)  # noqa: S310
+        # S310: URL scheme and host validated to https://api.github.com in __init__.
         with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310
             raw = resp.read().decode("utf-8")
             return json.loads(raw) if raw.strip() else None
@@ -1061,6 +1071,7 @@ def execute_target(
             results = [
                 run_harness_with_retry(h, runner=runner, max_retries=max_retries) for h in harnesses
             ]
+        # BLE001: catch install/harness error so status transitions to error instead of pending.
         except Exception as exc:  # noqa: BLE001
             err_msg = redact_output(f"{type(exc).__name__}: {exc}", keyed_root=keyed_root)
             err_desc = _truncate(f"ERROR: {err_msg}")
@@ -1159,6 +1170,7 @@ def notify_webhook(
         method="POST",
     )
     try:
+        # S310: HTTPS scheme verified above.
         with urllib.request.urlopen(req, timeout=15.0):  # noqa: S310
             return True
     except urllib.error.URLError:
@@ -1315,6 +1327,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                     force=args.force,
                     local_checkout=args.local_checkout,
                 )
+            # BLE001: isolate per-target errors so remaining targets still run and update status.
             except Exception as exc:  # noqa: BLE001
                 err_desc = _truncate(
                     "ERROR: "

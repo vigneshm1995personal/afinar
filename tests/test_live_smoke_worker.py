@@ -25,18 +25,18 @@ def _make_sample_repo(base: Path) -> Path:
         encoding="utf-8",
     )
     (base / "src" / "afinar" / "core.py").write_text("VALUE = 1\n", encoding="utf-8")
-    (base / "shim" / "skillgate-ai" / "src" / "skillgate_ai").mkdir(parents=True)
-    (base / "shim" / "skillgate-ai" / "src" / "skillgate_ai" / "__init__.py").write_text(
+    (base / "shim" / "compat-pkg" / "src" / "compat_shim").mkdir(parents=True)
+    (base / "shim" / "compat-pkg" / "src" / "compat_shim" / "__init__.py").write_text(
         "ALIAS = True\n",
         encoding="utf-8",
     )
-    (base / "shim" / "skillgate-ai" / "README.md").write_text(
+    (base / "shim" / "compat-pkg" / "README.md").write_text(
         "Version 0.10.1\n",
         encoding="utf-8",
     )
-    (base / "shim" / "skillgate-ai" / "pyproject.toml").write_text(
+    (base / "shim" / "compat-pkg" / "pyproject.toml").write_text(
         '[build-system]\nrequires = ["setuptools>=68"]\n'
-        '[project]\nname = "skillgate-ai"\nversion = "0.10.1"\n'
+        '[project]\nname = "compat-pkg"\nversion = "0.10.1"\n'
         'requires-python = ">=3.11"\ndependencies = ["afinar>=0.10.1,<1"]\n',
         encoding="utf-8",
     )
@@ -84,13 +84,13 @@ class TestContentHash:
             (repo / "pyproject.toml").read_text(encoding="utf-8").replace("0.10.1", "0.10.2"),
             encoding="utf-8",
         )
-        (repo / "shim" / "skillgate-ai" / "pyproject.toml").write_text(
-            (repo / "shim" / "skillgate-ai" / "pyproject.toml")
+        (repo / "shim" / "compat-pkg" / "pyproject.toml").write_text(
+            (repo / "shim" / "compat-pkg" / "pyproject.toml")
             .read_text(encoding="utf-8")
             .replace("0.10.1", "0.10.2"),
             encoding="utf-8",
         )
-        (repo / "shim" / "skillgate-ai" / "README.md").write_text(
+        (repo / "shim" / "compat-pkg" / "README.md").write_text(
             "Version 0.10.2\n", encoding="utf-8"
         )
         assert lsw.compute_content_hash(repo) == h0
@@ -100,7 +100,7 @@ class TestContentHash:
         [
             ("src/afinar/core.py", "VALUE = 2\n"),
             ("src/afinar/__init__.py", '"""changed."""\n__version__ = "0.10.1"\n'),
-            ("shim/skillgate-ai/src/skillgate_ai/__init__.py", "ALIAS = False\n"),
+            ("shim/compat-pkg/src/compat_shim/__init__.py", "ALIAS = False\n"),
             ("web/src/App.tsx", "export const App = () => 'hi';\n"),
             ("tests/integration/test_live_smoke.py", "def test_ok(): assert True\n"),
             ("tests/integration/_support.py", "X = 2\n"),
