@@ -139,6 +139,8 @@ def _finish_gate(
                 payload["no_skill_baseline"] = no_skill
             if result.error.get("auth_diagnostics"):
                 payload["auth_diagnostics"] = result.error["auth_diagnostics"]
+            if result.error.get("infra_events"):
+                payload["infra_events"] = result.error["infra_events"]
             if result.error.get("escaped_paths"):
                 payload["escaped_paths"] = result.error["escaped_paths"]
                 payload["escaped_path_count"] = result.error.get("escaped_path_count")

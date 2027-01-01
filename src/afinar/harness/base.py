@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
 
 if TYPE_CHECKING:
+    from afinar.errors import InfraEvent
     from afinar.workspace_guard_policy import WorkspaceAccessLog
 
 from afinar.compat_env import env_str
@@ -67,6 +68,7 @@ class HarnessResult:
     model: str | None = None
     workspace_access: WorkspaceAccessLog | None = None
     data_dir: Path | None = None  # This run's private agent data folder, already removed.
+    infra_events: list[InfraEvent] = field(default_factory=list)
 
 
 def harness_usage(stdout: str) -> Usage | None:

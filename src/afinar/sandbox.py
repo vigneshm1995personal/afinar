@@ -25,6 +25,7 @@ from afinar.errors import SandboxError, agent_timeout_error
 from afinar.ingest import Skill
 from afinar.live import CheckAborted, OutputSink
 from afinar.pack import copy_skill_pack
+from afinar.proc_tree import StallWatch, run_watched, wait_watched
 from afinar.suite import DEFAULT_TASK_TIMEOUT_SEC
 
 _PIPE_JOIN_SEC = 5.0
@@ -151,6 +152,7 @@ class Sandbox(Protocol):
     def workspace(self) -> Path: ...
 
     output_sink: OutputSink | None
+    stall_watch: StallWatch | None
 
     def run(
         self,
@@ -244,6 +246,7 @@ class LocalSandbox:
             self.workspace = workspace
             self.workspace.mkdir(parents=True, exist_ok=True)
         self.output_sink: OutputSink | None = None
+        self.stall_watch: StallWatch | None = None
 
     def run(
         self,
@@ -258,6 +261,14 @@ class LocalSandbox:
         merged = _confine_child_tmp(merged, self._protected, self._scratch)
         sink = self.output_sink
         try:
+            if sink is None and self.stall_watch is not None:
+                return run_watched(
+                    command,
+                    cwd=str(cwd or self.workspace),
+                    env=merged,
+                    timeout=timeout,
+                    watch=self.stall_watch,
+                )
             if sink is None:
                 # Non-streaming: CLI `afinar check` only (no RunControl). Stay in the
                 # caller's process group so terminal Ctrl-C still reaches the harness.
@@ -279,6 +290,7 @@ class LocalSandbox:
                 env=merged,
                 timeout=timeout,
                 sink=sink,
+                watch=self.stall_watch,
             )
         except subprocess.TimeoutExpired:
             raise agent_timeout_error(timeout) from None
@@ -320,6 +332,7 @@ class DockerSandbox:
         _ensure_docker_image(image)
         self._local = LocalSandbox(workspace, protected_roots=protected_roots)
         self.output_sink: OutputSink | None = None
+        self.stall_watch: StallWatch | None = None  # unused: the host cannot see container pids
 
     @property
     def workspace(self) -> Path:
@@ -383,6 +396,7 @@ def _run_streaming(
     env: dict[str, str] | None,
     timeout: int,
     sink: OutputSink,
+    watch: StallWatch | None = None,
 ) -> subprocess.CompletedProcess[str]:
     """Popen with reader threads so the live tail fills while the CLI runs."""
     abort = sink.should_abort()
@@ -418,7 +432,7 @@ def _run_streaming(
     for reader in readers:
         reader.start()
     try:
-        proc.wait(timeout=timeout)
+        wait_watched(proc, proc.wait, timeout=timeout, watch=watch)
     except subprocess.TimeoutExpired:
         kill_group(proc)
         proc.wait()

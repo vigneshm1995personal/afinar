@@ -115,6 +115,24 @@ python3 scripts/live_smoke_worker.py \
   --no-require-check
 ```
 
+### Environment self-check
+
+Before each harness attempt the worker confirms that every file it installed for the run still exists, that the venv can start `pytest`, and that `afinar` imports. If not, it rebuilds the checkout and venv once and carries on. If files vanish while an attempt is running, that attempt is redone on a rebuilt environment and does not use up a retry.
+
+It also runs `--version` on each agent CLI first and lists the versions in the PR comment. When the environment cannot be repaired, the status is `error` with `ERROR: environment not ready: …`, never `failure`, because nothing was learned about the PR. Fix the cause, then run the SHA again with `--force`.
+
+### codex file helper freeze (openai/codex#53537)
+
+On macOS, codex sometimes hangs for good while writing a file. It starts a sandboxed helper (`codex --codex-run-as-fs-helper`) and waits for it with no timeout.
+
+**Cause.** codex's sandbox denies two system lookups that the helper makes while starting (`com.apple.system.notification_center` and `com.apple.logd`). Now and then macOS leaves the process suspended right after the denial: its Mach suspend count is 1 and `SIGCONT` revives it. In a launch test on 2027-01-01, 5 of 4,000 helpers froze with codex's sandbox profile and 0 of 4,000 did with those two lookups allowed. Which macOS component suspends the process is not known. The lasting fix belongs in codex: allow the two lookups, and put a timeout on the wait.
+
+- **No codex release fixes this as of 0.180.0.** Seen here on 0.154.0, 0.179.0 and 0.180.0, so pinning a version does not help. The smoke was last run on 0.180.0 (`TESTED_CODEX_VERSION`), and the PR comment notes when the installed version differs.
+- **Afinar wakes the helper.** When a helper has received its request and then used no CPU for 15 seconds, `afinar` sends it `SIGCONT` and the run carries on unchanged.
+- **If that does not help**, after 45 seconds `afinar` kills the codex process tree, restores the workspace and retries once. If the retry freezes too, the check exits 2 (cannot run).
+
+Each fault appears under `infra_events` on the task in `--json` (`"action": "resumed"` or `"voided"`) and as an `infra:` line in the text report. It never counts as a skill failure, and its time is left out of wall-time comparisons. To free a hung codex by hand, run `pkill -CONT -f codex-run-as-fs-helper`.
+
 ## 5. Making `live-smoke/mac-mini` a required check (GitHub Rulesets)
 
 Do not enable this until the worker has posted at least one `live-smoke/mac-mini` status on the repo so GitHub recognizes the status context.

@@ -183,6 +183,8 @@ def _task_to_dict(task: TaskReport) -> dict:
     }
     if task.workspace_access:
         payload["workspace_access"] = dict(task.workspace_access)
+    if task.infra_events:
+        payload["infra_events"] = [dict(event) for event in task.infra_events]
     return payload
 
 

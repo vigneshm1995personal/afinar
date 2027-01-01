@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+
 import pytest
 
 from afinar.harness.messages import auth_failure_message, usage_limit_message
@@ -47,3 +49,13 @@ def test_auth_failure_stderr_only() -> None:
 
 def test_auth_failure_plain_prose_not_matched() -> None:
     assert auth_failure_message("", "", "Error: not logged in. Run auth login.") is None
+
+
+@pytest.mark.parametrize("kind", ["error", "turn.failed"])
+def test_codex_usage_limit_event_is_cannot_run(kind: str) -> None:
+    text = "You\u2019ve hit your usage limit. Upgrade to Pro or try again at 2:19 PM."
+    body = {"message": text} if kind == "error" else {"error": {"message": text}}
+    assert usage_limit_message(json.dumps({"type": kind, **body})) is not None
+    prose = {"type": "item.completed", "item": {"type": "agent_message", "text": text}}
+    assert usage_limit_message(json.dumps(prose)) is None
+    assert usage_limit_message("", "", text) is None

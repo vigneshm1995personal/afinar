@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal, cast
 
+from afinar.engine.models import infra_lost_sec
 from afinar.errors import AfinarError
 from afinar.gate import CheckResult, run_check
 from afinar.no_skill_types import ArmMetricsDict
@@ -192,7 +193,8 @@ def run_baseline_comparison(
             checks=run_checks,
             tryout=tryout,
         )
-        wall_sec = round(time.monotonic() - started, 3)
+        lost_sec = infra_lost_sec(result.report.tasks) if result.report else 0.0
+        wall_sec = round(time.monotonic() - started - lost_sec, 3)
         usage = result.report.usage_totals if result.report else None
         metrics_by_arm[arm.id] = arm_metrics(usage, wall_sec=wall_sec)
         if result.exit_code == 2 or (result.report is None and result.error is not None):

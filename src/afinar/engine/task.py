@@ -484,6 +484,7 @@ def _build_task_report(
         model=result.model,
         review=review,
         workspace_access=result.workspace_access,
+        infra_events=result.infra_events,
     )
 
 

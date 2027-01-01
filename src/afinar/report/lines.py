@@ -244,3 +244,17 @@ def _workspace_access_lines(task: TaskReport) -> list[str]:
             f"{preview}{suffix}"
         )
     return lines
+
+
+def _infra_event_lines(task: TaskReport) -> list[str]:
+    lines: list[str] = []
+    for event in task.infra_events:
+        lost = f"{event['lost_sec']:.0f}s, not counted"
+        if event["action"] == "resumed":
+            lines.append(f"infra: codex's file helper was suspended and woken up ({lost})")
+        else:
+            lines.append(
+                f"infra: codex froze on attempt {event['attempt']} ({lost}); "
+                "retried in a clean workspace"
+            )
+    return lines

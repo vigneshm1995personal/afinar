@@ -5,7 +5,7 @@ from __future__ import annotations
 import errno
 import re
 from collections.abc import Sequence
-from typing import Any
+from typing import Any, Literal, TypedDict
 
 SKILL_CHANGED_MESSAGE = "This skill changed since it passed. Run the checks again, then install."
 
@@ -95,6 +95,34 @@ class HarnessError(AfinarError):
         self.diagnostics = diagnostics
 
 
+class InfraEvent(TypedDict):
+    """A harness fault that was not the skill's doing. Never holds prompts or paths."""
+
+    kind: str
+    action: Literal["resumed", "voided"]
+    attempt: int
+    lost_sec: float
+    blocked_sec: float
+    helper_cpu: str
+    codex_version: str
+    platform: str
+
+
+class HarnessStallError(HarnessError):
+    """Every attempt was voided by a harness fault, so the skill was never judged."""
+
+    def __init__(self, events: Sequence[InfraEvent]) -> None:
+        self.infra_events = list(events)
+        super().__init__(
+            "The codex CLI froze on every attempt. This check cannot run.",
+            hint=(
+                "This is not a skill failure: codex's file helper never started "
+                "(openai/codex#53537). Retry, or pick another harness with --harness."
+            ),
+            exit_code=2,
+        )
+
+
 WORKSPACE_ESCAPE_MESSAGE = "The agent used files outside its workspace. This check cannot run."
 ESCAPED_PATHS_SHOWN = 50
 
@@ -131,6 +159,8 @@ def error_payload(exc: AfinarError) -> dict[str, Any]:
     if escaped:
         payload["escaped_paths"] = list(escaped)
         payload["escaped_path_count"] = getattr(exc, "escaped_path_count", len(escaped))
+    if isinstance(exc, HarnessStallError):
+        payload["infra_events"] = list(exc.infra_events)
     escaped_details = getattr(exc, "escaped_details", None)
     if escaped_details:
         payload["escaped_details"] = list(escaped_details)
