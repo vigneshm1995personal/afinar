@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from test_engine import KILL_FAILURE, SKIP_FAILURE, FakeControl, TriggerEvidence, _task
+from test_engine import KILL_FAILURE, SKIP_FAILURE, TriggerEvidence, _task
 from test_harness_auth import _FakeSandbox
 from test_judge import _cfg
 
@@ -47,6 +47,7 @@ from afinar.harness.messages import (
     permission_errors_as_cannot_run,
     raise_if_never_started,
 )
+from afinar.live import RunControl
 from afinar.optimize.proposer import HarnessOptimizerAgent
 from afinar.sandbox import WORKSPACE_PREFIX, LocalSandbox
 from afinar.workspace_guard import evaluate_workspace_access
@@ -565,11 +566,25 @@ def test_an_agent_that_sent_any_event_is_still_scored() -> None:
     assert caught.value.exit_code == 2
 
 
+_STARTED = '{"type":"system","subtype":"init"}\n'
+_EPERM_OPEN = "Error: EPERM: operation not permitted, open '/x/y'\n"
+
+
 @pytest.mark.parametrize("returncode", [1, 126, 137, -9])
 @pytest.mark.parametrize("harness_cls", [CursorAgentHarness, CodexCliHarness, ClaudeCodeHarness])
-@pytest.mark.parametrize("requested", [None, "kill_requested", "skip_requested"])
-def test_startup_crash_is_cannot_run_unless_the_user_stopped_it(
-    requested: str | None,
+@pytest.mark.parametrize(
+    ("stdout", "stderr", "message"),
+    [
+        ("", "boom /x/y", AGENT_NOT_STARTED_MESSAGE),
+        (_STARTED, _EPERM_OPEN, AGENT_PERMISSION_MESSAGE),
+    ],
+)
+@pytest.mark.parametrize("stop", [None, "kill", "skip", "auth"])
+def test_agent_crash_is_cannot_run_unless_the_user_stopped_it(
+    stop: str | None,
+    stdout: str,
+    stderr: str,
+    message: str,
     harness_cls: type,
     returncode: int,
     tmp_path: Path,
@@ -579,13 +594,23 @@ def test_startup_crash_is_cannot_run_unless_the_user_stopped_it(
         monkeypatch.setattr(f"afinar.harness.auth._{kind}_ready", lambda _c: True)
     for name in ("agent", "codex", "claude"):
         monkeypatch.setattr(f"afinar.harness.bins._resolve_{name}_bin", lambda _p: "/bin/agent")
-    monkeypatch.setattr(
-        "afinar.harness.agents._sandbox_run",
-        lambda _s, command, **_k: subprocess.CompletedProcess(command, returncode, "", "boom /x/y"),
-    )
-    control = FakeControl()
-    if requested:
-        setattr(control, requested, True)
+    control = RunControl("r")
+    control.begin_task("a")
+
+    def crash(_sandbox: Any, command: Any, **_kwargs: Any) -> Any:
+        if stop == "kill":
+            control.request_kill()
+        elif stop == "skip":
+            control.request_skip()
+        elif stop == "auth":
+            control.on_line("stderr", "Error: Not logged in")
+            assert control.kill_requested
+            return subprocess.CompletedProcess(
+                command, returncode, stdout, stderr + "\nError: Not logged in"
+            )
+        return subprocess.CompletedProcess(command, returncode, stdout, stderr)
+
+    monkeypatch.setattr("afinar.harness.agents._sandbox_run", crash)
 
     def run() -> tuple[Any, Any]:
         return _harness_result_or_skip(
@@ -594,18 +619,19 @@ def test_startup_crash_is_cannot_run_unless_the_user_stopped_it(
             LocalSandbox(tmp_path / "ws"),
             [],
             5,
-            control,  # type: ignore[arg-type]
+            control,
         )
 
-    if requested:
+    if stop in ("kill", "skip"):
         result, skipped = run()
         assert result is None
-        assert skipped.failures == [KILL_FAILURE if "kill" in requested else SKIP_FAILURE]
+        assert skipped.failures == [KILL_FAILURE if stop == "kill" else SKIP_FAILURE]
         return
     with pytest.raises(HarnessError) as caught:
         run()
-    assert caught.value.message == AGENT_NOT_STARTED_MESSAGE
-    assert "/x/y" not in str(caught.value.hint)
+    if stop == "auth" and stdout == "":
+        message = "The agent is not signed in."
+    assert caught.value.message == message
 
 
 def test_startup_crash_stops_the_optimizer_too(tmp_path: Path) -> None:

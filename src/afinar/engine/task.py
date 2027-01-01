@@ -21,11 +21,7 @@ from afinar.engine.verdict import (
     _run_outcome_judge,
     _why_expected_output,
 )
-from afinar.errors import (
-    HarnessError,
-    SuiteError,
-    timeout_harness_error,
-)
+from afinar.errors import HarnessError, SuiteError, timeout_harness_error
 from afinar.harness import (
     Harness,
     HarnessResult,
@@ -424,6 +420,10 @@ def _harness_result_or_skip(
         result: HarnessResult = harness.run(sandbox, task.prompt, skills, timeout)
     except CheckAborted as exc:
         return None, _skipped_report(task, KILL_FAILURE if exc.reason == KILL else SKIP_FAILURE)
+    except HarnessError:
+        if control is None or (stop := control.user_stop) is None:
+            raise
+        return None, _skipped_report(task, KILL_FAILURE if stop == KILL else SKIP_FAILURE)
     except subprocess.TimeoutExpired as exc:
         blocked = timeout_harness_error(exc, timeout_sec=timeout)
         if blocked is not None:

@@ -178,6 +178,7 @@ class RunControl:
         self._skip_gen = 0
         self._skip_mark = 0
         self._kill = False
+        self._user_kill = False
         self._output_count = 0
         self._usage = Usage()
         self._jsonl_buf: list[str] = []
@@ -281,7 +282,7 @@ class RunControl:
         """Idempotent. True when this call newly requested a kill."""
         with self._lock:
             newly = not self._kill
-            self._kill = True
+            self._kill = self._user_kill = True
             proc = self._proc
         if proc is not None:
             self._terminate(proc)
@@ -296,6 +297,14 @@ class RunControl:
     def kill_requested(self) -> bool:
         with self._lock:
             return self._kill
+
+    @property
+    def user_stop(self) -> str | None:
+        """KILL or SKIP when the operator asked; an auth failure also kills, but is not a stop."""
+        with self._lock:
+            if self._user_kill:
+                return KILL
+            return SKIP if self._skip_gen > self._skip_mark else None
 
     # --- live durable flush (hosted Sandbox mid-check) --------------------
     def set_live_flush(self, fn: Any | None) -> None:

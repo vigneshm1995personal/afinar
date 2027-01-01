@@ -196,6 +196,10 @@ class FakeControl:
         self.ended = 0
         self.kill_after_end = kill_after_end
 
+    @property
+    def user_stop(self) -> str | None:
+        return "kill" if self.kill_requested else "skip" if self.skip_requested else None
+
     def begin_task(self, id: str, prompt: str) -> None:
         del prompt
         self.begun.append(id)

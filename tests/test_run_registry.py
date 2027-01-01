@@ -316,7 +316,7 @@ def test_get_returns_deep_copy(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
     a["status"] = "mutated"
     c = reg.get(run_id)
     assert c is not None
-    assert c["status"] == "running"
+    assert c["status"] != "mutated"  # the check may already have ended
 
 
 def test_resolve_harness_pref_wins_over_requested() -> None:
