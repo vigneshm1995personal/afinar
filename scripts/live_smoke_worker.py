@@ -53,6 +53,11 @@ DEFAULT_KEYCHAIN_SERVICE = "afinar-live-smoke-github-token"
 GITHUB_API_BASE = "https://api.github.com"
 DESCRIPTION_MAX_LEN = 140
 COMMENT_MARKER = "<!-- afinar-live-smoke -->"
+WORK_DIR_NAME = "work"
+MAX_RETRIES_LIMIT = 3
+STALE_RUN_SEC = 24 * 3600  # live runs touch their dir per harness, at most 2 h apart
+COMMENT_TAIL_CHARS = 2000
+ATTEMPT_LABEL_CHARS = 20
 
 _VERSION_LINE_RE = re.compile(r'^__version__\s*=\s*["\'][^"\']+["\']\s*$', re.MULTILINE)
 _SHIM_AFINAR_PIN_RE = re.compile(r"^afinar\s*([<>=!~].*)?$", re.IGNORECASE)
@@ -763,7 +768,7 @@ def format_pr_comment(
         lines.append("")
         for r in failed_tails:
             redacted = redact_output(
-                r.output_tail.strip()[-2000:],
+                r.output_tail.strip()[-COMMENT_TAIL_CHARS:],
                 extra_secrets=extra_secrets,
                 keyed_root=keyed_root,
             )
@@ -908,13 +913,14 @@ def run_harness_with_retry(
 ) -> HarnessResult:
     """Run one harness, retrying up to `max_retries` times on failure."""
     total_duration = 0.0
-    last_tail = ""
+    tails: list[str] = []
+    tail_chars = COMMENT_TAIL_CHARS // (max_retries + 1) - ATTEMPT_LABEL_CHARS
     attempts = 0
     for attempt in range(1, max_retries + 2):
         attempts = attempt
         passed, duration_s, tail = runner(harness)
         total_duration += duration_s
-        last_tail = tail
+        tails.append(f"[attempt {attempt}]\n{tail[-tail_chars:]}")
         if passed:
             return HarnessResult(
                 harness=harness,
@@ -928,7 +934,7 @@ def run_harness_with_retry(
         passed=False,
         attempts=attempts,
         duration_s=total_duration,
-        output_tail=last_tail,
+        output_tail="\n".join(tails),
     )
 
 
@@ -967,10 +973,20 @@ def make_pytest_harness_runner(
         except subprocess.TimeoutExpired:
             return False, time.monotonic() - t0, f"Timed out after {timeout_sec}s"
         duration = time.monotonic() - t0
-        combined = (proc.stdout + "\n" + proc.stderr).strip()
+        # Redact before any slicing: a cut through a key drops the prefix the patterns match on.
+        combined = redact_output((proc.stdout + "\n" + proc.stderr).strip(), keyed_root=keyed_root)
         return proc.returncode == 0, duration, combined[-3000:]
 
     return _run
+
+
+def _sweep_stale_runs(work_root: Path) -> None:
+    """Delete run dirs left by killed workers; age-gated so a live run is never touched."""
+    cutoff = time.time() - STALE_RUN_SEC
+    for run_dir in work_root.glob("run-*"):
+        with contextlib.suppress(FileNotFoundError):
+            if run_dir.lstat().st_mtime < cutoff:
+                shutil.rmtree(run_dir, ignore_errors=True)
 
 
 def execute_target(
@@ -993,8 +1009,12 @@ def execute_target(
 ) -> SmokeOutcome:
     """Checkout `target.sha`, consult cache, run 3-harness smoke if needed, and post status."""
     mirror_dir = state_dir / "repo.git"
+    # Not $TMPDIR: macOS dirhelper deletes files there with atimes over 3 days old (03:35 daily),
+    # and uv-cloned wheels keep the cache's old atimes, so a purge guts the venv mid-run.
+    work_root = state_dir / WORK_DIR_NAME
+    work_root.mkdir(parents=True, exist_ok=True)
 
-    with tempfile.TemporaryDirectory(prefix="afinar-smoke-") as tmp_root:
+    with tempfile.TemporaryDirectory(prefix="run-", dir=work_root) as tmp_root:
         tmp_path = Path(tmp_root)
         if local_checkout is not None:
             worktree_dir = local_checkout
@@ -1068,9 +1088,10 @@ def execute_target(
                     keyed_root=keyed_root,
                 )
 
-            results = [
-                run_harness_with_retry(h, runner=runner, max_retries=max_retries) for h in harnesses
-            ]
+            results = []
+            for h in harnesses:
+                os.utime(tmp_path)  # mark the run live for _sweep_stale_runs
+                results.append(run_harness_with_retry(h, runner=runner, max_retries=max_retries))
         # BLE001: catch install/harness error so status transitions to error instead of pending.
         except Exception as exc:  # noqa: BLE001
             err_msg = redact_output(f"{type(exc).__name__}: {exc}", keyed_root=keyed_root)
@@ -1220,7 +1241,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--keychain-service", default=DEFAULT_KEYCHAIN_SERVICE)
     parser.add_argument("--harnesses", default=",".join(DEFAULT_HARNESSES))
     parser.add_argument("--cache-ttl-hours", type=int, default=DEFAULT_CACHE_TTL_HOURS)
-    parser.add_argument("--max-retries", type=int, default=DEFAULT_MAX_RETRIES)
+    parser.add_argument(
+        "--max-retries",
+        type=int,
+        choices=range(MAX_RETRIES_LIMIT + 1),
+        default=DEFAULT_MAX_RETRIES,
+    )
     parser.add_argument("--python", dest="python_spec", default="3.12")
     parser.add_argument("--force", action="store_true", help="Ignore existing status & cache")
     parser.add_argument(
@@ -1245,6 +1271,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             msg = {"skipped": True, "reason": f"lock busy: {lock_path}"}
             print(json.dumps(msg) if args.as_json else f"skip: {msg['reason']}")
             return 0
+
+        work_root = args.state_dir / WORK_DIR_NAME
+        if work_root.is_symlink():
+            print(f"error: work directory must not be a symlink: {work_root}", file=sys.stderr)
+            return 2
+        _sweep_stale_runs(work_root)
 
         token = load_github_token(
             token_file=args.token_file,

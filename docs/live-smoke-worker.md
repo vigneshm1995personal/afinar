@@ -27,7 +27,7 @@ This creates:
 - Dedicated standard user `afinar-smoke` (`/Users/afinar-smoke`, mode `0700`, `IsHidden=1`, `Password="*"`)
 - `/Users/afinar-smoke/bin/live_smoke_worker.py` *(copied from the repo; re-run `sudo bash ops/mac-mini/setup_smoke_user.sh` after updating the worker script)*
 - `/Users/afinar-smoke/.config/afinar-live-smoke` (`0700`)
-- `/Users/afinar-smoke/.local/state/afinar-live-smoke` (`0700`, holds `worker.lock`, `cache.json`, and `repo.git`)
+- `/Users/afinar-smoke/.local/state/afinar-live-smoke` (`0700`, holds `worker.lock`, `cache.json`, `repo.git`, and per-run `work/`). Keep `--state-dir` out of `/tmp` and `$TMPDIR`: macOS deletes files there that were not accessed for 3 days (daily at 03:35), and `uv` installs packages with their old cached access times, so a purge can remove parts of the venv mid-run.
 - `/Users/afinar-smoke/keyed-workspace` (`0700`, `AFINAR_LIVE_SMOKE_ROOT`)
 - `/Users/afinar-smoke/logs` (`0750`)
 - `/Library/LaunchDaemons/com.afinar.live-smoke.plist` (polls every 600s, `Nice=10`, `LowPriorityIO=true`)
