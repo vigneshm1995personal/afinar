@@ -410,6 +410,13 @@ def test_permission_crash_detail_is_a_fixed_label(line: str, detail: str) -> Non
             1,
             id="errored-for-another-reason",
         ),
+        pytest.param(
+            '{"type":"result","subtype":"error_max_turns","is_error":true,"errors":["limit"],'
+            '"permission_denials":[{"tool_input":"EPERM"}]}\n',
+            "",
+            1,
+            id="claude-max-turns",
+        ),
         pytest.param('{"type":"turn.completed"}\n', _EPERM, 1, id="codex-finished"),
         pytest.param('{"type":"turn.failed"}\n', _EPERM, 1, id="codex-turn-failed"),
         pytest.param(
@@ -462,6 +469,9 @@ def test_every_harness_reports_permission_crash_as_cannot_run(
 
 
 _EPERM_TEXT = "EPERM: operation not permitted, mkdir '/Users/someone/.cursor/x'"
+_CLAUDE_EXECUTION_ERROR = json.dumps(
+    {"type": "result", "subtype": "error_during_execution", "errors": [_EPERM_TEXT]}
+)
 
 
 @pytest.mark.parametrize(
@@ -485,6 +495,8 @@ _EPERM_TEXT = "EPERM: operation not permitted, mkdir '/Users/someone/.cursor/x'"
             "",
             id="turn-failed",
         ),
+        pytest.param(_CLAUDE_EXECUTION_ERROR, "", id="claude-execution-error"),
+        pytest.param(_CLAUDE_EXECUTION_ERROR, _EPERM, id="claude-execution-error-and-stderr"),
     ],
 )
 def test_permission_crash_is_excluded_from_filing_ready(

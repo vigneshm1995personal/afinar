@@ -217,6 +217,8 @@ _PERMISSION_SYSCALL_RE = re.compile(
 )
 # Cursor and Claude Code end a run with `result`; Codex ends a turn with `turn.*`.
 _RUN_FINISHED_EVENTS = ("result", "turn.completed", "turn.failed")
+# Claude Code lists execution failures in `errors`.
+_ERROR_TEXT_KEYS = ("message", "error", "errors", "result")
 
 
 def _permission_error_label(text: str) -> str | None:
@@ -248,8 +250,12 @@ def permission_crash_detail(stdout: str, stderr: str, returncode: int | None) ->
             finished = kind in _RUN_FINISHED_EVENTS
             if not finished and kind != "error":
                 continue
-            failed = kind in ("error", "turn.failed") or event.get("is_error") is True
-            text = " ".join(str(event.get(key) or "") for key in ("message", "error", "result"))
+            failed = (
+                kind in ("error", "turn.failed")
+                or event.get("is_error") is True
+                or str(event.get("subtype") or "").startswith("error")
+            )
+            text = " ".join(str(event.get(key) or "") for key in _ERROR_TEXT_KEYS)
             label = _permission_error_label(text) if failed else None
             if finished:
                 return label
