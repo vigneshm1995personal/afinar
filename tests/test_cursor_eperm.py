@@ -628,7 +628,8 @@ def test_agent_crash_is_cannot_run_unless_the_user_stopped_it(
             )
         return subprocess.CompletedProcess(command, returncode, stdout, stderr)
 
-    monkeypatch.setattr("afinar.harness.agents._sandbox_run", crash)
+    for module in ("agents", "codex_stall"):
+        monkeypatch.setattr(f"afinar.harness.{module}._sandbox_run", crash)
 
     def run() -> tuple[Any, Any]:
         return _harness_result_or_skip(
