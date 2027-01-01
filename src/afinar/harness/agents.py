@@ -40,6 +40,7 @@ from afinar.harness.messages import (
     _codex_rejected_model,
     _raise_if_cannot_run,
     codex_chatgpt_model_hint,
+    permission_errors_as_cannot_run,
 )
 from afinar.harness.prompts import _agent_prompt
 from afinar.harness.selection import (
@@ -120,7 +121,8 @@ class CursorAgentHarness:
             from afinar.harness.auth import _probe_cursor_login_status
 
             auth_before = _probe_cursor_login_status(binary, env=runner_env)
-        with cursor_private_data_dir() if use_seatbelt else nullcontext() as data_dir:
+        private_dir = cursor_private_data_dir() if use_seatbelt else nullcontext()
+        with permission_errors_as_cannot_run(), private_dir as data_dir:
             if data_dir is not None:
                 prefix, sb_env = prepare_cursor_macos_seatbelt(sandbox.workspace, binary, data_dir)
                 command = [*prefix, *command]
@@ -163,6 +165,7 @@ class CursorAgentHarness:
             usage=harness_usage(proc.stdout or ""),
             auth_mode=AUTH_API_KEY if (self.cfg.cursor_api_key or "").strip() else AUTH_CLI_LOGIN,
             model=_cursor_used_model(proc.stdout or "", self.cfg.cursor_model),
+            data_dir=data_dir,
         )
 
 

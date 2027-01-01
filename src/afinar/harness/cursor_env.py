@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import contextlib
+import logging
 import os
 import re
-import shutil
 import sys
 import tempfile
 from collections.abc import Iterator
@@ -14,8 +14,9 @@ from pathlib import Path
 from afinar.compat_env import child_env, env_flag
 from afinar.compat_paths import WORKSPACE_STATE_DIRNAME
 from afinar.config import LLMConfig
-from afinar.errors import HarnessError, friendly_os_error
-from afinar.sandbox import _sandbox_env
+from afinar.sandbox import WORKSPACE_PREFIX, _sandbox_env, cleanup_temp_dir
+
+logger = logging.getLogger(__name__)
 
 CURSOR_HOME_DIRNAME = "cursor-home"
 # AFINAR_CURSOR_ISOLATE_HOME; legacy alias via compat_env
@@ -23,7 +24,7 @@ CURSOR_ISOLATE_HOME_ENV = "CURSOR_ISOLATE_HOME"
 CURSOR_MACOS_SEATBELT_ENV = "CURSOR_MACOS_SEATBELT"
 MACOS_SANDBOX_EXEC = "/usr/bin/sandbox-exec"
 SEATBELT_PROFILE_FILENAME = "seatbelt.sb"
-SHORT_TMP_DIR = "/tmp"  # noqa: S108 - parent for mkdtemp (0700, random name)
+SHORT_TMP_DIR = "/tmp"  # noqa: S108 - parent for TemporaryDirectory (0700, random name)
 
 _SAFE_PASSTHROUGH_EXACT = frozenset(
     {
@@ -128,21 +129,20 @@ def cursor_private_data_dir() -> Iterator[Path]:
     Cursor names its per-workspace folders with its own, changing rules (slug, hash, length
     fallbacks). Choosing the folder they all live in means the sandbox never has to predict
     those names. It sits directly in the system temp folder to keep the path short: Cursor
-    puts a Unix socket inside, and macOS caps socket paths at 103 chars.
+    puts a Unix socket inside, and macOS caps socket paths at 103 chars. The workspace prefix
+    makes the workspace guard void any other run that touches it.
     """
-    try:
-        root = tempfile.mkdtemp(prefix="afinar-cursor-", dir=SHORT_TMP_DIR)
-    except OSError as exc:
-        raise HarnessError(
-            friendly_os_error(exc, what="create a temp folder for the agent"), exit_code=2
-        ) from None
+    tmp = tempfile.TemporaryDirectory(prefix=f"{WORKSPACE_PREFIX}cursor-", dir=SHORT_TMP_DIR)
     try:
         # Cursor recognizes its own files by a `.cursor/projects` path segment.
-        data_dir = Path(os.path.realpath(root)) / ".cursor"
+        data_dir = Path(os.path.realpath(tmp.name)) / ".cursor"
         data_dir.mkdir()
         yield data_dir
     finally:
-        shutil.rmtree(root, ignore_errors=True)
+        try:
+            cleanup_temp_dir(tmp)
+        except OSError:
+            logger.warning("Couldn't remove the agent's temporary data folder.")
 
 
 def build_cursor_seatbelt_profile(

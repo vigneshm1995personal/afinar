@@ -13,6 +13,7 @@ from afinar.config import (
 )
 from afinar.errors import agent_timeout_error
 from afinar.harness.base import CODEX_CHATGPT_DEFAULT
+from afinar.harness.messages import permission_errors_as_cannot_run
 from afinar.sandbox import Sandbox
 
 
@@ -282,6 +283,7 @@ def _sandbox_run(
     timeout: int,
 ) -> subprocess.CompletedProcess[str]:
     try:
-        return sandbox.run(command, env=env, timeout=timeout)
+        with permission_errors_as_cannot_run():
+            return sandbox.run(command, env=env, timeout=timeout)
     except subprocess.TimeoutExpired:
         raise agent_timeout_error(timeout) from None

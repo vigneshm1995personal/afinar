@@ -3,6 +3,7 @@ files, and a permission crash is cannot-run (exit 2), never a failed case."""
 
 from __future__ import annotations
 
+import errno
 import hashlib
 import json
 import os
@@ -11,6 +12,7 @@ import re
 import stat
 import subprocess
 import sys
+import tempfile
 import urllib.parse
 from collections.abc import Callable
 from pathlib import Path
@@ -37,8 +39,10 @@ from afinar.harness.messages import (
     AGENT_PERMISSION_MESSAGE,
     _raise_if_cannot_run,
     permission_crash_detail,
+    permission_errors_as_cannot_run,
 )
-from afinar.sandbox import LocalSandbox
+from afinar.sandbox import WORKSPACE_PREFIX, LocalSandbox
+from afinar.workspace_guard import evaluate_workspace_access
 
 _EPERM = (
     "Error: EPERM: operation not permitted, mkdir "
@@ -51,9 +55,9 @@ needs_seatbelt = pytest.mark.skipif(
 )
 
 _ODD_NAMES = [
-    "skillgate-_abc1234",  # the reported crash: mkdtemp suffix starting with "_"
-    "skillgate-abc1234_",
-    "skillgate--a--b",
+    f"{WORKSPACE_PREFIX}_abc1234",  # the reported crash: mkdtemp suffix starting with "_"
+    f"{WORKSPACE_PREFIX}abc1234_",
+    f"{WORKSPACE_PREFIX}-a--b",
     "-_-",
     "a__b..c",
     ".hidden.",
@@ -123,7 +127,7 @@ def _run_fake_cursor(
 
 
 @needs_seatbelt
-@pytest.mark.parametrize("name", ["skillgate-abc1234", "skillgate-_abc1234"])
+@pytest.mark.parametrize("name", [f"{WORKSPACE_PREFIX}abc1234", f"{WORKSPACE_PREFIX}_abc1234"])
 def test_workspace_suffix_starting_with_underscore_does_not_crash(
     name: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -187,15 +191,83 @@ def test_private_data_dir_is_private_unique_and_removed() -> None:
     assert not third.parent.exists()
 
 
-def test_private_data_dir_failure_is_cannot_run(monkeypatch: pytest.MonkeyPatch) -> None:
-    def deny(**_kwargs: object) -> str:
-        raise PermissionError(1, "Operation not permitted", "/private/tmp/someone")
+def test_private_data_dir_is_removed_when_the_agent_locks_it() -> None:
+    with cursor_private_data_dir() as data_dir:
+        locked = data_dir / "projects" / "locked"
+        locked.mkdir(parents=True)
+        (locked / "file").write_text("x", encoding="utf-8")
+        locked.chmod(0)
+    assert not data_dir.parent.exists()
 
-    monkeypatch.setattr("afinar.harness.cursor_env.tempfile.mkdtemp", deny)
-    with pytest.raises(HarnessError) as caught, cursor_private_data_dir():
+
+def test_failed_cleanup_warns_without_failing_the_run(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    def deny(tmp: tempfile.TemporaryDirectory[str]) -> None:
+        tmp.cleanup()
+        raise PermissionError(errno.EPERM, "Operation not permitted", "/private/tmp/someone")
+
+    monkeypatch.setattr("afinar.harness.cursor_env.cleanup_temp_dir", deny)
+    with caplog.at_level("WARNING"), cursor_private_data_dir():
         pass
+    assert "Couldn't remove the agent's temporary data folder." in caplog.text
+    assert "someone" not in caplog.text
+
+
+@pytest.mark.parametrize(
+    "target",
+    [
+        "afinar.harness.cursor_env.tempfile.TemporaryDirectory",
+        "afinar.harness.cursor_env.Path.mkdir",
+        "afinar.harness.cursor_env.Path.write_text",
+        "afinar.sandbox.subprocess.run",
+    ],
+)
+def test_permission_error_while_starting_cursor_is_cannot_run(
+    target: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("afinar.harness.auth._cursor_ready", lambda _c: True)
+    monkeypatch.setattr("afinar.harness.bins._resolve_agent_bin", lambda _p: "/bin/agent")
+    monkeypatch.setattr("afinar.harness.cursor_env.cursor_macos_seatbelt_enabled", lambda: True)
+    monkeypatch.setenv("AFINAR_CURSOR_ISOLATE_HOME", "0")
+    sandbox = LocalSandbox(tmp_path / "ws")
+
+    def deny(*_args: object, **_kwargs: object) -> None:
+        raise PermissionError(errno.EPERM, "Operation not permitted", "/Users/someone/x")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(target, deny)
+        with pytest.raises(HarnessError) as caught:
+            CursorAgentHarness(_cfg(cursor_api_key="cur-test")).run(sandbox, "task", [], 5)
+    assert caught.value.message == AGENT_PERMISSION_MESSAGE
     assert caught.value.exit_code == 2
-    assert "someone" not in f"{caught.value.message}{caught.value.hint}"
+    assert "EPERM" in str(caught.value.hint)
+    assert "someone" not in str(caught.value.hint)
+
+
+def test_other_os_errors_are_not_relabelled() -> None:
+    with pytest.raises(FileNotFoundError), permission_errors_as_cannot_run():
+        raise FileNotFoundError(errno.ENOENT, "No such file or directory")
+
+
+@pytest.mark.parametrize("tool", ["readToolCall", "editToolCall"])
+def test_guard_allows_own_data_dir_and_voids_another_runs(tool: str, tmp_path: Path) -> None:
+    workspace = tmp_path / "ws"
+    workspace.mkdir()
+    with cursor_private_data_dir() as own, cursor_private_data_dir() as other:
+
+        def void(path: Path) -> tuple[str, ...]:
+            event = {
+                "type": "tool_call",
+                "subtype": "started",
+                "tool_call": {tool: {"args": {"path": str(path / "projects" / "p" / "out.txt")}}},
+            }
+            return evaluate_workspace_access(
+                json.dumps(event), workspace, protected_roots=[], data_dir=own
+            ).void
+
+        assert void(own) == ()
+        assert len(void(other)) == 1
 
 
 def test_symlinked_cursor_home_resolves_for_ai_tracking(tmp_path: Path) -> None:
@@ -231,38 +303,36 @@ def test_fresh_machine_gets_a_cursor_home(tmp_path: Path, monkeypatch: pytest.Mo
     assert (workspace / WORKSPACE_STATE_DIRNAME / "seatbelt.sb").is_file()
 
 
-def test_permission_crash_raises_cannot_run_with_redacted_detail() -> None:
+def test_permission_crash_raises_cannot_run_with_fixed_wording() -> None:
     with pytest.raises(HarnessError) as caught:
         _raise_if_cannot_run("", _EPERM, returncode=1)
     exc = caught.value
     assert exc.message == AGENT_PERMISSION_MESSAGE
     assert exc.exit_code == 2
-    assert exc.hint is not None
-    assert "EPERM: operation not permitted, mkdir" in exc.hint
-    assert "someone" not in exc.hint
-    assert "9e7a8d9" not in exc.hint
+    assert exc.hint == (
+        "Afinar AI did not score this run. Retry it. Reported error: EPERM during mkdir."
+    )
 
 
 @pytest.mark.parametrize(
-    "line",
+    ("line", "detail"),
     [
-        "Error: EACCES: permission denied, open '/home/someone/x'",
-        "\x1b[31mError: EPERM: operation not permitted, mkdir '/Users/someone/a b/c'\x1b[0m",
-        "Error: Operation not permitted (os error 1) at /opt/someone/cfg",
-        "sandbox-exec: execvp() of '/Users/someone/bin/agent' failed: Operation not permitted",
+        ("Error: EACCES: permission denied, open '/home/someone/x'", "EACCES during open"),
+        ("\x1b[31mError: EPERM: operation not permitted, mkdir '/Users/O'Connor/My Co/.cursor/p'",
+         "EPERM during mkdir"),
+        ("Error: EPERM: operation not permitted, mkdir relative/My Secret/x", "EPERM during mkdir"),
+        ("Error: EPERM: operation not permitted, secretword '/x'", "EPERM"),
+        ("Error: Operation not permitted (os error 1) at /opt/someone/cfg", "EPERM"),
+        ("Error: Permission denied (os error 13) at /opt/someone/cfg", "EACCES"),
+        ("sandbox-exec: execvp() of '/Users/someone/agent' failed: Operation not permitted",
+         "EPERM"),
+        ('{"type":"error","message":"EPERM: operation not permitted, mkdir \'/Users/someone/x\'"}',
+         "EPERM during mkdir"),
     ],
-)
-def test_permission_crash_detail_redacts_paths(line: str) -> None:
-    detail = permission_crash_detail("", line, 1)
-    assert detail is not None
-    assert "someone" not in detail
-    assert "\x1b" not in detail
-
-
-def test_permission_crash_detail_redacts_known_secret() -> None:
-    detail = permission_crash_detail("", "Error: EPERM: hunter2, open", 1, known="hunter2")
-    assert detail is not None
-    assert "hunter2" not in detail
+)  # fmt: skip
+def test_permission_crash_detail_is_a_fixed_label(line: str, detail: str) -> None:
+    assert permission_crash_detail("", line, 1) == detail
+    assert permission_crash_detail(line, "", 1) == detail
 
 
 @pytest.mark.parametrize(
@@ -279,6 +349,13 @@ def test_permission_crash_detail_redacts_known_secret() -> None:
             1,
             id="tool-output-only",
         ),
+        pytest.param(
+            '{"type":"tool_call","output":"a\u2028Error: EPERM: operation not permitted, open"}\n',
+            "",
+            1,
+            id="tool-output-with-unicode-line-separator",
+        ),
+        pytest.param('{"type":["error"],"message":"EPERM"}\n', "", 1, id="malformed-event-type"),
         pytest.param("", _EPERM, None, id="unknown-exit"),
     ],
 )

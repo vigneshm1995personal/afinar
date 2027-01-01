@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import contextlib
+import errno
 import json
 import re
+from collections.abc import Iterator
 
 from afinar.errors import HarnessError
 from afinar.harness.base import (
@@ -12,7 +15,6 @@ from afinar.harness.base import (
     CODEX_CHATGPT_DEFAULT,
 )
 from afinar.harness.diagnostics import AuthFailureCapture, build_auth_diagnostics
-from afinar.redact import redact_harness_text
 
 _MODEL_ACCESS_ERROR = re.compile(
     r"(?:"
@@ -200,51 +202,73 @@ def cannot_run_message(stdout: str, stderr: str = "", transcript: str = "") -> s
     )
 
 
-AGENT_PERMISSION_MESSAGE = "The agent crashed on a file permission error. This check cannot run."
-
-_PERMISSION_CRASH_RE = re.compile(
-    r"\bEPERM\b|\bEACCES\b|operation not permitted|permission denied \(os error",
-    re.IGNORECASE,
+AGENT_PERMISSION_MESSAGE = (
+    "The agent was stopped by a file permission error. This check cannot run."
 )
-_ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
-_PATH_RE = re.compile(r"""(?<=')[/~][^']*(?=')|(?<=")[/~][^"]*(?=")|(?<![\w.~/])[/~][^\s'",;)]+""")
+
+_PERMISSION_ERROR_RE = re.compile(
+    r"\b(EPERM|EACCES)\b|operation not permitted|permission denied \(os error", re.IGNORECASE
+)
+# Only these fixed words ever reach the report: the rest of the line can hold private paths.
+_PERMISSION_SYSCALL_RE = re.compile(
+    r"\b(?:EPERM|EACCES): [a-z ]+, "
+    r"(access|bind|chmod|connect|copyfile|link|listen|lstat|mkdir|open|read|rename|rmdir"
+    r"|scandir|spawn|stat|symlink|unlink|write)\b"
+)
 # Cursor and Claude Code end a run with `result`; Codex ends a turn with `turn.*`.
-_RUN_FINISHED_EVENTS = frozenset({"result", "turn.completed", "turn.failed"})
+_RUN_FINISHED_EVENTS = ("result", "turn.completed", "turn.failed")
 
 
-def permission_crash_detail(
-    stdout: str,
-    stderr: str,
-    returncode: int | None,
-    *,
-    known: str | None = None,
-) -> str | None:
-    """Redacted EPERM/EACCES line when the agent process died before finishing its run.
+def _permission_error_label(text: str) -> str | None:
+    match = _PERMISSION_ERROR_RE.search(text)
+    if match is None:
+        return None
+    code = (match.group(1) or ("EACCES" if "denied" in match.group().lower() else "EPERM")).upper()
+    syscall = _PERMISSION_SYSCALL_RE.search(text)
+    return f"{code} during {syscall.group(1)}" if syscall else code
 
-    Only plain CLI output counts: tool output arrives inside JSON events, and a run that
-    reported its own end is scored as usual.
+
+def permission_crash_detail(stdout: str, stderr: str, returncode: int | None) -> str | None:
+    """Label for an EPERM/EACCES that killed the agent CLI before it finished its run.
+
+    Only the CLI's own output counts (plain text or an `error` event), never tool output. A
+    run that reported its own end is scored as usual.
     """
     if not returncode:
         return None
     found: str | None = None
-    for line in [*stderr.splitlines(), *stdout.splitlines()]:
+    for line in [*stderr.split("\n"), *stdout.split("\n")]:
         text = line.strip()
         if text.startswith("{"):
             try:
                 event = json.loads(text)
             except json.JSONDecodeError:
                 continue
-            if isinstance(event, dict) and event.get("type") in _RUN_FINISHED_EVENTS:
+            kind = event.get("type") if isinstance(event, dict) else None
+            if kind in _RUN_FINISHED_EVENTS:
                 return None
-        elif found is None and _PERMISSION_CRASH_RE.search(text):
-            found = text
-    if found is None:
-        return None
-    plain = _PATH_RE.sub(
-        lambda m: "~/.cursor/<path>" if "/.cursor/" in m.group() else "<path>",
-        _ANSI_RE.sub("", found),
+            if kind != "error":
+                continue
+            text = f"{event.get('message') or ''} {event.get('error') or ''}"
+        found = found or _permission_error_label(text)
+    return found
+
+
+def agent_permission_error(detail: str) -> HarnessError:
+    return HarnessError(
+        AGENT_PERMISSION_MESSAGE,
+        hint=f"Afinar AI did not score this run. Retry it. Reported error: {detail}.",
+        exit_code=2,
     )
-    return redact_harness_text(plain, known=known)[:300]
+
+
+@contextlib.contextmanager
+def permission_errors_as_cannot_run() -> Iterator[None]:
+    """Turn a PermissionError while preparing or launching an agent into cannot-run."""
+    try:
+        yield
+    except PermissionError as exc:
+        raise agent_permission_error(errno.errorcode.get(exc.errno or 0, "EPERM")) from None
 
 
 def _raise_if_cannot_run(
@@ -270,14 +294,9 @@ def _raise_if_cannot_run(
             hint="Pick an available model, then retry.",
             exit_code=2,
         )
-    known = capture.known_secret if capture is not None else None
-    detail = permission_crash_detail(stdout, stderr, returncode, known=known)
+    detail = permission_crash_detail(stdout, stderr, returncode)
     if detail is not None:
-        raise HarnessError(
-            AGENT_PERMISSION_MESSAGE,
-            hint=f"Afinar AI did not score this run. Retry it. The agent reported: {detail}",
-            exit_code=2,
-        )
+        raise agent_permission_error(detail)
 
 
 def auth_failure_message(stdout: str, stderr: str, transcript: str = "") -> str | None:
