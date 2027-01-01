@@ -12,6 +12,7 @@ from mcp.server.fastmcp.exceptions import ToolError
 from afinar.errors import AfinarError
 from afinar.mcp import tools as mcp_tools
 from afinar.mcp.context import McpContext
+from afinar.mcp.optimize import OptimizeSkillResult
 from afinar.mcp.stdio_guard import ProtocolStreams
 from afinar.mcp.traces import TraceExportResult, TraceImportResult
 
@@ -309,6 +310,45 @@ def build_server(ctx: McpContext) -> FastMCP:
             run_ids=run_ids,
             latest_only=latest_only,
             no_labels=no_labels,
+        )
+
+    @server.tool()
+    def optimize_skill(
+        skill: str,
+        out_dir: str | None = None,
+        harness: Literal["auto", "cursor-agent", "codex", "claude"] = "auto",
+        model: str | None = None,
+        optimizer_harness: Literal["auto", "cursor-agent", "codex", "claude"] | None = None,
+        optimizer_model: str | None = None,
+        max_rounds: int = 3,
+        verify_runs: int = 1,
+        holdout: float = 0.3,
+        seed: int = 0,
+        trap: list[str] | None = None,
+        guard: list[str] | None = None,
+        timeout_sec: int | None = None,
+        no_judge: bool = False,
+        dry_run: bool = False,
+    ) -> OptimizeSkillResult:
+        """Propose a fixed SKILL.md from failing cases and verify before/after with held-out."""
+        return _call_typed(
+            ctx,
+            mcp_tools.optimize_skill,
+            skill=skill,
+            out_dir=out_dir,
+            harness=harness,
+            model=model,
+            optimizer_harness=optimizer_harness,
+            optimizer_model=optimizer_model,
+            max_rounds=max_rounds,
+            verify_runs=verify_runs,
+            holdout=holdout,
+            seed=seed,
+            trap=trap,
+            guard=guard,
+            timeout_sec=timeout_sec,
+            no_judge=no_judge,
+            dry_run=dry_run,
         )
 
     @server.tool()
