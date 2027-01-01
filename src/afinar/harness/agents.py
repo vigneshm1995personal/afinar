@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from contextlib import nullcontext
 
 import afinar.harness.auth as auth
 import afinar.harness.bins as bins
@@ -92,6 +93,7 @@ class CursorAgentHarness:
             _cursor_harness_extra,
             cursor_isolated_home_env,
             cursor_macos_seatbelt_enabled,
+            cursor_private_data_dir,
             cursor_runner_child_env,
             prepare_cursor_macos_seatbelt,
         )
@@ -112,17 +114,18 @@ class CursorAgentHarness:
         env.update(_cursor_harness_extra(self.cfg))
         if not getattr(sandbox, "workspace_aliases", ()):
             env.update(cursor_isolated_home_env(sandbox.workspace, self.cfg))
-        if use_seatbelt:
-            prefix, sb_env = prepare_cursor_macos_seatbelt(sandbox.workspace, binary)
-            command = [*prefix, *command]
-            env.update(sb_env)
         runner_env = cursor_runner_child_env(self.cfg, task=prompt)
         auth_before: bool | None = None
         if not (self.cfg.cursor_api_key or "").strip():
             from afinar.harness.auth import _probe_cursor_login_status
 
             auth_before = _probe_cursor_login_status(binary, env=runner_env)
-        proc = _sandbox_run(sandbox, command, env=env, timeout=timeout_sec)
+        with cursor_private_data_dir() if use_seatbelt else nullcontext() as data_dir:
+            if data_dir is not None:
+                prefix, sb_env = prepare_cursor_macos_seatbelt(sandbox.workspace, binary, data_dir)
+                command = [*prefix, *command]
+                env.update(sb_env)
+            proc = _sandbox_run(sandbox, command, env=env, timeout=timeout_sec)
         capture = AuthFailureCapture(
             harness=self.name,
             returncode=proc.returncode,
@@ -137,6 +140,7 @@ class CursorAgentHarness:
         _raise_if_cannot_run(
             proc.stdout or "",
             proc.stderr or "",
+            returncode=proc.returncode,
             capture=capture,
         )
         transcript = _cursor_transcript(proc.stdout or "", proc.stderr or "")
@@ -220,7 +224,7 @@ class CodexCliHarness:
         if codex_home:
             env["CODEX_HOME"] = codex_home
         proc = _sandbox_run(sandbox, command, env=env, timeout=timeout_sec)
-        _raise_if_cannot_run(proc.stdout or "", proc.stderr or "")
+        _raise_if_cannot_run(proc.stdout or "", proc.stderr or "", returncode=proc.returncode)
         transcript = _codex_transcript(proc.stdout or "", proc.stderr or "")
         if _codex_rejected_chatgpt_model(proc.stdout or "", proc.stderr or ""):
             rejected, accepted = _codex_rejected_model(proc.stdout or "", proc.stderr or "")
@@ -315,7 +319,7 @@ class ClaudeCodeHarness:
             env["ANTHROPIC_API_KEY"] = self.cfg.anthropic_api_key
         env = _claude_sandbox_env(sandbox.workspace, env)
         proc = _sandbox_run(sandbox, command, env=env, timeout=timeout_sec)
-        _raise_if_cannot_run(proc.stdout or "", proc.stderr or "")
+        _raise_if_cannot_run(proc.stdout or "", proc.stderr or "", returncode=proc.returncode)
         requested = (self.cfg.anthropic_model or "").strip() or None
         if _claude_model_access_error(proc.stdout or "", proc.stderr or ""):
             raise HarnessError(

@@ -12,6 +12,7 @@ from afinar.harness.base import (
     CODEX_CHATGPT_DEFAULT,
 )
 from afinar.harness.diagnostics import AuthFailureCapture, build_auth_diagnostics
+from afinar.redact import redact_harness_text
 
 _MODEL_ACCESS_ERROR = re.compile(
     r"(?:"
@@ -199,11 +200,59 @@ def cannot_run_message(stdout: str, stderr: str = "", transcript: str = "") -> s
     )
 
 
+AGENT_PERMISSION_MESSAGE = "The agent crashed on a file permission error. This check cannot run."
+
+_PERMISSION_CRASH_RE = re.compile(
+    r"\bEPERM\b|\bEACCES\b|operation not permitted|permission denied \(os error",
+    re.IGNORECASE,
+)
+_ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
+_PATH_RE = re.compile(r"""(?<=')[/~][^']*(?=')|(?<=")[/~][^"]*(?=")|(?<![\w.~/])[/~][^\s'",;)]+""")
+# Cursor and Claude Code end a run with `result`; Codex ends a turn with `turn.*`.
+_RUN_FINISHED_EVENTS = frozenset({"result", "turn.completed", "turn.failed"})
+
+
+def permission_crash_detail(
+    stdout: str,
+    stderr: str,
+    returncode: int | None,
+    *,
+    known: str | None = None,
+) -> str | None:
+    """Redacted EPERM/EACCES line when the agent process died before finishing its run.
+
+    Only plain CLI output counts: tool output arrives inside JSON events, and a run that
+    reported its own end is scored as usual.
+    """
+    if not returncode:
+        return None
+    found: str | None = None
+    for line in [*stderr.splitlines(), *stdout.splitlines()]:
+        text = line.strip()
+        if text.startswith("{"):
+            try:
+                event = json.loads(text)
+            except json.JSONDecodeError:
+                continue
+            if isinstance(event, dict) and event.get("type") in _RUN_FINISHED_EVENTS:
+                return None
+        elif found is None and _PERMISSION_CRASH_RE.search(text):
+            found = text
+    if found is None:
+        return None
+    plain = _PATH_RE.sub(
+        lambda m: "~/.cursor/<path>" if "/.cursor/" in m.group() else "<path>",
+        _ANSI_RE.sub("", found),
+    )
+    return redact_harness_text(plain, known=known)[:300]
+
+
 def _raise_if_cannot_run(
     stdout: str,
     stderr: str,
     transcript: str = "",
     *,
+    returncode: int | None = None,
     capture: AuthFailureCapture | None = None,
 ) -> None:
     _raise_if_auth_failed(stdout, stderr, transcript, capture=capture)
@@ -215,13 +264,20 @@ def _raise_if_cannot_run(
             exit_code=2,
         )
     blocked = model_unavailable_message(stdout, stderr, transcript)
-    if blocked is None:
-        return
-    raise HarnessError(
-        blocked,
-        hint="Pick an available model, then retry.",
-        exit_code=2,
-    )
+    if blocked is not None:
+        raise HarnessError(
+            blocked,
+            hint="Pick an available model, then retry.",
+            exit_code=2,
+        )
+    known = capture.known_secret if capture is not None else None
+    detail = permission_crash_detail(stdout, stderr, returncode, known=known)
+    if detail is not None:
+        raise HarnessError(
+            AGENT_PERMISSION_MESSAGE,
+            hint=f"Afinar AI did not score this run. Retry it. The agent reported: {detail}",
+            exit_code=2,
+        )
 
 
 def auth_failure_message(stdout: str, stderr: str, transcript: str = "") -> str | None:

@@ -2,15 +2,19 @@
 
 from __future__ import annotations
 
-import hashlib
+import contextlib
 import os
 import re
+import shutil
 import sys
+import tempfile
+from collections.abc import Iterator
 from pathlib import Path
 
 from afinar.compat_env import child_env, env_flag
 from afinar.compat_paths import WORKSPACE_STATE_DIRNAME
 from afinar.config import LLMConfig
+from afinar.errors import HarnessError, friendly_os_error
 from afinar.sandbox import _sandbox_env
 
 CURSOR_HOME_DIRNAME = "cursor-home"
@@ -19,6 +23,7 @@ CURSOR_ISOLATE_HOME_ENV = "CURSOR_ISOLATE_HOME"
 CURSOR_MACOS_SEATBELT_ENV = "CURSOR_MACOS_SEATBELT"
 MACOS_SANDBOX_EXEC = "/usr/bin/sandbox-exec"
 SEATBELT_PROFILE_FILENAME = "seatbelt.sb"
+SHORT_TMP_DIR = "/tmp"  # noqa: S108 - parent for mkdtemp (0700, random name)
 
 _SAFE_PASSTHROUGH_EXACT = frozenset(
     {
@@ -116,49 +121,50 @@ def _sbpl_quote(path: str) -> str:
     return path.replace("\\", "\\\\").replace('"', '\\"')
 
 
-def _cursor_project_dirs(home: str, ws_real: str) -> list[str]:
-    """Exact `~/.cursor/projects/<slug>` dirs cursor-agent uses for this workspace only.
+@contextlib.contextmanager
+def cursor_private_data_dir() -> Iterator[Path]:
+    """Yield a private ``CURSOR_DATA_DIR`` for one run, and remove it afterwards.
 
-    Cursor writes `.workspace-trusted` under the full slug and creates its IPC socket
-    under a shortened `prefix[:83]-sha256[:7]` sibling when the path exceeds 91 chars
-    (falling back to `/private/tmp/.cursor/<slug>` when `$HOME/.cursor` itself is > 83 chars).
+    Cursor names its per-workspace folders with its own, changing rules (slug, hash, length
+    fallbacks). Choosing the folder they all live in means the sandbox never has to predict
+    those names. It sits directly in the system temp folder to keep the path short: Cursor
+    puts a Unix socket inside, and macOS caps socket paths at 103 chars.
     """
-    slug = re.sub(r"[^A-Za-z0-9-]+", "-", ws_real.lstrip("/")).strip("-")
-    base = f"{home}/.cursor/projects"
-    full = f"{base}/{slug}"
-    paths = [full]
-    if len(base) > 83:
-        fallback_base = "/private/tmp/.cursor"
-        fb_full = f"{fallback_base}/{slug}"
-        paths.append(fb_full)
-        if len(fb_full) > 91:
-            digest = hashlib.sha256(fb_full.encode("utf-8")).hexdigest()[:7]
-            paths.append(f"{fb_full[:83]}-{digest}")
-    elif len(full) > 91:
-        digest = hashlib.sha256(full.encode("utf-8")).hexdigest()[:7]
-        paths.append(f"{full[:83]}-{digest}")
-    return paths
+    try:
+        root = tempfile.mkdtemp(prefix="afinar-cursor-", dir=SHORT_TMP_DIR)
+    except OSError as exc:
+        raise HarnessError(
+            friendly_os_error(exc, what="create a temp folder for the agent"), exit_code=2
+        ) from None
+    try:
+        # Cursor recognizes its own files by a `.cursor/projects` path segment.
+        data_dir = Path(os.path.realpath(root)) / ".cursor"
+        data_dir.mkdir()
+        yield data_dir
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
 
 
 def build_cursor_seatbelt_profile(
     workspace: Path,
     binary: str,
     *,
+    data_dir: Path | None = None,
     home_dir: Path | None = None,
 ) -> str:
     """Seatbelt SBPL profile confining cursor-agent (including built-in file tools) to workspace.
 
     Denies all file writes by default and denies file reads under ``$HOME``, ``/private/tmp``,
     and the workspace's parent temp folder (blocking sibling/stale temp workspaces,
-    ``~/Library``, ``~/.cursor/mcp.json``, ``cli-config.json``, ``mcp-auth.json``, and all
-    other ``~/.cursor/projects/*`` folders). Allows only:
+    ``~/Library``, ``~/.cursor/mcp.json``, ``cli-config.json``, ``mcp-auth.json``, and every
+    ``~/.cursor/projects/*`` folder). Allows only:
     - ``workspace`` (read/write);
     - standard stdio/pty devices (``/dev/null``, ``/dev/tty``, ``/dev/ptmx``, ``/dev/ttys*``);
     - Apple ``xcrun`` cache files (``/private/var/folders/.../T/xcrun_db*``) so ``git`` and
       Xcode CLI shims work cleanly;
     - the ``cursor-agent`` binary directory (read-only);
-    - the current workspace's exact ``~/.cursor/projects/<slug>`` dir(s) (read/write, required
-      for ``--trust`` and Cursor's per-workspace IPC socket);
+    - ``data_dir``, this run's private ``CURSOR_DATA_DIR`` (read/write, holds Cursor's trust
+      marker, transcripts, and IPC socket under whatever names Cursor picks);
     - ``~/.cursor/ai-tracking`` (read/write, required by Cursor's ``editToolCall``, which hangs
       indefinitely on macOS when its SQLite tracking DB cannot be opened/written).
 
@@ -168,10 +174,10 @@ def build_cursor_seatbelt_profile(
     """
     ws_real = os.path.realpath(str(workspace))
     ws_parent = os.path.dirname(ws_real)
-    home = os.path.realpath(str(home_dir or Path.home()))
+    raw_home = str(home_dir or Path.home())
+    home = os.path.realpath(raw_home)
     bin_real = os.path.realpath(binary)
     bin_real_dir = os.path.dirname(bin_real)
-    project_dirs = _cursor_project_dirs(home, ws_real)
 
     lines = [
         "(version 1)",
@@ -193,11 +199,12 @@ def build_cursor_seatbelt_profile(
             f'(allow file-read-data (literal "{_sbpl_quote(binary)}"))',
         ]
     )
-    for proj in project_dirs:
-        qproj = _sbpl_quote(proj)
-        lines.append(f'(allow file-read-data (subpath "{qproj}"))')
-        lines.append(f'(allow file-write* (subpath "{qproj}"))')
-    ai_tracking = _sbpl_quote(f"{home}/.cursor/ai-tracking")
+    if data_dir is not None:
+        qdata = _sbpl_quote(os.path.realpath(str(data_dir)))
+        lines.append(f'(allow file-read-data (subpath "{qdata}"))')
+        lines.append(f'(allow file-write* (subpath "{qdata}"))')
+    # Resolve ~/.cursor only: the agent can write ai-tracking, so a link there is untrusted.
+    ai_tracking = _sbpl_quote(os.path.realpath(f"{raw_home}/.cursor") + "/ai-tracking")
     lines.extend(
         [
             f'(allow file-read-data (subpath "{ai_tracking}"))',
@@ -212,22 +219,27 @@ def build_cursor_seatbelt_profile(
 def prepare_cursor_macos_seatbelt(
     workspace: Path,
     binary: str,
+    data_dir: Path,
 ) -> tuple[list[str], dict[str, str]]:
     """Write the Seatbelt profile under the workspace state dir and return (prefix, env)."""
     state_dir = workspace / WORKSPACE_STATE_DIRNAME
     state_dir.mkdir(parents=True, exist_ok=True)
     tmp_dir = state_dir / "tmp"
     tmp_dir.mkdir(parents=True, exist_ok=True)
+    # Cursor creates ~/.cursor/ai-tracking itself but is not allowed to create ~/.cursor.
+    with contextlib.suppress(OSError):
+        (Path.home() / ".cursor").mkdir(exist_ok=True)
     cfg_dir = state_dir / "cursor-config"
     cfg_dir.mkdir(parents=True, exist_ok=True)
     profile_path = state_dir / SEATBELT_PROFILE_FILENAME
     profile_path.write_text(
-        build_cursor_seatbelt_profile(workspace, binary),
+        build_cursor_seatbelt_profile(workspace, binary, data_dir=data_dir),
         encoding="utf-8",
     )
     tmp_str = str(tmp_dir)
     extra_env = {
         "CURSOR_CONFIG_DIR": str(cfg_dir),
+        "CURSOR_DATA_DIR": os.path.realpath(str(data_dir)),
         "TMPDIR": tmp_str,
         "TMP": tmp_str,
         "TEMP": tmp_str,

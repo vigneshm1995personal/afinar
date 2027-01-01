@@ -1,0 +1,357 @@
+"""cursor-agent EPERM crashes: the sandbox must allow wherever Cursor puts its per-workspace
+files, and a permission crash is cannot-run (exit 2), never a failed case."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import random
+import re
+import stat
+import subprocess
+import sys
+import urllib.parse
+from collections.abc import Callable
+from pathlib import Path
+
+import pytest
+from test_harness_auth import _FakeSandbox
+from test_judge import _cfg
+
+from afinar.compat_paths import WORKSPACE_STATE_DIRNAME
+from afinar.errors import HarnessError
+from afinar.harness import (
+    ClaudeCodeHarness,
+    CodexCliHarness,
+    CursorAgentHarness,
+    HarnessResult,
+)
+from afinar.harness.cursor_env import (
+    MACOS_SANDBOX_EXEC,
+    build_cursor_seatbelt_profile,
+    cursor_private_data_dir,
+    prepare_cursor_macos_seatbelt,
+)
+from afinar.harness.messages import (
+    AGENT_PERMISSION_MESSAGE,
+    _raise_if_cannot_run,
+    permission_crash_detail,
+)
+from afinar.sandbox import LocalSandbox
+
+_EPERM = (
+    "Error: EPERM: operation not permitted, mkdir "
+    "'/Users/someone/.cursor/projects/private-var-folders-ab-c1d2-3-e4f5g6h-7ijk8-9e7a8d9'\n"
+)
+
+needs_seatbelt = pytest.mark.skipif(
+    sys.platform != "darwin" or not Path(MACOS_SANDBOX_EXEC).is_file(),
+    reason="macOS Seatbelt test",
+)
+
+_ODD_NAMES = [
+    "skillgate-_abc1234",  # the reported crash: mkdtemp suffix starting with "_"
+    "skillgate-abc1234_",
+    "skillgate--a--b",
+    "-_-",
+    "a__b..c",
+    ".hidden.",
+    "with space  twice",
+    "ünï-çödé-日本語",
+    "emoji-🧪",
+    "quote'and\"double",
+    "back\\slash",
+    "(paren)[br]{ace}$VAR`tick`",
+    "x" * 120,
+]
+
+
+def _random_names(count: int) -> list[str]:
+    rng = random.Random(20270101)  # noqa: S311
+    alphabet = "abcXYZ019" + "--__.. " + "éß日🧪" + "'\"\\()$&;#%+="
+    return [f"r{i}-" + "".join(rng.choices(alphabet, k=rng.randint(1, 40))) for i in range(count)]
+
+
+def _slugs(workspace: str) -> list[str]:
+    """Ways Cursor does, did, or could plausibly name the folder for one workspace."""
+    dashed = re.sub(r"[^a-zA-Z0-9]", "-", workspace)
+    collapsed = re.sub(r"-+", "-", dashed).strip("-")
+    digest = hashlib.sha256(workspace.encode()).hexdigest()
+    return [
+        collapsed[:200],
+        f"{collapsed[:40]}-{digest[:7]}",
+        dashed[:200],
+        urllib.parse.quote(workspace, safe="").replace("%", "_")[:200],
+        digest,
+        f"v2/{digest[:2]}/{digest[2:]}",
+        os.path.basename(workspace),
+    ]
+
+
+# Stands in for cursor-agent: creates every folder listed in its workspace before answering.
+_FAKE_CURSOR = """#!/bin/sh
+set -e
+root="${CURSOR_DATA_DIR:-$HOME/.cursor}"
+while IFS= read -r slug; do
+  /bin/mkdir -p "$root/projects/$slug"
+  echo trusted > "$root/projects/$slug/.workspace-trusted"
+done < slugs.txt
+echo ok > answer.txt
+echo '{"type":"result","subtype":"success","is_error":false,"result":"done"}'
+"""
+
+
+def _run_fake_cursor(
+    tmp_path: Path,
+    workspace: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    script: str = _FAKE_CURSOR,
+    slugs: Callable[[str], list[str]] = _slugs,
+) -> HarnessResult:
+    binary = tmp_path / "bin" / "cursor-agent"
+    binary.parent.mkdir(exist_ok=True)
+    binary.write_text(script, encoding="utf-8")
+    binary.chmod(0o755)
+    monkeypatch.setattr("afinar.harness.auth._cursor_ready", lambda _c: True)
+    monkeypatch.setattr("afinar.harness.bins._resolve_agent_bin", lambda _p: str(binary))
+    sandbox = LocalSandbox(workspace)
+    lines = "".join(f"{slug}\n" for slug in slugs(os.path.realpath(workspace)))
+    (workspace / "slugs.txt").write_text(lines, encoding="utf-8")
+    return CursorAgentHarness(_cfg(cursor_api_key="cur-test")).run(sandbox, "task", [], 60)
+
+
+@needs_seatbelt
+@pytest.mark.parametrize("name", ["skillgate-abc1234", "skillgate-_abc1234"])
+def test_workspace_suffix_starting_with_underscore_does_not_crash(
+    name: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The reported crash: Cursor's current naming, on a machine that has used Cursor."""
+    (Path(os.environ["HOME"]) / ".cursor" / "projects").mkdir(parents=True)
+    result = _run_fake_cursor(
+        tmp_path, tmp_path / name, monkeypatch, slugs=lambda workspace: _slugs(workspace)[:1]
+    )
+    assert result.returncode == 0, result.stderr
+
+
+@needs_seatbelt
+@pytest.mark.parametrize("name", [*_ODD_NAMES, *_random_names(12)])
+def test_sandbox_allows_any_folder_name_cursor_picks(
+    name: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    result = _run_fake_cursor(tmp_path, tmp_path / name, monkeypatch)
+    assert result.returncode == 0, result.stderr
+    assert (tmp_path / name / "answer.txt").read_text(encoding="utf-8") == "ok\n"
+    assert not (Path(os.environ["HOME"]) / ".cursor" / "projects").exists()
+
+
+@pytest.mark.parametrize("name", [*_ODD_NAMES, *_random_names(150)])
+def test_granted_dir_is_the_dir_cursor_is_told_to_use(name: str, tmp_path: Path) -> None:
+    workspace = tmp_path / name
+    workspace.mkdir()
+    with cursor_private_data_dir() as data_dir:
+        prefix, env = prepare_cursor_macos_seatbelt(workspace, "/bin/agent", data_dir)
+        profile = Path(prefix[-1]).read_text(encoding="utf-8")
+        used = env["CURSOR_DATA_DIR"]
+        assert used == os.path.realpath(used)
+        assert f'(allow file-write* (subpath "{used}"))' in profile
+        assert f'(allow file-read-data (subpath "{used}"))' in profile
+        # Cursor moves its socket elsewhere once this is over 83 chars (macOS caps them at 103).
+        assert len(f"{used}/projects") <= 83
+    assert "/.cursor/projects" not in profile
+
+
+@needs_seatbelt
+def test_cursor_writing_somewhere_new_is_cannot_run_not_a_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """If a later Cursor ignores CURSOR_DATA_DIR, the sandbox holds and the run is not scored."""
+    script = _FAKE_CURSOR.replace("${CURSOR_DATA_DIR:-$HOME/.cursor}", "$HOME/.cursor-next")
+    with pytest.raises(HarnessError) as caught:
+        _run_fake_cursor(tmp_path, tmp_path / "ws", monkeypatch, script=script)
+    assert caught.value.message == AGENT_PERMISSION_MESSAGE
+    assert caught.value.exit_code == 2
+    assert not (Path(os.environ["HOME"]) / ".cursor-next").exists()
+
+
+def test_private_data_dir_is_private_unique_and_removed() -> None:
+    with cursor_private_data_dir() as first, cursor_private_data_dir() as second:
+        assert first != second
+        assert stat.S_IMODE(first.parent.stat().st_mode) == 0o700
+        (first / "projects").mkdir()
+    assert not first.parent.exists()
+    assert not second.parent.exists()
+    with pytest.raises(RuntimeError), cursor_private_data_dir() as third:
+        raise RuntimeError("agent crashed")
+    assert not third.parent.exists()
+
+
+def test_private_data_dir_failure_is_cannot_run(monkeypatch: pytest.MonkeyPatch) -> None:
+    def deny(**_kwargs: object) -> str:
+        raise PermissionError(1, "Operation not permitted", "/private/tmp/someone")
+
+    monkeypatch.setattr("afinar.harness.cursor_env.tempfile.mkdtemp", deny)
+    with pytest.raises(HarnessError) as caught, cursor_private_data_dir():
+        pass
+    assert caught.value.exit_code == 2
+    assert "someone" not in f"{caught.value.message}{caught.value.hint}"
+
+
+def test_symlinked_cursor_home_resolves_for_ai_tracking(tmp_path: Path) -> None:
+    target = tmp_path / "dotfiles" / "cursor"
+    target.mkdir(parents=True)
+    home = tmp_path / "home"
+    home.mkdir()
+    (home / ".cursor").symlink_to(target)
+    profile = build_cursor_seatbelt_profile(tmp_path / "ws", "/bin/agent", home_dir=home)
+    real = os.path.realpath(target)
+    assert f'(allow file-write* (subpath "{real}/ai-tracking"))' in profile
+
+
+def test_ai_tracking_symlink_never_widens_the_sandbox(tmp_path: Path) -> None:
+    """The agent can replace ai-tracking itself, so a link there must not be followed."""
+    secret = tmp_path / "secret"
+    secret.mkdir()
+    home = tmp_path / "home"
+    (home / ".cursor").mkdir(parents=True)
+    (home / ".cursor" / "ai-tracking").symlink_to(secret)
+    profile = build_cursor_seatbelt_profile(tmp_path / "ws", "/bin/agent", home_dir=home)
+    assert os.path.realpath(secret) not in profile
+
+
+def test_fresh_machine_gets_a_cursor_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    home = tmp_path / "fresh-home"
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    workspace = tmp_path / "ws"
+    workspace.mkdir()
+    prepare_cursor_macos_seatbelt(workspace, "/bin/agent", tmp_path / "data")
+    assert (home / ".cursor").is_dir()
+    assert (workspace / WORKSPACE_STATE_DIRNAME / "seatbelt.sb").is_file()
+
+
+def test_permission_crash_raises_cannot_run_with_redacted_detail() -> None:
+    with pytest.raises(HarnessError) as caught:
+        _raise_if_cannot_run("", _EPERM, returncode=1)
+    exc = caught.value
+    assert exc.message == AGENT_PERMISSION_MESSAGE
+    assert exc.exit_code == 2
+    assert exc.hint is not None
+    assert "EPERM: operation not permitted, mkdir" in exc.hint
+    assert "someone" not in exc.hint
+    assert "9e7a8d9" not in exc.hint
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Error: EACCES: permission denied, open '/home/someone/x'",
+        "\x1b[31mError: EPERM: operation not permitted, mkdir '/Users/someone/a b/c'\x1b[0m",
+        "Error: Operation not permitted (os error 1) at /opt/someone/cfg",
+        "sandbox-exec: execvp() of '/Users/someone/bin/agent' failed: Operation not permitted",
+    ],
+)
+def test_permission_crash_detail_redacts_paths(line: str) -> None:
+    detail = permission_crash_detail("", line, 1)
+    assert detail is not None
+    assert "someone" not in detail
+    assert "\x1b" not in detail
+
+
+def test_permission_crash_detail_redacts_known_secret() -> None:
+    detail = permission_crash_detail("", "Error: EPERM: hunter2, open", 1, known="hunter2")
+    assert detail is not None
+    assert "hunter2" not in detail
+
+
+@pytest.mark.parametrize(
+    ("stdout", "stderr", "returncode"),
+    [
+        pytest.param("", _EPERM, 0, id="exit-zero"),
+        pytest.param("", "Error: something else", 1, id="other-crash"),
+        pytest.param('{"type":"result","is_error":false}\n', _EPERM, 1, id="cursor-finished"),
+        pytest.param('{"type":"turn.completed"}\n', _EPERM, 1, id="codex-finished"),
+        pytest.param('{"type":"turn.failed"}\n', _EPERM, 1, id="codex-turn-failed"),
+        pytest.param(
+            '{"type":"tool_call","output":"EPERM: operation not permitted"}\n',
+            "",
+            1,
+            id="tool-output-only",
+        ),
+        pytest.param("", _EPERM, None, id="unknown-exit"),
+    ],
+)
+def test_finished_or_unrelated_runs_stay_scored(
+    stdout: str, stderr: str, returncode: int | None
+) -> None:
+    assert permission_crash_detail(stdout, stderr, returncode) is None
+    _raise_if_cannot_run(stdout, stderr, returncode=returncode)
+
+
+def test_crash_partway_through_a_run_is_cannot_run() -> None:
+    stdout = '{"type":"system","subtype":"init"}\n'
+    assert permission_crash_detail(stdout, _EPERM, 1) is not None
+
+
+class _CrashSandbox(_FakeSandbox):
+    def run(self, command, *, env=None, timeout=0, cwd=None):
+        return subprocess.CompletedProcess(command, 1, stdout="", stderr=_EPERM)
+
+
+@pytest.mark.parametrize("harness_cls", [CursorAgentHarness, CodexCliHarness, ClaudeCodeHarness])
+def test_every_harness_reports_permission_crash_as_cannot_run(
+    harness_cls: type, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for kind in ("cursor", "codex", "claude"):
+        monkeypatch.setattr(f"afinar.harness.auth._{kind}_ready", lambda _c: True)
+    for name in ("agent", "codex", "claude"):
+        monkeypatch.setattr(f"afinar.harness.bins._resolve_{name}_bin", lambda _p: "/bin/agent")
+    ws = tmp_path / "ws"
+    ws.mkdir()
+    with pytest.raises(HarnessError) as caught:
+        harness_cls(_cfg(cursor_api_key="cur-test")).run(_CrashSandbox(ws), "task", [], 5)
+    assert caught.value.message == AGENT_PERMISSION_MESSAGE
+    assert caught.value.exit_code == 2
+
+
+def test_permission_crash_is_excluded_from_filing_ready(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from afinar.filing_gate import _bucket_for
+    from afinar.gate import run_check
+
+    pack = tmp_path / "demo"
+    (pack / "evals").mkdir(parents=True)
+    (pack / "SKILL.md").write_text(
+        "---\nname: demo\ndescription: Writes a note when asked to write one.\n---\n# demo\n",
+        encoding="utf-8",
+    )
+    (pack / "evals" / "cases.yaml").write_text(
+        "schema: 1\nskill: demo\ncases:\n"
+        "  - id: note\n    type: happy\n    status: pinned\n    prompt: Write a note.\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
+    monkeypatch.setattr("afinar.harness.auth._cursor_ready", lambda _c: True)
+    monkeypatch.setattr("afinar.harness.bins._resolve_agent_bin", lambda _p: "/bin/agent")
+    monkeypatch.setattr(
+        "afinar.harness.agents._sandbox_run",
+        lambda _s, command, **_k: subprocess.CompletedProcess(command, 1, "", _EPERM),
+    )
+    monkeypatch.setattr(
+        "afinar.gate.live_harness_or_error",
+        lambda *_a, **_k: CursorAgentHarness(_cfg(cursor_api_key="cur-test")),
+    )
+    result = run_check(pack, harness="cursor-agent", no_judge=True, root=tmp_path)
+    assert result.exit_code == 2
+    assert result.report is None
+    assert result.error is not None
+    assert result.error["message"] == AGENT_PERMISSION_MESSAGE
+
+    (history,) = (pack / "evals" / "history").glob("*.jsonl")
+    text = history.read_text(encoding="utf-8")
+    assert "someone" not in text
+    (row,) = [json.loads(line) for line in text.splitlines()]
+    assert row["passed"] is None
+    assert _bucket_for(row, None, None, None)[0] == "error"

@@ -281,7 +281,7 @@ def test_macos_seatbelt_blocks_sibling_sensitive_reads_and_outside_writes(
 def test_macos_seatbelt_allows_git_and_xcrun_inside_workspace(tmp_path: Path) -> None:
     ws = tmp_path / "ws-git"
     ws.mkdir()
-    prefix, extra_env = prepare_cursor_macos_seatbelt(ws, "/usr/bin/git")
+    prefix, extra_env = prepare_cursor_macos_seatbelt(ws, "/usr/bin/git", tmp_path / "data")
     env = {"PATH": "/usr/bin:/bin", **extra_env}
     for args in (
         ["/usr/bin/git", "--version"],
