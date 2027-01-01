@@ -13,7 +13,7 @@ Review diffs against [AGENTS.md](../../../AGENTS.md). Prioritize blocking defect
 
 - Respect the four `import-linter` contracts in `pyproject.toml` (FS primitives are leaves; FS core never imports domain/surfaces; Domain never imports HTTP/CLI/MCP surfaces; HTTP surface never imports CLI/MCP).
 - Keep OSS free of hosted modules and hosted URLs (`tests/test_oss_surface.py`).
-- Keep core `afinar` free of `ui` and `docs` extras; optional extras must load lazily via `afinar.extras.import_extra`.
+- Keep core `afinar` free of `ui`, `docs`, and `demo` extras; optional extras must load lazily via `afinar.extras.import_extra`.
 
 ## 2. Size, typing & lint hygiene
 

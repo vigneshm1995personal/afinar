@@ -25,6 +25,8 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
           PR_LABELS_JSON: ${{ toJson(github.event.pull_request.labels.*.name) }}
         run: |
           python3 - <<'EOF'
@@ -32,6 +34,15 @@ jobs:
           import os
           import subprocess
           import sys
+
+          head_ref = os.environ.get("HEAD_REF", "")
+          pr_author = os.environ.get("PR_AUTHOR", "")
+          if head_ref == "release/next" or pr_author == "github-actions[bot]":
+              print(
+                  f"Automated release/bot PR (head={head_ref!r}, author={pr_author!r}); "
+                  "skipping changelog/docs check."
+              )
+              sys.exit(0)
 
           labels = {lbl.lower() for lbl in json.loads(os.environ.get("PR_LABELS_JSON", "[]"))}
           if labels & {"no-changelog", "skip-changelog"}:

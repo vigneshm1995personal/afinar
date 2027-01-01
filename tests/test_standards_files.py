@@ -39,10 +39,17 @@ def test_canonical_standards_and_tool_pointers() -> None:
         "## Dependency policy",
         "## Security & sandbox guard",
         "## Commits, PRs, docs & CHANGELOG",
-        "## Release follow-through",
+        "## Release follow-through (Phase 1)",
         "## Web & page conventions",
     ):
         assert heading in agents, heading
+
+    for phrase in ("scripts/bump_release.py", "release/next", "demo"):
+        assert phrase in agents, phrase
+
+    pr_hygiene = (ROOT / ".github/workflows/pr-hygiene.yml").read_text(encoding="utf-8")
+    assert "release/next" in pr_hygiene
+    assert "github-actions[bot]" in pr_hygiene
 
     for rel in (
         "CLAUDE.md",
