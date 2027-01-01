@@ -53,7 +53,7 @@ class ProcessStalledError(Exception):
 def list_processes() -> dict[int, Proc]:
     """Every visible process by pid; empty when `ps` is missing or fails."""
     try:
-        out = subprocess.run(
+        ps = subprocess.run(
             # -ww: without it, ps may cut commands to the terminal width and hide the last argument.
             ["ps", "-axww", "-o", "pid=,ppid=,stat=,time=,command="],  # noqa: S607 - ps resolved from PATH by design
             capture_output=True,
@@ -62,11 +62,13 @@ def list_processes() -> dict[int, Proc]:
             timeout=_PS_TIMEOUT_SEC,
             check=False,
             stdin=subprocess.DEVNULL,
-        ).stdout
+        )
     except (OSError, subprocess.TimeoutExpired):
         return {}
+    if ps.returncode != 0:
+        return {}
     procs: dict[int, Proc] = {}
-    for line in out.splitlines():
+    for line in ps.stdout.splitlines():
         parts = line.split(None, 4)
         if len(parts) == 5 and parts[0].isdigit() and parts[1].isdigit():
             pid = int(parts[0])
@@ -89,10 +91,10 @@ def descendants(root_pid: int, procs: Mapping[int, Proc]) -> list[Proc]:
 
 
 def kill_tree(proc: subprocess.Popen[Any]) -> bool:
-    """Kill `proc` and every descendant, in any process group. True once all are gone."""
+    """Kill `proc` and every descendant, in any process group. True once all are known gone."""
     if not POSIX or proc.poll() is not None:
         kill_group(proc)
-        return POSIX
+        return False  # children of a dead root have a new parent and cannot be found
     # Freeze the root first. It cannot start a replacement while its children die, and it cannot
     # reap them either, so their pids are not reused before the signals land.
     with contextlib.suppress(OSError):

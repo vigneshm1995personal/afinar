@@ -54,8 +54,8 @@ print(json.dumps({{"type": "turn.completed", "usage": {{"input_tokens": 3, "outp
 
 
 DEAD_HELPER = "import time; time.sleep(60)"
-# What macOS does to the real one: suspended by somebody else, and nobody resumes it.
-SUSPENDED_HELPER = "import os, signal; os.kill(os.getpid(), signal.SIGSTOP)"
+# What macOS does to the real one: suspended after each of two denied lookups, never resumed.
+SUSPENDED_HELPER = "import os, signal; [os.kill(os.getpid(), signal.SIGSTOP) for _ in range(2)]"
 
 
 @pytest.fixture
@@ -303,13 +303,29 @@ class TestWatch:
         now[0] = codex_stall.WAKE_SEC - 1
         assert watch.check(10) is None
         assert self.woken == []
-        for now[0] in (codex_stall.WAKE_SEC, codex_stall.STALL_SEC - 1):
-            assert watch.check(10) is None
-            assert self.woken == [(11, signal.SIGCONT)], "woken once, and only the stuck one"
+        now[0] = codex_stall.WAKE_SEC
+        assert watch.check(10) is None
+        assert self.woken == [(11, signal.SIGCONT)], "only the stuck one"
         now[0] = codex_stall.STALL_SEC
         evidence = watch.check(10)
         assert evidence is not None
         assert evidence.blocked_sec == codex_stall.STALL_SEC
+
+    def test_keeps_waking_a_helper_that_is_suspended_again(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Real helpers use a little CPU after the first SIGCONT, then are suspended once more."""
+        watch, now, procs = self._watch(monkeypatch)
+        watch.check(10)
+        now[0] = codex_stall.WAKE_SEC
+        watch.check(10)
+        procs[11] = procs[11]._replace(cpu="0:00.03")
+        now[0] += codex_stall.POLL_SEC
+        assert watch.check(10) is None
+        assert self.woken == [(11, signal.SIGCONT)] * 2
+        assert watch.woken[11].blocked_sec == now[0], "all the lost time is counted"
+        now[0] = codex_stall.STALL_SEC
+        assert watch.check(10) is not None
 
     def test_idle_pooled_helper_is_healthy(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """codex 0.177+ keeps read helpers alive with stdin open, waiting for work."""
@@ -361,6 +377,27 @@ def test_kill_tree_reports_survivors_when_ps_fails(monkeypatch: pytest.MonkeyPat
     proc = subprocess.Popen(["sleep", "30"])
     assert proc_tree.kill_tree(proc) is False
     assert proc.wait(timeout=5) != 0
+
+
+def test_kill_tree_cannot_vouch_for_children_of_a_dead_root() -> None:
+    """They now belong to launchd or init, so nothing ties them to this run."""
+    spawn = "import subprocess; print(subprocess.Popen(['sleep', '30'], stdout=-3).pid)"
+    proc = subprocess.Popen([sys.executable, "-c", spawn], stdout=subprocess.PIPE, text=True)
+    assert proc.stdout is not None
+    child = int(proc.stdout.read())
+    proc.wait(timeout=10)
+    try:
+        assert _alive(child)
+        assert proc_tree.kill_tree(proc) is False
+    finally:
+        os.kill(child, signal.SIGKILL)
+        proc.stdout.close()
+
+
+def test_list_processes_rejects_a_failed_ps(monkeypatch: pytest.MonkeyPatch) -> None:
+    partial = subprocess.CompletedProcess([], 1, "  1 0 S 0:00.01 launchd\n", "")
+    monkeypatch.setattr(proc_tree.subprocess, "run", lambda *_a, **_k: partial)
+    assert proc_tree.list_processes() == {}
 
 
 def test_list_processes_keeps_long_command_lines(monkeypatch: pytest.MonkeyPatch) -> None:

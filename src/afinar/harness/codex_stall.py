@@ -4,7 +4,8 @@ Codex writes files through a one-shot child, `codex --codex-run-as-fs-helper`, s
 request, closes its stdin and waits with no timeout (openai/codex#53537, open as of 0.180.0).
 On macOS that child is sometimes suspended by the system right after a sandbox denial in its
 start-up code and never resumed (Mach suspend count 1, `ps` state S), so codex waits until the
-task timeout. SIGCONT resumes it and the run carries on unchanged. If that does not help, the
+task timeout. SIGCONT resumes it, but start-up makes two denied lookups and each can suspend it,
+so it may take more than one. Then the run carries on unchanged. If that does not help, the
 attempt is voided, its process tree killed, the workspace restored, and the run retried once.
 """
 
@@ -70,7 +71,7 @@ def stdin_at_eof(pid: int) -> bool:
 
 
 class CodexStallWatch:
-    """Wakes a helper that got its whole request but used no CPU, and reports one that stays idle.
+    """Wakes a helper that got its whole request but used no CPU, and reports one that stays.
 
     Age alone proves nothing: codex keeps idle read helpers for the whole run, but it holds
     their stdin open.
@@ -89,7 +90,8 @@ class CodexStallWatch:
             if not helper.command.endswith(FS_HELPER_FLAG):
                 continue
             cpu, since = previous.get(helper.pid, (helper.cpu, now))
-            if cpu != helper.cpu:
+            # A woken helper uses a little CPU before it is suspended again: same freeze.
+            if cpu != helper.cpu and helper.pid not in self.woken:
                 since = now
             self._idle_since[helper.pid] = (helper.cpu, since)
             idle = now - since
@@ -98,10 +100,9 @@ class CodexStallWatch:
             evidence = StallEvidence(blocked_sec=idle, helper_cpu=helper.cpu)
             if idle >= STALL_SEC:
                 return evidence
-            if helper.pid not in self.woken:
-                self.woken[helper.pid] = evidence
-                with contextlib.suppress(OSError):
-                    os.kill(helper.pid, signal.SIGCONT)
+            self.woken[helper.pid] = evidence
+            with contextlib.suppress(OSError):
+                os.kill(helper.pid, signal.SIGCONT)
         return None
 
 
