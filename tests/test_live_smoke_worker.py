@@ -360,7 +360,7 @@ class TestRetryAndStatusFormatting:
         assert res.attempts == 2
         assert res.duration_s == pytest.approx(12.5)
 
-    @pytest.mark.parametrize("max_retries", [1, 2, 4])
+    @pytest.mark.parametrize("max_retries", [0, 1, 3])
     def test_pr_comment_shows_every_failed_attempt(self, max_retries: int) -> None:
         causes = [f"cause-{i}" for i in range(max_retries + 1)]
         tails = iter(["x" * 3000 + cause for cause in causes])
@@ -587,6 +587,27 @@ class TestExecuteTargetEndToEnd:
         assert not stale.exists()
         # May belong to a worker on another --lock-file, or to a killed worker's children.
         assert (recent / "venv").is_dir()
+
+    def test_main_refuses_symlinked_work_dir(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        elsewhere = tmp_path / "elsewhere"
+        unrelated = elsewhere / "run-unrelated"
+        unrelated.mkdir(parents=True)
+        os.utime(unrelated, (0, 0))
+        state_dir = tmp_path / "state"
+        state_dir.mkdir()
+        (state_dir / "work").symlink_to(elsewhere)
+        args = ["--keyed-root", str(tmp_path), "--state-dir", str(state_dir), "--dry-run"]
+        assert lsw.main([*args, "--sha", "not-a-sha"]) == 2
+        assert "symlink" in capsys.readouterr().err
+        assert unrelated.is_dir()
+
+    @pytest.mark.parametrize("value", ["-1", "4", "95"])
+    def test_max_retries_is_bounded(self, value: str) -> None:
+        """Keeps runs well under STALE_RUN_SEC and every attempt's share of the tail positive."""
+        with pytest.raises(SystemExit):
+            lsw.build_parser().parse_args(["--keyed-root", ".", "--max-retries", value])
 
     def test_github_client_rejects_non_github_host(self) -> None:
         with pytest.raises(ValueError, match="Unsupported GitHub API"):

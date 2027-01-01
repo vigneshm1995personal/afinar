@@ -54,7 +54,8 @@ GITHUB_API_BASE = "https://api.github.com"
 DESCRIPTION_MAX_LEN = 140
 COMMENT_MARKER = "<!-- afinar-live-smoke -->"
 WORK_DIR_NAME = "work"
-STALE_RUN_SEC = 24 * 3600  # far beyond the longest run (3 harnesses x 2 tries x 30 min)
+MAX_RETRIES_LIMIT = 3
+STALE_RUN_SEC = 24 * 3600  # longest run is 6 h: 3 harnesses x (1 + MAX_RETRIES_LIMIT) x 30 min
 COMMENT_TAIL_CHARS = 2000
 ATTEMPT_LABEL_CHARS = 20
 
@@ -1239,7 +1240,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--keychain-service", default=DEFAULT_KEYCHAIN_SERVICE)
     parser.add_argument("--harnesses", default=",".join(DEFAULT_HARNESSES))
     parser.add_argument("--cache-ttl-hours", type=int, default=DEFAULT_CACHE_TTL_HOURS)
-    parser.add_argument("--max-retries", type=int, default=DEFAULT_MAX_RETRIES)
+    parser.add_argument(
+        "--max-retries",
+        type=int,
+        choices=range(MAX_RETRIES_LIMIT + 1),
+        default=DEFAULT_MAX_RETRIES,
+    )
     parser.add_argument("--python", dest="python_spec", default="3.12")
     parser.add_argument("--force", action="store_true", help="Ignore existing status & cache")
     parser.add_argument(
@@ -1265,7 +1271,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(json.dumps(msg) if args.as_json else f"skip: {msg['reason']}")
             return 0
 
-        _sweep_stale_runs(args.state_dir / WORK_DIR_NAME)
+        work_root = args.state_dir / WORK_DIR_NAME
+        if work_root.is_symlink():
+            print(f"error: work directory must not be a symlink: {work_root}", file=sys.stderr)
+            return 2
+        _sweep_stale_runs(work_root)
 
         token = load_github_token(
             token_file=args.token_file,
