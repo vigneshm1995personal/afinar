@@ -57,6 +57,13 @@ _EPERM = (
     "'/Users/someone/.cursor/projects/private-var-folders-ab-c1d2-3-e4f5g6h-7ijk8-9e7a8d9'\n"
 )
 
+
+@pytest.fixture(autouse=True)
+def _no_codex_stall_watch(monkeypatch: pytest.MonkeyPatch) -> None:
+    """These tests stub `subprocess.run`; on macOS codex runs are watched through Popen."""
+    monkeypatch.setattr("afinar.harness.codex_stall.detection_supported", lambda: False)
+
+
 needs_seatbelt = pytest.mark.skipif(
     sys.platform != "darwin" or not Path(MACOS_SANDBOX_EXEC).is_file(),
     reason="macOS Seatbelt test",

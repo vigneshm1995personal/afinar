@@ -425,10 +425,7 @@ def _harness_result_or_skip(
             raise
         return None, _skipped_report(task, KILL_FAILURE if stop == KILL else SKIP_FAILURE)
     except subprocess.TimeoutExpired as exc:
-        blocked = timeout_harness_error(exc, timeout_sec=timeout)
-        if blocked is not None:
-            raise blocked from None
-        raise
+        raise (timeout_harness_error(exc, timeout_sec=timeout) or exc) from None
     _raise_if_run_blocked(result, timeout=timeout)
     guard_harness_run(harness, result, sandbox, protected_roots=protected_roots)
     if control is not None and control.kill_requested:
