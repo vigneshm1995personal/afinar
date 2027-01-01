@@ -12,15 +12,17 @@ from typing import Protocol
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from afinar.config import LLMConfig, get_llm_config, load_env
+from afinar.engine.task import _raise_if_run_blocked
 from afinar.errors import AfinarError
 from afinar.eval_config import apply_eval_config, resolve_eval_config
 from afinar.harness import Harness, live_harness_or_error
 from afinar.harness.selection import _write_selection
 from afinar.optimize.editable import EditableSet, EditPathError, apply_edits, changed_paths
-from afinar.optimize.leak_check import assert_no_held_out_text
+from afinar.optimize.leak_check import HeldOutLeakError, assert_no_held_out_text
 from afinar.optimize.models import CaseOutcome, CaseRecord
 from afinar.optimize.read_failures import fit_read_failures
 from afinar.sandbox import LocalSandbox
+from afinar.workspace_guard import WorkspaceEscapeError, guard_harness_run, protected_roots_for
 
 OPTIMIZER_SYSTEM = (
     "You improve one agent skill: SKILL.md (its body instructions, not just the YAML description) "
@@ -68,6 +70,7 @@ class HarnessOptimizerAgent:
         self,
         *,
         project_root: Path,
+        pack_root: Path | None = None,
         harness_name: str | None = None,
         model: str | None = None,
         timeout_sec: int = 300,
@@ -75,6 +78,7 @@ class HarnessOptimizerAgent:
         harness_override: Harness | None = None,
     ) -> None:
         self.project_root = project_root
+        self.pack_root = pack_root or project_root
         self.harness_name = harness_name
         self.model = model
         self.timeout_sec = timeout_sec
@@ -100,8 +104,18 @@ class HarnessOptimizerAgent:
         resolved_ws = workspace.resolve()
         resolved_ws.mkdir(parents=True, exist_ok=True)
         _write_selection(resolved_ws, None)
-        sandbox = LocalSandbox(resolved_ws, protected_roots=self.protected_roots)
+        protected = tuple(
+            dict.fromkeys(
+                (
+                    *protected_roots_for(self.project_root, self.pack_root, ()),
+                    *self.protected_roots,
+                )
+            )
+        )
+        sandbox = LocalSandbox(resolved_ws, protected_roots=protected)
         result = harness.run(sandbox, prompt, [], self.timeout_sec)
+        _raise_if_run_blocked(result, timeout=self.timeout_sec)
+        guard_harness_run(harness, result, sandbox, protected_roots=protected)
         tokens = int(result.usage.tokens_total or 0) if result.usage else 0
         return result.transcript or "", result.stdout or "", result.model, tokens
 
@@ -244,15 +258,24 @@ def propose(
         feedback=feedback,
         round_no=round_no,
     )
-    assert_no_held_out_text(
-        prompt + "\n" + ws_text,
-        held_out,
-        train=train,
-        original_files=editable.files,
-    )
+    try:
+        assert_no_held_out_text(
+            prompt + "\n" + ws_text,
+            held_out,
+            train=train,
+            original_files=editable.files,
+        )
+    except HeldOutLeakError as exc:
+        return Proposal(None, "", "", f"HELD_OUT_LEAK: {exc.message}"[:500])
     try:
         text, raw, used_model, tokens = agent.turn(prompt, workspace=workspace)
-    except (AfinarError, ValueError, OSError, RuntimeError) as exc:
+    except WorkspaceEscapeError as exc:
+        return Proposal(None, "", "", f"PROPOSER_ESCAPE: {exc.message}"[:500])
+    except AfinarError as exc:
+        if exc.exit_code == 2:
+            raise
+        return Proposal(None, "", "", f"PROPOSER_ERROR: {exc}"[:500])
+    except (ValueError, OSError, RuntimeError) as exc:
         return Proposal(None, "", "", f"PROPOSER_ERROR: {exc}"[:500])
     try:
         reply = extract_optimizer_reply(text, raw)

@@ -93,6 +93,18 @@ def optimize_skill(
         cmd_parts.append(f"harness={harness!r}")
     if model:
         cmd_parts.append(f"model={model!r}")
+    if optimizer_harness:
+        cmd_parts.append(f"optimizer_harness={optimizer_harness!r}")
+    if optimizer_model:
+        cmd_parts.append(f"optimizer_model={optimizer_model!r}")
+    cmd_parts.append(f"max_rounds={max_rounds}")
+    cmd_parts.append(f"verify_runs={verify_runs}")
+    cmd_parts.append(f"holdout={holdout}")
+    cmd_parts.append(f"seed={seed}")
+    if trap:
+        cmd_parts.append(f"trap={trap!r}")
+    if guard:
+        cmd_parts.append(f"guard={guard!r}")
     if dry_run:
         cmd_parts.append("dry_run=True")
     command = ", ".join(cmd_parts) + ")"

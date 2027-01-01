@@ -160,7 +160,7 @@ def check_candidate_shape(
     cand_skill = candidate.get("SKILL.md", "")
     orig_name = _skill_name(orig_skill)
     cand_name = _skill_name(cand_skill)
-    if orig_name and cand_name and orig_name != cand_name:
+    if orig_name and orig_name != cand_name:
         return ReasonCode.INVALID_SKILL
     if require_body_change:
         _, orig_body = _split_frontmatter(orig_skill)

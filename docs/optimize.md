@@ -26,7 +26,7 @@ afinar optimize skills/my-skill \
    - Pass strict `SKILL.md` validation and preserve `name:`,
    - Modify the `SKILL.md` body (or `reference/`), not just the YAML description,
    - Pass the held-out leakage scan (`scan_leakage`) with zero leaked held-out literals, names, numbers, dates, filenames, or n-grams.
-5. **Verify before/after:** When train passes, the candidate is evaluated on the full pack (train + held-out). With `--verify-runs N`, both `before` and `after` arms are run `N` times and persisted to `<out>/pack/evals/history/` with `config.arm = "before" | "after"`.
+5. **Verify before/after:** When train passes, the candidate is evaluated on the full pack (train + held-out). With `--verify-runs N`, both `before` and `after` arms are run `N` times and persisted to `<out>/pack/<skill>/evals/history/` with `config.arm = "before" | "after"`.
 
 ## Outputs
 

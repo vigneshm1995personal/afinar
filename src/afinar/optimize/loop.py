@@ -138,11 +138,12 @@ def run_optimize_loop(
 
     best_files = dict(original_files)
     best_train_score = _pass_count(train_base)
+    best_held_score = _pass_count(held_base)
     current_failures = [o for o in train_base if not (o.passed and not o.errored)]
     feedback = ""
     rounds: list[RoundRecord] = []
     used_opt_model: str | None = None
-    winning_full_run: SuiteEvalRun | None = None
+    found_all_pass = False
 
     for round_no in range(1, cfg.max_rounds + 1):
         echo(f"Round {round_no}/{cfg.max_rounds}: proposing general SKILL.md fix...")
@@ -216,20 +217,21 @@ def run_optimize_loop(
                     optimizer_model=proposal.model,
                 )
             )
-            if t_pass > best_train_score:
+            if t_pass > best_train_score and train_out:
                 best_files = dict(proposal.files)
                 best_train_score = t_pass
-            current_failures = [o for o in train_out if not (o.passed and not o.errored)]
+                current_failures = [o for o in train_out if not (o.passed and not o.errored)]
             feedback = (
                 f"Candidate passed {t_pass}/{len(train_ids)} train cases; "
                 "revise the general rule to fix remaining failures without regressing guards."
             )
             continue
 
-        # Train is all-pass! Evaluate full pack (train + held-out) as the first after arm run.
+        # Train is all-pass! Evaluate full pack (train + held-out) to score generalization.
         echo(f"Round {round_no}: train green; evaluating full pack (train + held-out)...")
-        full_run = scorer.evaluate(proposal.files, case_ids=None, arm="after")
+        full_run = scorer.evaluate(proposal.files, case_ids=None)
         full_train, full_held = _split_outcomes(full_run, train_ids, held_ids)
+        ft_pass = _pass_count(full_train)
         h_pass = _pass_count(full_held)
         all_ok = _all_passed(full_train) and (not held_ids or _all_passed(full_held))
 
@@ -241,17 +243,20 @@ def run_optimize_loop(
                 hypothesis=proposal.hypothesis,
                 general_rule=proposal.general_rule,
                 changed_files=changed,
-                train_passed=_pass_count(full_train),
+                train_passed=ft_pass,
                 train_total=len(train_ids),
                 held_out_passed=h_pass if held_ids else None,
                 held_out_total=len(held_ids) if held_ids else None,
                 optimizer_model=proposal.model,
             )
         )
-        best_files = dict(proposal.files)
-        best_train_score = _pass_count(full_train)
-        winning_full_run = full_run
+        if (ft_pass, h_pass) >= (best_train_score, best_held_score):
+            best_files = dict(proposal.files)
+            best_train_score = ft_pass
+            best_held_score = h_pass
+            current_failures = [o for o in full_train if not (o.passed and not o.errored)]
         if all_ok:
+            found_all_pass = True
             break
         # Never expose held-out details in feedback; only report that generalization failed.
         feedback = (
@@ -261,18 +266,13 @@ def run_optimize_loop(
 
     edited = bool(changed_paths(original_files, best_files))
     after_runs: list[SuiteEvalRun] = []
-    if winning_full_run is not None:
-        after_runs.append(winning_full_run)
-    elif edited:
-        echo("Evaluating best candidate on full pack (after)...")
-        after_runs.append(scorer.evaluate(best_files, case_ids=None, arm="after"))
 
-    # Complete remaining verification repeats for both arms when verify_runs > 1.
+    # Run fresh verification repeats for both arms (never reuse selection run as after #1).
     if edited:
         for idx in range(len(before_runs), cfg.verify_runs):
             echo(f"Verification repeat {idx + 1}/{cfg.verify_runs} (before)...")
             before_runs.append(scorer.evaluate(original_files, case_ids=None, arm="before"))
-        for idx in range(len(after_runs), cfg.verify_runs):
+        for idx in range(cfg.verify_runs):
             echo(f"Verification repeat {idx + 1}/{cfg.verify_runs} (after)...")
             after_runs.append(scorer.evaluate(best_files, case_ids=None, arm="after"))
 
@@ -282,7 +282,7 @@ def run_optimize_loop(
     elif not edited:
         stopped_reason = "no_valid_candidate"
     else:
-        stopped_reason = "verify_failed" if winning_full_run is not None else "max_rounds_exhausted"
+        stopped_reason = "verify_failed" if found_all_pass else "max_rounds_exhausted"
 
     return LoopResult(
         passed=edited and all_after_pass,

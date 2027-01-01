@@ -2,18 +2,18 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import shlex
-import shutil
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-from afinar.allow_root import set_cli_allow_root
+from afinar.allow_root import temporary_allow_root
 from afinar.errors import AfinarError
 from afinar.filing_gate import evaluate_filing_readiness
 from afinar.history import append_eval
 from afinar.optimize.diff_gate import combined_diff
-from afinar.optimize.editable import EditableSet, changed_paths
+from afinar.optimize.editable import EditableSet, changed_paths, copy_pack_tree
 from afinar.optimize.loop import LoopResult
 from afinar.optimize.models import (
     ArmSummaryDict,
@@ -31,20 +31,6 @@ def _write_files(dest: Path, files: Mapping[str, str]) -> None:
         path = dest / rel
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
-
-
-def _copy_pack_without_history(src: Path, dest: Path) -> None:
-    if dest.exists():
-        shutil.rmtree(dest)
-
-    def _ignore(directory: str, names: list[str]) -> set[str]:
-        rel = Path(directory).resolve().relative_to(src.resolve())
-        ignored = {".git", "__pycache__", ".DS_Store"}
-        if rel == Path("evals") and "history" in names:
-            ignored.add("history")
-        return {n for n in names if n in ignored}
-
-    shutil.copytree(src, dest, ignore=_ignore)
 
 
 def _persist_arm_runs(pack_dir: Path, runs: Sequence[SuiteEvalRun], *, arm: str) -> list[str]:
@@ -163,14 +149,30 @@ def write_optimize_outputs(
     opt_dir = out / "optimized" / skill_slug
     pack_dir = out / "pack" / skill_slug
 
+    copy_pack_tree(cfg.pack, orig_dir, include_evals=False)
     _write_files(orig_dir, editable.files)
+    copy_pack_tree(cfg.pack, opt_dir, include_evals=False)
     _write_files(opt_dir, result.best_files)
-    _copy_pack_without_history(cfg.pack, pack_dir)
+    copy_pack_tree(cfg.pack, pack_dir, include_evals=True)
     _write_files(pack_dir, result.best_files)
 
-    set_cli_allow_root(out)
-    before_ids = _persist_arm_runs(pack_dir, result.before_runs, arm="before")
-    after_ids = _persist_arm_runs(pack_dir, result.after_runs, arm="after")
+    need_temp_allow = not out.is_relative_to(cfg.root.resolve())
+    allow_ctx = temporary_allow_root(out) if need_temp_allow else contextlib.nullcontext()
+    with allow_ctx:
+        before_ids = _persist_arm_runs(pack_dir, result.before_runs, arm="before")
+        after_ids = _persist_arm_runs(pack_dir, result.after_runs, arm="after")
+        filing_summary: dict[str, object] | None = None
+        if before_ids and after_ids:
+            try:
+                filing = evaluate_filing_readiness(
+                    pack_dir,
+                    min_runs=cfg.verify_runs,
+                    guard_cases=cfg.guard,
+                    trap_cases=cfg.trap,
+                )
+                filing_summary = dict(filing.to_dict())
+            except AfinarError:
+                filing_summary = None
 
     diff_stats = combined_diff(editable.files, result.best_files)
     diff_path = out / "combined.diff"
@@ -193,18 +195,16 @@ def write_optimize_outputs(
         f"afinar delta {shlex.quote(str(orig_dir))} {shlex.quote(str(pack_dir))} "
         f"--skill {shlex.quote(str(opt_dir))} --allow-root {shlex.quote(str(out))}"
     )
-    filing_cmd = (
-        f"afinar filing-ready {shlex.quote(str(pack_dir))} "
-        f"--min-runs {cfg.verify_runs} --allow-root {shlex.quote(str(out))}"
-    )
-
-    filing_summary: dict[str, object] | None = None
-    if before_ids and after_ids:
-        try:
-            filing = evaluate_filing_readiness(pack_dir, min_runs=cfg.verify_runs)
-            filing_summary = dict(filing.to_dict())
-        except AfinarError:
-            filing_summary = None
+    filing_parts = [
+        f"afinar filing-ready {shlex.quote(str(pack_dir))}",
+        f"--min-runs {cfg.verify_runs}",
+        f"--allow-root {shlex.quote(str(out))}",
+    ]
+    for cid in cfg.guard:
+        filing_parts.append(f"--guard-case {shlex.quote(cid)}")
+    for cid in cfg.trap:
+        filing_parts.append(f"--trap-case {shlex.quote(cid)}")
+    filing_cmd = " ".join(filing_parts)
 
     report: dict[str, object] = {
         "schema": REPORT_SCHEMA,

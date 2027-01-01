@@ -15,6 +15,33 @@ from afinar.optimize.models import OptimizeConfig, OptimizeOutcome, OptimizeStat
 from afinar.optimize.proposer import HarnessOptimizerAgent, OptimizerAgent
 from afinar.optimize.report import REPORT_SCHEMA, write_optimize_outputs
 from afinar.optimize.scoring import GateScorer, Scorer
+from afinar.pack import skill_pack_hash
+from afinar.paths import is_skill_pack
+
+
+def _validate_out_dir(cfg: OptimizeConfig) -> None:
+    pack_resolved = cfg.pack.expanduser().resolve()
+    out_resolved = cfg.out.expanduser().resolve()
+    if (
+        out_resolved == pack_resolved
+        or out_resolved.is_relative_to(pack_resolved)
+        or pack_resolved.is_relative_to(out_resolved)
+    ):
+        raise AfinarError(
+            "Output directory must not overlap the source skill pack.",
+            hint="Pass --out pointing to a separate folder outside the skill pack.",
+            exit_code=2,
+        )
+    root_resolved = cfg.root.expanduser().resolve()
+    for ancestor in (out_resolved, *out_resolved.parents):
+        if (ancestor / "SKILL.md").is_file() or is_skill_pack(ancestor):
+            raise AfinarError(
+                "Output directory must be outside any skill pack.",
+                hint="Pass --out outside skills/ and any folder containing SKILL.md.",
+                exit_code=2,
+            )
+        if ancestor == root_resolved:
+            break
 
 
 def validate_config(cfg: OptimizeConfig) -> None:
@@ -24,6 +51,7 @@ def validate_config(cfg: OptimizeConfig) -> None:
         raise AfinarError("--verify-runs must be between 1 and 10.", exit_code=2)
     if cfg.holdout < 0.0 or cfg.holdout >= 1.0:
         raise AfinarError("--holdout must be in [0.0, 1.0).", exit_code=2)
+    _validate_out_dir(cfg)
 
 
 def preflight(cfg: OptimizeConfig) -> tuple[EditableSet, SplitResult]:
@@ -87,9 +115,11 @@ def run_optimize(
             plan=plan,
         )
 
+    pack_hash_before = skill_pack_hash(cfg.pack)
     active_scorer = scorer or GateScorer(cfg)
     active_agent = agent or HarnessOptimizerAgent(
         project_root=cfg.root,
+        pack_root=cfg.pack,
         harness_name=cfg.optimizer_harness or cfg.harness,
         model=cfg.optimizer_model or cfg.model,
         timeout_sec=cfg.timeout or 300,
@@ -105,6 +135,12 @@ def run_optimize(
             agent=active_agent,
             proposer_ws=Path(tmp).resolve(),
             echo=echo,
+        )
+
+    if skill_pack_hash(cfg.pack) != pack_hash_before:
+        raise AfinarError(
+            "Source skill pack was modified during optimize.",
+            exit_code=2,
         )
 
     report = write_optimize_outputs(

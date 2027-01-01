@@ -209,3 +209,104 @@ def test_mcp_optimize_skill_dry_run_and_live_fake(tmp_path: Path, monkeypatch) -
     assert Path(live["optimized_skill_path"]).is_file()
     assert live["delta_command"] is not None
     assert live["filing_ready_command"] is not None
+
+
+def test_out_dir_overlapping_source_pack_is_rejected(tmp_path: Path, monkeypatch) -> None:
+    pack = tmp_path / "skills" / "demo-skill"
+    _write_pack(pack)
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
+
+    runner = CliRunner()
+    res_in = runner.invoke(app, ["optimize", str(pack), "--out", str(pack / "opt"), "--dry-run"])
+    assert res_in.exit_code == 2
+    res_parent = runner.invoke(app, ["optimize", str(pack), "--out", str(tmp_path), "--dry-run"])
+    assert res_parent.exit_code == 2
+    res_eq = runner.invoke(app, ["optimize", str(pack), "--out", str(pack), "--dry-run"])
+    assert res_eq.exit_code == 2
+
+
+def test_allow_root_restored_and_full_pack_copied_without_env_or_symlinks(
+    tmp_path: Path, monkeypatch
+) -> None:
+    from afinar.allow_root import get_cli_allow_root, set_cli_allow_root
+
+    pack = tmp_path / "skills" / "demo-skill"
+    out = tmp_path / "opt-out"
+    _write_pack(pack)
+    (pack / "requirements.txt").write_text("pyyaml\n", encoding="utf-8")
+    (pack / ".env").write_text("SECRET=1\n", encoding="utf-8")
+    outside = tmp_path / "outside.txt"
+    outside.write_text("secret", encoding="utf-8")
+    (pack / "link.txt").symlink_to(outside)
+
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
+    monkeypatch.setattr("afinar.optimize.run.GateScorer", _OfflineScorer)
+    monkeypatch.setattr("afinar.optimize.run.HarnessOptimizerAgent", _OfflineAgent)
+
+    set_cli_allow_root(None)
+    runner = CliRunner()
+    res = runner.invoke(
+        app,
+        [
+            "optimize",
+            str(pack),
+            "--out",
+            str(out),
+            "--verify-runs",
+            "1",
+            "--holdout",
+            "0.5",
+            "--guard",
+            "guard-a",
+            "--trap",
+            "trap-a",
+            "--json",
+        ],
+    )
+    assert res.exit_code == 0, res.stdout
+    assert get_cli_allow_root() is None
+    report = json.loads(res.stdout)
+    assert "--guard-case guard-a" in report["filing_ready_command"]
+    assert "--trap-case trap-a" in report["filing_ready_command"]
+    assert (out / "optimized" / "demo-skill" / "requirements.txt").is_file()
+    assert (out / "original" / "demo-skill" / "requirements.txt").is_file()
+    assert not (out / "pack" / "demo-skill" / ".env").exists()
+    assert not (out / "pack" / "demo-skill" / "link.txt").exists()
+
+
+def test_proposer_escape_is_rejected_not_crashed(tmp_path: Path, monkeypatch) -> None:
+    from afinar.workspace_guard import WorkspaceEscapeError
+
+    class _EscapingAgent:
+        def __init__(self, **_kwargs: object) -> None:
+            pass
+
+        def turn(self, _prompt: str, *, workspace: Path) -> tuple[str, str, str | None, int]:
+            raise WorkspaceEscapeError(["evals/cases.yaml"])
+
+    pack = tmp_path / "skills" / "demo-skill"
+    out = tmp_path / "opt-escape"
+    _write_pack(pack)
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
+    monkeypatch.setattr("afinar.optimize.run.GateScorer", _OfflineScorer)
+    monkeypatch.setattr("afinar.optimize.run.HarnessOptimizerAgent", _EscapingAgent)
+
+    runner = CliRunner()
+    res = runner.invoke(
+        app,
+        [
+            "optimize",
+            str(pack),
+            "--out",
+            str(out),
+            "--max-rounds",
+            "1",
+            "--holdout",
+            "0.5",
+            "--json",
+        ],
+    )
+    assert res.exit_code == 1, res.stdout
+    report = json.loads(res.stdout)
+    assert report["rounds"][0]["status"] == "proposer_error"
+    assert "PROPOSER_ESCAPE" in report["rounds"][0]["reason"]

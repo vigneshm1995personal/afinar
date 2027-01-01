@@ -2,17 +2,16 @@
 
 from __future__ import annotations
 
-import shutil
 import tempfile
 import uuid
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Protocol
 
-from afinar.allow_root import set_cli_allow_root
 from afinar.compat_paths import state_dir_under
 from afinar.errors import AfinarError
 from afinar.gate import CheckResult, run_check
+from afinar.optimize.editable import copy_pack_tree
 from afinar.optimize.models import CaseOutcome, OptimizeConfig, SuiteEvalRun
 from afinar.pack_edit import tryout_checks
 from afinar.report import report_to_dict
@@ -33,16 +32,11 @@ def _write_candidate_dir(
     source_pack: Path,
     candidate_files: Mapping[str, str],
 ) -> None:
-    dest.mkdir(parents=True, exist_ok=True)
+    copy_pack_tree(source_pack, dest, include_evals=False)
     for rel, text in candidate_files.items():
         target = dest / rel
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(text, encoding="utf-8")
-    # Preserve scripts/ or assets/ if the skill references them during execution.
-    for extra_dir in ("scripts", "assets"):
-        src_dir = source_pack / extra_dir
-        if src_dir.is_dir():
-            shutil.copytree(src_dir, dest / extra_dir, dirs_exist_ok=True)
 
 
 def _outcomes_from_check(result: CheckResult) -> SuiteEvalRun:
@@ -142,8 +136,6 @@ class GateScorer:
             tmp_path = Path(tmp).resolve()
             skill_dir = tmp_path / self.cfg.pack.name
             _write_candidate_dir(skill_dir, self.cfg.pack, candidate_files)
-            # Ensure pack dir is readable if pack is outside cfg.root.
-            set_cli_allow_root(self.cfg.pack.parent.resolve())
             extra = {"arm": arm} if arm in ("before", "after") else None
             result = run_check(
                 self.cfg.pack,
@@ -152,7 +144,7 @@ class GateScorer:
                 sandbox=self.cfg.sandbox,
                 model=self.cfg.model,
                 timeout=self.cfg.timeout,
-                source="cli",
+                source=self.cfg.source,
                 root=self.cfg.root,
                 checks=checks,
                 tryout=tryout,

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import shutil
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -142,3 +143,50 @@ def candidate_sha(files: Mapping[str, str]) -> str:
 
 def changed_paths(original: Mapping[str, str], candidate: Mapping[str, str]) -> tuple[str, ...]:
     return tuple(sorted(k for k in original if original.get(k) != candidate.get(k)))
+
+
+_COPY_SKIP_DIRS = frozenset({".git", ".afinar", ".skillgate", "__pycache__"})
+_COPY_SKIP_FILES = frozenset({".DS_Store", ".env"})
+
+
+def copy_pack_tree(
+    src: Path,
+    dest: Path,
+    *,
+    include_evals: bool = True,
+) -> None:
+    """Copy a skill pack safely without following symlinks, dot-dirs, .env, or evals/history."""
+    src_resolved = src.resolve()
+    dest_resolved = dest.resolve()
+    if (
+        dest_resolved == src_resolved
+        or dest_resolved.is_relative_to(src_resolved)
+        or src_resolved.is_relative_to(dest_resolved)
+    ):
+        raise ValueError(f"Refusing overlapping pack copy: {src_resolved} -> {dest_resolved}")
+    if dest.exists():
+        shutil.rmtree(dest)
+
+    def _ignore(directory: str, names: list[str]) -> set[str]:
+        dir_path = Path(directory)
+        try:
+            rel = dir_path.resolve().relative_to(src_resolved)
+        except ValueError:
+            return set(names)
+        ignored: set[str] = set()
+        for name in names:
+            item = dir_path / name
+            if item.is_symlink():
+                ignored.add(name)
+                continue
+            if name in _COPY_SKIP_DIRS or name in _COPY_SKIP_FILES or name.startswith(".env."):
+                ignored.add(name)
+                continue
+            if not include_evals and rel == Path(".") and name == "evals":
+                ignored.add(name)
+                continue
+            if rel == Path("evals") and name == "history":
+                ignored.add(name)
+        return ignored
+
+    shutil.copytree(src_resolved, dest_resolved, ignore=_ignore)
