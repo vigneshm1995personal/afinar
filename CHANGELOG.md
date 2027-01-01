@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Release automation (Phase 2): add the pull-based Mac mini live 3-harness smoke worker (`scripts/live_smoke_worker.py`) with dedicated macOS user (`afinar-smoke`) + `launchd` setup (`ops/mac-mini/setup_smoke_user.sh`, `ops/mac-mini/com.afinar.live-smoke.plist.template`), global flock lockfile, 1x per-harness flake retry, content-hash cache over `src/`, `shim/`, `web/`, and dependencies, least-privilege token loading, `live-smoke/mac-mini` commit status posting, and setup/ruleset documentation (`docs/live-smoke-worker.md`).
+
 ## [0.10.1] - 2026-12-31
 
 - Workspace guard & sandbox diagnostics: heredoc `<<` into an interpreter is no longer counted as a write, voided runs record the redacted offending command, sandbox cleanup retries `ENOTEMPTY`/`EBUSY` before warning, and the baseline keeps full tracebacks. (#154)

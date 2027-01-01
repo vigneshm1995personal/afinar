@@ -20,7 +20,9 @@ A pending publisher does not reserve the name. Tag soon after registering it.
 
 ## 0.5 Live smoke gate (every release)
 
-The owner runs this on the Mac Mini, on the merge commit of the feature PR, before the version-bump PR:
+In Phase 2, the Mac mini `launchd` pull worker (`scripts/live_smoke_worker.py`) automatically runs the 3-harness live smoke for the `release/next` PR head (and PRs labeled `live-smoke`) under the dedicated `afinar-smoke` macOS user and posts the `live-smoke/mac-mini` commit status. See [docs/live-smoke-worker.md](live-smoke-worker.md) for dedicated-user setup, least-privilege token configuration, and GitHub Ruleset settings.
+
+To run the live smoke manually on the Mac Mini:
 
 ```bash
 AFINAR_LIVE_SMOKE=1 AFINAR_LIVE_SMOKE_ROOT=/path/to/keyed-workspace \
