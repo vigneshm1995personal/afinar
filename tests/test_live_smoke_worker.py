@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import plistlib
+import subprocess
 import sys
 import urllib.error
 from datetime import UTC, datetime, timedelta
@@ -359,6 +360,48 @@ class TestRetryAndStatusFormatting:
         assert res.attempts == 2
         assert res.duration_s == pytest.approx(12.5)
 
+    @pytest.mark.parametrize("max_retries", [0, 1, 3])
+    def test_pr_comment_shows_every_failed_attempt(self, max_retries: int) -> None:
+        causes = [f"cause-{i}" for i in range(max_retries + 1)]
+        tails = iter(["x" * 3000 + cause for cause in causes])
+        res = lsw.run_harness_with_retry(
+            "codex", runner=lambda _h: (False, 1.0, next(tails)), max_retries=max_retries
+        )
+        comment = lsw.format_pr_comment(
+            lsw.SmokeOutcome(
+                sha="5" * 40,
+                pr_number=1,
+                content_hash="abc",
+                cached=False,
+                passed=False,
+                results=[res],
+                status_state="failure",
+                status_description="",
+            )
+        )
+        for attempt, cause in enumerate(causes, start=1):
+            assert f"[attempt {attempt}]" in comment
+            assert cause in comment
+
+    def test_runner_redacts_before_truncating(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A cut through a key drops the prefix the redaction patterns match on."""
+        body = "k" * 40
+        # The 3000-char slice would start just after "sk-ant-".
+        output = "sk-ant-" + body + "z" * (3000 - len(body))
+
+        def fake_cmd(argv: list[str], **_kwargs: Any) -> subprocess.CompletedProcess[str]:
+            return subprocess.CompletedProcess(argv, 1, stdout="", stderr=output)
+
+        monkeypatch.setattr(lsw, "_run_cmd", fake_cmd)
+        run = lsw.make_pytest_harness_runner(
+            worktree_dir=tmp_path, venv_python=tmp_path / "python", keyed_root=tmp_path
+        )
+        passed, _duration, tail = run("codex")
+        assert passed is False
+        assert body not in tail
+
     def test_retry_fails_after_exhausting_attempts(self) -> None:
         res = lsw.run_harness_with_retry(
             "codex",
@@ -490,6 +533,108 @@ class TestExecuteTargetEndToEnd:
         assert gh.statuses[-1]["sha"] == "2222222222222222"
         assert gh.statuses[-1]["state"] == "success"
         assert "cached" in gh.statuses[-1]["description"]
+
+    def test_run_files_live_in_state_dir_not_system_tmp(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """macOS dirhelper purges $TMPDIR files with old atimes, which uv-cloned wheels keep."""
+        state_dir = tmp_path / "state"
+        seen: dict[str, Path] = {}
+
+        def fake_checkout(*, dest_dir: Path, **_kwargs: Any) -> None:
+            _make_sample_repo(dest_dir)
+            seen["checkout"] = dest_dir
+
+        def fake_venv(_worktree: Path, venv_dir: Path, **_kwargs: Any) -> Path:
+            seen["venv"] = venv_dir
+            return venv_dir / "bin" / "python"
+
+        monkeypatch.setattr(lsw, "prepare_clean_checkout", fake_checkout)
+        monkeypatch.setattr(lsw, "install_checkout_venv", fake_venv)
+        monkeypatch.setattr(
+            lsw, "make_pytest_harness_runner", lambda **_kwargs: lambda _h: (True, 1.0, "")
+        )
+        out = lsw.execute_target(
+            lsw.CandidateTarget(
+                sha="4444444444444444", pr_number=None, pr_url=None, branch=None, author=None
+            ),
+            repo="vigneshm1995personal/afinar",
+            repo_url="https://github.com/vigneshm1995personal/afinar.git",
+            state_dir=state_dir,
+            keyed_root=tmp_path,
+            harnesses=("codex",),
+            cache=lsw.SmokeCache(state_dir / "cache.json"),
+            gh=None,
+        )
+        assert out.passed is True
+        work_root = state_dir / "work"
+        assert seen["checkout"].is_relative_to(work_root)
+        assert seen["venv"].is_relative_to(work_root)
+        assert list(work_root.iterdir()) == []
+
+    def test_main_sweeps_only_run_dirs_too_old_to_be_live(self, tmp_path: Path) -> None:
+        state_dir = tmp_path / "state"
+        stale = state_dir / "work" / "run-dead"
+        recent = state_dir / "work" / "run-live"
+        for run_dir in (stale, recent):
+            (run_dir / "venv").mkdir(parents=True)
+        two_days_ago = datetime.now(UTC).timestamp() - 2 * 86400
+        os.utime(stale, (two_days_ago, two_days_ago))
+        args = ["--keyed-root", str(tmp_path), "--state-dir", str(state_dir), "--dry-run"]
+        args += ["--token-file", str(tmp_path / "none"), "--sha", "not-a-sha"]
+
+        assert lsw.main(args) == 2
+        assert not stale.exists()
+        # May belong to a worker on another --lock-file, or to a killed worker's children.
+        assert (recent / "venv").is_dir()
+
+    def test_run_dir_stays_fresh_however_many_harnesses_run(self, tmp_path: Path) -> None:
+        state_dir = tmp_path / "state"
+        ages: list[float] = []
+
+        def runner(_harness: str) -> tuple[bool, float, str]:
+            (run_dir,) = (state_dir / "work").iterdir()
+            ages.append(datetime.now(UTC).timestamp() - run_dir.stat().st_mtime)
+            os.utime(run_dir, (0, 0))  # as if this harness had run for a very long time
+            return True, 1.0, ""
+
+        lsw.execute_target(
+            lsw.CandidateTarget(
+                sha="6666666666666666", pr_number=None, pr_url=None, branch=None, author=None
+            ),
+            repo="vigneshm1995personal/afinar",
+            repo_url="https://github.com/vigneshm1995personal/afinar.git",
+            state_dir=state_dir,
+            keyed_root=tmp_path,
+            harnesses=("codex", "codex", "codex"),
+            cache=lsw.SmokeCache(state_dir / "cache.json"),
+            gh=None,
+            local_checkout=_make_sample_repo(tmp_path / "checkout"),
+            harness_runner_override=runner,
+        )
+        assert len(ages) == 3
+        assert max(ages) < lsw.STALE_RUN_SEC
+
+    def test_main_refuses_symlinked_work_dir(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        elsewhere = tmp_path / "elsewhere"
+        unrelated = elsewhere / "run-unrelated"
+        unrelated.mkdir(parents=True)
+        os.utime(unrelated, (0, 0))
+        state_dir = tmp_path / "state"
+        state_dir.mkdir()
+        (state_dir / "work").symlink_to(elsewhere)
+        args = ["--keyed-root", str(tmp_path), "--state-dir", str(state_dir), "--dry-run"]
+        assert lsw.main([*args, "--sha", "not-a-sha"]) == 2
+        assert "symlink" in capsys.readouterr().err
+        assert unrelated.is_dir()
+
+    @pytest.mark.parametrize("value", ["-1", "4", "95"])
+    def test_max_retries_is_bounded(self, value: str) -> None:
+        """Keeps runs well under STALE_RUN_SEC and every attempt's share of the tail positive."""
+        with pytest.raises(SystemExit):
+            lsw.build_parser().parse_args(["--keyed-root", ".", "--max-retries", value])
 
     def test_github_client_rejects_non_github_host(self) -> None:
         with pytest.raises(ValueError, match="Unsupported GitHub API"):
