@@ -9,7 +9,7 @@ Afinar AI ships a **local Model Context Protocol (MCP) server** over **stdio**. 
 
 Use **`afinar mcp`** when an IDE or headless agent needs programmatic access (Cursor, Claude Code, Codex, custom MCP clients). Use the **CLI** for scripts and CI (`afinar check`, `afinar deploy`). Use **`afinar ui`** when you want the browser UI.
 
-Nineteen tools are registered (see [Tools](#tools)). Checks need `afinar login` or a configured provider key.
+Twenty tools are registered (see [Tools](#tools)). Checks need `afinar login` or a configured provider key.
 
 ## Install
 
@@ -416,7 +416,15 @@ Exports check runs for a skill as OTLP GenAI spans to a file inside the project 
 
 ### Diagnostics
 
-#### `doctor`
+#### `optimize_skill`
+
+Propose a fixed `SKILL.md` body from failing cases, verify before/after on train + held-out cases with held-out leak checks, and write the fixed skill, runnable pack, diff, and report (`afinar.optimize/v1`) outside any skill pack.
+
+Parameters: `skill` (required), optional `out_dir` (inside project root, outside any skill pack), `harness`, `model`, `optimizer_harness`, `optimizer_model`, `max_rounds` (default `3`), `verify_runs` (default `1`), `holdout` (default `0.3`), `seed` (default `0`), `trap`, `guard`, `timeout_sec`, `no_judge`, `dry_run`.
+
+**Returns:** `{ok, status, exit_code, stopped_reason, out_dir, optimized_skill_path, pack_path, diff_path, report_path, command, agent_model, optimizer_model, before_run_ids, after_run_ids, delta_command, filing_ready_command, report, plan}`.
+
+### `doctor`
 
 No parameters.
 

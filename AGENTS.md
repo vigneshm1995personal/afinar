@@ -10,11 +10,11 @@ Local Apache-2.0 gate for Agent Skills. One pack on disk + `afinar check` (exit 
 - **Python ≥ 3.11** (`src/afinar/`), CLI via Typer (`afinar`; legacy `skillgate` / `skillgate-ai` only in `shim/skillgate-ai/`).
 - **Local UI**: `afinar ui` (FastAPI `afinar.server`, optional `afinar[ui]` extra; React + Vite + Tailwind v4 app in `web/`, built into `src/afinar/web_static/`).
 - **Docker**: ENTRYPOINT `afinar`, default CMD `check /pack`, non-root `appuser`.
-- `src/afinar/` — package (FS core, domain/engine/judges/harnesses, HTTP/CLI/MCP surfaces)
+- `src/afinar/` — package (FS core, domain/engine/optimize/judges/harnesses, HTTP/CLI/MCP surfaces)
 - `web/` — React/TypeScript UI and marketing/legal pages (`@skillgate/ui` workspace package)
 - `tests/` — pytest unit, integration, ratchet, and doc/surface tests
 - `skills/` — seed packs (`pdf`, `pdf-sabotaged`, dataset examples)
-- `docs/` — user docs (`quickstart.md`, `pack.md`, `judge.md`, `mcp.md`, `ui.md`, `otel.md`, `releasing.md`, `live-smoke-worker.md`, `writing-a-dataset.md`)
+- `docs/` — user docs (`quickstart.md`, `pack.md`, `judge.md`, `optimize.md`, `mcp.md`, `ui.md`, `otel.md`, `releasing.md`, `live-smoke-worker.md`, `writing-a-dataset.md`)
 - `scripts/` — maintainer & release helpers (`bump_release.py`, `release_plan.py`, `check_version_consistency.py`, `live_smoke_worker.py`)
 - `shim/skillgate-ai/` — `skillgate-ai` compat dist (depends on `afinar`)
 - `.github/workflows/` — `gate.yml` (CI), `pr-hygiene.yml` (PR checks), `codeql.yml`, `release.yml`, `release-pr.yml`, `version-consistency.yml`, `skillgate-action.yml`
@@ -25,7 +25,6 @@ Local Apache-2.0 gate for Agent Skills. One pack on disk + `afinar check` (exit 
 uv sync --locked --extra dev --python 3.12   # repo pins uv 0.12.13
 source .venv/bin/activate
 pre-commit install
-
 # Python lint, format, types, import layering
 ruff check
 ruff format --check
@@ -45,6 +44,7 @@ pnpm exec eslint <changed-files>   # full `pnpm lint` has pre-existing React 19 
 # CLI smoke
 afinar check skills/pdf
 afinar check skills/pdf-sabotaged --expect-fail
+afinar optimize skills/pdf --dry-run
 afinar traces export skills/pdf --out /tmp/traces.jsonl
 ```
 
@@ -56,7 +56,7 @@ Enforced by `import-linter` (`pyproject.toml` `[tool.importlinter]`, `tests/test
 
 1. **FS primitives (leaves)**: `path_traversal`, `allow_root`, `agent_roots`, `compat_env`, `compat_paths` must not import higher FS modules.
 2. **FS core**: `path_traversal`, `fs_anchor`, `contained_fs`, `pack_layout`, `allow_root`, `pack_io`, `paths`, `trusted_roots`, `agent_roots` must not import domain or surface modules.
-3. **Domain**: `engine`, `gate`, `history`, `deploy`, `deploy_gate`, `case_pack`, `harness`, `judge_openai`, `report`, `compare`, `run_registry`, `run_status`, `scrub`, `agent_roots`, `no_skill_*`, `otlp_*` must not import HTTP (`api*`, `server`, `checks_show`), CLI (`cli`), or MCP (`mcp`) surfaces.
+3. **Domain**: `engine`, `gate`, `history`, `deploy`, `deploy_gate`, `case_pack`, `harness`, `judge_openai`, `report`, `compare`, `run_registry`, `run_status`, `scrub`, `agent_roots`, `no_skill_*`, `otlp_*`, `optimize` must not import HTTP (`api*`, `server`, `checks_show`), CLI (`cli`), or MCP (`mcp`) surfaces.
 4. **HTTP surface**: `api*`, `server` must not import `cli` or `mcp`.
 5. **OSS boundary** (`tests/test_oss_surface.py`): never import hosted modules (`auth_siwv`, `vault`, `store`, etc.) or hardcode hosted Afinar URLs in `src/afinar/`, `web/src/`, or `.env.example`.
 6. **Core install isolation** (`gate.yml` `gate` job): core `afinar` must never pull `ui` (`fastapi`, `uvicorn`, `python-multipart`), `docs` (`pypdf`, `python-docx`, `openpyxl`), or `demo` (`reportlab`) extras. Import optional extras lazily via `afinar.extras.import_extra`.

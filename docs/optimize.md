@@ -1,0 +1,50 @@
+# `afinar optimize`
+
+`afinar optimize <pack>` improves a skill's `SKILL.md` body (and any text files under `reference/`) from failing eval cases, verifies before/after on train and held-out cases, enforces held-out leak checks, and writes a fixed skill plus a runnable pack and report that `afinar delta` and `afinar filing-ready` consume directly.
+
+The source pack is **read-only**: all outputs are written to `--out` (default `.afinar/optimize/<skill>-<timestamp>`).
+
+## Quick usage
+
+```bash
+# Plan the split and run the preflight held-out leak check (no agent/judge calls):
+afinar optimize skills/my-skill --dry-run
+
+# Run optimization on cursor-agent and write outputs to a scratch folder:
+afinar optimize skills/my-skill \
+  --harness cursor-agent \
+  --verify-runs 3 \
+  --out /tmp/my-skill-opt
+```
+
+## How it works
+
+1. **Stratified split:** Pinned cases in `evals/cases.yaml` are split deterministically (`--seed`, `--holdout`) into `train` and `held_out`, stratified by `guard` and `trap` tags (or `--guard` / `--trap` overrides).
+2. **Preflight leak check:** Before any agent call, Afinar verifies that held-out case ids, prompts, rubrics, judge questions, and fixture literals cannot reach the proposer prompt or workspace.
+3. **Baseline (before):** Runs the original skill on all cases using Afinar's current harness, sandbox/workspace guard, and configured judge.
+4. **Propose & gate:** On train failures, the proposer (`--optimizer-harness` / `--optimizer-model`, defaulting to the eval harness/model) proposes a general `SKILL.md` body edit. Each candidate must:
+   - Pass strict `SKILL.md` validation and preserve `name:`,
+   - Modify the `SKILL.md` body (or `reference/`), not just the YAML description,
+   - Pass the held-out leakage scan (`scan_leakage`) with zero leaked held-out literals, names, numbers, dates, filenames, or n-grams.
+5. **Verify before/after:** When train passes, the candidate is evaluated on the full pack (train + held-out). With `--verify-runs N`, both `before` and `after` arms are run `N` times and persisted to `<out>/pack/evals/history/` with `config.arm = "before" | "after"`.
+
+## Outputs
+
+Under `--out`:
+
+- `original/<skill>/SKILL.md` — snapshot of the original skill
+- `optimized/<skill>/SKILL.md` — the fixed skill (and any edited `reference/` files)
+- `pack/<skill>/` — self-contained copy of the pack with the fixed `SKILL.md` and `evals/history/` containing the stamped `before` and `after` runs
+- `combined.diff` — unified diff from original to optimized
+- `report.json` & `report.md` — schema `afinar.optimize/v1`, recording the exact `command`, `harness`, `agent_model`, `optimizer_harness`, `optimizer_model`, `judge`, `split`, `before`, `after`, `rounds`, `before_run_ids`, `after_run_ids`, `delta_command`, `filing_ready_command`, and `filing_ready` summary
+
+## Downstream verification
+
+```bash
+afinar delta <out>/original/<skill> <out>/pack/<skill> --skill <out>/optimized/<skill> --allow-root <out>
+afinar filing-ready <out>/pack/<skill> --min-runs <verify-runs> --allow-root <out>
+```
+
+## MCP tool
+
+The local MCP server exposes the same flow as `optimize_skill` (see [docs/mcp.md](mcp.md)).

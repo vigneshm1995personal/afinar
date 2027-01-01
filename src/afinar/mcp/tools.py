@@ -18,6 +18,7 @@ from afinar.history import latest_eval, load_history
 from afinar.ingest import ingest_skill
 from afinar.keys import key_presence
 from afinar.mcp.context import McpContext, resolve_pack, tool_error_payload
+from afinar.mcp.optimize import optimize_skill as optimize_skill
 from afinar.mcp.traces import trace_export as trace_export
 from afinar.mcp.traces import trace_import as trace_import
 from afinar.pack_edit import (

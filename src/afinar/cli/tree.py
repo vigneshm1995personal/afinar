@@ -34,6 +34,7 @@ from afinar.cli.cmd_judge_provider import (
 from afinar.cli.cmd_keys import keys_clear, keys_list, keys_set
 from afinar.cli.cmd_lint import lint_cmd
 from afinar.cli.cmd_mcp import mcp_cmd
+from afinar.cli.cmd_optimize import optimize_cmd
 from afinar.cli.cmd_scaffold import (
     example_cmd,
     examples_install_cmd,
@@ -88,4 +89,5 @@ def register_all() -> None:
     register_compare_commands(app, key_env_help=_KEY_ENV_HELP)
     register_verdict_commands(app)
     app.command("filing-ready")(filing_ready_cmd)
+    app.command("optimize")(optimize_cmd)
     register_traces_commands(app)

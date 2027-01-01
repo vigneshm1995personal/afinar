@@ -272,6 +272,7 @@ source_modules = [
   "afinar.otlp_import",
   "afinar.otlp_import_parse",
   "afinar.otlp_push",
+  "afinar.optimize",
 ]
 forbidden_modules = [
   "afinar.api",

@@ -464,6 +464,7 @@ MCP_DOC_TOOLS = (
     "version_compare",
     "trace_import",
     "trace_export",
+    "optimize_skill",
 )
 
 
