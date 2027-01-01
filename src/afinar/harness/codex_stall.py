@@ -126,7 +126,8 @@ class WorkspaceSnapshot:
 
     def __init__(self, workspace: Path) -> None:
         self._workspace = workspace
-        self._root = workspace.lstat()
+        # Held open so that a replacement folder cannot be given the same inode number.
+        self._root_fd = os.open(workspace, os.O_RDONLY | os.O_DIRECTORY)
         # Tar rounds mtimes, which changed-file detection compares in nanoseconds, and its
         # extraction filter drops group and other write bits.
         self._stats = {path: path.lstat() for path in sorted(workspace.rglob("*"))}
@@ -138,12 +139,13 @@ class WorkspaceSnapshot:
         return self
 
     def __exit__(self, *_exc: object) -> None:
+        os.close(self._root_fd)
         self._file.close()
 
     def restore(self) -> bool:
         """False, touching nothing, when the agent replaced the workspace folder itself."""
         try:
-            if not os.path.samestat(self._root, self._workspace.lstat()):
+            if not os.path.samestat(os.fstat(self._root_fd), self._workspace.lstat()):
                 return False
         except FileNotFoundError:
             return False
