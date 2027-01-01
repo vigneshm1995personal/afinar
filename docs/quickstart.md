@@ -251,5 +251,7 @@ Run workspaces are created outside your project and skill pack folders. If your 
 
 **Known limitation (Codex):** Codex runs can still write outside the workspace through its temp folder, so Codex is excluded from proof runs.
 
+**Codex on macOS:** codex sometimes freezes while writing a file ([openai/codex#53537](https://github.com/openai/codex/issues/53537)). Afinar wakes it, which takes about 20 seconds and adds an `infra:` line to the report. It never counts against the skill. If codex stays frozen, Afinar retries once and then exits 2: run the check again, or pick another agent with `--harness`. Details: [codex file helper freeze](live-smoke-worker.md#codex-file-helper-freeze-openaicodex53537).
+
 Agents may write ad-hoc files directly under `/tmp` (for example `/tmp/status.txt`). Other `skillgate-*` workspace folders under temp are treated as escapes. Paths under protected project or pack folders are always flagged.
 
