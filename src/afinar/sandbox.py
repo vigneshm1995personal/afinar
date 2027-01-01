@@ -204,26 +204,22 @@ def prepare_workspace(
 
 
 def cleanup_temp_dir(tmp: tempfile.TemporaryDirectory[str]) -> None:
-    """Remove a run's temp folder; an agent process that is still exiting can briefly hold it."""
-    for attempt in range(_CLEANUP_RETRIES):
+    """Remove a run's temp folder; an agent process that is still exiting can briefly hold it.
+
+    Raises the last OSError once retries run out, leaving the folder behind.
+    """
+    for attempt in range(1, _CLEANUP_RETRIES + 1):
         try:
             tmp.cleanup()
             return
         except OSError as exc:
             if exc.errno not in _CLEANUP_RETRY_ERRNOS:
                 raise
-            if attempt + 1 < _CLEANUP_RETRIES:
-                time.sleep(_CLEANUP_BACKOFF_SEC * (attempt + 1))
-                continue
-            if hasattr(tmp, "_finalizer"):
-                tmp._finalizer.detach()
-            logger.warning(
-                "Sandbox tempdir cleanup failed after %d attempts (%s); leaving %s",
-                _CLEANUP_RETRIES,
-                exc,
-                tmp.name,
-            )
-            return
+            if attempt == _CLEANUP_RETRIES:
+                if hasattr(tmp, "_finalizer"):
+                    tmp._finalizer.detach()
+                raise
+            time.sleep(_CLEANUP_BACKOFF_SEC * attempt)
 
 
 class LocalSandbox:
@@ -292,7 +288,17 @@ class LocalSandbox:
         if tmp is None:
             return
         self._tmp = None
-        cleanup_temp_dir(tmp)
+        try:
+            cleanup_temp_dir(tmp)
+        except OSError as exc:
+            if exc.errno not in _CLEANUP_RETRY_ERRNOS:
+                raise
+            logger.warning(
+                "Sandbox tempdir cleanup failed after %d attempts (%s); leaving %s",
+                _CLEANUP_RETRIES,
+                exc,
+                tmp.name,
+            )
 
 
 class DockerSandbox:

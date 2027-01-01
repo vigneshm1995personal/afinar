@@ -71,6 +71,7 @@ class CursorAgentHarness:
     def __init__(self, cfg: LLMConfig):
         self.cfg = cfg
 
+    @permission_errors_as_cannot_run()
     def run(
         self,
         sandbox: Sandbox,
@@ -121,8 +122,7 @@ class CursorAgentHarness:
             from afinar.harness.auth import _probe_cursor_login_status
 
             auth_before = _probe_cursor_login_status(binary, env=runner_env)
-        private_dir = cursor_private_data_dir() if use_seatbelt else nullcontext()
-        with permission_errors_as_cannot_run(), private_dir as data_dir:
+        with cursor_private_data_dir() if use_seatbelt else nullcontext() as data_dir:
             if data_dir is not None:
                 prefix, sb_env = prepare_cursor_macos_seatbelt(sandbox.workspace, binary, data_dir)
                 command = [*prefix, *command]
@@ -184,6 +184,7 @@ class CodexCliHarness:
     def __init__(self, cfg: LLMConfig):
         self.cfg = cfg
 
+    @permission_errors_as_cannot_run()
     def run(
         self,
         sandbox: Sandbox,
@@ -293,6 +294,7 @@ class ClaudeCodeHarness:
     def __init__(self, cfg: LLMConfig):
         self.cfg = cfg
 
+    @permission_errors_as_cannot_run()
     def run(
         self,
         sandbox: Sandbox,

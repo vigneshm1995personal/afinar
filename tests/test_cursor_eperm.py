@@ -9,6 +9,7 @@ import json
 import os
 import random
 import re
+import shutil
 import stat
 import subprocess
 import sys
@@ -200,18 +201,52 @@ def test_private_data_dir_is_removed_when_the_agent_locks_it() -> None:
     assert not data_dir.parent.exists()
 
 
+@pytest.mark.parametrize(("code", "attempts"), [(errno.EBUSY, 4), (errno.EPERM, 1)])
 def test_failed_cleanup_warns_without_failing_the_run(
-    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+    code: int, attempts: int, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    def deny(tmp: tempfile.TemporaryDirectory[str]) -> None:
-        tmp.cleanup()
-        raise PermissionError(errno.EPERM, "Operation not permitted", "/private/tmp/someone")
+    calls: list[str] = []
 
-    monkeypatch.setattr("afinar.harness.cursor_env.cleanup_temp_dir", deny)
-    with caplog.at_level("WARNING"), cursor_private_data_dir():
-        pass
-    assert "Couldn't remove the agent's temporary data folder." in caplog.text
-    assert "someone" not in caplog.text
+    def stuck(tmp: tempfile.TemporaryDirectory[str]) -> None:
+        calls.append(tmp.name)
+        raise OSError(code, os.strerror(code), "/private/tmp/someone")
+
+    monkeypatch.setattr("afinar.sandbox.time.sleep", lambda _s: None)
+    with monkeypatch.context() as patch:
+        patch.setattr(tempfile.TemporaryDirectory, "cleanup", stuck)
+        with caplog.at_level("WARNING"), cursor_private_data_dir() as data_dir:
+            pass
+    shutil.rmtree(data_dir.parent, ignore_errors=True)
+    assert len(calls) == attempts
+    assert [r.getMessage() for r in caplog.records] == [
+        "Couldn't remove the agent's temporary data folder."
+    ]
+
+
+@pytest.mark.parametrize("harness_cls", [CursorAgentHarness, CodexCliHarness, ClaudeCodeHarness])
+@pytest.mark.parametrize("isolate_home", ["0", "1"])
+def test_permission_error_anywhere_in_a_run_is_cannot_run(
+    harness_cls: type, isolate_home: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for kind in ("cursor", "codex", "claude"):
+        monkeypatch.setattr(f"afinar.harness.auth._{kind}_ready", lambda _c: True)
+    for name in ("agent", "codex", "claude"):
+        monkeypatch.setattr(f"afinar.harness.bins._resolve_{name}_bin", lambda _p: "/bin/agent")
+    monkeypatch.setattr("afinar.harness.cursor_env.cursor_macos_seatbelt_enabled", lambda: False)
+    monkeypatch.setenv("AFINAR_CURSOR_ISOLATE_HOME", isolate_home)
+    sandbox = LocalSandbox(tmp_path / "ws")
+
+    def deny(*_args: object, **_kwargs: object) -> None:
+        raise PermissionError(errno.EACCES, "Permission denied", "/Users/someone/x")
+
+    with monkeypatch.context() as patch:
+        patch.setattr("afinar.sandbox.subprocess.run", deny)
+        patch.setattr("pathlib.Path.mkdir", deny)
+        with pytest.raises(HarnessError) as caught:
+            harness_cls(_cfg(cursor_api_key="cur-test")).run(sandbox, "task", [], 5)
+    assert caught.value.message == AGENT_PERMISSION_MESSAGE
+    assert "EACCES" in str(caught.value.hint)
+    assert "someone" not in str(caught.value.hint)
 
 
 @pytest.mark.parametrize(
@@ -392,8 +427,9 @@ def test_every_harness_reports_permission_crash_as_cannot_run(
     assert caught.value.exit_code == 2
 
 
+@pytest.mark.parametrize("extra", ["", "Error: Not logged in\n", "Weekly usage limit reached\n"])
 def test_permission_crash_is_excluded_from_filing_ready(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    extra: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from afinar.filing_gate import _bucket_for
     from afinar.gate import run_check
@@ -414,7 +450,7 @@ def test_permission_crash_is_excluded_from_filing_ready(
     monkeypatch.setattr("afinar.harness.bins._resolve_agent_bin", lambda _p: "/bin/agent")
     monkeypatch.setattr(
         "afinar.harness.agents._sandbox_run",
-        lambda _s, command, **_k: subprocess.CompletedProcess(command, 1, "", _EPERM),
+        lambda _s, command, **_k: subprocess.CompletedProcess(command, 1, "", _EPERM + extra),
     )
     monkeypatch.setattr(
         "afinar.gate.live_harness_or_error",

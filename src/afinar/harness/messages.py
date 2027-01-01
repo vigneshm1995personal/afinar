@@ -264,7 +264,7 @@ def agent_permission_error(detail: str) -> HarnessError:
 
 @contextlib.contextmanager
 def permission_errors_as_cannot_run() -> Iterator[None]:
-    """Turn a PermissionError while preparing or launching an agent into cannot-run."""
+    """Turn a PermissionError while preparing, launching, or reading an agent into cannot-run."""
     try:
         yield
     except PermissionError as exc:
@@ -279,6 +279,11 @@ def _raise_if_cannot_run(
     returncode: int | None = None,
     capture: AuthFailureCapture | None = None,
 ) -> None:
+    # First: a CLI that cannot read its own files often also says it is signed out, and the
+    # auth report quotes CLI output that holds private paths.
+    detail = permission_crash_detail(stdout, stderr, returncode)
+    if detail is not None:
+        raise agent_permission_error(detail)
     _raise_if_auth_failed(stdout, stderr, transcript, capture=capture)
     quota = usage_limit_message(stdout, stderr, transcript)
     if quota:
@@ -294,9 +299,6 @@ def _raise_if_cannot_run(
             hint="Pick an available model, then retry.",
             exit_code=2,
         )
-    detail = permission_crash_detail(stdout, stderr, returncode)
-    if detail is not None:
-        raise agent_permission_error(detail)
 
 
 def auth_failure_message(stdout: str, stderr: str, transcript: str = "") -> str | None:
