@@ -196,6 +196,7 @@ afinar judge test
 - `--expect-fail` for a pack that should fail
 - Deploy copies skill files after a passing check
 - Local UI with `afinar ui`
+- Automated skill improvement with `afinar optimize` and MCP `optimize_skill`: proposes general `SKILL.md` body fixes from failing train cases, verifies before/after on train and held-out cases with leak checks, and emits `afinar delta` / `afinar filing-ready` artifacts ([optimize guide](https://github.com/vigneshm1995personal/afinar/blob/main/docs/optimize.md))
 - Compare two versions of the same dataset
 - Default **cached no-skill baseline** on every `afinar check` / `afinar run` pack (`--no-baseline` / `--refresh-baseline`; see [quickstart](https://github.com/vigneshm1995personal/afinar/blob/main/docs/quickstart.md#no-skill-baseline-default-on-afinar-check)). Legacy strict compares: `afinar check PACK --baseline`, `afinar delta`, MCP `baseline_compare` / `version_compare` (see [MCP setup](https://github.com/vigneshm1995personal/afinar/blob/main/docs/mcp.md))
 - Dataset `contains` checks are **substring** matches (not whole-file exact); optional per-case `pass_rubric` is included in judge scoring text when set
@@ -218,6 +219,7 @@ afinar deploy skills/pdf
 afinar judge provider show
 afinar judge add-question skills/pdf --ask "Did the answer follow the requested format?"
 afinar compare versions skills/pdf --dry-run
+afinar optimize skills/pdf --dry-run
 afinar ui
 ```
 
