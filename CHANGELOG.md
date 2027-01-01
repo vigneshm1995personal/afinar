@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [0.11.1] - 2027-01-01
+
 - Cursor agent & macOS Seatbelt: fix a random `EPERM: operation not permitted, mkdir '~/.cursor/projects/…'` crash at startup (about 1 run in 37). Each run now gets its own private, temporary `CURSOR_DATA_DIR`, and the sandbox allows that folder instead of predicting the folder names `cursor-agent` picks, so a change to those names cannot bring the crash back. Runs no longer read or write `~/.cursor/projects`, and also work when `$HOME` is long, when `~/.cursor` is a symlink, and when Cursor has never run on the machine.
 - Checks: an agent CLI that fails before it starts working, or that is stopped by a file permission error (`EPERM`/`EACCES`), is now cannot-run (exit 2, without quoting its output) instead of a failed case. `afinar filing-ready` counts that run as an excluded error.
 - Codex harness (macOS): recover from codex runs that hang because macOS suspended codex's sandboxed file helper at start-up (openai/codex#53537). Afinar starts waking the helper after 15 seconds and the run carries on. If it stays frozen for 45 seconds, the whole process tree is killed and the run is retried once in a restored workspace; a second freeze exits 2. Each fault is reported as `infra_events`, never as a skill failure, and its time is left out of wall-time comparisons. On macOS, codex timeouts no longer leave orphaned helper processes.
