@@ -359,6 +359,14 @@ class TestRetryAndStatusFormatting:
         assert res.attempts == 2
         assert res.duration_s == pytest.approx(12.5)
 
+    def test_failure_tail_keeps_every_attempt(self) -> None:
+        tails = iter(["x" * 3000 + "first cause", "y" * 3000 + "second cause"])
+        res = lsw.run_harness_with_retry(
+            "codex", runner=lambda _h: (False, 1.0, next(tails)), max_retries=1
+        )
+        assert "first cause" in res.output_tail[-2000:]
+        assert "second cause" in res.output_tail[-2000:]
+
     def test_retry_fails_after_exhausting_attempts(self) -> None:
         res = lsw.run_harness_with_retry(
             "codex",
@@ -490,6 +498,58 @@ class TestExecuteTargetEndToEnd:
         assert gh.statuses[-1]["sha"] == "2222222222222222"
         assert gh.statuses[-1]["state"] == "success"
         assert "cached" in gh.statuses[-1]["description"]
+
+    def test_run_files_live_in_state_dir_not_system_tmp(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """macOS dirhelper purges $TMPDIR files with old atimes, which uv-cloned wheels keep."""
+        state_dir = tmp_path / "state"
+        seen: dict[str, Path] = {}
+
+        def fake_checkout(*, dest_dir: Path, **_kwargs: Any) -> None:
+            _make_sample_repo(dest_dir)
+            seen["checkout"] = dest_dir
+
+        def fake_venv(_worktree: Path, venv_dir: Path, **_kwargs: Any) -> Path:
+            seen["venv"] = venv_dir
+            return venv_dir / "bin" / "python"
+
+        monkeypatch.setattr(lsw, "prepare_clean_checkout", fake_checkout)
+        monkeypatch.setattr(lsw, "install_checkout_venv", fake_venv)
+        monkeypatch.setattr(
+            lsw, "make_pytest_harness_runner", lambda **_kwargs: lambda _h: (True, 1.0, "")
+        )
+        out = lsw.execute_target(
+            lsw.CandidateTarget(
+                sha="4444444444444444", pr_number=None, pr_url=None, branch=None, author=None
+            ),
+            repo="vigneshm1995personal/afinar",
+            repo_url="https://github.com/vigneshm1995personal/afinar.git",
+            state_dir=state_dir,
+            keyed_root=tmp_path,
+            harnesses=("codex",),
+            cache=lsw.SmokeCache(state_dir / "cache.json"),
+            gh=None,
+        )
+        assert out.passed is True
+        work_root = state_dir / "work"
+        assert seen["checkout"].is_relative_to(work_root)
+        assert seen["venv"].is_relative_to(work_root)
+        assert list(work_root.iterdir()) == []
+
+    def test_main_sweeps_run_dirs_left_by_a_killed_worker(self, tmp_path: Path) -> None:
+        state_dir = tmp_path / "state"
+        stale = state_dir / "work" / "run-dead" / "venv"
+        stale.mkdir(parents=True)
+        args = ["--keyed-root", str(tmp_path), "--state-dir", str(state_dir), "--dry-run"]
+        args += ["--token-file", str(tmp_path / "none"), "--sha", "not-a-sha"]
+
+        with lsw.WorkerLock(state_dir / "worker.lock"):
+            assert lsw.main(args) == 0
+        assert stale.is_dir()  # another worker holds the lock: leave its files alone
+
+        assert lsw.main(args) == 2
+        assert not stale.exists()
 
     def test_github_client_rejects_non_github_host(self) -> None:
         with pytest.raises(ValueError, match="Unsupported GitHub API"):

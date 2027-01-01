@@ -53,6 +53,8 @@ DEFAULT_KEYCHAIN_SERVICE = "afinar-live-smoke-github-token"
 GITHUB_API_BASE = "https://api.github.com"
 DESCRIPTION_MAX_LEN = 140
 COMMENT_MARKER = "<!-- afinar-live-smoke -->"
+WORK_DIR_NAME = "work"
+ATTEMPT_TAIL_CHARS = 950  # two attempts fit the 2000-char PR comment tail
 
 _VERSION_LINE_RE = re.compile(r'^__version__\s*=\s*["\'][^"\']+["\']\s*$', re.MULTILINE)
 _SHIM_AFINAR_PIN_RE = re.compile(r"^afinar\s*([<>=!~].*)?$", re.IGNORECASE)
@@ -908,13 +910,13 @@ def run_harness_with_retry(
 ) -> HarnessResult:
     """Run one harness, retrying up to `max_retries` times on failure."""
     total_duration = 0.0
-    last_tail = ""
+    tails: list[str] = []
     attempts = 0
     for attempt in range(1, max_retries + 2):
         attempts = attempt
         passed, duration_s, tail = runner(harness)
         total_duration += duration_s
-        last_tail = tail
+        tails.append(f"[attempt {attempt}]\n{tail[-ATTEMPT_TAIL_CHARS:]}")
         if passed:
             return HarnessResult(
                 harness=harness,
@@ -928,7 +930,7 @@ def run_harness_with_retry(
         passed=False,
         attempts=attempts,
         duration_s=total_duration,
-        output_tail=last_tail,
+        output_tail="\n".join(tails),
     )
 
 
@@ -993,8 +995,12 @@ def execute_target(
 ) -> SmokeOutcome:
     """Checkout `target.sha`, consult cache, run 3-harness smoke if needed, and post status."""
     mirror_dir = state_dir / "repo.git"
+    # Not $TMPDIR: macOS dirhelper deletes files there with atimes over 3 days old (03:35 daily),
+    # and uv-cloned wheels keep the cache's old atimes, so a purge guts the venv mid-run.
+    work_root = state_dir / WORK_DIR_NAME
+    work_root.mkdir(parents=True, exist_ok=True)
 
-    with tempfile.TemporaryDirectory(prefix="afinar-smoke-") as tmp_root:
+    with tempfile.TemporaryDirectory(prefix="run-", dir=work_root) as tmp_root:
         tmp_path = Path(tmp_root)
         if local_checkout is not None:
             worktree_dir = local_checkout
@@ -1245,6 +1251,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             msg = {"skipped": True, "reason": f"lock busy: {lock_path}"}
             print(json.dumps(msg) if args.as_json else f"skip: {msg['reason']}")
             return 0
+
+        # Holding the lock means no run is live, so anything here is from a killed worker.
+        shutil.rmtree(args.state_dir / WORK_DIR_NAME, ignore_errors=True)
 
         token = load_github_token(
             token_file=args.token_file,
