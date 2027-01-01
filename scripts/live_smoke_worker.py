@@ -54,7 +54,9 @@ GITHUB_API_BASE = "https://api.github.com"
 DESCRIPTION_MAX_LEN = 140
 COMMENT_MARKER = "<!-- afinar-live-smoke -->"
 WORK_DIR_NAME = "work"
-ATTEMPT_TAIL_CHARS = 950  # two attempts fit the 2000-char PR comment tail
+STALE_RUN_SEC = 24 * 3600  # far beyond the longest run (3 harnesses x 2 tries x 30 min)
+COMMENT_TAIL_CHARS = 2000
+ATTEMPT_LABEL_CHARS = 20
 
 _VERSION_LINE_RE = re.compile(r'^__version__\s*=\s*["\'][^"\']+["\']\s*$', re.MULTILINE)
 _SHIM_AFINAR_PIN_RE = re.compile(r"^afinar\s*([<>=!~].*)?$", re.IGNORECASE)
@@ -765,7 +767,7 @@ def format_pr_comment(
         lines.append("")
         for r in failed_tails:
             redacted = redact_output(
-                r.output_tail.strip()[-2000:],
+                r.output_tail.strip()[-COMMENT_TAIL_CHARS:],
                 extra_secrets=extra_secrets,
                 keyed_root=keyed_root,
             )
@@ -911,12 +913,13 @@ def run_harness_with_retry(
     """Run one harness, retrying up to `max_retries` times on failure."""
     total_duration = 0.0
     tails: list[str] = []
+    tail_chars = COMMENT_TAIL_CHARS // (max_retries + 1) - ATTEMPT_LABEL_CHARS
     attempts = 0
     for attempt in range(1, max_retries + 2):
         attempts = attempt
         passed, duration_s, tail = runner(harness)
         total_duration += duration_s
-        tails.append(f"[attempt {attempt}]\n{tail[-ATTEMPT_TAIL_CHARS:]}")
+        tails.append(f"[attempt {attempt}]\n{tail[-tail_chars:]}")
         if passed:
             return HarnessResult(
                 harness=harness,
@@ -969,10 +972,20 @@ def make_pytest_harness_runner(
         except subprocess.TimeoutExpired:
             return False, time.monotonic() - t0, f"Timed out after {timeout_sec}s"
         duration = time.monotonic() - t0
-        combined = (proc.stdout + "\n" + proc.stderr).strip()
+        # Redact before any slicing: a cut through a key drops the prefix the patterns match on.
+        combined = redact_output((proc.stdout + "\n" + proc.stderr).strip(), keyed_root=keyed_root)
         return proc.returncode == 0, duration, combined[-3000:]
 
     return _run
+
+
+def _sweep_stale_runs(work_root: Path) -> None:
+    """Delete run dirs left by killed workers; age-gated so a live run is never touched."""
+    cutoff = time.time() - STALE_RUN_SEC
+    for run_dir in work_root.glob("run-*"):
+        with contextlib.suppress(FileNotFoundError):
+            if run_dir.lstat().st_mtime < cutoff:
+                shutil.rmtree(run_dir, ignore_errors=True)
 
 
 def execute_target(
@@ -1252,8 +1265,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(json.dumps(msg) if args.as_json else f"skip: {msg['reason']}")
             return 0
 
-        # Holding the lock means no run is live, so anything here is from a killed worker.
-        shutil.rmtree(args.state_dir / WORK_DIR_NAME, ignore_errors=True)
+        _sweep_stale_runs(args.state_dir / WORK_DIR_NAME)
 
         token = load_github_token(
             token_file=args.token_file,

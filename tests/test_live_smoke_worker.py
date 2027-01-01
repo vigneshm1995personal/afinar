@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import plistlib
+import subprocess
 import sys
 import urllib.error
 from datetime import UTC, datetime, timedelta
@@ -359,13 +360,47 @@ class TestRetryAndStatusFormatting:
         assert res.attempts == 2
         assert res.duration_s == pytest.approx(12.5)
 
-    def test_failure_tail_keeps_every_attempt(self) -> None:
-        tails = iter(["x" * 3000 + "first cause", "y" * 3000 + "second cause"])
+    @pytest.mark.parametrize("max_retries", [1, 2, 4])
+    def test_pr_comment_shows_every_failed_attempt(self, max_retries: int) -> None:
+        causes = [f"cause-{i}" for i in range(max_retries + 1)]
+        tails = iter(["x" * 3000 + cause for cause in causes])
         res = lsw.run_harness_with_retry(
-            "codex", runner=lambda _h: (False, 1.0, next(tails)), max_retries=1
+            "codex", runner=lambda _h: (False, 1.0, next(tails)), max_retries=max_retries
         )
-        assert "first cause" in res.output_tail[-2000:]
-        assert "second cause" in res.output_tail[-2000:]
+        comment = lsw.format_pr_comment(
+            lsw.SmokeOutcome(
+                sha="5" * 40,
+                pr_number=1,
+                content_hash="abc",
+                cached=False,
+                passed=False,
+                results=[res],
+                status_state="failure",
+                status_description="",
+            )
+        )
+        for attempt, cause in enumerate(causes, start=1):
+            assert f"[attempt {attempt}]" in comment
+            assert cause in comment
+
+    def test_runner_redacts_before_truncating(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A cut through a key drops the prefix the redaction patterns match on."""
+        body = "k" * 40
+        # The 3000-char slice would start just after "sk-ant-".
+        output = "sk-ant-" + body + "z" * (3000 - len(body))
+
+        def fake_cmd(argv: list[str], **_kwargs: Any) -> subprocess.CompletedProcess[str]:
+            return subprocess.CompletedProcess(argv, 1, stdout="", stderr=output)
+
+        monkeypatch.setattr(lsw, "_run_cmd", fake_cmd)
+        run = lsw.make_pytest_harness_runner(
+            worktree_dir=tmp_path, venv_python=tmp_path / "python", keyed_root=tmp_path
+        )
+        passed, _duration, tail = run("codex")
+        assert passed is False
+        assert body not in tail
 
     def test_retry_fails_after_exhausting_attempts(self) -> None:
         res = lsw.run_harness_with_retry(
@@ -537,19 +572,21 @@ class TestExecuteTargetEndToEnd:
         assert seen["venv"].is_relative_to(work_root)
         assert list(work_root.iterdir()) == []
 
-    def test_main_sweeps_run_dirs_left_by_a_killed_worker(self, tmp_path: Path) -> None:
+    def test_main_sweeps_only_run_dirs_too_old_to_be_live(self, tmp_path: Path) -> None:
         state_dir = tmp_path / "state"
-        stale = state_dir / "work" / "run-dead" / "venv"
-        stale.mkdir(parents=True)
+        stale = state_dir / "work" / "run-dead"
+        recent = state_dir / "work" / "run-live"
+        for run_dir in (stale, recent):
+            (run_dir / "venv").mkdir(parents=True)
+        two_days_ago = datetime.now(UTC).timestamp() - 2 * 86400
+        os.utime(stale, (two_days_ago, two_days_ago))
         args = ["--keyed-root", str(tmp_path), "--state-dir", str(state_dir), "--dry-run"]
         args += ["--token-file", str(tmp_path / "none"), "--sha", "not-a-sha"]
 
-        with lsw.WorkerLock(state_dir / "worker.lock"):
-            assert lsw.main(args) == 0
-        assert stale.is_dir()  # another worker holds the lock: leave its files alone
-
         assert lsw.main(args) == 2
         assert not stale.exists()
+        # May belong to a worker on another --lock-file, or to a killed worker's children.
+        assert (recent / "venv").is_dir()
 
     def test_github_client_rejects_non_github_host(self) -> None:
         with pytest.raises(ValueError, match="Unsupported GitHub API"):
