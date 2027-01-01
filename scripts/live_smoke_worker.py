@@ -16,6 +16,7 @@ repo only). Never prints secrets.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import dataclasses
 import fcntl
 import hashlib
@@ -99,6 +100,7 @@ class CandidateTarget:
     pr_url: str | None
     branch: str | None
     author: str | None
+    base_sha: str | None = None
 
 
 @dataclass(frozen=True)
@@ -223,6 +225,79 @@ def _iter_tree_files(root: Path, rel_root: Path) -> list[Path]:
     return files
 
 
+_SECRET_PATTERNS: tuple[re.Pattern[str], ...] = (
+    re.compile(r"sk-ant-[A-Za-z0-9_\-]{12,}"),
+    re.compile(r"sk-[A-Za-z0-9_\-]{16,}"),
+    re.compile(r"(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{16,}"),
+    re.compile(r"github_pat_[A-Za-z0-9_]{20,}"),
+    re.compile(r"(?i)(Bearer\s+)[A-Za-z0-9._\-]{12,}"),
+    re.compile(r"(?i)((?:API_KEY|TOKEN|SECRET|PASSWORD)\s*[=:]\s*)[^\s\"']{8,}"),
+)
+
+
+def _extract_workspace_secrets(keyed_root: Path | None) -> list[str]:
+    if keyed_root is None:
+        return []
+    secrets: list[str] = []
+    for folder in (".afinar", ".skillgate"):
+        keys_file = keyed_root / folder / "keys"
+        if not keys_file.is_file():
+            continue
+        try:
+            text = keys_file.read_text(encoding="utf-8", errors="ignore")
+        except OSError:
+            continue
+        for line in text.splitlines():
+            stripped = line.strip()
+            if not stripped or stripped.startswith("#"):
+                continue
+            for sep in ("=", ":"):
+                if sep in stripped:
+                    val = stripped.split(sep, 1)[1].strip().strip("\"'")
+                    if len(val) >= 8:
+                        secrets.append(val)
+                    break
+    return secrets
+
+
+def redact_output(
+    text: str,
+    *,
+    extra_secrets: Sequence[str] = (),
+    keyed_root: Path | None = None,
+) -> str:
+    """Scrub API keys, tokens, home/keyed-root paths, and code fences for public PR comments."""
+    cleaned = text
+    all_secrets = list(extra_secrets) + _extract_workspace_secrets(keyed_root)
+    for secret in all_secrets:
+        if secret and len(secret) >= 8:
+            cleaned = cleaned.replace(secret, "[REDACTED]")
+    for pat in _SECRET_PATTERNS:
+        if pat.groups:
+            cleaned = pat.sub(r"\1[REDACTED]", cleaned)
+        else:
+            cleaned = pat.sub("[REDACTED]", cleaned)
+    if keyed_root is not None:
+        cleaned = cleaned.replace(str(keyed_root), "<keyed-root>")
+    cleaned = cleaned.replace(str(Path.home()), "<home>")
+    cleaned = cleaned.replace("```", "` ` `")
+    return cleaned
+
+
+def _sanitized_child_env(base_env: dict[str, str] | None = None) -> dict[str, str]:
+    env = dict(os.environ if base_env is None else base_env)
+    for key in list(env):
+        if key in (
+            "AFINAR_SMOKE_GITHUB_TOKEN",
+            "AFINAR_SMOKE_WEBHOOK_KEY",
+            "AFINAR_SMOKE_WEBHOOK_URL",
+            "GH_TOKEN",
+            "GITHUB_TOKEN",
+        ) or key.startswith("GROK_BOT_WEBHOOK_"):
+            env.pop(key, None)
+    return env
+
+
 def _normalized_deps_json(pyproject_path: Path, *, normalize_afinar_pin: bool = False) -> str:
     if not pyproject_path.is_file():
         return "{}"
@@ -231,6 +306,7 @@ def _normalized_deps_json(pyproject_path: Path, *, normalize_afinar_pin: bool = 
     deps = list(project.get("dependencies", []))
     if normalize_afinar_pin:
         deps = ["afinar" if _SHIM_AFINAR_PIN_RE.match(d.strip()) else d.strip() for d in deps]
+    pytest_opts = data.get("tool", {}).get("pytest", {}).get("ini_options", {})
     summary = {
         "build-system": data.get("build-system", {}),
         "requires-python": project.get("requires-python", ""),
@@ -238,12 +314,19 @@ def _normalized_deps_json(pyproject_path: Path, *, normalize_afinar_pin: bool = 
         "optional-dependencies": {
             k: sorted(v) for k, v in sorted(project.get("optional-dependencies", {}).items())
         },
+        "scripts": dict(sorted(project.get("scripts", {}).items())),
+        "entry-points": {
+            k: dict(sorted(v.items()))
+            for k, v in sorted(project.get("entry-points", {}).items())
+            if isinstance(v, dict)
+        },
+        "pytest-ini-options": pytest_opts,
     }
     return json.dumps(summary, sort_keys=True, separators=(",", ":"))
 
 
 def compute_content_hash(repo_dir: Path) -> str:
-    """Compute a deterministic SHA-256 over runtime code, web UI, smoke tests, and deps.
+    """Compute a deterministic SHA-256 over runtime code, web UI, skills, smoke tests, and deps.
 
     Excludes docs, CHANGELOG, and version-only bumps (`__version__` literal in
     `src/afinar/__init__.py`, `version` in `pyproject.toml`, and the shim's
@@ -260,7 +343,7 @@ def compute_content_hash(repo_dir: Path) -> str:
         hasher.update(data)
         hasher.update(b"\n")
 
-    for tree in (Path("src"), Path("shim/skillgate-ai/src"), Path("web")):
+    for tree in (Path("src"), Path("shim/skillgate-ai/src"), Path("web"), Path("skills")):
         for path in _iter_tree_files(repo_dir, tree):
             rel = path.relative_to(repo_dir).as_posix()
             raw = path.read_bytes()
@@ -270,7 +353,12 @@ def compute_content_hash(repo_dir: Path) -> str:
                 raw = text.encode("utf-8")
             feed(f"file:{rel}", raw)
 
-    for single in ("tests/integration/test_live_smoke.py", "tests/integration/_live.py"):
+    for single in (
+        "tests/conftest.py",
+        "tests/integration/test_live_smoke.py",
+        "tests/integration/_live.py",
+        "tests/integration/_support.py",
+    ):
         path = repo_dir / single
         if path.is_file():
             feed(f"file:{single}", path.read_bytes())
@@ -435,22 +523,47 @@ class GitHubClient:
         data = self._request("POST", f"/repos/{repo}/statuses/{sha}", payload)
         return data if isinstance(data, dict) else {}
 
-    def upsert_pr_comment(self, repo: str, pr_number: int, body: str) -> str | None:
+    def get_authenticated_login(self) -> str | None:
+        if not self._token:
+            return None
+        try:
+            data = self._request("GET", "/user")
+        except urllib.error.HTTPError:
+            return None
+        login = data.get("login") if isinstance(data, dict) else None
+        return str(login) if login else None
+
+    def upsert_pr_comment(
+        self,
+        repo: str,
+        pr_number: int,
+        body: str,
+        *,
+        author_login: str | None = None,
+    ) -> str | None:
         """Create or update the worker's summary comment on a PR.
 
-        Returns the comment HTML URL, or None if the token lacks comment permission
-        (e.g., a least-privilege statuses:write-only token).
+        Only edits comments authored by `author_login` (when known) so external
+        users cannot hijack the marker. Returns None if the token lacks comment
+        permission (e.g., a least-privilege statuses:write-only token).
         """
         try:
+            login = author_login if author_login is not None else self.get_authenticated_login()
             comments = self._request(
                 "GET", f"/repos/{repo}/issues/{pr_number}/comments?per_page=100"
             )
             existing_id: int | None = None
             if isinstance(comments, list):
                 for item in comments:
-                    if isinstance(item, dict) and COMMENT_MARKER in str(item.get("body", "")):
-                        existing_id = int(item["id"])
-                        break
+                    if not isinstance(item, dict):
+                        continue
+                    if COMMENT_MARKER not in str(item.get("body", "")):
+                        continue
+                    comment_user = str((item.get("user") or {}).get("login") or "")
+                    if login and comment_user.lower() != login.lower():
+                        continue
+                    existing_id = int(item["id"])
+                    break
             if existing_id is not None:
                 updated = self._request(
                     "PATCH",
@@ -502,6 +615,7 @@ def select_candidate_prs(
         sha = str(head.get("sha") or "")
         if not _SHA_RE.match(sha):
             continue
+        base_sha = str(base.get("sha") or "") or None
         candidates.append(
             CandidateTarget(
                 sha=sha,
@@ -509,6 +623,7 @@ def select_candidate_prs(
                 pr_url=str(pr.get("html_url") or "") or None,
                 branch=branch,
                 author=author,
+                base_sha=base_sha,
             )
         )
     return candidates
@@ -525,15 +640,62 @@ def existing_status_state(
     return None
 
 
-def required_check_passed(check_runs: Sequence[dict[str, Any]], required_check: str) -> bool:
-    """Return True if `required_check` has completed with conclusion `success`."""
+def required_check_passed(
+    check_runs: Sequence[dict[str, Any]],
+    required_check: str,
+    *,
+    head_sha: str | None = None,
+) -> bool:
+    """Return True if the latest GitHub Actions `required_check` run succeeded."""
+    matching: list[dict[str, Any]] = []
     for run in check_runs:
-        if (
-            run.get("name") == required_check
-            and run.get("status") == "completed"
-            and run.get("conclusion") == "success"
-        ):
-            return True
+        if run.get("name") != required_check:
+            continue
+        app = run.get("app")
+        if isinstance(app, dict) and app.get("slug") and app.get("slug") != "github-actions":
+            continue
+        if head_sha and run.get("head_sha") and run.get("head_sha") != head_sha:
+            continue
+        matching.append(run)
+    if not matching:
+        return False
+    latest = max(matching, key=lambda r: int(r.get("id") or 0))
+    return latest.get("status") == "completed" and latest.get("conclusion") == "success"
+
+
+def candidate_gate_ready(
+    gh: GitHubClient,
+    repo: str,
+    cand: CandidateTarget,
+    *,
+    required_check: str,
+    release_branch: str = DEFAULT_RELEASE_BRANCH,
+) -> bool:
+    """Check whether `required_check` passed on `cand.sha` (with bot release/next fallback).
+
+    Because `release-pr.yml` uses `GITHUB_TOKEN`, GitHub does not automatically
+    trigger `gate.yml` on `release/next` pushes. When `cand` is a bot-authored
+    `release/next` PR with no `github-actions` check runs on `cand.sha` yet,
+    verify that `cand.base_sha` (`main`) passed `required_check` instead.
+    """
+    if not required_check:
+        return True
+    head_runs = gh.get_check_runs(repo, cand.sha)
+    if required_check_passed(head_runs, required_check, head_sha=cand.sha):
+        return True
+    has_any_head_actions = any(
+        (not isinstance(r.get("app"), dict) or r["app"].get("slug") in (None, "github-actions"))
+        and r.get("name") == required_check
+        for r in head_runs
+    )
+    if (
+        not has_any_head_actions
+        and cand.branch == release_branch
+        and (cand.author or "").lower() == "github-actions[bot]"
+        and cand.base_sha
+    ):
+        base_runs = gh.get_check_runs(repo, cand.base_sha)
+        return required_check_passed(base_runs, required_check, head_sha=cand.base_sha)
     return False
 
 
@@ -560,7 +722,13 @@ def format_status_description(
     return _truncate(f"FAIL: {', '.join(failed)}{suffix}")
 
 
-def format_pr_comment(outcome: SmokeOutcome, *, source_sha: str | None = None) -> str:
+def format_pr_comment(
+    outcome: SmokeOutcome,
+    *,
+    source_sha: str | None = None,
+    keyed_root: Path | None = None,
+    extra_secrets: Sequence[str] = (),
+) -> str:
     badge = "PASS" if outcome.passed else "FAIL"
     mode = (
         f"cached from `{source_sha[:10]}` (content hash `{outcome.content_hash[:12]}` unchanged)"
@@ -584,9 +752,14 @@ def format_pr_comment(outcome: SmokeOutcome, *, source_sha: str | None = None) -
     if failed_tails:
         lines.append("")
         for r in failed_tails:
+            redacted = redact_output(
+                r.output_tail.strip()[-2000:],
+                extra_secrets=extra_secrets,
+                keyed_root=keyed_root,
+            )
             lines.append(f"<details><summary>{r.harness} failure tail</summary>\n")
             lines.append("```text")
-            lines.append(r.output_tail.strip()[-2000:])
+            lines.append(redacted)
             lines.append("```")
             lines.append("</details>")
     return "\n".join(lines) + "\n"
@@ -675,11 +848,13 @@ def prepare_clean_checkout(
 
 def install_checkout_venv(worktree_dir: Path, venv_dir: Path, *, python_spec: str = "3.12") -> Path:
     """Create a fresh venv for the checked-out commit and install `.[dev]`."""
+    clean_env = _sanitized_child_env()
     uv_bin = shutil.which("uv")
     if uv_bin:
         proc = _run_cmd(
             [uv_bin, "venv", "--python", python_spec, str(venv_dir)],
             cwd=worktree_dir,
+            env=clean_env,
             timeout=120,
         )
         if proc.returncode != 0:
@@ -688,19 +863,26 @@ def install_checkout_venv(worktree_dir: Path, venv_dir: Path, *, python_spec: st
         inst = _run_cmd(
             [uv_bin, "pip", "install", "--python", str(venv_python), "-e", ".[dev]"],
             cwd=worktree_dir,
+            env=clean_env,
             timeout=600,
         )
         if inst.returncode != 0:
             raise RuntimeError(f"uv pip install failed: {inst.stderr.strip()}")
         return venv_python
 
-    proc = _run_cmd([sys.executable, "-m", "venv", str(venv_dir)], cwd=worktree_dir, timeout=120)
+    proc = _run_cmd(
+        [sys.executable, "-m", "venv", str(venv_dir)],
+        cwd=worktree_dir,
+        env=clean_env,
+        timeout=120,
+    )
     if proc.returncode != 0:
         raise RuntimeError(f"python -m venv failed: {proc.stderr.strip()}")
     venv_python = venv_dir / "bin" / "python"
     inst = _run_cmd(
         [str(venv_python), "-m", "pip", "install", "-e", ".[dev]"],
         cwd=worktree_dir,
+        env=clean_env,
         timeout=600,
     )
     if inst.returncode != 0:
@@ -750,12 +932,10 @@ def make_pytest_harness_runner(
     """Return a callable that executes `test_live_smoke.py` for a single harness."""
 
     def _run(harness: str) -> tuple[bool, float, str]:
-        env = dict(os.environ)
+        env = _sanitized_child_env()
         env["AFINAR_LIVE_SMOKE"] = "1"
         env["AFINAR_LIVE_SMOKE_ROOT"] = str(keyed_root)
         env["AFINAR_LIVE_SMOKE_HARNESSES"] = harness
-        # Keep the worker token out of agent subprocesses.
-        env.pop("AFINAR_SMOKE_GITHUB_TOKEN", None)
         t0 = time.monotonic()
         try:
             proc = _run_cmd(
@@ -866,20 +1046,45 @@ def execute_target(
                 target_url=target.pr_url,
             )
 
-        if harness_runner_override is not None:
-            runner = harness_runner_override
-        else:
-            venv_dir = tmp_path / "venv"
-            venv_python = install_checkout_venv(worktree_dir, venv_dir, python_spec=python_spec)
-            runner = make_pytest_harness_runner(
-                worktree_dir=worktree_dir,
-                venv_python=venv_python,
-                keyed_root=keyed_root,
+        try:
+            if harness_runner_override is not None:
+                runner = harness_runner_override
+            else:
+                venv_dir = tmp_path / "venv"
+                venv_python = install_checkout_venv(worktree_dir, venv_dir, python_spec=python_spec)
+                runner = make_pytest_harness_runner(
+                    worktree_dir=worktree_dir,
+                    venv_python=venv_python,
+                    keyed_root=keyed_root,
+                )
+
+            results = [
+                run_harness_with_retry(h, runner=runner, max_retries=max_retries) for h in harnesses
+            ]
+        except Exception as exc:  # noqa: BLE001
+            err_msg = redact_output(f"{type(exc).__name__}: {exc}", keyed_root=keyed_root)
+            err_desc = _truncate(f"ERROR: {err_msg}")
+            if not dry_run and gh is not None:
+                with contextlib.suppress(urllib.error.URLError):
+                    gh.post_commit_status(
+                        repo,
+                        target.sha,
+                        state="error",
+                        description=err_desc,
+                        target_url=target.pr_url,
+                    )
+            return SmokeOutcome(
+                sha=target.sha,
+                pr_number=target.pr_number,
+                content_hash=content_hash,
+                cached=False,
+                passed=False,
+                results=[],
+                status_state="error",
+                status_description=err_desc,
+                target_url=target.pr_url,
             )
 
-        results = [
-            run_harness_with_retry(h, runner=runner, max_retries=max_retries) for h in harnesses
-        ]
         passed = all(r.passed for r in results)
         if passed:
             cache.record(
@@ -903,7 +1108,11 @@ def execute_target(
         )
         if not dry_run and gh is not None:
             comment_url = (
-                gh.upsert_pr_comment(repo, target.pr_number, format_pr_comment(outcome))
+                gh.upsert_pr_comment(
+                    repo,
+                    target.pr_number,
+                    format_pr_comment(outcome, keyed_root=keyed_root),
+                )
                 if target.pr_number is not None
                 else None
             )
@@ -1075,32 +1284,62 @@ def main(argv: Sequence[str] | None = None) -> int:
                 if not args.force:
                     combined = gh.get_combined_status(args.repo, cand.sha)
                     prior = existing_status_state(combined)
-                    if prior in ("success", "failure"):
+                    if prior in ("success", "failure", "error"):
                         continue
-                if require_check:
-                    runs = gh.get_check_runs(args.repo, cand.sha)
-                    if not required_check_passed(runs, require_check):
-                        continue
+                if require_check and not candidate_gate_ready(
+                    gh,
+                    args.repo,
+                    cand,
+                    required_check=require_check,
+                    release_branch=args.release_branch,
+                ):
+                    continue
                 targets.append(cand)
 
         outcomes: list[SmokeOutcome] = []
         for target in targets:
-            outcome = execute_target(
-                target,
-                repo=args.repo,
-                repo_url=repo_url,
-                state_dir=args.state_dir,
-                keyed_root=args.keyed_root,
-                harnesses=harnesses,
-                cache=cache,
-                gh=gh,
-                cache_ttl_hours=args.cache_ttl_hours,
-                max_retries=args.max_retries,
-                python_spec=args.python_spec,
-                dry_run=args.dry_run,
-                force=args.force,
-                local_checkout=args.local_checkout,
-            )
+            try:
+                outcome = execute_target(
+                    target,
+                    repo=args.repo,
+                    repo_url=repo_url,
+                    state_dir=args.state_dir,
+                    keyed_root=args.keyed_root,
+                    harnesses=harnesses,
+                    cache=cache,
+                    gh=gh,
+                    cache_ttl_hours=args.cache_ttl_hours,
+                    max_retries=args.max_retries,
+                    python_spec=args.python_spec,
+                    dry_run=args.dry_run,
+                    force=args.force,
+                    local_checkout=args.local_checkout,
+                )
+            except Exception as exc:  # noqa: BLE001
+                err_desc = _truncate(
+                    "ERROR: "
+                    + redact_output(f"{type(exc).__name__}: {exc}", keyed_root=args.keyed_root)
+                )
+                if not args.dry_run and gh is not None:
+                    with contextlib.suppress(urllib.error.URLError):
+                        gh.post_commit_status(
+                            args.repo,
+                            target.sha,
+                            state="error",
+                            description=err_desc,
+                            target_url=target.pr_url,
+                        )
+                outcome = SmokeOutcome(
+                    sha=target.sha,
+                    pr_number=target.pr_number,
+                    content_hash="",
+                    cached=False,
+                    passed=False,
+                    results=[],
+                    status_state="error",
+                    status_description=err_desc,
+                    target_url=target.pr_url,
+                )
             outcomes.append(outcome)
             if not args.dry_run:
                 notify_webhook(

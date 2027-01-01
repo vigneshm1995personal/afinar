@@ -45,9 +45,13 @@ def _make_sample_repo(base: Path) -> Path:
         "export const App = () => null;\n", encoding="utf-8"
     )
     (base / "tests" / "integration").mkdir(parents=True)
+    (base / "tests" / "conftest.py").write_text("# conftest\n", encoding="utf-8")
     (base / "tests" / "integration" / "test_live_smoke.py").write_text(
         "def test_ok(): pass\n", encoding="utf-8"
     )
+    (base / "tests" / "integration" / "_support.py").write_text("X = 1\n", encoding="utf-8")
+    (base / "skills" / "pdf").mkdir(parents=True)
+    (base / "skills" / "pdf" / "SKILL.md").write_text("---\nname: pdf\n---\n", encoding="utf-8")
     (base / "pyproject.toml").write_text(
         '[build-system]\nrequires = ["setuptools>=68", "wheel"]\n'
         '[project]\nname = "afinar"\nversion = "0.10.1"\n'
@@ -99,11 +103,22 @@ class TestContentHash:
             ("shim/skillgate-ai/src/skillgate_ai/__init__.py", "ALIAS = False\n"),
             ("web/src/App.tsx", "export const App = () => 'hi';\n"),
             ("tests/integration/test_live_smoke.py", "def test_ok(): assert True\n"),
+            ("tests/integration/_support.py", "X = 2\n"),
+            ("tests/conftest.py", "# changed\n"),
+            ("skills/pdf/SKILL.md", "---\nname: pdf\n---\nchanged\n"),
             (
                 "pyproject.toml",
                 '[build-system]\nrequires = ["setuptools>=68", "wheel"]\n'
                 '[project]\nname = "afinar"\nversion = "0.10.1"\n'
                 'requires-python = ">=3.11"\ndependencies = ["typer>=0.13", "httpx>=0.27"]\n'
+                '[project.optional-dependencies]\ndocs = ["pypdf>=7.2"]\n',
+            ),
+            (
+                "pyproject.toml",
+                '[build-system]\nrequires = ["setuptools>=68", "wheel"]\n'
+                '[project]\nname = "afinar"\nversion = "0.10.1"\n'
+                'requires-python = ">=3.11"\ndependencies = ["typer>=0.12", "httpx>=0.27"]\n'
+                '[project.scripts]\nafinar = "afinar.cli:main"\n'
                 '[project.optional-dependencies]\ndocs = ["pypdf>=7.2"]\n',
             ),
         ],
@@ -270,6 +285,63 @@ class TestPRSelectionAndChecks:
             lsw.required_check_passed([{"name": "all-gates", "status": "in_progress"}], "all-gates")
             is False
         )
+        rerun_failed = [
+            {
+                "id": 10,
+                "name": "all-gates",
+                "head_sha": "abc1234",
+                "app": {"slug": "github-actions"},
+                "status": "completed",
+                "conclusion": "success",
+            },
+            {
+                "id": 20,
+                "name": "all-gates",
+                "head_sha": "abc1234",
+                "app": {"slug": "github-actions"},
+                "status": "completed",
+                "conclusion": "failure",
+            },
+        ]
+        assert lsw.required_check_passed(rerun_failed, "all-gates", head_sha="abc1234") is False
+
+    def test_bot_release_next_falls_back_to_base_sha_gate_when_head_has_no_runs(self) -> None:
+        class _FakeCheckGH:
+            def get_check_runs(self, _repo: str, sha: str) -> list[dict[str, Any]]:
+                if sha == "head111":
+                    return []
+                if sha == "base000":
+                    return [
+                        {
+                            "id": 1,
+                            "name": "all-gates",
+                            "head_sha": "base000",
+                            "app": {"slug": "github-actions"},
+                            "status": "completed",
+                            "conclusion": "success",
+                        }
+                    ]
+                return []
+
+        bot_cand = lsw.CandidateTarget(
+            sha="head111",
+            pr_number=300,
+            pr_url=None,
+            branch="release/next",
+            author="github-actions[bot]",
+            base_sha="base000",
+        )
+        human_cand = lsw.CandidateTarget(
+            sha="head111",
+            pr_number=301,
+            pr_url=None,
+            branch="feat/x",
+            author="vigneshm1995personal",
+            base_sha="base000",
+        )
+        gh = _FakeCheckGH()
+        assert lsw.candidate_gate_ready(gh, "a/b", bot_cand, required_check="all-gates") is True  # type: ignore[arg-type]
+        assert lsw.candidate_gate_ready(gh, "a/b", human_cand, required_check="all-gates") is False  # type: ignore[arg-type]
 
 
 class TestRetryAndStatusFormatting:
@@ -439,6 +511,84 @@ class TestExecuteTargetEndToEnd:
 
         monkeypatch.setattr(client, "_request", raise_403)
         assert client.upsert_pr_comment("a/b", 1, "body") is None
+
+    def test_exception_during_run_posts_error_status_instead_of_stuck_pending(
+        self, tmp_path: Path
+    ) -> None:
+        repo_dir = _make_sample_repo(tmp_path / "checkout")
+        state_dir = tmp_path / "state"
+        cache = lsw.SmokeCache(state_dir / "cache.json")
+        gh = _FakeGitHub()
+
+        def boom(_harness: str) -> tuple[bool, float, str]:
+            raise RuntimeError(f"install failed at {tmp_path} with sk-ant-secret1234567890")
+
+        target = lsw.CandidateTarget(
+            sha="3333333333333333",
+            pr_number=101,
+            pr_url="https://github.com/vigneshm1995personal/afinar/pull/101",
+            branch="release/next",
+            author="github-actions[bot]",
+        )
+        out = lsw.execute_target(
+            target,
+            repo="vigneshm1995personal/afinar",
+            repo_url="https://github.com/vigneshm1995personal/afinar.git",
+            state_dir=state_dir,
+            keyed_root=tmp_path,
+            harnesses=("claude",),
+            cache=cache,
+            gh=gh,  # type: ignore[arg-type]
+            local_checkout=repo_dir,
+            harness_runner_override=boom,
+        )
+        assert out.status_state == "error"
+        assert [s["state"] for s in gh.statuses] == ["pending", "error"]
+        assert "sk-ant-secret1234567890" not in gh.statuses[-1]["description"]
+
+    def test_redact_output_scrubs_secrets_paths_and_code_fences(self, tmp_path: Path) -> None:
+        (tmp_path / ".afinar").mkdir()
+        (tmp_path / ".afinar" / "keys").write_text(
+            "OPENAI_API_KEY=custom_workspace_secret_value\n",
+            encoding="utf-8",
+        )
+        raw = (
+            f"Error at {tmp_path}/foo with sk-ant-abcdef1234567890 and "
+            "github_pat_1234567890abcdefghij and custom_workspace_secret_value\n"
+            "```bash\necho pwn\n```"
+        )
+        redacted = lsw.redact_output(raw, keyed_root=tmp_path)
+        assert "sk-ant-" not in redacted
+        assert "github_pat_" not in redacted
+        assert "custom_workspace_secret_value" not in redacted
+        assert str(tmp_path) not in redacted
+        assert "```" not in redacted
+
+    def test_upsert_pr_comment_ignores_hijacked_marker_from_other_user(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        client = lsw.GitHubClient("tok")
+        calls: list[tuple[str, str]] = []
+
+        def fake_request(method: str, path: str, payload: Any = None, **_kw: Any) -> Any:
+            calls.append((method, path))
+            if method == "GET" and path.endswith("/comments?per_page=100"):
+                return [
+                    {
+                        "id": 999,
+                        "user": {"login": "external-attacker"},
+                        "body": f"{lsw.COMMENT_MARKER}\nspoofed",
+                    }
+                ]
+            if method == "POST":
+                return {"html_url": "https://github.com/a/b/pull/1#issuecomment-1000"}
+            return {}
+
+        monkeypatch.setattr(client, "_request", fake_request)
+        url = client.upsert_pr_comment("a/b", 1, "real body", author_login="afinar-bot")
+        assert url == "https://github.com/a/b/pull/1#issuecomment-1000"
+        assert ("POST", "/repos/a/b/issues/1/comments") in calls
+        assert all(m != "PATCH" for m, _ in calls)
 
 
 class TestLaunchdAssets:

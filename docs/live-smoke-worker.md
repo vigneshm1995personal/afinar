@@ -7,12 +7,13 @@ Design context: [docs/plans/autonomous-release-design.md](plans/autonomous-relea
 ## Why pull-based + dedicated macOS user?
 
 - **No self-hosted GitHub runner on a public repo:** Fork PRs or workflow edits cannot trigger arbitrary code execution on the Mac mini.
-- **Dedicated macOS user (`afinar-smoke`):** Standard (non-admin) macOS account isolated from personal files and other local repositories. It holds *only* its own agent CLI sign-ins, keyed workspace, state cache, and least-privilege GitHub token.
-- **Strict trust boundary:** The worker only checks out commits from same-repo PRs (`head.repo.full_name == vigneshm1995personal/afinar`) targeting `main`, authored by `github-actions[bot]` or `vigneshm1995personal`, after the `all-gates` CI check passes.
+- **Dedicated macOS user (`afinar-smoke`):** Hidden, standard (non-admin) macOS account isolated from personal files and other local repositories. Note: checked-out PR code and build backends execute as `afinar-smoke`, so isolation protects your personal home/repos, while the real code-execution trust boundary is same-repo + allowed authors below.
+- **Strict trust boundary:** The worker only checks out commits from same-repo PRs (`head.repo.full_name == vigneshm1995personal/afinar`) targeting `main`, authored by `github-actions[bot]` or `vigneshm1995personal`, after the latest GitHub Actions `all-gates` check passes (falling back to `main`'s `all-gates` check for bot-authored `release/next` PRs where `GITHUB_TOKEN` does not trigger workflows).
 - **Cost & concurrency control:**
   - Global non-blocking `flock` lockfile (`worker.lock`) prevents overlapping runs.
-  - Content-hash cache over `src/`, `shim/skillgate-ai/src/`, `web/`, `tests/integration/{test_live_smoke.py,_live.py}`, and normalized `pyproject.toml` dependency blocks (excluding docs, `CHANGELOG.md`, and version-only bumps) so docs-only or version-only rebases reuse green smoke results (7-day TTL by default).
+  - Content-hash cache over `src/`, `shim/skillgate-ai/src/`, `web/`, `skills/`, `tests/{conftest.py,integration/{test_live_smoke.py,_live.py,_support.py}}`, and normalized `pyproject.toml` dependency/entrypoint/pytest blocks (excluding docs, `CHANGELOG.md`, and version-only bumps) so docs-only or version-only rebases reuse green smoke results (7-day TTL by default; note `uv pip install -e ".[dev]"` resolves unpinned ranges, bounded by the 7-day TTL).
   - One automatic retry per harness (`--max-retries 1`) absorbs transient LLM/API flakes.
+  - Public PR failure snippets are scrubbed for API keys, tokens, and local paths before posting.
 
 ## 1. Create the dedicated user and install the LaunchDaemon
 
@@ -23,8 +24,8 @@ sudo bash ops/mac-mini/setup_smoke_user.sh
 ```
 
 This creates:
-- Dedicated standard user `afinar-smoke` (`/Users/afinar-smoke`, mode `0700`)
-- `/Users/afinar-smoke/bin/live_smoke_worker.py`
+- Dedicated standard user `afinar-smoke` (`/Users/afinar-smoke`, mode `0700`, `IsHidden=1`, `Password="*"`)
+- `/Users/afinar-smoke/bin/live_smoke_worker.py` *(copied from the repo; re-run `sudo bash ops/mac-mini/setup_smoke_user.sh` after updating the worker script)*
 - `/Users/afinar-smoke/.config/afinar-live-smoke` (`0700`)
 - `/Users/afinar-smoke/.local/state/afinar-live-smoke` (`0700`, holds `worker.lock`, `cache.json`, and `repo.git`)
 - `/Users/afinar-smoke/keyed-workspace` (`0700`, `AFINAR_LIVE_SMOKE_ROOT`)
@@ -39,12 +40,13 @@ sudo -u afinar-smoke -H /bin/zsh -l
 
 Inside that isolated shell:
 
-1. Install `uv` (with Python 3.12) and the three agent CLIs (`cursor-agent`, `claude`, `codex`) under `/Users/afinar-smoke/.local/bin`, then sign into each:
+1. Install `uv` (with Python 3.12), `afinar` (`uv tool install afinar`), and the three agent CLIs (`cursor-agent`, `claude`, `codex`) under `/Users/afinar-smoke/.local/bin`, then sign into each:
    ```bash
    cursor-agent login
    claude login
    codex login
    ```
+   > **Note on headless LaunchDaemon & Keychain:** A `LaunchDaemon` running as `UserName: afinar-smoke` does not have an unlocked macOS login keychain. Use the `0600` token file below for the GitHub token, and if any agent CLI relies on the login keychain instead of file-based auth, configure API keys in `/Users/afinar-smoke/keyed-workspace` (`afinar keys set`) or run as a logged-in `LaunchAgent`.
 2. Configure the keyed workspace:
    ```bash
    cd /Users/afinar-smoke/keyed-workspace

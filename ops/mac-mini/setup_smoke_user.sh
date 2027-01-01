@@ -29,7 +29,34 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 WORKER_SRC="${REPO_ROOT}/scripts/live_smoke_worker.py"
 PLIST_TEMPLATE="${SCRIPT_DIR}/com.afinar.live-smoke.plist.template"
-PYTHON_BIN="${PYTHON_BIN:-$(command -v python3 || echo /opt/homebrew/bin/python3)}"
+
+# Resolve a Python >= 3.11.4 interpreter (sudo's secure_path omits /opt/homebrew/bin
+# and falls back to macOS's system Python 3.9, which cannot run the worker).
+resolve_python311() {
+  local cand
+  for cand in \
+    "${PYTHON_BIN:-}" \
+    /opt/homebrew/bin/python3.12 \
+    /opt/homebrew/bin/python3 \
+    /usr/local/bin/python3.12 \
+    /usr/local/bin/python3 \
+    "$(command -v python3 2>/dev/null || true)"; do
+    if [[ -n "${cand}" && -x "${cand}" ]]; then
+      if "${cand}" -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 11, 4) else 1)' >/dev/null 2>&1; then
+        echo "${cand}"
+        return 0
+      fi
+    fi
+  done
+  return 1
+}
+
+if ! PYTHON_BIN="$(resolve_python311)"; then
+  echo "error: Python >= 3.11.4 is required (macOS /usr/bin/python3 3.9 is unsupported)." >&2
+  echo "Install Homebrew python@3.12 or pass PYTHON_BIN=/path/to/python3.12." >&2
+  exit 1
+fi
+echo "[ok] Using Python interpreter: ${PYTHON_BIN}"
 
 if [[ "$(uname -s)" != "Darwin" ]]; then
   echo "error: this setup script is for macOS (Darwin) only." >&2
@@ -59,6 +86,8 @@ else
   dscl . -create "/Users/${SMOKE_USER}" UniqueID "${NEXT_UID}"
   dscl . -create "/Users/${SMOKE_USER}" PrimaryGroupID 20
   dscl . -create "/Users/${SMOKE_USER}" NFSHomeDirectory "${SMOKE_HOME}"
+  dscl . -create "/Users/${SMOKE_USER}" Password "*"
+  dscl . -create "/Users/${SMOKE_USER}" IsHidden 1
   createhomedir -c -u "${SMOKE_USER}" >/dev/null 2>&1 || mkdir -p "${SMOKE_HOME}"
   chown -R "${SMOKE_USER}:staff" "${SMOKE_HOME}"
   chmod 700 "${SMOKE_HOME}"
@@ -121,9 +150,10 @@ Next manual steps (run as '${SMOKE_USER}'):
    (Or store in ${SMOKE_USER}'s keychain:
      security add-generic-password -a ${SMOKE_USER} -s afinar-live-smoke-github-token -w '<token>')
 
-5. Verify once manually, then enable the LaunchDaemon:
+5. Verify once manually, then enable (or reload) the LaunchDaemon:
      sudo -u ${SMOKE_USER} -H ${PYTHON_BIN} ${BIN_DIR}/live_smoke_worker.py \\
        --keyed-root ${KEYED_ROOT} --dry-run
+     sudo launchctl bootout system ${PLIST_DEST} 2>/dev/null || true
      sudo launchctl bootstrap system ${PLIST_DEST}
      sudo launchctl kickstart -k system/com.afinar.live-smoke
 EOF
