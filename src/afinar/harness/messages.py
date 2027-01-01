@@ -218,7 +218,7 @@ _PERMISSION_SYSCALL_RE = re.compile(
 # Cursor and Claude Code end a run with `result`; Codex ends a turn with `turn.*`.
 _RUN_FINISHED_EVENTS = ("result", "turn.completed", "turn.failed")
 # Claude Code lists execution failures in `errors`.
-_ERROR_TEXT_KEYS = ("message", "error", "errors", "result")
+_ERROR_TEXT_KEYS = ("message", "error", "errors")
 
 
 def _permission_error_label(text: str) -> str | None:
@@ -234,11 +234,12 @@ def permission_crash_detail(stdout: str, stderr: str, returncode: int | None) ->
     """Label for an EPERM/EACCES that killed the agent CLI before it finished its run.
 
     Only the CLI's own output counts (plain text or an error it reports about the run), never
-    tool output. A run that ended for any other reason is scored as usual.
+    tool output or the agent's answer. A run that ended for any other reason is scored as usual.
     """
     if not returncode:
         return None
     found: str | None = None
+    answered = False
     for line in [*stderr.split("\n"), *stdout.split("\n")]:
         text = line.strip()
         if text.startswith("{"):
@@ -247,6 +248,7 @@ def permission_crash_detail(stdout: str, stderr: str, returncode: int | None) ->
             except json.JSONDecodeError:
                 continue
             kind = event.get("type") if isinstance(event, dict) else None
+            answered = answered or kind == "assistant"
             finished = kind in _RUN_FINISHED_EVENTS
             if not finished and kind != "error":
                 continue
@@ -255,7 +257,9 @@ def permission_crash_detail(stdout: str, stderr: str, returncode: int | None) ->
                 or event.get("is_error") is True
                 or str(event.get("subtype") or "").startswith("error")
             )
-            text = " ".join(str(event.get(key) or "") for key in _ERROR_TEXT_KEYS)
+            # Once the agent has written anything, `result` repeats its last message.
+            keys = _ERROR_TEXT_KEYS if answered else (*_ERROR_TEXT_KEYS, "result")
+            text = " ".join(str(event.get(key) or "") for key in keys)
             label = _permission_error_label(text) if failed else None
             if finished:
                 return label

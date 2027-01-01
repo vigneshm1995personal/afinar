@@ -416,6 +416,17 @@ def test_permission_crash_detail_is_a_fixed_label(line: str, detail: str) -> Non
             1,
             id="errored-for-another-reason",
         ),
+        *(
+            pytest.param(
+                '{"type":"assistant","message":{"content":"I could not write it"}}\n'
+                f'{{"type":"result","subtype":"{subtype}","is_error":true,'
+                '"result":"I could not write it: operation not permitted"}\n',
+                "",
+                1,
+                id=f"claude-answer-in-errored-{subtype}",
+            )
+            for subtype in ("success", "error_max_turns")
+        ),
         pytest.param(
             '{"type":"result","subtype":"error_max_turns","is_error":true,"errors":["limit"],'
             '"permission_denials":[{"tool_input":"EPERM"}]}\n',
