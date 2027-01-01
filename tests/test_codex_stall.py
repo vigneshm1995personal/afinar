@@ -327,6 +327,35 @@ class TestWatch:
         now[0] = codex_stall.STALL_SEC
         assert watch.check(10) is not None
 
+    def test_woken_helper_that_works_is_left_alone(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """A long write after the wake is progress: not a stall, and not lost time."""
+        watch, now, procs = self._watch(monkeypatch)
+        watch.check(10)
+        now[0] = codex_stall.WAKE_SEC
+        watch.check(10)
+        for cpu in ("0:03.00", "0:06.00", "0:15.00", "1:02.00"):
+            now[0] += 10
+            procs[11] = procs[11]._replace(cpu=cpu)
+            assert watch.check(10) is None
+        assert self.woken == [(11, signal.SIGCONT)]
+        assert watch.woken[11].blocked_sec == codex_stall.WAKE_SEC
+
+    def test_reused_pid_starts_a_new_clock(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        watch, now, procs = self._watch(monkeypatch)
+        watch.check(10)
+        now[0] = codex_stall.WAKE_SEC
+        watch.check(10)
+        procs[11] = procs[11]._replace(cpu="0:00.01")
+        now[0] = codex_stall.STALL_SEC
+        assert watch.check(10) is None
+
+    @pytest.mark.parametrize(
+        ("text", "seconds"),
+        [("0:00.02", 0.02), ("1:02.50", 62.5), ("0:00,02", 0.02), ("01:00:02", 3602)],
+    )
+    def test_cpu_time_is_read_in_any_locale(self, text: str, seconds: float) -> None:
+        assert codex_stall.cpu_seconds(text) == pytest.approx(seconds)
+
     def test_idle_pooled_helper_is_healthy(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """codex 0.177+ keeps read helpers alive with stdin open, waiting for work."""
         watch, now, _procs = self._watch(monkeypatch, eof=False)

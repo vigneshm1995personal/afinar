@@ -45,12 +45,22 @@ WAKE_SEC = 15.0
 STALL_SEC = 45.0
 POLL_SEC = 5.0
 ATTEMPTS = 2
+# A woken helper uses about 0.01s before it is suspended again. More than this is real work.
+_RELAPSE_CPU_SEC = 0.1
 _LSOF = "/usr/sbin/lsof"
 
 
 def detection_supported() -> bool:
     """macOS only: that is where helpers freeze, and its lsof shows pipe peers."""
     return sys.platform == "darwin" and Path(_LSOF).is_file()
+
+
+def cpu_seconds(text: str) -> float:
+    """Read `ps -o time`: [hours:]minutes:seconds, with the locale's decimal sign."""
+    total = 0.0
+    for part in text.replace(",", ".").split(":"):
+        total = total * 60 + float(part)
+    return total
 
 
 def stdin_at_eof(pid: int) -> bool:
@@ -71,7 +81,9 @@ def stdin_at_eof(pid: int) -> bool:
 
 
 class CodexStallWatch:
-    """Wakes a helper that got its whole request but used no CPU, and reports one that stays.
+    """Wakes a helper that got its whole request but used no CPU.
+
+    It is reported as stalled if it still makes no progress after that.
 
     Age alone proves nothing: codex keeps idle read helpers for the whole run, but it holds
     their stdin open.
@@ -81,7 +93,7 @@ class CodexStallWatch:
         self.poll_sec = POLL_SEC
         self.woken: dict[int, StallEvidence] = {}
         self._clock = clock
-        self._idle_since: dict[int, tuple[str, float]] = {}
+        self._idle_since: dict[int, tuple[float, float]] = {}
 
     def check(self, root_pid: int) -> StallEvidence | None:
         now = self._clock()
@@ -89,11 +101,12 @@ class CodexStallWatch:
         for helper in descendants(root_pid, list_processes()):
             if not helper.command.endswith(FS_HELPER_FLAG):
                 continue
-            cpu, since = previous.get(helper.pid, (helper.cpu, now))
-            # A woken helper uses a little CPU before it is suspended again: same freeze.
-            if cpu != helper.cpu and helper.pid not in self.woken:
-                since = now
-            self._idle_since[helper.pid] = (helper.cpu, since)
+            used = cpu_seconds(helper.cpu)
+            cpu, since = previous.get(helper.pid, (used, now))
+            relapse = _RELAPSE_CPU_SEC if helper.pid in self.woken else 0.0
+            if not 0 <= used - cpu <= relapse:  # it works, or the pid is a new helper's
+                cpu, since = used, now
+            self._idle_since[helper.pid] = (cpu, since)
             idle = now - since
             if idle < WAKE_SEC or not stdin_at_eof(helper.pid):
                 continue

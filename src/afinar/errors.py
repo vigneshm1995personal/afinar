@@ -117,7 +117,7 @@ class HarnessStallError(HarnessError):
         super().__init__(
             "The codex CLI froze. This check cannot run.",
             hint=(
-                "This is not a skill failure: codex's file helper never started "
+                "This is not a skill failure: codex's file helper stayed suspended "
                 f"(openai/codex#53537; {lost}). Retry, or pick another harness with --harness."
             ),
             exit_code=2,

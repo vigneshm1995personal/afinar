@@ -129,9 +129,9 @@ On macOS, codex sometimes hangs for good while writing a file. It starts a sandb
 
 - **No codex release fixes this as of 0.180.0.** Seen here on 0.154.0, 0.179.0 and 0.180.0, so pinning a version does not help. The smoke was last run on 0.180.0 (`TESTED_CODEX_VERSION`), and the PR comment notes when the installed version differs.
 - **Afinar wakes the helper.** When a helper has received its request and then used no CPU for 15 seconds, `afinar` sends it `SIGCONT` every 5 seconds until it finishes, and the run carries on unchanged. A rescue costs about 20 seconds.
-- **If that does not help**, after 45 seconds `afinar` kills the codex process tree, restores the workspace and retries once. If the retry freezes too, the check exits 2 (cannot run).
+- **If that does not help**, and the helper has done no real work for 45 seconds, `afinar` kills the codex process tree, restores the workspace and retries once. If the retry freezes too, the check exits 2 (cannot run).
 
-Each fault appears under `infra_events` on the task in `--json` (`"action": "resumed"` or `"voided"`) and as an `infra:` line in the text report. It never counts as a skill failure, and its time is left out of wall-time comparisons. codex does not report token use for a voided attempt, so its cost is missing from the totals. If a process of a frozen run cannot be killed, there is no retry and the check exits 2.
+Each fault appears under `infra_events` on the task in `--json` (`"action": "resumed"` or `"voided"`) and as an `infra:` line in the text report. It never counts as a skill failure, and its time is left out of wall-time comparisons. codex does not report token use for a voided attempt, so its cost is missing from the totals. There is no retry, and the check exits 2, if a process of a frozen run may still be alive or if the agent replaced the workspace folder itself.
 
 To free a hung codex outside Afinar, run `pkill -CONT -f codex-run-as-fs-helper`, and again a few seconds later if it is still stuck. This signals every such helper you own, which does nothing to healthy ones.
 
