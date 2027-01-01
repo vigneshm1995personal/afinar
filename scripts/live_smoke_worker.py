@@ -55,7 +55,7 @@ DESCRIPTION_MAX_LEN = 140
 COMMENT_MARKER = "<!-- afinar-live-smoke -->"
 WORK_DIR_NAME = "work"
 MAX_RETRIES_LIMIT = 3
-STALE_RUN_SEC = 24 * 3600  # longest run is 6 h: 3 harnesses x (1 + MAX_RETRIES_LIMIT) x 30 min
+STALE_RUN_SEC = 24 * 3600  # live runs touch their dir per harness, at most 2 h apart
 COMMENT_TAIL_CHARS = 2000
 ATTEMPT_LABEL_CHARS = 20
 
@@ -1088,9 +1088,10 @@ def execute_target(
                     keyed_root=keyed_root,
                 )
 
-            results = [
-                run_harness_with_retry(h, runner=runner, max_retries=max_retries) for h in harnesses
-            ]
+            results = []
+            for h in harnesses:
+                os.utime(tmp_path)  # mark the run live for _sweep_stale_runs
+                results.append(run_harness_with_retry(h, runner=runner, max_retries=max_retries))
         # BLE001: catch install/harness error so status transitions to error instead of pending.
         except Exception as exc:  # noqa: BLE001
             err_msg = redact_output(f"{type(exc).__name__}: {exc}", keyed_root=keyed_root)

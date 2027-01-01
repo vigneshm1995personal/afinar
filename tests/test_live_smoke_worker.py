@@ -588,6 +588,33 @@ class TestExecuteTargetEndToEnd:
         # May belong to a worker on another --lock-file, or to a killed worker's children.
         assert (recent / "venv").is_dir()
 
+    def test_run_dir_stays_fresh_however_many_harnesses_run(self, tmp_path: Path) -> None:
+        state_dir = tmp_path / "state"
+        ages: list[float] = []
+
+        def runner(_harness: str) -> tuple[bool, float, str]:
+            (run_dir,) = (state_dir / "work").iterdir()
+            ages.append(datetime.now(UTC).timestamp() - run_dir.stat().st_mtime)
+            os.utime(run_dir, (0, 0))  # as if this harness had run for a very long time
+            return True, 1.0, ""
+
+        lsw.execute_target(
+            lsw.CandidateTarget(
+                sha="6666666666666666", pr_number=None, pr_url=None, branch=None, author=None
+            ),
+            repo="vigneshm1995personal/afinar",
+            repo_url="https://github.com/vigneshm1995personal/afinar.git",
+            state_dir=state_dir,
+            keyed_root=tmp_path,
+            harnesses=("codex", "codex", "codex"),
+            cache=lsw.SmokeCache(state_dir / "cache.json"),
+            gh=None,
+            local_checkout=_make_sample_repo(tmp_path / "checkout"),
+            harness_runner_override=runner,
+        )
+        assert len(ages) == 3
+        assert max(ages) < lsw.STALE_RUN_SEC
+
     def test_main_refuses_symlinked_work_dir(
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
     ) -> None:
