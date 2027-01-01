@@ -17,7 +17,7 @@ from afinar.harness.cursor_env import (
     cursor_isolated_home_env,
     cursor_runner_child_env,
 )
-from afinar.sandbox import _sandbox_env
+from afinar.sandbox import WORKSPACE_PREFIX, _sandbox_env
 
 
 def _darwin(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -184,9 +184,13 @@ def test_macos_api_key_run_sets_config_dirs(
         assert sandbox.env["CURSOR_CONFIG_DIR"] == str(
             ws / WORKSPACE_STATE_DIRNAME / "cursor-config"
         )
+        # Private to this run, outside the real home, and gone once the run ends.
+        data_dir = Path(sandbox.env["CURSOR_DATA_DIR"])
+        assert data_dir.parent.name.startswith(f"{WORKSPACE_PREFIX}cursor-")
+        assert not data_dir.parent.exists()
     else:
         assert sandbox.env["CURSOR_CONFIG_DIR"] == expected
-    assert sandbox.env["CURSOR_DATA_DIR"] == expected
+        assert sandbox.env["CURSOR_DATA_DIR"] == expected
 
 
 def test_macos_opt_in_isolates_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

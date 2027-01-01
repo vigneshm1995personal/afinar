@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import contextlib
+import errno
 import json
 import re
+from collections.abc import Iterator
 
 from afinar.errors import HarnessError
 from afinar.harness.base import (
@@ -199,13 +202,131 @@ def cannot_run_message(stdout: str, stderr: str = "", transcript: str = "") -> s
     )
 
 
+AGENT_PERMISSION_MESSAGE = (
+    "The agent was stopped by a file permission error. This check cannot run."
+)
+
+_PERMISSION_ERROR_RE = re.compile(
+    r"\b(EPERM|EACCES)\b|operation not permitted|permission denied \(os error", re.IGNORECASE
+)
+# Only these fixed words ever reach the report: the rest of the line can hold private paths.
+_PERMISSION_SYSCALL_RE = re.compile(
+    r"\b(?:EPERM|EACCES): [a-z ]+, "
+    r"(access|bind|chmod|connect|copyfile|link|listen|lstat|mkdir|open|read|rename|rmdir"
+    r"|scandir|spawn|stat|symlink|unlink|write)\b"
+)
+# Cursor and Claude Code end a run with `result`; Codex ends a turn with `turn.*`.
+_RUN_FINISHED_EVENTS = ("result", "turn.completed", "turn.failed")
+# Claude Code lists execution failures in `errors`.
+_ERROR_TEXT_KEYS = ("message", "error", "errors")
+
+
+def _permission_error_label(text: str) -> str | None:
+    match = _PERMISSION_ERROR_RE.search(text)
+    if match is None:
+        return None
+    code = (match.group(1) or ("EACCES" if "denied" in match.group().lower() else "EPERM")).upper()
+    syscall = _PERMISSION_SYSCALL_RE.search(text)
+    return f"{code} during {syscall.group(1)}" if syscall else code
+
+
+def permission_crash_detail(stdout: str, stderr: str, returncode: int | None) -> str | None:
+    """Label for an EPERM/EACCES that killed the agent CLI before it finished its run.
+
+    Only the CLI's own output counts (plain text or an error it reports about the run), never
+    tool output or the agent's answer. A run that ended for any other reason is scored as usual.
+    """
+    if not returncode:
+        return None
+    found: str | None = None
+    answered = False
+    for line in [*stderr.split("\n"), *stdout.split("\n")]:
+        text = line.strip()
+        if text.startswith("{"):
+            try:
+                event = json.loads(text)
+            except json.JSONDecodeError:
+                continue
+            kind = event.get("type") if isinstance(event, dict) else None
+            answered = answered or kind == "assistant"
+            finished = kind in _RUN_FINISHED_EVENTS
+            if not finished and kind != "error":
+                continue
+            failed = (
+                kind in ("error", "turn.failed")
+                or event.get("is_error") is True
+                or str(event.get("subtype") or "").startswith("error")
+            )
+            # Once the agent has written anything, `result` repeats its last message.
+            keys = _ERROR_TEXT_KEYS if answered else (*_ERROR_TEXT_KEYS, "result")
+            text = " ".join(str(event.get(key) or "") for key in keys)
+            label = _permission_error_label(text) if failed else None
+            if finished:
+                return label
+            found = found or label
+            continue
+        found = found or _permission_error_label(text)
+    return found
+
+
+AGENT_NOT_STARTED_MESSAGE = "The agent stopped before it started working. This check cannot run."
+
+
+def raise_if_never_started(stdout: str, returncode: int | None) -> None:
+    """An agent CLI that fails before its first event did no work, so there is nothing to score.
+
+    Independent of error wording, which differs by CLI and version. Check stop and skip first:
+    they also end the CLI early.
+    """
+    if not returncode:
+        return
+    for line in stdout.split("\n"):
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(event, dict) and event.get("type"):
+            return
+    raise HarnessError(
+        AGENT_NOT_STARTED_MESSAGE,
+        hint=(
+            "Afinar AI did not score this run. Retry it, or run the agent's CLI in a terminal "
+            f"to see what is wrong. Exit code: {returncode}."
+        ),
+        exit_code=2,
+    )
+
+
+def agent_permission_error(detail: str) -> HarnessError:
+    return HarnessError(
+        AGENT_PERMISSION_MESSAGE,
+        hint=f"Afinar AI did not score this run. Retry it. Reported error: {detail}.",
+        exit_code=2,
+    )
+
+
+@contextlib.contextmanager
+def permission_errors_as_cannot_run() -> Iterator[None]:
+    """Turn a PermissionError while preparing, launching, or reading an agent into cannot-run."""
+    try:
+        yield
+    except PermissionError as exc:
+        raise agent_permission_error(errno.errorcode.get(exc.errno or 0, "EPERM")) from None
+
+
 def _raise_if_cannot_run(
     stdout: str,
     stderr: str,
     transcript: str = "",
     *,
+    returncode: int | None = None,
     capture: AuthFailureCapture | None = None,
 ) -> None:
+    # First: a CLI that cannot read its own files often also says it is signed out, and the
+    # auth report quotes CLI output that holds private paths.
+    detail = permission_crash_detail(stdout, stderr, returncode)
+    if detail is not None:
+        raise agent_permission_error(detail)
     _raise_if_auth_failed(stdout, stderr, transcript, capture=capture)
     quota = usage_limit_message(stdout, stderr, transcript)
     if quota:
@@ -215,13 +336,12 @@ def _raise_if_cannot_run(
             exit_code=2,
         )
     blocked = model_unavailable_message(stdout, stderr, transcript)
-    if blocked is None:
-        return
-    raise HarnessError(
-        blocked,
-        hint="Pick an available model, then retry.",
-        exit_code=2,
-    )
+    if blocked is not None:
+        raise HarnessError(
+            blocked,
+            hint="Pick an available model, then retry.",
+            exit_code=2,
+        )
 
 
 def auth_failure_message(stdout: str, stderr: str, transcript: str = "") -> str | None:

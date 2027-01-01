@@ -108,6 +108,7 @@ class WorkspaceScope:
     aliases: tuple[str, ...]
     protected: tuple[str, ...]
     scratch: tuple[str, ...]
+    data_dir: str | None = None
 
 
 def protected_roots_for(
@@ -165,6 +166,7 @@ def scope_for(
     protected_roots: Sequence[Path],
     aliases: Sequence[str] = (),
     scratch_roots: Sequence[str] | None = None,
+    data_dir: Path | None = None,
 ) -> WorkspaceScope:
     protected = tuple(os.path.realpath(str(p)) for p in protected_roots)
     scratch = tuple(scratch_roots) if scratch_roots is not None else _default_scratch_roots()
@@ -173,6 +175,7 @@ def scope_for(
         aliases=tuple(aliases),
         protected=protected,
         scratch=scratch,
+        data_dir=os.path.realpath(data_dir) if data_dir is not None else None,
     )
 
 
@@ -222,6 +225,8 @@ def glob_literal_prefix(pattern: str) -> str:
 
 def is_escape(resolved: str, scope: WorkspaceScope) -> bool:
     if _within(resolved, scope.workspace):
+        return False
+    if scope.data_dir is not None and _within(resolved, scope.data_dir):
         return False
     if resolved in DEVICE_ALLOW or resolved.startswith("/dev/fd/"):
         return False
@@ -468,6 +473,7 @@ def evaluate_workspace_access(
     protected_roots: Sequence[Path],
     aliases: Sequence[str] = (),
     scratch_roots: Sequence[str] | None = None,
+    data_dir: Path | None = None,
 ) -> GuardOutcome:
     from afinar.workspace_guard_transcript import tool_path_accesses
 
@@ -476,6 +482,7 @@ def evaluate_workspace_access(
         protected_roots=protected_roots,
         aliases=aliases,
         scratch_roots=scratch_roots,
+        data_dir=data_dir,
     )
     home = home_real()
     bucket_by_path: dict[str, AccessBucket] = {}
@@ -544,6 +551,7 @@ def guard_harness_run(
         workspace,
         protected_roots=protected_roots,
         aliases=aliases,
+        data_dir=getattr(result, "data_dir", None),
     )
     from afinar.harness.base import HarnessResult
 
@@ -560,6 +568,7 @@ def raise_if_workspace_escaped(
     protected_roots: Sequence[Path],
     aliases: Sequence[str] = (),
     scratch_roots: Sequence[str] | None = None,
+    data_dir: Path | None = None,
 ) -> WorkspaceAccessLog | None:
     if harness_name.strip().lower() not in GUARDED_HARNESSES:
         return None
@@ -569,6 +578,7 @@ def raise_if_workspace_escaped(
         protected_roots=protected_roots,
         aliases=aliases,
         scratch_roots=scratch_roots,
+        data_dir=data_dir,
     )
     if outcome.void:
         raise WorkspaceEscapeError(

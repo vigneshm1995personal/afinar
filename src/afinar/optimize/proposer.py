@@ -16,6 +16,7 @@ from afinar.engine.task import _raise_if_run_blocked
 from afinar.errors import AfinarError
 from afinar.eval_config import apply_eval_config, resolve_eval_config
 from afinar.harness import Harness, live_harness_or_error
+from afinar.harness.messages import raise_if_never_started
 from afinar.harness.selection import _write_selection
 from afinar.optimize.editable import EditableSet, EditPathError, apply_edits, changed_paths
 from afinar.optimize.leak_check import HeldOutLeakError, assert_no_held_out_text
@@ -116,6 +117,7 @@ class HarnessOptimizerAgent:
         result = harness.run(sandbox, prompt, [], self.timeout_sec)
         _raise_if_run_blocked(result, timeout=self.timeout_sec)
         guard_harness_run(harness, result, sandbox, protected_roots=protected)
+        raise_if_never_started(result.stdout or "", result.returncode)
         tokens = int(result.usage.tokens_total or 0) if result.usage else 0
         return result.transcript or "", result.stdout or "", result.model, tokens
 

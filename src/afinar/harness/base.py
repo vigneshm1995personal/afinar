@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
 
 if TYPE_CHECKING:
@@ -65,6 +66,7 @@ class HarnessResult:
     auth_mode: str = AUTH_API_KEY
     model: str | None = None
     workspace_access: WorkspaceAccessLog | None = None
+    data_dir: Path | None = None  # This run's private agent data folder, already removed.
 
 
 def harness_usage(stdout: str) -> Usage | None:
