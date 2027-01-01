@@ -17,6 +17,7 @@ import tempfile
 import urllib.parse
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
 from test_harness_auth import _FakeSandbox
@@ -327,6 +328,27 @@ def test_ai_tracking_symlink_never_widens_the_sandbox(tmp_path: Path) -> None:
     assert os.path.realpath(secret) not in profile
 
 
+def test_cursor_home_that_cannot_be_created_is_cannot_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    home = tmp_path / "fresh-home"
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    real_mkdir = Path.mkdir
+
+    def mkdir(self: Path, *args: Any, **kwargs: Any) -> None:
+        if self == home / ".cursor":
+            raise PermissionError(errno.EACCES, "Permission denied", str(self))
+        real_mkdir(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "mkdir", mkdir)
+    workspace = tmp_path / "ws"
+    workspace.mkdir()
+    with pytest.raises(HarnessError) as caught, permission_errors_as_cannot_run():
+        prepare_cursor_macos_seatbelt(workspace, "/bin/agent", tmp_path / "data")
+    assert caught.value.message == AGENT_PERMISSION_MESSAGE
+
+
 def test_fresh_machine_gets_a_cursor_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     home = tmp_path / "fresh-home"
     home.mkdir()
@@ -376,6 +398,18 @@ def test_permission_crash_detail_is_a_fixed_label(line: str, detail: str) -> Non
         pytest.param("", _EPERM, 0, id="exit-zero"),
         pytest.param("", "Error: something else", 1, id="other-crash"),
         pytest.param('{"type":"result","is_error":false}\n', _EPERM, 1, id="cursor-finished"),
+        pytest.param(
+            '{"type":"result","is_error":false,"result":"EPERM: operation not permitted, open"}\n',
+            "",
+            1,
+            id="answer-mentions-eperm",
+        ),
+        pytest.param(
+            '{"type":"result","is_error":true,"result":"max turns"}\n',
+            _EPERM,
+            1,
+            id="errored-for-another-reason",
+        ),
         pytest.param('{"type":"turn.completed"}\n', _EPERM, 1, id="codex-finished"),
         pytest.param('{"type":"turn.failed"}\n', _EPERM, 1, id="codex-turn-failed"),
         pytest.param(
@@ -427,9 +461,34 @@ def test_every_harness_reports_permission_crash_as_cannot_run(
     assert caught.value.exit_code == 2
 
 
-@pytest.mark.parametrize("extra", ["", "Error: Not logged in\n", "Weekly usage limit reached\n"])
+_EPERM_TEXT = "EPERM: operation not permitted, mkdir '/Users/someone/.cursor/x'"
+
+
+@pytest.mark.parametrize(
+    ("stdout", "stderr"),
+    [
+        pytest.param("", _EPERM, id="stderr"),
+        pytest.param("", _EPERM + "Error: Not logged in\n", id="with-auth-text"),
+        pytest.param("", _EPERM + "Weekly usage limit reached\n", id="with-quota-text"),
+        pytest.param(
+            json.dumps({"type": "result", "is_error": True, "result": _EPERM_TEXT}),
+            "",
+            id="errored-result",
+        ),
+        pytest.param(
+            json.dumps({"type": "result", "is_error": True, "result": _EPERM_TEXT}),
+            "Error: Not logged in\n",
+            id="errored-result-with-auth-text",
+        ),
+        pytest.param(
+            json.dumps({"type": "turn.failed", "error": {"message": _EPERM_TEXT}}),
+            "",
+            id="turn-failed",
+        ),
+    ],
+)
 def test_permission_crash_is_excluded_from_filing_ready(
-    extra: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    stdout: str, stderr: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from afinar.filing_gate import _bucket_for
     from afinar.gate import run_check
@@ -450,7 +509,7 @@ def test_permission_crash_is_excluded_from_filing_ready(
     monkeypatch.setattr("afinar.harness.bins._resolve_agent_bin", lambda _p: "/bin/agent")
     monkeypatch.setattr(
         "afinar.harness.agents._sandbox_run",
-        lambda _s, command, **_k: subprocess.CompletedProcess(command, 1, "", _EPERM + extra),
+        lambda _s, command, **_k: subprocess.CompletedProcess(command, 1, stdout, stderr),
     )
     monkeypatch.setattr(
         "afinar.gate.live_harness_or_error",

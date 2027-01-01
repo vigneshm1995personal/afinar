@@ -227,8 +227,12 @@ def prepare_cursor_macos_seatbelt(
     tmp_dir = state_dir / "tmp"
     tmp_dir.mkdir(parents=True, exist_ok=True)
     # Cursor creates ~/.cursor/ai-tracking itself but is not allowed to create ~/.cursor.
-    with contextlib.suppress(OSError):
+    try:
         (Path.home() / ".cursor").mkdir(exist_ok=True)
+    except PermissionError:
+        raise  # Cursor would hang without it: report cannot-run now.
+    except OSError as exc:
+        logger.debug("Couldn't create the Cursor home folder (errno %s).", exc.errno)
     cfg_dir = state_dir / "cursor-config"
     cfg_dir.mkdir(parents=True, exist_ok=True)
     profile_path = state_dir / SEATBELT_PROFILE_FILENAME

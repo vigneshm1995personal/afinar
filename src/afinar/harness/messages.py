@@ -231,8 +231,8 @@ def _permission_error_label(text: str) -> str | None:
 def permission_crash_detail(stdout: str, stderr: str, returncode: int | None) -> str | None:
     """Label for an EPERM/EACCES that killed the agent CLI before it finished its run.
 
-    Only the CLI's own output counts (plain text or an `error` event), never tool output. A
-    run that reported its own end is scored as usual.
+    Only the CLI's own output counts (plain text or an error it reports about the run), never
+    tool output. A run that ended for any other reason is scored as usual.
     """
     if not returncode:
         return None
@@ -245,11 +245,16 @@ def permission_crash_detail(stdout: str, stderr: str, returncode: int | None) ->
             except json.JSONDecodeError:
                 continue
             kind = event.get("type") if isinstance(event, dict) else None
-            if kind in _RUN_FINISHED_EVENTS:
-                return None
-            if kind != "error":
+            finished = kind in _RUN_FINISHED_EVENTS
+            if not finished and kind != "error":
                 continue
-            text = f"{event.get('message') or ''} {event.get('error') or ''}"
+            failed = kind in ("error", "turn.failed") or event.get("is_error") is True
+            text = " ".join(str(event.get(key) or "") for key in ("message", "error", "result"))
+            label = _permission_error_label(text) if failed else None
+            if finished:
+                return label
+            found = found or label
+            continue
         found = found or _permission_error_label(text)
     return found
 
