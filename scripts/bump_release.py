@@ -116,11 +116,10 @@ def _replace_project_version(toml_text: str, target_version: str, label: str) ->
         if stripped.startswith("[") and stripped.endswith("]"):
             in_project = stripped == "[project]"
         elif in_project and not replaced:
-            m = re.match(r'^(\s*version\s*=\s*")[^"]+(".*)$', line)
+            ending = "\r\n" if line.endswith("\r\n") else ("\n" if line.endswith("\n") else "")
+            m = re.match(r'^(\s*version\s*=\s*")[^"]+(".*)$', line.rstrip("\r\n"))
             if m:
-                line = f"{m.group(1)}{target_version}{m.group(2)}"
-                if not line.endswith("\n") and lines[-1].endswith("\n"):
-                    line += "\n"
+                line = f"{m.group(1)}{target_version}{m.group(2)}{ending}"
                 replaced = True
         out.append(line)
     if not replaced:
