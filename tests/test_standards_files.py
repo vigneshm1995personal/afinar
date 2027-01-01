@@ -39,7 +39,7 @@ def test_canonical_standards_and_tool_pointers() -> None:
         "## Dependency policy",
         "## Security & sandbox guard",
         "## Commits, PRs, docs & CHANGELOG",
-        "## Release follow-through (Phase 1)",
+        "## Release follow-through (Phases 1–2)",
         "## Web & page conventions",
     ):
         assert heading in agents, heading

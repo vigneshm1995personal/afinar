@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.afinar.live-smoke</string>
+
+  <key>UserName</key>
+  <string>__SMOKE_USER__</string>
+
+  <key>GroupName</key>
+  <string>staff</string>
+
+  <key>ProgramArguments</key>
+  <array>
+    <string>__PYTHON_BIN__</string>
+    <string>__WORKER_SCRIPT__</string>
+    <string>--repo</string>
+    <string>__GITHUB_REPO__</string>
+    <string>--keyed-root</string>
+    <string>__KEYED_ROOT__</string>
+    <string>--state-dir</string>
+    <string>__STATE_DIR__</string>
+    <string>--token-file</string>
+    <string>__TOKEN_FILE__</string>
+    <string>--label</string>
+    <string>live-smoke</string>
+  </array>
+
+  <key>WorkingDirectory</key>
+  <string>__STATE_DIR__</string>
+
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>HOME</key>
+    <string>__SMOKE_HOME__</string>
+    <key>PATH</key>
+    <string>__SMOKE_HOME__/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+    <key>PYTHONUNBUFFERED</key>
+    <string>1</string>
+  </dict>
+
+  <key>StartInterval</key>
+  <integer>600</integer>
+
+  <key>RunAtLoad</key>
+  <true/>
+
+  <key>ProcessType</key>
+  <string>Background</string>
+
+  <key>LowPriorityIO</key>
+  <true/>
+
+  <key>Nice</key>
+  <integer>10</integer>
+
+  <key>StandardOutPath</key>
+  <string>__LOG_DIR__/live-smoke.out.log</string>
+
+  <key>StandardErrorPath</key>
+  <string>__LOG_DIR__/live-smoke.err.log</string>
+</dict>
+</plist>

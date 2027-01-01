@@ -1,0 +1,1123 @@
+#!/usr/bin/env python3
+"""Pull-based Mac mini live 3-harness smoke worker (Phase 2 autonomous release).
+
+Polls GitHub for the open `release/next` PR (and optionally PRs carrying a
+configured trigger label), verifies trust boundaries (same-repo head, allowed
+author, green CI check), checks a content-hash cache over `src/`, `shim/`,
+`web/`, smoke tests, and dependency blocks, runs the live 3-harness smoke
+(`cursor-agent`, `claude`, `codex`) in a clean checkout with 1x flake retry,
+and posts the `live-smoke/mac-mini` commit status.
+
+Designed to run under a dedicated macOS user (`afinar-smoke`) via `launchd`
+with a least-privilege fine-grained GitHub token (`statuses:write` on this
+repo only). Never prints secrets.
+"""
+
+from __future__ import annotations
+
+import argparse
+import dataclasses
+import fcntl
+import hashlib
+import json
+import os
+import re
+import shutil
+import stat
+import subprocess
+import sys
+import tarfile
+import tempfile
+import time
+import tomllib
+import urllib.error
+import urllib.parse
+import urllib.request
+from collections.abc import Callable, Sequence
+from dataclasses import asdict, dataclass
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+STATUS_CONTEXT = "live-smoke/mac-mini"
+DEFAULT_REPO = "vigneshm1995personal/afinar"
+DEFAULT_RELEASE_BRANCH = "release/next"
+DEFAULT_ALLOWED_AUTHORS: tuple[str, ...] = ("github-actions[bot]", "vigneshm1995personal")
+DEFAULT_REQUIRED_CHECK = "all-gates"
+DEFAULT_HARNESSES: tuple[str, ...] = ("cursor-agent", "claude", "codex")
+DEFAULT_CACHE_TTL_HOURS = 168
+DEFAULT_MAX_RETRIES = 1
+DEFAULT_HARNESS_TIMEOUT_SEC = 1800
+DEFAULT_KEYCHAIN_SERVICE = "afinar-live-smoke-github-token"
+GITHUB_API_BASE = "https://api.github.com"
+DESCRIPTION_MAX_LEN = 140
+COMMENT_MARKER = "<!-- afinar-live-smoke -->"
+
+_VERSION_LINE_RE = re.compile(r'^__version__\s*=\s*["\'][^"\']+["\']\s*$', re.MULTILINE)
+_SHIM_AFINAR_PIN_RE = re.compile(r"^afinar\s*([<>=!~].*)?$", re.IGNORECASE)
+_SHA_RE = re.compile(r"^[0-9a-fA-F]{7,40}$")
+_SKIP_DIR_NAMES = frozenset(
+    {
+        "__pycache__",
+        ".pytest_cache",
+        ".mypy_cache",
+        ".ruff_cache",
+        "node_modules",
+        "dist",
+        ".vite",
+        "coverage",
+        ".git",
+    }
+)
+_SKIP_FILE_NAMES = frozenset({".DS_Store"})
+_SKIP_SUFFIXES = frozenset({".pyc", ".pyo"})
+
+
+@dataclass(frozen=True)
+class HarnessResult:
+    harness: str
+    passed: bool
+    attempts: int
+    duration_s: float
+    output_tail: str = ""
+
+
+@dataclass(frozen=True)
+class CacheEntry:
+    content_hash: str
+    harnesses: list[str]
+    source_sha: str
+    passed: bool
+    results: list[dict[str, Any]]
+    recorded_at: str
+
+
+@dataclass(frozen=True)
+class CandidateTarget:
+    sha: str
+    pr_number: int | None
+    pr_url: str | None
+    branch: str | None
+    author: str | None
+
+
+@dataclass(frozen=True)
+class SmokeOutcome:
+    sha: str
+    pr_number: int | None
+    content_hash: str
+    cached: bool
+    passed: bool
+    results: list[HarnessResult]
+    status_state: str
+    status_description: str
+    target_url: str | None = None
+
+
+def _utc_now() -> datetime:
+    return datetime.now(UTC)
+
+
+def _truncate(text: str, limit: int = DESCRIPTION_MAX_LEN) -> str:
+    if len(text) <= limit:
+        return text
+    return text[: limit - 1] + "…"
+
+
+def load_github_token(
+    *,
+    token_file: Path | None = None,
+    keychain_service: str = DEFAULT_KEYCHAIN_SERVICE,
+    env: dict[str, str] | None = None,
+) -> str | None:
+    """Load the least-privilege GitHub token from a 0600 file, env, or macOS Keychain.
+
+    Raises PermissionError if `token_file` exists with permissions broader than 0600.
+    """
+    source_env = os.environ if env is None else env
+
+    if token_file is not None and token_file.exists():
+        mode = stat.S_IMODE(token_file.stat().st_mode)
+        if mode & 0o077:
+            raise PermissionError(
+                f"Refusing to read token file {token_file} with mode {oct(mode)}; "
+                "run `chmod 600` on it first."
+            )
+        token = token_file.read_text(encoding="utf-8").strip()
+        if token:
+            return token
+
+    env_token = (source_env.get("AFINAR_SMOKE_GITHUB_TOKEN") or "").strip()
+    if env_token:
+        return env_token
+
+    if sys.platform == "darwin" and keychain_service:
+        security_bin = shutil.which("security")
+        if security_bin:
+            # S603: fixed argv querying macOS Keychain for the configured service name.
+            proc = subprocess.run(  # noqa: S603
+                [security_bin, "find-generic-password", "-s", keychain_service, "-w"],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if proc.returncode == 0 and proc.stdout.strip():
+                return proc.stdout.strip()
+
+    return None
+
+
+class WorkerLock:
+    """Non-blocking global flock preventing concurrent live smoke runs."""
+
+    def __init__(self, lock_path: Path) -> None:
+        self.lock_path = lock_path
+        self._fd: int | None = None
+        self.acquired = False
+
+    def __enter__(self) -> WorkerLock:
+        self.lock_path.parent.mkdir(parents=True, exist_ok=True)
+        fd = os.open(self.lock_path, os.O_CREAT | os.O_RDWR, 0o600)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            os.close(fd)
+            self.acquired = False
+            return self
+        self._fd = fd
+        self.acquired = True
+        os.ftruncate(fd, 0)
+        os.lseek(fd, 0, os.SEEK_SET)
+        payload = json.dumps(
+            {"pid": os.getpid(), "started_at": _utc_now().isoformat()},
+            sort_keys=True,
+        )
+        os.write(fd, (payload + "\n").encode("utf-8"))
+        return self
+
+    def __exit__(self, *_exc: object) -> None:
+        if self._fd is not None:
+            try:
+                fcntl.flock(self._fd, fcntl.LOCK_UN)
+            finally:
+                os.close(self._fd)
+                self._fd = None
+                self.acquired = False
+
+
+def _iter_tree_files(root: Path, rel_root: Path) -> list[Path]:
+    target = root / rel_root
+    if not target.is_dir():
+        return []
+    files: list[Path] = []
+    for dirpath, dirnames, filenames in os.walk(target):
+        dirnames[:] = sorted(d for d in dirnames if d not in _SKIP_DIR_NAMES)
+        for name in sorted(filenames):
+            if name in _SKIP_FILE_NAMES:
+                continue
+            path = Path(dirpath) / name
+            if path.suffix in _SKIP_SUFFIXES or path.is_symlink():
+                continue
+            if path.is_file():
+                files.append(path)
+    return files
+
+
+def _normalized_deps_json(pyproject_path: Path, *, normalize_afinar_pin: bool = False) -> str:
+    if not pyproject_path.is_file():
+        return "{}"
+    data = tomllib.loads(pyproject_path.read_text(encoding="utf-8"))
+    project = data.get("project", {})
+    deps = list(project.get("dependencies", []))
+    if normalize_afinar_pin:
+        deps = ["afinar" if _SHIM_AFINAR_PIN_RE.match(d.strip()) else d.strip() for d in deps]
+    summary = {
+        "build-system": data.get("build-system", {}),
+        "requires-python": project.get("requires-python", ""),
+        "dependencies": sorted(deps),
+        "optional-dependencies": {
+            k: sorted(v) for k, v in sorted(project.get("optional-dependencies", {}).items())
+        },
+    }
+    return json.dumps(summary, sort_keys=True, separators=(",", ":"))
+
+
+def compute_content_hash(repo_dir: Path) -> str:
+    """Compute a deterministic SHA-256 over runtime code, web UI, smoke tests, and deps.
+
+    Excludes docs, CHANGELOG, and version-only bumps (`__version__` literal in
+    `src/afinar/__init__.py`, `version` in `pyproject.toml`, and the shim's
+    `afinar>=X.Y.Z,<1` pin) so docs-only or version-only rebases reuse cached
+    passing smoke runs.
+    """
+    hasher = hashlib.sha256()
+
+    def feed(label: str, data: bytes) -> None:
+        hasher.update(label.encode("utf-8"))
+        hasher.update(b"\0")
+        hasher.update(str(len(data)).encode("ascii"))
+        hasher.update(b"\0")
+        hasher.update(data)
+        hasher.update(b"\n")
+
+    for tree in (Path("src"), Path("shim/skillgate-ai/src"), Path("web")):
+        for path in _iter_tree_files(repo_dir, tree):
+            rel = path.relative_to(repo_dir).as_posix()
+            raw = path.read_bytes()
+            if rel == "src/afinar/__init__.py":
+                text = raw.decode("utf-8")
+                text = _VERSION_LINE_RE.sub('__version__ = "<normalized>"', text)
+                raw = text.encode("utf-8")
+            feed(f"file:{rel}", raw)
+
+    for single in ("tests/integration/test_live_smoke.py", "tests/integration/_live.py"):
+        path = repo_dir / single
+        if path.is_file():
+            feed(f"file:{single}", path.read_bytes())
+
+    feed("deps:pyproject.toml", _normalized_deps_json(repo_dir / "pyproject.toml").encode("utf-8"))
+    feed(
+        "deps:shim/skillgate-ai/pyproject.toml",
+        _normalized_deps_json(
+            repo_dir / "shim" / "skillgate-ai" / "pyproject.toml",
+            normalize_afinar_pin=True,
+        ).encode("utf-8"),
+    )
+    return hasher.hexdigest()
+
+
+class SmokeCache:
+    """Disk-backed content-hash cache of passing live smoke runs."""
+
+    def __init__(self, cache_path: Path) -> None:
+        self.cache_path = cache_path
+
+    @staticmethod
+    def _key(content_hash: str, harnesses: Sequence[str]) -> str:
+        return f"{content_hash}:{','.join(harnesses)}"
+
+    def _load_all(self) -> dict[str, dict[str, Any]]:
+        if not self.cache_path.is_file():
+            return {}
+        try:
+            data = json.loads(self.cache_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            return {}
+        return data if isinstance(data, dict) else {}
+
+    def lookup(
+        self,
+        content_hash: str,
+        harnesses: Sequence[str],
+        *,
+        ttl_hours: int = DEFAULT_CACHE_TTL_HOURS,
+        now: datetime | None = None,
+    ) -> CacheEntry | None:
+        records = self._load_all()
+        raw = records.get(self._key(content_hash, harnesses))
+        if not isinstance(raw, dict) or not raw.get("passed"):
+            return None
+        try:
+            recorded_at = datetime.fromisoformat(str(raw["recorded_at"]))
+            if recorded_at.tzinfo is None:
+                recorded_at = recorded_at.replace(tzinfo=UTC)
+        except (KeyError, ValueError):
+            return None
+        current = _utc_now() if now is None else now
+        if current - recorded_at > timedelta(hours=ttl_hours):
+            return None
+        return CacheEntry(
+            content_hash=str(raw["content_hash"]),
+            harnesses=list(raw["harnesses"]),
+            source_sha=str(raw["source_sha"]),
+            passed=bool(raw["passed"]),
+            results=list(raw.get("results", [])),
+            recorded_at=str(raw["recorded_at"]),
+        )
+
+    def record(
+        self,
+        *,
+        content_hash: str,
+        harnesses: Sequence[str],
+        source_sha: str,
+        results: Sequence[HarnessResult],
+        now: datetime | None = None,
+    ) -> None:
+        if not all(r.passed for r in results):
+            return
+        records = self._load_all()
+        entry = CacheEntry(
+            content_hash=content_hash,
+            harnesses=list(harnesses),
+            source_sha=source_sha,
+            passed=True,
+            results=[asdict(r) for r in results],
+            recorded_at=(_utc_now() if now is None else now).isoformat(),
+        )
+        records[self._key(content_hash, harnesses)] = asdict(entry)
+        self.cache_path.parent.mkdir(parents=True, exist_ok=True)
+        tmp_path = self.cache_path.with_suffix(".tmp")
+        fd = os.open(tmp_path, os.O_CREAT | os.O_WRONLY | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump(records, handle, indent=2, sort_keys=True)
+            handle.write("\n")
+        os.replace(tmp_path, self.cache_path)
+
+
+class GitHubClient:
+    """Minimal stdlib GitHub REST API client (strictly pinned to api.github.com)."""
+
+    def __init__(self, token: str | None, *, api_base: str = GITHUB_API_BASE) -> None:
+        parsed = urllib.parse.urlparse(api_base)
+        if parsed.scheme != "https" or parsed.netloc != "api.github.com":
+            raise ValueError(f"Unsupported GitHub API base URL: {api_base!r}")
+        self._token = token
+        self._api_base = api_base.rstrip("/")
+
+    def _request(
+        self,
+        method: str,
+        path: str,
+        payload: dict[str, Any] | None = None,
+        *,
+        timeout: float = 20.0,
+    ) -> Any:
+        url = f"{self._api_base}/{path.lstrip('/')}"
+        headers = {
+            "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28",
+            "User-Agent": "afinar-live-smoke-worker",
+        }
+        if self._token:
+            headers["Authorization"] = f"Bearer {self._token}"
+        data: bytes | None = None
+        if payload is not None:
+            data = json.dumps(payload).encode("utf-8")
+            headers["Content-Type"] = "application/json"
+        # S310: URL scheme and host validated to https://api.github.com in __init__.
+        req = urllib.request.Request(url, data=data, headers=headers, method=method)  # noqa: S310
+        with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310
+            raw = resp.read().decode("utf-8")
+            return json.loads(raw) if raw.strip() else None
+
+    def list_open_prs(self, repo: str) -> list[dict[str, Any]]:
+        data = self._request("GET", f"/repos/{repo}/pulls?state=open&per_page=100")
+        return data if isinstance(data, list) else []
+
+    def get_combined_status(self, repo: str, sha: str) -> dict[str, Any]:
+        data = self._request("GET", f"/repos/{repo}/commits/{sha}/status")
+        return data if isinstance(data, dict) else {}
+
+    def get_check_runs(self, repo: str, sha: str) -> list[dict[str, Any]]:
+        data = self._request("GET", f"/repos/{repo}/commits/{sha}/check-runs?per_page=100")
+        if isinstance(data, dict) and isinstance(data.get("check_runs"), list):
+            return data["check_runs"]
+        return []
+
+    def post_commit_status(
+        self,
+        repo: str,
+        sha: str,
+        *,
+        state: str,
+        description: str,
+        context: str = STATUS_CONTEXT,
+        target_url: str | None = None,
+    ) -> dict[str, Any]:
+        payload: dict[str, Any] = {
+            "state": state,
+            "context": context,
+            "description": _truncate(description),
+        }
+        if target_url:
+            payload["target_url"] = target_url
+        data = self._request("POST", f"/repos/{repo}/statuses/{sha}", payload)
+        return data if isinstance(data, dict) else {}
+
+    def upsert_pr_comment(self, repo: str, pr_number: int, body: str) -> str | None:
+        """Create or update the worker's summary comment on a PR.
+
+        Returns the comment HTML URL, or None if the token lacks comment permission
+        (e.g., a least-privilege statuses:write-only token).
+        """
+        try:
+            comments = self._request(
+                "GET", f"/repos/{repo}/issues/{pr_number}/comments?per_page=100"
+            )
+            existing_id: int | None = None
+            if isinstance(comments, list):
+                for item in comments:
+                    if isinstance(item, dict) and COMMENT_MARKER in str(item.get("body", "")):
+                        existing_id = int(item["id"])
+                        break
+            if existing_id is not None:
+                updated = self._request(
+                    "PATCH",
+                    f"/repos/{repo}/issues/comments/{existing_id}",
+                    {"body": body},
+                )
+                return str(updated.get("html_url")) if isinstance(updated, dict) else None
+            created = self._request(
+                "POST",
+                f"/repos/{repo}/issues/{pr_number}/comments",
+                {"body": body},
+            )
+            return str(created.get("html_url")) if isinstance(created, dict) else None
+        except urllib.error.HTTPError as exc:
+            if exc.code in (401, 403, 404):
+                return None
+            raise
+
+
+def select_candidate_prs(
+    prs: Sequence[dict[str, Any]],
+    *,
+    repo: str,
+    release_branch: str = DEFAULT_RELEASE_BRANCH,
+    trigger_label: str | None = None,
+    allowed_authors: Sequence[str] = DEFAULT_ALLOWED_AUTHORS,
+) -> list[CandidateTarget]:
+    """Filter open PRs to trusted, same-repo release or labeled candidates."""
+    allowed = {a.lower() for a in allowed_authors}
+    repo_lower = repo.lower()
+    candidates: list[CandidateTarget] = []
+    for pr in prs:
+        head = pr.get("head") or {}
+        base = pr.get("base") or {}
+        head_repo = (head.get("repo") or {}).get("full_name") or ""
+        if head_repo.lower() != repo_lower:
+            continue
+        if base.get("ref") != "main":
+            continue
+        author = str((pr.get("user") or {}).get("login") or "")
+        if author.lower() not in allowed:
+            continue
+        branch = str(head.get("ref") or "")
+        labels = {str(lbl.get("name") or "") for lbl in pr.get("labels") or []}
+        is_release = branch == release_branch
+        is_labeled = bool(trigger_label and trigger_label in labels)
+        if not (is_release or is_labeled):
+            continue
+        sha = str(head.get("sha") or "")
+        if not _SHA_RE.match(sha):
+            continue
+        candidates.append(
+            CandidateTarget(
+                sha=sha,
+                pr_number=int(pr["number"]) if pr.get("number") is not None else None,
+                pr_url=str(pr.get("html_url") or "") or None,
+                branch=branch,
+                author=author,
+            )
+        )
+    return candidates
+
+
+def existing_status_state(
+    combined_status: dict[str, Any], context: str = STATUS_CONTEXT
+) -> str | None:
+    """Return the latest state for `context` from a GitHub combined status payload."""
+    for st in combined_status.get("statuses") or []:
+        if isinstance(st, dict) and st.get("context") == context:
+            state = st.get("state")
+            return str(state) if state else None
+    return None
+
+
+def required_check_passed(check_runs: Sequence[dict[str, Any]], required_check: str) -> bool:
+    """Return True if `required_check` has completed with conclusion `success`."""
+    for run in check_runs:
+        if (
+            run.get("name") == required_check
+            and run.get("status") == "completed"
+            and run.get("conclusion") == "success"
+        ):
+            return True
+    return False
+
+
+def format_status_description(
+    results: Sequence[HarnessResult],
+    *,
+    content_hash: str,
+    cached: bool,
+) -> str:
+    short_hash = content_hash[:10]
+    if all(r.passed for r in results):
+        if cached:
+            names = ", ".join(r.harness for r in results)
+            return _truncate(f"PASS (cached {short_hash}): {names}")
+        parts = [
+            f"{r.harness} {int(round(r.duration_s))}s"
+            + (f" (try {r.attempts})" if r.attempts > 1 else "")
+            for r in results
+        ]
+        return _truncate(f"PASS: {', '.join(parts)}")
+    failed = [f"{r.harness} ({r.attempts} tries)" for r in results if not r.passed]
+    passed = [r.harness for r in results if r.passed]
+    suffix = f"; pass: {', '.join(passed)}" if passed else ""
+    return _truncate(f"FAIL: {', '.join(failed)}{suffix}")
+
+
+def format_pr_comment(outcome: SmokeOutcome, *, source_sha: str | None = None) -> str:
+    badge = "PASS" if outcome.passed else "FAIL"
+    mode = (
+        f"cached from `{source_sha[:10]}` (content hash `{outcome.content_hash[:12]}` unchanged)"
+        if outcome.cached and source_sha
+        else f"fresh 3-harness run (content hash `{outcome.content_hash[:12]}`)"
+    )
+    lines = [
+        COMMENT_MARKER,
+        f"### Mac mini live smoke (`{STATUS_CONTEXT}`): **{badge}**",
+        "",
+        f"- **Commit:** `{outcome.sha[:12]}`",
+        f"- **Mode:** {mode}",
+        "",
+        "| Harness | Result | Attempts | Duration |",
+        "| --- | --- | ---: | ---: |",
+    ]
+    for r in outcome.results:
+        status = "PASS" if r.passed else "FAIL"
+        lines.append(f"| `{r.harness}` | {status} | {r.attempts} | {r.duration_s:.1f}s |")
+    failed_tails = [r for r in outcome.results if not r.passed and r.output_tail]
+    if failed_tails:
+        lines.append("")
+        for r in failed_tails:
+            lines.append(f"<details><summary>{r.harness} failure tail</summary>\n")
+            lines.append("```text")
+            lines.append(r.output_tail.strip()[-2000:])
+            lines.append("```")
+            lines.append("</details>")
+    return "\n".join(lines) + "\n"
+
+
+def _run_cmd(
+    argv: Sequence[str],
+    *,
+    cwd: Path | None = None,
+    env: dict[str, str] | None = None,
+    timeout: int | None = None,
+) -> subprocess.CompletedProcess[str]:
+    # S603: all callers pass explicit executable paths + argument lists, never shell=True.
+    return subprocess.run(  # noqa: S603
+        list(argv),
+        cwd=cwd,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+        check=False,
+    )
+
+
+def prepare_clean_checkout(
+    *,
+    mirror_dir: Path,
+    repo_url: str,
+    sha: str,
+    dest_dir: Path,
+) -> None:
+    """Fetch `sha` into a bare mirror and export a clean tree via `git archive`."""
+    git_bin = shutil.which("git")
+    if not git_bin:
+        raise RuntimeError("git executable not found in PATH")
+    mirror_dir.parent.mkdir(parents=True, exist_ok=True)
+    if not (mirror_dir / "HEAD").is_file():
+        proc = _run_cmd([git_bin, "clone", "--bare", repo_url, str(mirror_dir)], timeout=300)
+        if proc.returncode != 0:
+            raise RuntimeError(f"git clone --bare failed: {proc.stderr.strip()}")
+    else:
+        proc = _run_cmd(
+            [git_bin, "--git-dir", str(mirror_dir), "fetch", "origin", "--prune"],
+            timeout=180,
+        )
+        if proc.returncode != 0:
+            raise RuntimeError(f"git fetch origin failed: {proc.stderr.strip()}")
+
+    # Ensure the exact commit SHA is present even for PR head refs.
+    check = _run_cmd(
+        [git_bin, "--git-dir", str(mirror_dir), "cat-file", "-e", f"{sha}^{{commit}}"],
+        timeout=30,
+    )
+    if check.returncode != 0:
+        fetch_sha = _run_cmd(
+            [git_bin, "--git-dir", str(mirror_dir), "fetch", "origin", sha],
+            timeout=180,
+        )
+        if fetch_sha.returncode != 0:
+            raise RuntimeError(f"git fetch origin {sha} failed: {fetch_sha.stderr.strip()}")
+
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    archive_path = dest_dir.parent / f"{dest_dir.name}.tar"
+    try:
+        arch = _run_cmd(
+            [
+                git_bin,
+                "--git-dir",
+                str(mirror_dir),
+                "archive",
+                "--format=tar",
+                "-o",
+                str(archive_path),
+                sha,
+            ],
+            timeout=120,
+        )
+        if arch.returncode != 0:
+            raise RuntimeError(f"git archive {sha} failed: {arch.stderr.strip()}")
+        with tarfile.open(archive_path, "r") as tf:
+            tf.extractall(dest_dir, filter="data")
+    finally:
+        if archive_path.exists():
+            archive_path.unlink()
+
+
+def install_checkout_venv(worktree_dir: Path, venv_dir: Path, *, python_spec: str = "3.12") -> Path:
+    """Create a fresh venv for the checked-out commit and install `.[dev]`."""
+    uv_bin = shutil.which("uv")
+    if uv_bin:
+        proc = _run_cmd(
+            [uv_bin, "venv", "--python", python_spec, str(venv_dir)],
+            cwd=worktree_dir,
+            timeout=120,
+        )
+        if proc.returncode != 0:
+            raise RuntimeError(f"uv venv failed: {proc.stderr.strip()}")
+        venv_python = venv_dir / "bin" / "python"
+        inst = _run_cmd(
+            [uv_bin, "pip", "install", "--python", str(venv_python), "-e", ".[dev]"],
+            cwd=worktree_dir,
+            timeout=600,
+        )
+        if inst.returncode != 0:
+            raise RuntimeError(f"uv pip install failed: {inst.stderr.strip()}")
+        return venv_python
+
+    proc = _run_cmd([sys.executable, "-m", "venv", str(venv_dir)], cwd=worktree_dir, timeout=120)
+    if proc.returncode != 0:
+        raise RuntimeError(f"python -m venv failed: {proc.stderr.strip()}")
+    venv_python = venv_dir / "bin" / "python"
+    inst = _run_cmd(
+        [str(venv_python), "-m", "pip", "install", "-e", ".[dev]"],
+        cwd=worktree_dir,
+        timeout=600,
+    )
+    if inst.returncode != 0:
+        raise RuntimeError(f"pip install failed: {inst.stderr.strip()}")
+    return venv_python
+
+
+def run_harness_with_retry(
+    harness: str,
+    *,
+    runner: Callable[[str], tuple[bool, float, str]],
+    max_retries: int = DEFAULT_MAX_RETRIES,
+) -> HarnessResult:
+    """Run one harness, retrying up to `max_retries` times on failure."""
+    total_duration = 0.0
+    last_tail = ""
+    attempts = 0
+    for attempt in range(1, max_retries + 2):
+        attempts = attempt
+        passed, duration_s, tail = runner(harness)
+        total_duration += duration_s
+        last_tail = tail
+        if passed:
+            return HarnessResult(
+                harness=harness,
+                passed=True,
+                attempts=attempts,
+                duration_s=total_duration,
+                output_tail="",
+            )
+    return HarnessResult(
+        harness=harness,
+        passed=False,
+        attempts=attempts,
+        duration_s=total_duration,
+        output_tail=last_tail,
+    )
+
+
+def make_pytest_harness_runner(
+    *,
+    worktree_dir: Path,
+    venv_python: Path,
+    keyed_root: Path,
+    timeout_sec: int = DEFAULT_HARNESS_TIMEOUT_SEC,
+) -> Callable[[str], tuple[bool, float, str]]:
+    """Return a callable that executes `test_live_smoke.py` for a single harness."""
+
+    def _run(harness: str) -> tuple[bool, float, str]:
+        env = dict(os.environ)
+        env["AFINAR_LIVE_SMOKE"] = "1"
+        env["AFINAR_LIVE_SMOKE_ROOT"] = str(keyed_root)
+        env["AFINAR_LIVE_SMOKE_HARNESSES"] = harness
+        # Keep the worker token out of agent subprocesses.
+        env.pop("AFINAR_SMOKE_GITHUB_TOKEN", None)
+        t0 = time.monotonic()
+        try:
+            proc = _run_cmd(
+                [
+                    str(venv_python),
+                    "-m",
+                    "pytest",
+                    "-q",
+                    "-m",
+                    "integration",
+                    "tests/integration/test_live_smoke.py",
+                    "-k",
+                    f"test_live_harness_end_to_end[{harness}]",
+                ],
+                cwd=worktree_dir,
+                env=env,
+                timeout=timeout_sec,
+            )
+        except subprocess.TimeoutExpired:
+            return False, time.monotonic() - t0, f"Timed out after {timeout_sec}s"
+        duration = time.monotonic() - t0
+        combined = (proc.stdout + "\n" + proc.stderr).strip()
+        return proc.returncode == 0, duration, combined[-3000:]
+
+    return _run
+
+
+def execute_target(
+    target: CandidateTarget,
+    *,
+    repo: str,
+    repo_url: str,
+    state_dir: Path,
+    keyed_root: Path,
+    harnesses: Sequence[str],
+    cache: SmokeCache,
+    gh: GitHubClient | None,
+    cache_ttl_hours: int = DEFAULT_CACHE_TTL_HOURS,
+    max_retries: int = DEFAULT_MAX_RETRIES,
+    python_spec: str = "3.12",
+    dry_run: bool = False,
+    force: bool = False,
+    local_checkout: Path | None = None,
+    harness_runner_override: Callable[[str], tuple[bool, float, str]] | None = None,
+) -> SmokeOutcome:
+    """Checkout `target.sha`, consult cache, run 3-harness smoke if needed, and post status."""
+    mirror_dir = state_dir / "repo.git"
+
+    with tempfile.TemporaryDirectory(prefix="afinar-smoke-") as tmp_root:
+        tmp_path = Path(tmp_root)
+        if local_checkout is not None:
+            worktree_dir = local_checkout
+        else:
+            worktree_dir = tmp_path / "checkout"
+            prepare_clean_checkout(
+                mirror_dir=mirror_dir,
+                repo_url=repo_url,
+                sha=target.sha,
+                dest_dir=worktree_dir,
+            )
+
+        content_hash = compute_content_hash(worktree_dir)
+        cached_entry = (
+            None if force else cache.lookup(content_hash, harnesses, ttl_hours=cache_ttl_hours)
+        )
+
+        if cached_entry is not None:
+            results = [HarnessResult(**r) for r in cached_entry.results]
+            desc = format_status_description(results, content_hash=content_hash, cached=True)
+            outcome = SmokeOutcome(
+                sha=target.sha,
+                pr_number=target.pr_number,
+                content_hash=content_hash,
+                cached=True,
+                passed=True,
+                results=results,
+                status_state="success",
+                status_description=desc,
+                target_url=target.pr_url,
+            )
+            if not dry_run and gh is not None:
+                comment_url = (
+                    gh.upsert_pr_comment(
+                        repo,
+                        target.pr_number,
+                        format_pr_comment(outcome, source_sha=cached_entry.source_sha),
+                    )
+                    if target.pr_number is not None
+                    else None
+                )
+                target_url = comment_url or target.pr_url
+                gh.post_commit_status(
+                    repo,
+                    target.sha,
+                    state="success",
+                    description=desc,
+                    target_url=target_url,
+                )
+                outcome = dataclasses.replace(outcome, target_url=target_url)
+            return outcome
+
+        if not dry_run and gh is not None:
+            gh.post_commit_status(
+                repo,
+                target.sha,
+                state="pending",
+                description=f"Running live smoke ({', '.join(harnesses)}) on Mac mini…",
+                target_url=target.pr_url,
+            )
+
+        if harness_runner_override is not None:
+            runner = harness_runner_override
+        else:
+            venv_dir = tmp_path / "venv"
+            venv_python = install_checkout_venv(worktree_dir, venv_dir, python_spec=python_spec)
+            runner = make_pytest_harness_runner(
+                worktree_dir=worktree_dir,
+                venv_python=venv_python,
+                keyed_root=keyed_root,
+            )
+
+        results = [
+            run_harness_with_retry(h, runner=runner, max_retries=max_retries) for h in harnesses
+        ]
+        passed = all(r.passed for r in results)
+        if passed:
+            cache.record(
+                content_hash=content_hash,
+                harnesses=harnesses,
+                source_sha=target.sha,
+                results=results,
+            )
+        state = "success" if passed else "failure"
+        desc = format_status_description(results, content_hash=content_hash, cached=False)
+        outcome = SmokeOutcome(
+            sha=target.sha,
+            pr_number=target.pr_number,
+            content_hash=content_hash,
+            cached=False,
+            passed=passed,
+            results=results,
+            status_state=state,
+            status_description=desc,
+            target_url=target.pr_url,
+        )
+        if not dry_run and gh is not None:
+            comment_url = (
+                gh.upsert_pr_comment(repo, target.pr_number, format_pr_comment(outcome))
+                if target.pr_number is not None
+                else None
+            )
+            target_url = comment_url or target.pr_url
+            gh.post_commit_status(
+                repo,
+                target.sha,
+                state=state,
+                description=desc,
+                target_url=target_url,
+            )
+            outcome = dataclasses.replace(outcome, target_url=target_url)
+        return outcome
+
+
+def notify_webhook(
+    *,
+    status: str,
+    summary: str,
+    env: dict[str, str] | None = None,
+) -> bool:
+    """Optionally ping the configured afinar webhook (never prints keys)."""
+    source = os.environ if env is None else env
+    url = (
+        source.get("AFINAR_SMOKE_WEBHOOK_URL") or source.get("GROK_BOT_WEBHOOK_URL_AFINAR") or ""
+    ).strip()
+    key = (
+        source.get("AFINAR_SMOKE_WEBHOOK_KEY") or source.get("GROK_BOT_WEBHOOK_KEY_AFINAR") or ""
+    ).strip()
+    if not url or not key:
+        return False
+    parsed = urllib.parse.urlparse(url)
+    if parsed.scheme != "https":
+        return False
+    # S310: HTTPS scheme verified above.
+    req = urllib.request.Request(  # noqa: S310
+        url,
+        data=json.dumps({"status": status, "summary": summary}).encode("utf-8"),
+        headers={
+            "Authorization": f"Bearer {key}",
+            "Content-Type": "application/json",
+            "User-Agent": "afinar-live-smoke-worker",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=15.0):  # noqa: S310
+            return True
+    except urllib.error.URLError:
+        return False
+
+
+def build_parser() -> argparse.ArgumentParser:
+    default_state = Path.home() / ".local" / "state" / "afinar-live-smoke"
+    default_token_file = Path.home() / ".config" / "afinar-live-smoke" / "github_token"
+    parser = argparse.ArgumentParser(
+        description="Mac mini launchd pull worker for live 3-harness afinar smoke."
+    )
+    parser.add_argument("--repo", default=DEFAULT_REPO, help="GitHub owner/repo")
+    parser.add_argument("--release-branch", default=DEFAULT_RELEASE_BRANCH)
+    parser.add_argument("--label", default=None, help="Optional PR label that also triggers smoke")
+    parser.add_argument(
+        "--allowed-authors",
+        default=",".join(DEFAULT_ALLOWED_AUTHORS),
+        help="Comma-separated GitHub logins trusted to trigger smoke",
+    )
+    parser.add_argument(
+        "--require-check",
+        default=DEFAULT_REQUIRED_CHECK,
+        help="GitHub check run name that must succeed before smoking (empty to disable)",
+    )
+    parser.add_argument("--no-require-check", action="store_true")
+    parser.add_argument("--sha", default=None, help="Run directly against a specific commit SHA")
+    parser.add_argument("--pr-number", type=int, default=None, help="Optional PR number with --sha")
+    parser.add_argument(
+        "--local-checkout",
+        type=Path,
+        default=None,
+        help=(
+            "Use an existing local checkout directory instead of fetching from GitHub "
+            "(testing only)"
+        ),
+    )
+    parser.add_argument(
+        "--keyed-root",
+        type=Path,
+        required=True,
+        help="Path to the keyed afinar workspace (AFINAR_LIVE_SMOKE_ROOT)",
+    )
+    parser.add_argument("--state-dir", type=Path, default=default_state)
+    parser.add_argument("--lock-file", type=Path, default=None)
+    parser.add_argument("--token-file", type=Path, default=default_token_file)
+    parser.add_argument("--keychain-service", default=DEFAULT_KEYCHAIN_SERVICE)
+    parser.add_argument("--harnesses", default=",".join(DEFAULT_HARNESSES))
+    parser.add_argument("--cache-ttl-hours", type=int, default=DEFAULT_CACHE_TTL_HOURS)
+    parser.add_argument("--max-retries", type=int, default=DEFAULT_MAX_RETRIES)
+    parser.add_argument("--python", dest="python_spec", default="3.12")
+    parser.add_argument("--force", action="store_true", help="Ignore existing status & cache")
+    parser.add_argument(
+        "--dry-run", action="store_true", help="Run checks without posting to GitHub"
+    )
+    parser.add_argument("--json", dest="as_json", action="store_true")
+    return parser
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    if not args.keyed_root.is_dir():
+        print(f"error: keyed workspace directory not found: {args.keyed_root}", file=sys.stderr)
+        return 2
+
+    harnesses = [h.strip() for h in args.harnesses.split(",") if h.strip()]
+    allowed_authors = [a.strip() for a in args.allowed_authors.split(",") if a.strip()]
+    lock_path = args.lock_file or (args.state_dir / "worker.lock")
+
+    with WorkerLock(lock_path) as lock:
+        if not lock.acquired:
+            msg = {"skipped": True, "reason": f"lock busy: {lock_path}"}
+            print(json.dumps(msg) if args.as_json else f"skip: {msg['reason']}")
+            return 0
+
+        token = load_github_token(
+            token_file=args.token_file,
+            keychain_service=args.keychain_service,
+        )
+        if not token and not args.dry_run:
+            print(
+                "error: no GitHub token found (checked token file, AFINAR_SMOKE_GITHUB_TOKEN, "
+                "and macOS Keychain); pass --dry-run to test without posting status",
+                file=sys.stderr,
+            )
+            return 2
+
+        gh = GitHubClient(token) if token else None
+        cache = SmokeCache(args.state_dir / "cache.json")
+        repo_url = f"https://github.com/{args.repo}.git"
+
+        targets: list[CandidateTarget] = []
+        if args.sha:
+            if not _SHA_RE.match(args.sha):
+                print(f"error: invalid commit SHA: {args.sha!r}", file=sys.stderr)
+                return 2
+            targets.append(
+                CandidateTarget(
+                    sha=args.sha,
+                    pr_number=args.pr_number,
+                    pr_url=(
+                        f"https://github.com/{args.repo}/pull/{args.pr_number}"
+                        if args.pr_number
+                        else f"https://github.com/{args.repo}/commit/{args.sha}"
+                    ),
+                    branch=None,
+                    author=None,
+                )
+            )
+        else:
+            if gh is None:
+                gh = GitHubClient(None)
+            prs = gh.list_open_prs(args.repo)
+            candidates = select_candidate_prs(
+                prs,
+                repo=args.repo,
+                release_branch=args.release_branch,
+                trigger_label=args.label,
+                allowed_authors=allowed_authors,
+            )
+            require_check = "" if args.no_require_check else args.require_check
+            for cand in candidates:
+                if not args.force:
+                    combined = gh.get_combined_status(args.repo, cand.sha)
+                    prior = existing_status_state(combined)
+                    if prior in ("success", "failure"):
+                        continue
+                if require_check:
+                    runs = gh.get_check_runs(args.repo, cand.sha)
+                    if not required_check_passed(runs, require_check):
+                        continue
+                targets.append(cand)
+
+        outcomes: list[SmokeOutcome] = []
+        for target in targets:
+            outcome = execute_target(
+                target,
+                repo=args.repo,
+                repo_url=repo_url,
+                state_dir=args.state_dir,
+                keyed_root=args.keyed_root,
+                harnesses=harnesses,
+                cache=cache,
+                gh=gh,
+                cache_ttl_hours=args.cache_ttl_hours,
+                max_retries=args.max_retries,
+                python_spec=args.python_spec,
+                dry_run=args.dry_run,
+                force=args.force,
+                local_checkout=args.local_checkout,
+            )
+            outcomes.append(outcome)
+            if not args.dry_run:
+                notify_webhook(
+                    status="done" if outcome.passed else "blocked",
+                    summary=f"{STATUS_CONTEXT} {outcome.sha[:10]}: {outcome.status_description}",
+                )
+
+        if args.as_json:
+            print(json.dumps([asdict(o) for o in outcomes], indent=2))
+        elif not outcomes:
+            print("idle: no eligible commits need live smoke")
+        else:
+            for o in outcomes:
+                print(f"{o.sha[:12]} [{o.status_state}] {o.status_description}")
+
+        return 0 if all(o.passed for o in outcomes) else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

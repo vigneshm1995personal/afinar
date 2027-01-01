@@ -14,8 +14,8 @@ Local Apache-2.0 gate for Agent Skills. One pack on disk + `afinar check` (exit 
 - `web/` — React/TypeScript UI and marketing/legal pages (`@skillgate/ui` workspace package)
 - `tests/` — pytest unit, integration, ratchet, and doc/surface tests
 - `skills/` — seed packs (`pdf`, `pdf-sabotaged`, dataset examples)
-- `docs/` — user docs (`quickstart.md`, `pack.md`, `judge.md`, `mcp.md`, `ui.md`, `otel.md`, `releasing.md`, `writing-a-dataset.md`)
-- `scripts/` — maintainer & release helpers (`bump_release.py`, `release_plan.py`, `check_version_consistency.py`)
+- `docs/` — user docs (`quickstart.md`, `pack.md`, `judge.md`, `mcp.md`, `ui.md`, `otel.md`, `releasing.md`, `live-smoke-worker.md`, `writing-a-dataset.md`)
+- `scripts/` — maintainer & release helpers (`bump_release.py`, `release_plan.py`, `check_version_consistency.py`, `live_smoke_worker.py`)
 - `shim/skillgate-ai/` — `skillgate-ai` compat dist (depends on `afinar`)
 - `.github/workflows/` — `gate.yml` (CI), `pr-hygiene.yml` (PR checks), `codeql.yml`, `release.yml`, `release-pr.yml`, `version-consistency.yml`, `skillgate-action.yml`
 
@@ -129,14 +129,15 @@ AFINAR_LIVE_SMOKE=1 AFINAR_LIVE_SMOKE_ROOT=/path/to/keyed-workspace \
 - **CHANGELOG & docs**: whenever user-visible behavior, CLI flags, MCP tools, or web UI changes, add a bullet under `## Unreleased` in `CHANGELOG.md` and update affected docs under `docs/` or `README.md`. CI (`pr-hygiene.yml`) checks that PRs modifying `src/afinar/` (excluding `web_static/`) or non-test `web/src/` also touch `CHANGELOG.md`, `README.md`, or `docs/` (apply the `no-changelog` label for internal-only refactors/tests; automated `release/next` and bot PRs are exempt).
 - **README links**: all links and image sources in `README.md` must be absolute `https://` URLs (`tests/test_docs.py::test_readme_links_are_absolute`) so PyPI renders them properly.
 
-## Release follow-through (Phase 1)
+## Release follow-through (Phases 1–2)
 
 - **Feature PRs never bump `version`** (`docs/releasing.md` §0.5); add user-visible bullets under `## Unreleased` in `CHANGELOG.md`.
-- **Design doc**: [docs/plans/autonomous-release-design.md](docs/plans/autonomous-release-design.md); **runbook**: [docs/releasing.md](docs/releasing.md).
-- **Rolling `release/next` PR**: on push to `main`, `.github/workflows/release-pr.yml` maintains a rolling `release/next` PR via `scripts/bump_release.py` whenever `CHANGELOG.md` `## Unreleased` is non-empty and ahead of PyPI (`patch` by default; `minor` on `feat:` commits or a `release:minor` label, overridable with `release:patch` / `release:minor` on the `release/next` PR). It uses `GITHUB_TOKEN` only and never tags or publishes in Phase 1.
+- **Design doc**: [docs/plans/autonomous-release-design.md](docs/plans/autonomous-release-design.md); **runbook**: [docs/releasing.md](docs/releasing.md); **Mac mini smoke worker guide**: [docs/live-smoke-worker.md](docs/live-smoke-worker.md).
+- **Rolling `release/next` PR**: on push to `main`, `.github/workflows/release-pr.yml` maintains a rolling `release/next` PR via `scripts/bump_release.py` whenever `CHANGELOG.md` `## Unreleased` is non-empty and ahead of PyPI (`patch` by default; `minor` on `feat:` commits or a `release:minor` label, overridable with `release:patch` / `release:minor` on the `release/next` PR). It uses `GITHUB_TOKEN` only and never tags or publishes in Phase 1/2.
 - **Atomic version bumps (`scripts/bump_release.py`)**: updates all version surfaces (`pyproject.toml`, `src/afinar/__init__.py`, `shim/skillgate-ai/pyproject.toml` + pins, `shim/skillgate-ai/README.md`, both plugin manifests, `uv.lock`) and promotes `CHANGELOG.md` `## Unreleased` → `## [X.Y.Z] - YYYY-MM-DD`. Supports `--dry-run`, `--bump patch|minor|major`, and `--version X.Y.Z`, and is idempotent.
 - **Cross-surface verification**: `.github/workflows/version-consistency.yml` runs weekly (`scripts/check_version_consistency.py`) to verify PyPI `afinar`, PyPI `skillgate-ai`, latest `v0.*.*` tag, GitHub Latest release, GHCR tag, and local repo surfaces agree.
-- **Owner-only actions (Phase 1)**: running the 3-harness live smoke, tagging `vX.Y.Z` (triggers `.github/workflows/release.yml`: `gate` → `build` → `pypi-afinar` → `pypi-shim` + `ghcr`), verifying clean-machine installs, and moving the floating `v1` Action tag remain manual owner steps (agents never tag or publish).
+- **Phase 2 Mac mini live smoke worker**: `scripts/live_smoke_worker.py` (installed via `ops/mac-mini/setup_smoke_user.sh` and `ops/mac-mini/com.afinar.live-smoke.plist.template`) runs under the dedicated `afinar-smoke` macOS user via `launchd`, polls `release/next` (and PRs labeled `live-smoke`), enforces a global flock lockfile, 1x per-harness flake retry, and a content-hash cache over `src/`, `shim/`, `web/`, `skills/`, smoke tests, and deps, and posts the `live-smoke/mac-mini` commit status using a least-privilege token.
+- **Owner-only actions (Phases 1–2)**: tagging `vX.Y.Z` (triggers `.github/workflows/release.yml`: `gate` → `build` → `pypi-afinar` → `pypi-shim` + `ghcr`), verifying clean-machine installs, and moving the floating `v1` Action tag remain manual owner steps until Phase 3 (agents never tag or publish).
 
 ## Web & page conventions
 

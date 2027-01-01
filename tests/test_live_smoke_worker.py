@@ -1,0 +1,466 @@
+"""Unit tests for scripts/live_smoke_worker.py and ops/mac-mini/ LaunchDaemon assets."""
+
+from __future__ import annotations
+
+import os
+import plistlib
+import sys
+import urllib.error
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+
+import live_smoke_worker as lsw  # noqa: E402
+
+
+def _make_sample_repo(base: Path) -> Path:
+    (base / "src" / "afinar").mkdir(parents=True)
+    (base / "src" / "afinar" / "__init__.py").write_text(
+        '"""afinar package."""\n__version__ = "0.10.1"\n',
+        encoding="utf-8",
+    )
+    (base / "src" / "afinar" / "core.py").write_text("VALUE = 1\n", encoding="utf-8")
+    (base / "shim" / "skillgate-ai" / "src" / "skillgate_ai").mkdir(parents=True)
+    (base / "shim" / "skillgate-ai" / "src" / "skillgate_ai" / "__init__.py").write_text(
+        "ALIAS = True\n",
+        encoding="utf-8",
+    )
+    (base / "shim" / "skillgate-ai" / "README.md").write_text(
+        "Version 0.10.1\n",
+        encoding="utf-8",
+    )
+    (base / "shim" / "skillgate-ai" / "pyproject.toml").write_text(
+        '[build-system]\nrequires = ["setuptools>=68"]\n'
+        '[project]\nname = "skillgate-ai"\nversion = "0.10.1"\n'
+        'requires-python = ">=3.11"\ndependencies = ["afinar>=0.10.1,<1"]\n',
+        encoding="utf-8",
+    )
+    (base / "web" / "src").mkdir(parents=True)
+    (base / "web" / "src" / "App.tsx").write_text(
+        "export const App = () => null;\n", encoding="utf-8"
+    )
+    (base / "tests" / "integration").mkdir(parents=True)
+    (base / "tests" / "integration" / "test_live_smoke.py").write_text(
+        "def test_ok(): pass\n", encoding="utf-8"
+    )
+    (base / "pyproject.toml").write_text(
+        '[build-system]\nrequires = ["setuptools>=68", "wheel"]\n'
+        '[project]\nname = "afinar"\nversion = "0.10.1"\n'
+        'requires-python = ">=3.11"\ndependencies = ["typer>=0.12", "httpx>=0.27"]\n'
+        '[project.optional-dependencies]\ndocs = ["pypdf>=7.2"]\n',
+        encoding="utf-8",
+    )
+    (base / "docs").mkdir(parents=True)
+    (base / "docs" / "README.md").write_text("Initial docs\n", encoding="utf-8")
+    (base / "CHANGELOG.md").write_text("# Changelog\n", encoding="utf-8")
+    return base
+
+
+class TestContentHash:
+    def test_docs_and_version_bump_do_not_change_hash(self, tmp_path: Path) -> None:
+        repo = _make_sample_repo(tmp_path / "repo")
+        h0 = lsw.compute_content_hash(repo)
+
+        # Docs-only + CHANGELOG change
+        (repo / "docs" / "README.md").write_text("Updated docs!\n", encoding="utf-8")
+        (repo / "CHANGELOG.md").write_text("# Changelog\n- new item\n", encoding="utf-8")
+        assert lsw.compute_content_hash(repo) == h0
+
+        # Version-only bump (mirrors scripts/bump_release.py)
+        (repo / "src" / "afinar" / "__init__.py").write_text(
+            '"""afinar package."""\n__version__ = "0.10.2"\n',
+            encoding="utf-8",
+        )
+        (repo / "pyproject.toml").write_text(
+            (repo / "pyproject.toml").read_text(encoding="utf-8").replace("0.10.1", "0.10.2"),
+            encoding="utf-8",
+        )
+        (repo / "shim" / "skillgate-ai" / "pyproject.toml").write_text(
+            (repo / "shim" / "skillgate-ai" / "pyproject.toml")
+            .read_text(encoding="utf-8")
+            .replace("0.10.1", "0.10.2"),
+            encoding="utf-8",
+        )
+        (repo / "shim" / "skillgate-ai" / "README.md").write_text(
+            "Version 0.10.2\n", encoding="utf-8"
+        )
+        assert lsw.compute_content_hash(repo) == h0
+
+    @pytest.mark.parametrize(
+        ("rel_path", "new_content"),
+        [
+            ("src/afinar/core.py", "VALUE = 2\n"),
+            ("src/afinar/__init__.py", '"""changed."""\n__version__ = "0.10.1"\n'),
+            ("shim/skillgate-ai/src/skillgate_ai/__init__.py", "ALIAS = False\n"),
+            ("web/src/App.tsx", "export const App = () => 'hi';\n"),
+            ("tests/integration/test_live_smoke.py", "def test_ok(): assert True\n"),
+            (
+                "pyproject.toml",
+                '[build-system]\nrequires = ["setuptools>=68", "wheel"]\n'
+                '[project]\nname = "afinar"\nversion = "0.10.1"\n'
+                'requires-python = ">=3.11"\ndependencies = ["typer>=0.13", "httpx>=0.27"]\n'
+                '[project.optional-dependencies]\ndocs = ["pypdf>=7.2"]\n',
+            ),
+        ],
+    )
+    def test_runtime_web_test_or_dep_change_busts_hash(
+        self, tmp_path: Path, rel_path: str, new_content: str
+    ) -> None:
+        repo = _make_sample_repo(tmp_path / "repo")
+        h0 = lsw.compute_content_hash(repo)
+        (repo / rel_path).write_text(new_content, encoding="utf-8")
+        assert lsw.compute_content_hash(repo) != h0
+
+
+class TestSmokeCache:
+    def test_record_lookup_and_ttl_expiry(self, tmp_path: Path) -> None:
+        cache = lsw.SmokeCache(tmp_path / "cache.json")
+        harnesses = ("cursor-agent", "claude", "codex")
+        results = [lsw.HarnessResult(h, True, 1, 12.5) for h in harnesses]
+        t0 = datetime(2027, 1, 1, 12, 0, tzinfo=UTC)
+
+        assert cache.lookup("abc123", harnesses, now=t0) is None
+        cache.record(
+            content_hash="abc123",
+            harnesses=harnesses,
+            source_sha="1111111",
+            results=results,
+            now=t0,
+        )
+
+        hit = cache.lookup("abc123", harnesses, ttl_hours=24, now=t0 + timedelta(hours=23))
+        assert hit is not None
+        assert hit.source_sha == "1111111"
+        assert hit.passed is True
+
+        # Expired beyond TTL
+        assert cache.lookup("abc123", harnesses, ttl_hours=24, now=t0 + timedelta(hours=25)) is None
+        # Different harness set misses cache
+        assert (
+            cache.lookup("abc123", ("claude",), ttl_hours=24, now=t0 + timedelta(hours=1)) is None
+        )
+
+    def test_failed_run_is_not_cached_and_corrupt_file_recovers(self, tmp_path: Path) -> None:
+        cache_file = tmp_path / "cache.json"
+        cache = lsw.SmokeCache(cache_file)
+        cache.record(
+            content_hash="deadbeef",
+            harnesses=("claude",),
+            source_sha="2222222",
+            results=[lsw.HarnessResult("claude", False, 2, 10.0, "boom")],
+        )
+        assert cache.lookup("deadbeef", ("claude",)) is None
+
+        cache_file.write_text("{not valid json", encoding="utf-8")
+        assert cache.lookup("deadbeef", ("claude",)) is None
+
+
+class TestWorkerLock:
+    def test_lock_blocks_concurrent_acquisition_and_releases(self, tmp_path: Path) -> None:
+        lock_file = tmp_path / "state" / "worker.lock"
+        with lsw.WorkerLock(lock_file) as lock1:
+            assert lock1.acquired is True
+            with lsw.WorkerLock(lock_file) as lock2:
+                assert lock2.acquired is False
+
+        # After release, a new lock succeeds.
+        with lsw.WorkerLock(lock_file) as lock3:
+            assert lock3.acquired is True
+
+
+class TestTokenLoading:
+    def test_rejects_world_or_group_readable_token_file(self, tmp_path: Path) -> None:
+        token_file = tmp_path / "github_token"
+        token_file.write_text("github_pat_test_secret\n", encoding="utf-8")
+        os.chmod(token_file, 0o644)
+        with pytest.raises(PermissionError, match="chmod 600"):
+            lsw.load_github_token(token_file=token_file, keychain_service="", env={})
+
+    def test_reads_0600_token_file_and_env_fallback(self, tmp_path: Path) -> None:
+        token_file = tmp_path / "github_token"
+        token_file.write_text("github_pat_file_token\n", encoding="utf-8")
+        os.chmod(token_file, 0o600)
+        assert (
+            lsw.load_github_token(token_file=token_file, keychain_service="", env={})
+            == "github_pat_file_token"
+        )
+        assert (
+            lsw.load_github_token(
+                token_file=tmp_path / "missing",
+                keychain_service="",
+                env={"AFINAR_SMOKE_GITHUB_TOKEN": "github_pat_env_token"},
+            )
+            == "github_pat_env_token"
+        )
+
+
+class TestPRSelectionAndChecks:
+    def test_select_candidate_prs_enforces_same_repo_and_author(self) -> None:
+        prs = [
+            {
+                "number": 200,
+                "html_url": "https://github.com/vigneshm1995personal/afinar/pull/200",
+                "user": {"login": "github-actions[bot]"},
+                "base": {"ref": "main"},
+                "head": {
+                    "ref": "release/next",
+                    "sha": "aaaaaaa1111111",
+                    "repo": {"full_name": "vigneshm1995personal/afinar"},
+                },
+                "labels": [],
+            },
+            {
+                # Fork PR trying to spoof release/next — MUST be rejected
+                "number": 201,
+                "html_url": "https://github.com/vigneshm1995personal/afinar/pull/201",
+                "user": {"login": "attacker"},
+                "base": {"ref": "main"},
+                "head": {
+                    "ref": "release/next",
+                    "sha": "bbbbbbb2222222",
+                    "repo": {"full_name": "attacker/afinar"},
+                },
+                "labels": [{"name": "live-smoke"}],
+            },
+            {
+                # Same-repo PR by owner with live-smoke label — accepted when trigger_label set
+                "number": 202,
+                "html_url": "https://github.com/vigneshm1995personal/afinar/pull/202",
+                "user": {"login": "vigneshm1995personal"},
+                "base": {"ref": "main"},
+                "head": {
+                    "ref": "feat/harness-fix",
+                    "sha": "ccccccc3333333",
+                    "repo": {"full_name": "vigneshm1995personal/afinar"},
+                },
+                "labels": [{"name": "live-smoke"}],
+            },
+        ]
+        selected = lsw.select_candidate_prs(
+            prs,
+            repo="vigneshm1995personal/afinar",
+            trigger_label="live-smoke",
+        )
+        assert [c.pr_number for c in selected] == [200, 202]
+
+        release_only = lsw.select_candidate_prs(prs, repo="vigneshm1995personal/afinar")
+        assert [c.pr_number for c in release_only] == [200]
+
+    def test_existing_status_and_required_check(self) -> None:
+        combined = {
+            "statuses": [
+                {"context": "other/check", "state": "success"},
+                {"context": "live-smoke/mac-mini", "state": "success"},
+            ]
+        }
+        assert lsw.existing_status_state(combined) == "success"
+        assert lsw.existing_status_state({"statuses": []}) is None
+
+        runs = [
+            {"name": "lint", "status": "completed", "conclusion": "success"},
+            {"name": "all-gates", "status": "completed", "conclusion": "success"},
+        ]
+        assert lsw.required_check_passed(runs, "all-gates") is True
+        assert (
+            lsw.required_check_passed([{"name": "all-gates", "status": "in_progress"}], "all-gates")
+            is False
+        )
+
+
+class TestRetryAndStatusFormatting:
+    def test_retry_succeeds_on_second_attempt(self) -> None:
+        calls = {"n": 0}
+
+        def flaky(_harness: str) -> tuple[bool, float, str]:
+            calls["n"] += 1
+            if calls["n"] == 1:
+                return False, 5.0, "transient rate limit"
+            return True, 7.5, ""
+
+        res = lsw.run_harness_with_retry("claude", runner=flaky, max_retries=1)
+        assert res.passed is True
+        assert res.attempts == 2
+        assert res.duration_s == pytest.approx(12.5)
+
+    def test_retry_fails_after_exhausting_attempts(self) -> None:
+        res = lsw.run_harness_with_retry(
+            "codex",
+            runner=lambda _h: (False, 3.0, "auth error"),
+            max_retries=1,
+        )
+        assert res.passed is False
+        assert res.attempts == 2
+        assert "auth error" in res.output_tail
+
+    def test_status_description_within_github_140_char_limit(self) -> None:
+        results = [
+            lsw.HarnessResult("cursor-agent", True, 1, 18.2),
+            lsw.HarnessResult("claude", True, 2, 24.7),
+            lsw.HarnessResult("codex", True, 1, 15.0),
+        ]
+        desc_fresh = lsw.format_status_description(
+            results, content_hash="abcdef1234567890", cached=False
+        )
+        desc_cached = lsw.format_status_description(
+            results, content_hash="abcdef1234567890", cached=True
+        )
+        assert desc_fresh.startswith("PASS:")
+        assert "(try 2)" in desc_fresh
+        assert len(desc_fresh) <= 140
+        assert "cached abcdef1234" in desc_cached
+        assert len(desc_cached) <= 140
+
+
+class _FakeGitHub:
+    def __init__(self, *, allow_comments: bool = True) -> None:
+        self.statuses: list[dict[str, Any]] = []
+        self.comments: list[tuple[int, str]] = []
+        self.allow_comments = allow_comments
+
+    def post_commit_status(
+        self,
+        repo: str,
+        sha: str,
+        *,
+        state: str,
+        description: str,
+        context: str = lsw.STATUS_CONTEXT,
+        target_url: str | None = None,
+    ) -> dict[str, Any]:
+        payload = {
+            "repo": repo,
+            "sha": sha,
+            "state": state,
+            "description": description,
+            "context": context,
+            "target_url": target_url,
+        }
+        self.statuses.append(payload)
+        return payload
+
+    def upsert_pr_comment(self, repo: str, pr_number: int, body: str) -> str | None:
+        if not self.allow_comments:
+            return None
+        self.comments.append((pr_number, body))
+        return f"https://github.com/{repo}/pull/{pr_number}#issuecomment-1"
+
+
+class TestExecuteTargetEndToEnd:
+    def test_fresh_run_then_cached_rerun_posts_expected_statuses(self, tmp_path: Path) -> None:
+        repo_dir = _make_sample_repo(tmp_path / "checkout")
+        state_dir = tmp_path / "state"
+        cache = lsw.SmokeCache(state_dir / "cache.json")
+        gh = _FakeGitHub()
+        invocations: list[str] = []
+
+        def fake_runner(harness: str) -> tuple[bool, float, str]:
+            invocations.append(harness)
+            return True, 4.0, ""
+
+        target1 = lsw.CandidateTarget(
+            sha="1111111111111111",
+            pr_number=99,
+            pr_url="https://github.com/vigneshm1995personal/afinar/pull/99",
+            branch="release/next",
+            author="github-actions[bot]",
+        )
+        out1 = lsw.execute_target(
+            target1,
+            repo="vigneshm1995personal/afinar",
+            repo_url="https://github.com/vigneshm1995personal/afinar.git",
+            state_dir=state_dir,
+            keyed_root=tmp_path,
+            harnesses=("cursor-agent", "claude", "codex"),
+            cache=cache,
+            gh=gh,  # type: ignore[arg-type]
+            local_checkout=repo_dir,
+            harness_runner_override=fake_runner,
+        )
+        assert out1.passed is True
+        assert out1.cached is False
+        assert invocations == ["cursor-agent", "claude", "codex"]
+        assert [s["state"] for s in gh.statuses] == ["pending", "success"]
+        assert gh.statuses[-1]["context"] == "live-smoke/mac-mini"
+        assert (
+            gh.statuses[-1]["target_url"]
+            == "https://github.com/vigneshm1995personal/afinar/pull/99#issuecomment-1"
+        )
+
+        # Docs-only change + new SHA -> cache hit, zero harness runs
+        (repo_dir / "CHANGELOG.md").write_text("# Updated\n", encoding="utf-8")
+        target2 = lsw.CandidateTarget(
+            sha="2222222222222222",
+            pr_number=99,
+            pr_url="https://github.com/vigneshm1995personal/afinar/pull/99",
+            branch="release/next",
+            author="github-actions[bot]",
+        )
+        out2 = lsw.execute_target(
+            target2,
+            repo="vigneshm1995personal/afinar",
+            repo_url="https://github.com/vigneshm1995personal/afinar.git",
+            state_dir=state_dir,
+            keyed_root=tmp_path,
+            harnesses=("cursor-agent", "claude", "codex"),
+            cache=cache,
+            gh=gh,  # type: ignore[arg-type]
+            local_checkout=repo_dir,
+            harness_runner_override=fake_runner,
+        )
+        assert out2.passed is True
+        assert out2.cached is True
+        assert len(invocations) == 3  # no extra runs!
+        assert gh.statuses[-1]["sha"] == "2222222222222222"
+        assert gh.statuses[-1]["state"] == "success"
+        assert "cached" in gh.statuses[-1]["description"]
+
+    def test_github_client_rejects_non_github_host(self) -> None:
+        with pytest.raises(ValueError, match="Unsupported GitHub API"):
+            lsw.GitHubClient("tok", api_base="https://evil.example.com")
+
+    def test_upsert_pr_comment_handles_403_gracefully(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        client = lsw.GitHubClient("tok")
+
+        def raise_403(*_args: Any, **_kwargs: Any) -> Any:
+            raise urllib.error.HTTPError(
+                "https://api.github.com/repos/a/b/issues/1/comments",
+                403,
+                "Forbidden",
+                {},  # type: ignore[arg-type]
+                None,
+            )
+
+        monkeypatch.setattr(client, "_request", raise_403)
+        assert client.upsert_pr_comment("a/b", 1, "body") is None
+
+
+class TestLaunchdAssets:
+    def test_plist_template_is_valid_xml_with_expected_keys(self) -> None:
+        raw = (ROOT / "ops" / "mac-mini" / "com.afinar.live-smoke.plist.template").read_text(
+            encoding="utf-8"
+        )
+        rendered = (
+            raw.replace("__SMOKE_USER__", "afinar-smoke")
+            .replace("__PYTHON_BIN__", "/opt/homebrew/bin/python3")
+            .replace("__WORKER_SCRIPT__", "/Users/afinar-smoke/bin/live_smoke_worker.py")
+            .replace("__GITHUB_REPO__", "vigneshm1995personal/afinar")
+            .replace("__KEYED_ROOT__", "/Users/afinar-smoke/keyed-workspace")
+            .replace("__STATE_DIR__", "/Users/afinar-smoke/.local/state/afinar-live-smoke")
+            .replace("__TOKEN_FILE__", "/Users/afinar-smoke/.config/afinar-live-smoke/github_token")
+            .replace("__SMOKE_HOME__", "/Users/afinar-smoke")
+            .replace("__LOG_DIR__", "/Users/afinar-smoke/logs")
+        )
+        plist = plistlib.loads(rendered.encode("utf-8"))
+        assert plist["Label"] == "com.afinar.live-smoke"
+        assert plist["UserName"] == "afinar-smoke"
+        assert plist["StartInterval"] == 600
+        assert plist["LowPriorityIO"] is True
+        assert plist["ProcessType"] == "Background"
+        assert "--keyed-root" in plist["ProgramArguments"]
