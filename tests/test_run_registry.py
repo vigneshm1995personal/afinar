@@ -5,6 +5,8 @@ import shutil
 import subprocess
 import sys
 import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
@@ -103,18 +105,36 @@ def test_start_returns_id_and_running_seed(tmp_path: Path, monkeypatch: pytest.M
     reg.join(out["id"], timeout=30.0)
 
 
-def test_seed_record_keys_match_ui_seed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+@contextmanager
+def _running_check(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[tuple[RunRegistry, str, Path]]:
+    """Keep the worker from publishing its final record until the seed has been read."""
     from conftest import enable_cursor_agent
 
     enable_cursor_agent(monkeypatch, tmp_path)
     pack = _pdf_pack(tmp_path)
-    monkeypatch.setattr("afinar.gate.run_eval", lambda *_a, **_k: _fake_suite(pack))
+    release = threading.Event()
+
+    def paused_eval(*_a, **_k):
+        release.wait()
+        return _fake_suite(pack)
+
+    monkeypatch.setattr("afinar.gate.run_eval", paused_eval)
     reg = RunRegistry(tmp_path)
-    out = reg.start(RunRequest(skill_path=pack, no_judge=True))
-    record = reg.get(out["id"])
-    assert record is not None
-    assert list(record.keys()) == UI_SEED_KEYS
-    reg.join(out["id"], timeout=30.0)
+    run_id = reg.start(RunRequest(skill_path=pack, no_judge=True))["id"]
+    try:
+        yield reg, run_id, pack
+    finally:
+        release.set()
+        assert reg.join(run_id, timeout=30.0)
+
+
+def test_seed_record_keys_match_ui_seed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    with _running_check(tmp_path, monkeypatch) as (reg, run_id, _pack):
+        record = reg.get(run_id)
+        assert record is not None
+        assert list(record.keys()) == UI_SEED_KEYS
 
 
 def test_worker_finishes_done_with_mocked_run_eval(
@@ -303,20 +323,17 @@ def test_get_merges_disk_status_for_detached_run(tmp_path: Path) -> None:
 
 
 def test_get_returns_deep_copy(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from conftest import enable_cursor_agent
-
-    enable_cursor_agent(monkeypatch, tmp_path)
-    pack = _pdf_pack(tmp_path)
-    reg = RunRegistry(tmp_path)
-    run_id = reg.start(RunRequest(skill_path=pack))["id"]
-    a = reg.get(run_id)
-    b = reg.get(run_id)
-    assert a is not None and b is not None
-    assert a == b
-    a["status"] = "mutated"
-    c = reg.get(run_id)
-    assert c is not None
-    assert c["status"] == "running"
+    with _running_check(tmp_path, monkeypatch) as (reg, run_id, _pack):
+        a = reg.get(run_id)
+        b = reg.get(run_id)
+        assert a is not None and b is not None
+        assert a == b
+        a["status"] = "mutated"
+        a["config"]["model"] = "mutated"
+        c = reg.get(run_id)
+        assert c is not None
+        assert c["status"] == "running"
+        assert "model" not in c["config"]
 
 
 def test_resolve_harness_pref_wins_over_requested() -> None:
