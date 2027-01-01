@@ -69,6 +69,8 @@ class HarnessResult:
     workspace_access: WorkspaceAccessLog | None = None
     data_dir: Path | None = None  # This run's private agent data folder, already removed.
     infra_events: list[InfraEvent] = field(default_factory=list)
+    # Output of attempts that were thrown away. Never scored, but the workspace guard reads it.
+    voided_stdout: list[str] = field(default_factory=list)
 
 
 def harness_usage(stdout: str) -> Usage | None:

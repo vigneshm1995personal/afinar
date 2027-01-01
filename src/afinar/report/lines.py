@@ -255,6 +255,6 @@ def _infra_event_lines(task: TaskReport) -> list[str]:
         else:
             lines.append(
                 f"infra: codex froze on attempt {event['attempt']} ({lost}); "
-                "retried in a clean workspace"
+                "retried in a clean workspace; codex reports no token use for that attempt"
             )
     return lines

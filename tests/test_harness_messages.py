@@ -59,3 +59,4 @@ def test_codex_usage_limit_event_is_cannot_run(kind: str) -> None:
     prose = {"type": "item.completed", "item": {"type": "agent_message", "text": text}}
     assert usage_limit_message(json.dumps(prose)) is None
     assert usage_limit_message("", "", text) is None
+    assert usage_limit_message("", text) is not None, "stderr is the CLI, not the agent"

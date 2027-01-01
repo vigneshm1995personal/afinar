@@ -25,7 +25,7 @@ from afinar.errors import SandboxError, agent_timeout_error
 from afinar.ingest import Skill
 from afinar.live import CheckAborted, OutputSink
 from afinar.pack import copy_skill_pack
-from afinar.proc_tree import StallWatch, run_watched, wait_watched
+from afinar.proc_tree import ProcessStalledError, StallWatch, run_watched, wait_watched
 from afinar.suite import DEFAULT_TASK_TIMEOUT_SEC
 
 _PIPE_JOIN_SEC = 5.0
@@ -437,10 +437,12 @@ def _run_streaming(
         kill_group(proc)
         proc.wait()
         raise
-    except BaseException:
+    except BaseException as exc:
         kill_group(proc)
         with contextlib.suppress(subprocess.TimeoutExpired):
             proc.wait(timeout=_PIPE_JOIN_SEC)
+        if isinstance(exc, ProcessStalledError):
+            exc.stdout = stdout_chunks  # complete once the readers below are joined
         raise
     finally:
         with _LIVE_LOCK:

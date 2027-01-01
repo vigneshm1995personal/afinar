@@ -40,6 +40,7 @@ with (state / "seen").open("a") as fh:
 pathlib.Path("half-written.txt").write_text("partial")
 pathlib.Path("input.txt").write_text("clobbered")
 if left:
+    print((state / "says").read_text(), flush=True)
     (state / "stalls").write_text(str(left - 1))
     helper = subprocess.Popen(
         [sys.executable, "-c", (state / "helper.py").read_text(), {flag!r}], stdin=subprocess.PIPE
@@ -62,6 +63,7 @@ def state(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     folder = tmp_path / "state"
     folder.mkdir()
     (folder / "helper.py").write_text(DEAD_HELPER, encoding="utf-8")
+    (folder / "says").write_text("{}", encoding="utf-8")
     fake = tmp_path / "codex"
     fake.write_text(
         FAKE_CODEX.format(python=sys.executable, state=str(folder), flag=FLAG), encoding="utf-8"
@@ -151,7 +153,7 @@ def test_healthy_run_records_nothing(state: Path) -> None:
 def test_timeout_leaves_no_orphan_helper(state: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(codex_stall, "STALL_SEC", 60.0)
     with pytest.raises(HarnessError) as caught:
-        _run(state, 1, timeout=1)
+        _run(state, 1, timeout=5)
     assert not isinstance(caught.value, HarnessStallError)
     _assert_helpers_dead(state)
 
@@ -165,6 +167,85 @@ def test_live_sink_run_recovers_too(state: Path) -> None:
     _assert_helpers_dead(state)
 
 
+@pytest.mark.parametrize("live", [False, True])
+def test_escape_in_a_voided_attempt_still_voids_the_check(state: Path, live: bool) -> None:
+    """A clean retry must not hide that the first attempt left its workspace."""
+    from afinar.errors import WorkspaceEscapeError
+    from afinar.live import RunControl
+    from afinar.workspace_guard import guard_harness_run
+
+    outside = Path.home() / "private-notes" / "a.txt"
+    command = {"type": "command_execution", "command": f"cat {outside}", "status": "completed"}
+    event = {"type": "item.completed", "item": command}
+    (state / "says").write_text(json.dumps(event), encoding="utf-8")
+    result = _run(state, 1, sink=RunControl("run1") if live else None)
+    assert str(outside) not in result.stdout
+    sandbox = LocalSandbox()
+    try:
+        with pytest.raises(WorkspaceEscapeError):
+            guard_harness_run(
+                CodexCliHarness(_cfg()), result, sandbox, protected_roots=[outside.parent]
+            )
+    finally:
+        sandbox.close()
+
+
+def test_no_retry_while_a_process_of_the_frozen_run_survives(
+    state: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("afinar.proc_tree.kill_tree", lambda proc: proc.kill() or False)
+    with pytest.raises(HarnessStallError) as caught:
+        _run(state, 1)
+    assert [event["attempt"] for event in caught.value.infra_events] == [1]
+    assert len((state / "seen").read_text().splitlines()) == 1
+    for pid in map(int, (state / "helpers").read_text().split()):
+        os.kill(pid, signal.SIGKILL)
+
+
+def test_snapshot_is_invisible_and_restores_exactly(tmp_path: Path) -> None:
+    workspace = tmp_path / "parent" / "ws"
+    (workspace / "sub").mkdir(parents=True)
+    (workspace / "sub" / "a.txt").write_text("a", encoding="utf-8")
+    os.utime(workspace / "sub" / "a.txt", ns=(1_700_000_000_123_456_789, 1_700_000_000_123_456_789))
+    (workspace / "run.sh").write_text("#!/bin/sh\n", encoding="utf-8")
+    (workspace / "run.sh").chmod(0o755)
+    (workspace / "link").symlink_to("sub")
+
+    def state_of() -> dict[str, tuple[int, int, int]]:
+        found = {}
+        for path in sorted(workspace.rglob("*")):
+            stat = path.lstat()
+            found[str(path.relative_to(workspace))] = (
+                stat.st_mode,
+                0 if path.is_dir() else stat.st_mtime_ns,
+                0 if path.is_dir() else stat.st_size,
+            )
+        return found
+
+    before = state_of()
+    with codex_stall.WorkspaceSnapshot(workspace) as snapshot:
+        assert [p.name for p in workspace.parent.iterdir()] == ["ws"], (
+            "the agent must not see a copy"
+        )
+        shutil.rmtree(workspace / "sub")
+        (workspace / "run.sh").write_text("changed", encoding="utf-8")
+        (workspace / "new.txt").write_text("x", encoding="utf-8")
+        snapshot.restore()
+    assert state_of() == before
+
+
+def test_docker_runs_are_not_snapshotted(state: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    class Remote:
+        workspace = state
+
+        def run(self, command, **_kw):
+            return subprocess.CompletedProcess(command, 0, "", "")
+
+    monkeypatch.setattr(codex_stall, "WorkspaceSnapshot", None)
+    proc, events = codex_stall.run_codex(Remote(), ["x"], env=None, timeout=1)  # type: ignore[arg-type]
+    assert (proc.returncode, events.infra, events.voided_stdout) == (0, [], [])
+
+
 class TestWatch:
     """Helpers are `codex --codex-run-as-fs-helper`; codex itself is pid 10."""
 
@@ -173,10 +254,10 @@ class TestWatch:
     ) -> tuple[codex_stall.CodexStallWatch, list[float], dict[int, Proc]]:
         now = [0.0]
         procs: dict[int, Proc] = {
-            1: Proc(1, 0, "0:01.00", "launchd"),
-            10: Proc(10, 1, "0:02.00", f"codex exec explain {FLAG}"),
-            11: Proc(11, 10, "0:00.02", f"/x/codex {FLAG}"),
-            99: Proc(99, 1, "0:00.02", f"/x/codex {FLAG}"),
+            1: Proc(1, 0, "S", "0:01.00", "launchd"),
+            10: Proc(10, 1, "S", "0:02.00", f"codex exec explain {FLAG}"),
+            11: Proc(11, 10, "S", "0:00.02", f"/x/codex {FLAG}"),
+            99: Proc(99, 1, "S", "0:00.02", f"/x/codex {FLAG}"),
         }
         monkeypatch.setattr(codex_stall, "list_processes", lambda: dict(procs))
         monkeypatch.setattr(codex_stall, "stdin_at_eof", lambda pid: eof and pid == 11)
@@ -212,7 +293,7 @@ class TestWatch:
         watch, now, procs = self._watch(monkeypatch)
         watch.check(10)
         now[0] = codex_stall.STALL_SEC + 1
-        procs[11] = Proc(11, 10, "0:07.00", f"/x/codex {FLAG}")
+        procs[11] = Proc(11, 10, "S", "0:07.00", f"/x/codex {FLAG}")
         assert watch.check(10) is None
 
     def test_threshold_is_well_under_the_task_timeout(self) -> None:
@@ -238,10 +319,28 @@ def test_stdin_at_eof_tells_closed_from_open_pipes() -> None:
 
 def test_descendants_cross_generations_and_skip_strangers() -> None:
     procs = {
-        pid: Proc(pid, ppid, "0:00.00", "x") for pid, ppid in ((1, 0), (10, 1), (11, 10), (12, 11))
+        pid: Proc(pid, ppid, "S", "0:00.00", "x")
+        for pid, ppid in ((1, 0), (10, 1), (11, 10), (12, 11))
     }
-    procs[50] = Proc(50, 1, "0:00.00", "x")
+    procs[50] = Proc(50, 1, "S", "0:00.00", "x")
     assert {p.pid for p in proc_tree.descendants(10, procs)} == {11, 12}
+
+
+def test_kill_tree_reports_survivors_when_ps_fails(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(proc_tree, "list_processes", dict)
+    proc = subprocess.Popen(["sleep", "30"])
+    assert proc_tree.kill_tree(proc) is False
+    assert proc.wait(timeout=5) != 0
+
+
+def test_list_processes_keeps_long_command_lines(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("COLUMNS", "40")
+    proc = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)", "x" * 300, FLAG])
+    try:
+        assert proc_tree.list_processes()[proc.pid].command.endswith(FLAG)
+    finally:
+        proc.kill()
+        proc.wait()
 
 
 def test_list_processes_sees_this_process() -> None:
@@ -294,3 +393,4 @@ def test_check_json_reports_voids_when_it_cannot_run(
     payload = json.loads(result.stdout)
     assert result.exit_code == 2, payload
     assert [void["attempt"] for void in payload["infra_events"]] == [1, 2], payload
+    assert "attempt 1" in payload["hint"] and "attempt 2" in payload["hint"]

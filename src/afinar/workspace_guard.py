@@ -542,7 +542,11 @@ def guard_harness_run(
     protected_roots: Sequence[Path],
 ) -> WorkspaceAccessLog | None:
     """After a harness run, raise when stdout shows out-of-workspace file access."""
+    from afinar.harness.base import HarnessResult
+
     stdout = getattr(result, "stdout", None) or ""
+    if isinstance(result, HarnessResult) and result.voided_stdout:
+        stdout = "\n".join([*result.voided_stdout, stdout])
     workspace = cast(Path, cast(Any, sandbox).workspace)
     aliases = getattr(sandbox, "workspace_aliases", ())
     log = raise_if_workspace_escaped(
@@ -553,8 +557,6 @@ def guard_harness_run(
         aliases=aliases,
         data_dir=getattr(result, "data_dir", None),
     )
-    from afinar.harness.base import HarnessResult
-
     if isinstance(result, HarnessResult):
         result.workspace_access = log
     return log

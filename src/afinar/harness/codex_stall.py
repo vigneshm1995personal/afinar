@@ -18,9 +18,11 @@ import shutil
 import signal
 import subprocess
 import sys
+import tarfile
 import tempfile
 import time
 from collections.abc import Callable
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
 
@@ -32,7 +34,7 @@ from afinar.proc_tree import (
     descendants,
     list_processes,
 )
-from afinar.sandbox import WORKSPACE_PREFIX, Sandbox
+from afinar.sandbox import LocalSandbox, Sandbox
 
 logger = logging.getLogger(__name__)
 
@@ -118,13 +120,40 @@ def _codex_version(binary: str) -> str:
     return out.strip()[:60] or "unknown"
 
 
-def _restore(workspace: Path, snapshot: Path) -> None:
-    for entry in workspace.iterdir():
-        if entry.is_dir() and not entry.is_symlink():
-            shutil.rmtree(entry)
-        else:
-            entry.unlink()
-    shutil.copytree(snapshot, workspace, symlinks=True, dirs_exist_ok=True)
+class WorkspaceSnapshot:
+    """The workspace as it was before codex ran, in an unlinked file no agent can see."""
+
+    def __init__(self, workspace: Path) -> None:
+        self._workspace = workspace
+        # Tar keeps whole seconds or rounded floats; changed-file detection compares nanoseconds.
+        self._mtimes = {path: path.lstat().st_mtime_ns for path in sorted(workspace.rglob("*"))}
+        self._file = tempfile.TemporaryFile()  # noqa: SIM115 - closed by __exit__
+        with tarfile.open(fileobj=self._file, mode="w") as tar:
+            tar.add(workspace, arcname=".")
+
+    def __enter__(self) -> WorkspaceSnapshot:
+        return self
+
+    def __exit__(self, *_exc: object) -> None:
+        self._file.close()
+
+    def restore(self) -> None:
+        for entry in self._workspace.iterdir():
+            if entry.is_dir() and not entry.is_symlink():
+                shutil.rmtree(entry)
+            else:
+                entry.unlink()
+        self._file.seek(0)
+        with tarfile.open(fileobj=self._file, mode="r") as tar:
+            tar.extractall(self._workspace, filter="fully_trusted")  # noqa: S202 - our own archive
+        for path, mtime in reversed(self._mtimes.items()):
+            os.utime(path, ns=(mtime, mtime), follow_symlinks=False)
+
+
+@dataclass
+class RunFaults:
+    infra: list[InfraEvent] = field(default_factory=list)
+    voided_stdout: list[str] = field(default_factory=list)
 
 
 def _event(
@@ -153,42 +182,39 @@ def run_codex(
     *,
     env: dict[str, str] | None,
     timeout: int,
-) -> tuple[subprocess.CompletedProcess[str], list[InfraEvent]]:
+) -> tuple[subprocess.CompletedProcess[str], RunFaults]:
     """Run codex, waking a suspended file helper; void and retry once if it stays frozen."""
-    if not detection_supported():
-        return _sandbox_run(sandbox, command, env=env, timeout=timeout), []
-    events: list[InfraEvent] = []
-    workspace = sandbox.workspace
-    with tempfile.TemporaryDirectory(prefix=WORKSPACE_PREFIX, dir=workspace.parent) as tmp:
-        snapshot = Path(tmp) / "start"
-        shutil.copytree(workspace, snapshot, symlinks=True)
+    faults = RunFaults()
+    if not (detection_supported() and isinstance(sandbox, LocalSandbox)):
+        return _sandbox_run(sandbox, command, env=env, timeout=timeout), faults
+    with WorkspaceSnapshot(sandbox.workspace) as snapshot:
         for attempt in range(1, ATTEMPTS + 1):
-            if attempt > 1:
-                _restore(workspace, snapshot)
             started = time.monotonic()
             watch = CodexStallWatch()
             sandbox.stall_watch = watch
             try:
                 proc = _sandbox_run(sandbox, command, env=env, timeout=timeout)
             except ProcessStalledError as stall:
-                lost_sec = time.monotonic() - started
-                version = _codex_version(command[0])
-                events.append(
+                faults.infra.append(
                     _event(
                         "voided",
                         stall.evidence,
                         attempt=attempt,
-                        lost_sec=lost_sec,
-                        version=version,
+                        lost_sec=time.monotonic() - started,
+                        version=_codex_version(command[0]),
                     )
                 )
+                faults.voided_stdout.append("".join(stall.stdout))
                 logger.warning("codex file helper stayed frozen; attempt %d voided", attempt)
+                if not stall.tree_dead:
+                    break  # a survivor could still write into the workspace of a retry
+                snapshot.restore()
                 continue
             finally:
                 sandbox.stall_watch = None
             if watch.woken:
                 version = _codex_version(command[0])
-                events.extend(
+                faults.infra.extend(
                     _event(
                         "resumed",
                         seen,
@@ -198,5 +224,5 @@ def run_codex(
                     )
                     for seen in watch.woken.values()
                 )
-            return proc, events
-    raise HarnessStallError(events)
+            return proc, faults
+    raise HarnessStallError(faults.infra)

@@ -131,7 +131,9 @@ On macOS, codex sometimes hangs for good while writing a file. It starts a sandb
 - **Afinar wakes the helper.** When a helper has received its request and then used no CPU for 15 seconds, `afinar` sends it `SIGCONT` and the run carries on unchanged.
 - **If that does not help**, after 45 seconds `afinar` kills the codex process tree, restores the workspace and retries once. If the retry freezes too, the check exits 2 (cannot run).
 
-Each fault appears under `infra_events` on the task in `--json` (`"action": "resumed"` or `"voided"`) and as an `infra:` line in the text report. It never counts as a skill failure, and its time is left out of wall-time comparisons. To free a hung codex by hand, run `pkill -CONT -f codex-run-as-fs-helper`.
+Each fault appears under `infra_events` on the task in `--json` (`"action": "resumed"` or `"voided"`) and as an `infra:` line in the text report. It never counts as a skill failure, and its time is left out of wall-time comparisons. codex does not report token use for a voided attempt, so its cost is missing from the totals. If a process of a frozen run cannot be killed, there is no retry and the check exits 2.
+
+To free a hung codex outside Afinar, run `pkill -CONT -f codex-run-as-fs-helper`. This signals every such helper you own, which does nothing to healthy ones.
 
 ## 5. Making `live-smoke/mac-mini` a required check (GitHub Rulesets)
 

@@ -113,11 +113,12 @@ class HarnessStallError(HarnessError):
 
     def __init__(self, events: Sequence[InfraEvent]) -> None:
         self.infra_events = list(events)
+        lost = ", ".join(f"attempt {e['attempt']} lost {e['lost_sec']:.0f}s" for e in events)
         super().__init__(
-            "The codex CLI froze on every attempt. This check cannot run.",
+            "The codex CLI froze. This check cannot run.",
             hint=(
                 "This is not a skill failure: codex's file helper never started "
-                "(openai/codex#53537). Retry, or pick another harness with --harness."
+                f"(openai/codex#53537; {lost}). Retry, or pick another harness with --harness."
             ),
             exit_code=2,
         )

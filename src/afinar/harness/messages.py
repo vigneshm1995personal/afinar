@@ -109,7 +109,7 @@ _CLAUDE_SESSION_LIMIT = re.compile(
     re.IGNORECASE,
 )
 
-# Codex banner. Trusted only inside a JSONL failure event, because agents can quote it.
+# Codex banner. On stdout, trusted only inside a JSONL failure event: agents can quote it.
 _CODEX_USAGE_LIMIT = re.compile(r"You['\u2019]ve hit your usage limit", re.IGNORECASE)
 
 _MODEL_UNAVAILABLE_RE = re.compile(
@@ -152,7 +152,9 @@ def usage_limit_message(stdout: str, stderr: str = "", transcript: str = "") -> 
         return None
     if stderr and (_USAGE_LIMIT_RE.search(stderr) or _CLAUDE_SESSION_LIMIT.search(stderr)):
         return USAGE_LIMIT_MESSAGE
-    if "ActionRequiredError" in blob or _codex_usage_limited(blob):
+    if _CODEX_USAGE_LIMIT.search(stderr or "") or _codex_usage_limited(blob):
+        return USAGE_LIMIT_MESSAGE
+    if "ActionRequiredError" in blob:
         return USAGE_LIMIT_MESSAGE
     if _CLAUDE_SESSION_LIMIT.search(blob) or _USAGE_LIMIT_RE.search(blob):
         for line in blob.splitlines():
