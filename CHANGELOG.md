@@ -2,12 +2,13 @@
 
 ## Unreleased
 
+- Cursor agent & macOS Seatbelt: fix a random `EPERM: operation not permitted, mkdir '~/.cursor/projects/…'` crash at startup (about 1 run in 37). Each run now gets its own private, temporary `CURSOR_DATA_DIR`, and the sandbox allows that folder instead of predicting the folder names `cursor-agent` picks, so a change to those names cannot bring the crash back. Runs no longer read or write `~/.cursor/projects`, and also work when `$HOME` is long, when `~/.cursor` is a symlink, and when Cursor has never run on the machine.
+- Checks: an agent CLI that fails before it starts working, or that is stopped by a file permission error (`EPERM`/`EACCES`), is now cannot-run (exit 2, without quoting its output) instead of a failed case. `afinar filing-ready` counts that run as an excluded error.
+
 ## [0.11.0] - 2027-01-01
 
 - Release automation (Phase 2): add the pull-based Mac mini live 3-harness smoke worker (`scripts/live_smoke_worker.py`) with dedicated macOS user (`afinar-smoke`) + `launchd` setup (`ops/mac-mini/setup_smoke_user.sh`, `ops/mac-mini/com.afinar.live-smoke.plist.template`), global flock lockfile, 1x per-harness flake retry, content-hash cache over `src/`, `shim/`, `web/`, and dependencies, least-privilege token loading, `live-smoke/mac-mini` commit status posting, and setup/ruleset documentation (`docs/live-smoke-worker.md`).
 - CLI & MCP: add `afinar optimize <pack>` and the `optimize_skill` MCP tool to propose general `SKILL.md` body fixes from failing train cases, verify before/after on train and held-out cases with preflight and candidate-diff held-out leak checks, record the exact command and models in `report.json`/`report.md` (`afinar.optimize/v1`), and emit artifacts (`original/`, `optimized/`, `pack/` with `before`/`after` history) consumed directly by `afinar delta` and `afinar filing-ready`.
-- Cursor agent & macOS Seatbelt: fix a random `EPERM: operation not permitted, mkdir '~/.cursor/projects/…'` crash at startup (about 1 run in 37). Each run now gets its own private, temporary `CURSOR_DATA_DIR`, and the sandbox allows that folder instead of predicting the folder names `cursor-agent` picks, so a change to those names cannot bring the crash back. Runs no longer read or write `~/.cursor/projects`, and also work when `$HOME` is long, when `~/.cursor` is a symlink, and when Cursor has never run on the machine.
-- Checks: an agent CLI that fails before it starts working, or that is stopped by a file permission error (`EPERM`/`EACCES`), is now cannot-run (exit 2, without quoting its output) instead of a failed case. `afinar filing-ready` counts that run as an excluded error.
 
 ## [0.10.1] - 2026-12-31
 

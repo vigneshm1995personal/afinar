@@ -614,7 +614,7 @@ def test_startup_crash_stops_the_optimizer_too(tmp_path: Path) -> None:
         supported_models = ()
 
         def run(self, *_a: Any) -> HarnessResult:
-            return HarnessResult(trigger=TriggerEvidence(), stderr="boom /x/y", returncode=1)
+            return HarnessResult(trigger=TriggerEvidence(None), stderr="boom /x/y", returncode=1)
 
     agent = HarnessOptimizerAgent(
         project_root=tmp_path,
