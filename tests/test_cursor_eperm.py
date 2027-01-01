@@ -20,10 +20,12 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from test_engine import KILL_FAILURE, SKIP_FAILURE, FakeControl, TriggerEvidence, _task
 from test_harness_auth import _FakeSandbox
 from test_judge import _cfg
 
 from afinar.compat_paths import WORKSPACE_STATE_DIRNAME
+from afinar.engine.task import _harness_result_or_skip
 from afinar.errors import HarnessError
 from afinar.harness import (
     ClaudeCodeHarness,
@@ -41,10 +43,11 @@ from afinar.harness.messages import (
     AGENT_NOT_STARTED_MESSAGE,
     AGENT_PERMISSION_MESSAGE,
     _raise_if_cannot_run,
-    _raise_if_never_started,
     permission_crash_detail,
     permission_errors_as_cannot_run,
+    raise_if_never_started,
 )
+from afinar.optimize.proposer import HarnessOptimizerAgent
 from afinar.sandbox import WORKSPACE_PREFIX, LocalSandbox
 from afinar.workspace_guard import evaluate_workspace_access
 
@@ -550,21 +553,27 @@ def test_agent_crash_is_excluded_from_filing_ready(
     assert _bucket_for(row, None, None, None)[0] == "error"
 
 
-@pytest.mark.parametrize("returncode", [0, None, -15, -9, 137, 143])
-def test_clean_exits_and_signals_are_not_startup_crashes(returncode: int | None) -> None:
-    _raise_if_never_started("", returncode)
+@pytest.mark.parametrize("returncode", [0, None])
+def test_clean_exits_are_not_startup_crashes(returncode: int | None) -> None:
+    raise_if_never_started("", returncode)
 
 
 def test_an_agent_that_sent_any_event_is_still_scored() -> None:
-    _raise_if_never_started('notice\n{"type":"system","subtype":"init"}\n', 1)
+    raise_if_never_started('notice\n{"type":"system","subtype":"init"}\n', 1)
     with pytest.raises(HarnessError) as caught:
-        _raise_if_never_started("plain text only\n[1]\n{}\n", 1)
+        raise_if_never_started("plain text only\n[1]\n{}\n", 1)
     assert caught.value.exit_code == 2
 
 
+@pytest.mark.parametrize("returncode", [1, 126, 137, -9])
 @pytest.mark.parametrize("harness_cls", [CursorAgentHarness, CodexCliHarness, ClaudeCodeHarness])
-def test_every_harness_reports_a_startup_crash_as_cannot_run(
-    harness_cls: type, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("requested", [None, "kill_requested", "skip_requested"])
+def test_startup_crash_is_cannot_run_unless_the_user_stopped_it(
+    requested: str | None,
+    harness_cls: type,
+    returncode: int,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     for kind in ("cursor", "codex", "claude"):
         monkeypatch.setattr(f"afinar.harness.auth._{kind}_ready", lambda _c: True)
@@ -572,11 +581,45 @@ def test_every_harness_reports_a_startup_crash_as_cannot_run(
         monkeypatch.setattr(f"afinar.harness.bins._resolve_{name}_bin", lambda _p: "/bin/agent")
     monkeypatch.setattr(
         "afinar.harness.agents._sandbox_run",
-        lambda _s, command, **_k: subprocess.CompletedProcess(command, 126, "", "boom /x/someone"),
+        lambda _s, command, **_k: subprocess.CompletedProcess(command, returncode, "", "boom /x/y"),
+    )
+    control = FakeControl()
+    if requested:
+        setattr(control, requested, True)
+
+    def run() -> tuple[Any, Any]:
+        return _harness_result_or_skip(
+            _task("a"),
+            harness_cls(_cfg(cursor_api_key="cur-test")),
+            LocalSandbox(tmp_path / "ws"),
+            [],
+            5,
+            control,  # type: ignore[arg-type]
+        )
+
+    if requested:
+        result, skipped = run()
+        assert result is None
+        assert skipped.failures == [KILL_FAILURE if "kill" in requested else SKIP_FAILURE]
+        return
+    with pytest.raises(HarnessError) as caught:
+        run()
+    assert caught.value.message == AGENT_NOT_STARTED_MESSAGE
+    assert "/x/y" not in str(caught.value.hint)
+
+
+def test_startup_crash_stops_the_optimizer_too(tmp_path: Path) -> None:
+    class Crashing:
+        name = "fake"
+        supported_models = ()
+
+        def run(self, *_a: Any) -> HarnessResult:
+            return HarnessResult(trigger=TriggerEvidence(), stderr="boom /x/y", returncode=1)
+
+    agent = HarnessOptimizerAgent(
+        project_root=tmp_path,
+        harness_override=Crashing(),  # type: ignore[arg-type]
     )
     with pytest.raises(HarnessError) as caught:
-        harness_cls(_cfg(cursor_api_key="cur-test")).run(
-            LocalSandbox(tmp_path / "ws"), "task", [], 5
-        )
+        agent.turn("p", workspace=tmp_path / "ws")
     assert caught.value.message == AGENT_NOT_STARTED_MESSAGE
-    assert "someone" not in str(caught.value.hint)

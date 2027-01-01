@@ -268,13 +268,13 @@ def permission_crash_detail(stdout: str, stderr: str, returncode: int | None) ->
 AGENT_NOT_STARTED_MESSAGE = "The agent stopped before it started working. This check cannot run."
 
 
-def _raise_if_never_started(stdout: str, returncode: int | None) -> None:
+def raise_if_never_started(stdout: str, returncode: int | None) -> None:
     """An agent CLI that fails before its first event did no work, so there is nothing to score.
 
-    Independent of error wording, which differs by CLI and version. Codes over 128 and negative
-    codes are signals: stop and skip end a run that way and are reported as such.
+    Independent of error wording, which differs by CLI and version. Check stop and skip first:
+    they also end the CLI early.
     """
-    if returncode is None or not 0 < returncode <= 128:
+    if not returncode:
         return
     for line in stdout.split("\n"):
         try:

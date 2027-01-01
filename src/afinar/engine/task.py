@@ -34,6 +34,7 @@ from afinar.harness import (
     is_live_harness,
     usage_limit_message,
 )
+from afinar.harness.messages import raise_if_never_started
 from afinar.ingest import Skill
 from afinar.judge import Judge
 from afinar.live import KILL, CheckAborted, RunControl
@@ -434,6 +435,7 @@ def _harness_result_or_skip(
         return None, _skipped_report(task, KILL_FAILURE)
     if control is not None and control.skip_requested:
         return None, _skipped_report(task, SKIP_FAILURE)
+    raise_if_never_started(result.stdout or "", result.returncode)
     return result, None
 
 

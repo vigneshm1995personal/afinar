@@ -39,7 +39,6 @@ from afinar.harness.messages import (
     _codex_rejected_chatgpt_model,
     _codex_rejected_model,
     _raise_if_cannot_run,
-    _raise_if_never_started,
     codex_chatgpt_model_hint,
     permission_errors_as_cannot_run,
 )
@@ -146,7 +145,6 @@ class CursorAgentHarness:
             returncode=proc.returncode,
             capture=capture,
         )
-        _raise_if_never_started(proc.stdout or "", proc.returncode)
         transcript = _cursor_transcript(proc.stdout or "", proc.stderr or "")
         selected = selection._parse_selected(sandbox.workspace, transcript, skills)
         read_paths = _collect_read_paths(transcript, _jsonl_spans(proc.stdout or ""))
@@ -239,7 +237,6 @@ class CodexCliHarness:
                 f"The agent rejected model {named!r}.",
                 hint=codex_chatgpt_model_hint(named, accepted=accepted),
             )
-        _raise_if_never_started(proc.stdout or "", proc.returncode)
         selected = selection._parse_selected(sandbox.workspace, transcript, skills)
         read_paths = _collect_read_paths(transcript, _jsonl_spans(proc.stdout or ""))
         if selected is None:
@@ -335,7 +332,6 @@ class ClaudeCodeHarness:
                 hint=_CLAUDE_MODEL_ACCESS_HINT,
                 exit_code=2,
             )
-        _raise_if_never_started(proc.stdout or "", proc.returncode)
         model = _claude_used_model(proc.stdout or "")
         transcript = _cursor_transcript(proc.stdout or "", proc.stderr or "")
         stdout = proc.stdout or ""
