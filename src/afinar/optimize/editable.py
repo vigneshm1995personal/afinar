@@ -10,8 +10,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
+from afinar.compat_paths import PROJECT_DIRNAMES
+
 EDITABLE_SUFFIXES = (".md", ".txt")
-EXCLUDED_TOP = ("evals", "versions", "scripts", ".git", ".afinar", ".skillgate")
+EXCLUDED_TOP = ("evals", "versions", "scripts", ".git", *PROJECT_DIRNAMES)
 MAX_FILE_BYTES = 256 * 1024
 PathErrorCode = Literal[
     "absolute",
@@ -145,7 +147,7 @@ def changed_paths(original: Mapping[str, str], candidate: Mapping[str, str]) -> 
     return tuple(sorted(k for k in original if original.get(k) != candidate.get(k)))
 
 
-_COPY_SKIP_DIRS = frozenset({".git", ".afinar", ".skillgate", "__pycache__"})
+_COPY_SKIP_DIRS = frozenset({".git", "__pycache__", *PROJECT_DIRNAMES})
 _COPY_SKIP_FILES = frozenset({".DS_Store", ".env"})
 
 
