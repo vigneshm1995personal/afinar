@@ -209,7 +209,12 @@ def test_snapshot_is_invisible_and_restores_exactly(tmp_path: Path) -> None:
     os.utime(workspace / "sub" / "a.txt", ns=(1_700_000_000_123_456_789, 1_700_000_000_123_456_789))
     (workspace / "run.sh").write_text("#!/bin/sh\n", encoding="utf-8")
     (workspace / "run.sh").chmod(0o755)
+    (workspace / "shared").mkdir()
+    (workspace / "shared" / "b.txt").write_text("b", encoding="utf-8")
+    (workspace / "shared" / "b.txt").chmod(0o666)
+    (workspace / "shared").chmod(0o777)
     (workspace / "link").symlink_to("sub")
+    (workspace / "outside").symlink_to("/etc/hosts")
 
     def state_of() -> dict[str, tuple[int, int, int]]:
         found = {}
@@ -230,8 +235,33 @@ def test_snapshot_is_invisible_and_restores_exactly(tmp_path: Path) -> None:
         shutil.rmtree(workspace / "sub")
         (workspace / "run.sh").write_text("changed", encoding="utf-8")
         (workspace / "new.txt").write_text("x", encoding="utf-8")
-        snapshot.restore()
+        assert snapshot.restore()
     assert state_of() == before
+
+
+def test_restore_never_follows_a_swapped_workspace(tmp_path: Path) -> None:
+    """The agent can replace the folder itself; restoring must not empty what it points at."""
+    workspace, precious = tmp_path / "ws", tmp_path / "precious"
+    for folder in (workspace, precious):
+        folder.mkdir()
+        (folder / "keep.txt").write_text("x", encoding="utf-8")
+    with codex_stall.WorkspaceSnapshot(workspace) as snapshot:
+        shutil.rmtree(workspace)
+        workspace.symlink_to(precious)
+        assert not snapshot.restore()
+        workspace.unlink()
+        assert not snapshot.restore()
+    assert [p.name for p in precious.iterdir()] == ["keep.txt"]
+
+
+def test_no_retry_when_the_workspace_cannot_be_restored(
+    state: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(codex_stall.WorkspaceSnapshot, "restore", lambda _self: False)
+    with pytest.raises(HarnessStallError) as caught:
+        _run(state, 1)
+    assert [event["attempt"] for event in caught.value.infra_events] == [1]
+    _assert_helpers_dead(state)
 
 
 def test_docker_runs_are_not_snapshotted(state: Path, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -125,8 +125,10 @@ class WorkspaceSnapshot:
 
     def __init__(self, workspace: Path) -> None:
         self._workspace = workspace
-        # Tar keeps whole seconds or rounded floats; changed-file detection compares nanoseconds.
-        self._mtimes = {path: path.lstat().st_mtime_ns for path in sorted(workspace.rglob("*"))}
+        self._root = workspace.lstat()
+        # Tar rounds mtimes, which changed-file detection compares in nanoseconds, and its
+        # extraction filter drops group and other write bits.
+        self._stats = {path: path.lstat() for path in sorted(workspace.rglob("*"))}
         self._file = tempfile.TemporaryFile()  # noqa: SIM115 - closed by __exit__
         with tarfile.open(fileobj=self._file, mode="w") as tar:
             tar.add(workspace, arcname=".")
@@ -137,7 +139,13 @@ class WorkspaceSnapshot:
     def __exit__(self, *_exc: object) -> None:
         self._file.close()
 
-    def restore(self) -> None:
+    def restore(self) -> bool:
+        """False, touching nothing, when the agent replaced the workspace folder itself."""
+        try:
+            if not os.path.samestat(self._root, self._workspace.lstat()):
+                return False
+        except FileNotFoundError:
+            return False
         for entry in self._workspace.iterdir():
             if entry.is_dir() and not entry.is_symlink():
                 shutil.rmtree(entry)
@@ -145,9 +153,13 @@ class WorkspaceSnapshot:
                 entry.unlink()
         self._file.seek(0)
         with tarfile.open(fileobj=self._file, mode="r") as tar:
-            tar.extractall(self._workspace, filter="fully_trusted")  # noqa: S202 - our own archive
-        for path, mtime in reversed(self._mtimes.items()):
-            os.utime(path, ns=(mtime, mtime), follow_symlinks=False)
+            # "data" would refuse links that point out of the workspace, which packs may have.
+            tar.extractall(self._workspace, filter="tar")
+        for path, stat in reversed(self._stats.items()):
+            if not path.is_symlink():
+                path.chmod(stat.st_mode & 0o7777)
+            os.utime(path, ns=(stat.st_mtime_ns, stat.st_mtime_ns), follow_symlinks=False)
+        return True
 
 
 @dataclass
@@ -206,10 +218,10 @@ def run_codex(
                 )
                 faults.voided_stdout.append("".join(stall.stdout))
                 logger.warning("codex file helper stayed frozen; attempt %d voided", attempt)
-                if not stall.tree_dead:
-                    break  # a survivor could still write into the workspace of a retry
-                snapshot.restore()
-                continue
+                # A survivor could still write into the workspace of a retry.
+                if stall.tree_dead and snapshot.restore():
+                    continue
+                break
             finally:
                 sandbox.stall_watch = None
             if watch.woken:
