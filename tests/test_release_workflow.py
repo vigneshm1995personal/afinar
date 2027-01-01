@@ -72,6 +72,8 @@ def test_github_release_runs_the_script_from_the_workflow_commit() -> None:
     """A re-run of an old tag must not check that tag out: it may predate the script."""
     job = _jobs()["github-release"]
     assert job["permissions"] == {"contents": "write"}
+    # One at a time across all tags, or two releases could each think they are the newest.
+    assert job["concurrency"] == {"group": "github-release", "cancel-in-progress": False}
     assert "ref" not in _step(job, "actions/checkout@").get("with", {})
     assert "python3 scripts/github_release.py" in _runs(job)
     assert "${{" not in _runs(job), "the tag reaches the shell through env only"

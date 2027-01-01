@@ -188,10 +188,14 @@ jobs:
       contains(fromJSON('["vigneshm1995personal/afinar", "vigneshm1995personal/skillgate", "afinar-ai/afinar"]'), github.repository)
       && ((github.event_name == 'push' && startsWith(github.ref_name, 'v0.'))
       || (github.event_name == 'workflow_dispatch' && startsWith(github.event.inputs.tag, 'v0.')))
+    # One at a time across all tags, so two close releases cannot both claim Latest.
+    concurrency:
+      group: github-release
+      cancel-in-progress: false
     permissions:
       contents: write
     steps:
-      # No `ref`: a re-run of an old tag must use this commit's script and CHANGELOG.
+      # No `ref`: re-publishing an old tag from main must use main's script and CHANGELOG.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Create the GitHub Release from CHANGELOG.md
         env:

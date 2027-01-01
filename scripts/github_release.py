@@ -19,7 +19,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bump_release  # noqa: E402
 
-PACKAGE_TAG_RE = re.compile(r"v(0\.\d+\.\d+)")
+PACKAGE_TAG_RE = re.compile(r"v(0\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*))")
 
 
 def _gh(args: list[str], stdin: str | None = None) -> str:
@@ -49,26 +49,25 @@ def release_notes(root: Path, version: str) -> str:
 
 
 def publish(tag: str, *, repo: str, root: Path) -> str:
+    """Create the release if it is missing, then point Latest at the newest package release."""
     version = package_version(tag)
     if version is None:
         raise SystemExit(f"{tag!r} is not a v0.x.y package tag")
     pages = json.loads(_gh(["api", "--paginate", "--slurp", f"repos/{repo}/releases?per_page=100"]))
-    releases = [release for page in pages for release in page]
-    published = [
-        package_version(r["tag_name"]) for r in releases if not (r["draft"] or r["prerelease"])
-    ]
-    newest = all(version >= other for other in published if other is not None)
-    if any(r["tag_name"] == tag for r in releases):
-        if newest:
-            _gh(["release", "edit", tag, "--repo", repo, "--latest"])
-        return f"{tag} already exists; latest={newest}"
-    title = f"afinar {tag[1:]}"
-    flags = ["--repo", repo, "--title", title, "--notes-file", "-", "--verify-tag"]
-    _gh(
-        ["release", "create", tag, *flags, f"--latest={str(newest).lower()}"],
-        release_notes(root, tag[1:]),
-    )
-    return f"{tag} created; latest={newest}"
+    public = {r["tag_name"]: not (r["draft"] or r["prerelease"]) for page in pages for r in page}
+    if public.get(tag) is False:
+        raise SystemExit(f"{tag} is a draft or pre-release on GitHub. Publish or delete it first.")
+    if tag not in public:
+        flags = ["--repo", repo, "--title", f"afinar {tag[1:]}", "--notes-file", "-"]
+        _gh(
+            ["release", "create", tag, *flags, "--verify-tag", "--latest=false"],
+            release_notes(root, tag[1:]),
+        )
+    versions = [package_version(name) for name, is_public in public.items() if is_public]
+    newest = max([version, *(v for v in versions if v is not None)])
+    latest = "v" + ".".join(map(str, newest))
+    _gh(["release", "edit", latest, "--repo", repo, "--latest"])
+    return f"{tag} {'already existed' if tag in public else 'created'}; Latest is {latest}"
 
 
 def main(argv: list[str] | None = None) -> int:

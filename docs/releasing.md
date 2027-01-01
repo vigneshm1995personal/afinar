@@ -6,7 +6,7 @@ The owner runs this. Agents only edit this file; they never tag, publish or push
 
 One `v0.*.*` tag runs `.github/workflows/release.yml`: `gate` → `build` → `pypi-afinar` → `pypi-shim` and `ghcr` → `github-release`. `pypi-shim` and `ghcr` need `pypi-afinar`, so a failed `afinar` publish never ships a `skillgate-ai` package that points at a missing `afinar`.
 
-`github-release` runs `scripts/github_release.py`: it creates the GitHub Release from that version's `CHANGELOG.md` section and marks it Latest only if no newer `v0.x.y` release exists. Never leave Latest to GitHub's automatic choice: it goes by date and version, so `v1.0.0` (the GitHub Action, marked as a pre-release so that it cannot be Latest) would win. To add a missing release by hand: `python3 scripts/github_release.py --tag vX.Y.Z --repo vigneshm1995personal/afinar`.
+`github-release` runs `scripts/github_release.py`: it creates the GitHub Release from that version's `CHANGELOG.md` section then marks the newest `v0.x.y` release as Latest, whichever tag it ran for. So any run repairs a wrong Latest. Never leave Latest to GitHub's automatic choice: it goes by date and version, so `v1.0.0` (the GitHub Action, marked as a pre-release so that it cannot be Latest) would win. To add a missing release by hand: `python3 scripts/github_release.py --tag v0.X.Y --repo vigneshm1995personal/afinar`.
 
 ## 0. Sign-ins (once)
 
@@ -52,7 +52,7 @@ git push origin v0.8.0
 gh run watch "$(gh run list --workflow release.yml --limit 1 --json databaseId -q '.[0].databaseId')"
 ```
 
-Expected order: `pypi-afinar` succeeds (creates the `afinar` project), then `pypi-shim` (uploads `skillgate-ai` 0.8.0) and `ghcr` (`ghcr.io/vigneshm1995personal/afinar:<tag>` and `:latest`; v0.8.0 and older were pushed to `ghcr.io/vigneshm1995personal/skillgate` before the rename).
+Expected order: `pypi-afinar` succeeds (creates the `afinar` project), then `pypi-shim` (uploads `skillgate-ai` 0.8.0) and `ghcr` (`ghcr.io/vigneshm1995personal/afinar:<tag>` and `:latest`; v0.8.0 and older were pushed to `ghcr.io/vigneshm1995personal/skillgate` before the rename). Last, `github-release` creates the GitHub Release.
 
 A tag pushed before G2 fails at `pypi-afinar` with `invalid-publisher`; nothing is published. Register the publisher, then re-run: Actions → release → Run workflow, tag `v0.8.0`. `skip-existing` makes re-runs safe.
 
@@ -84,7 +84,7 @@ test -s /tmp/pdf-traces.jsonl
 - `pypi-afinar` failed: nothing was published. Fix, then re-run the workflow for the same tag.
 - `pypi-shim` failed after `afinar` published: `afinar` alone is fine; old users stay on `skillgate-ai` 0.7.21. Re-run the workflow (afinar is skipped as existing).
 - A bad release: yank it on PyPI (Manage → Releases → Options → Yank). PyPI never lets you re-upload the same version, so fix forward with 0.8.1. Yank the `skillgate-ai` release of the same version too if it depends on the bad one.
-- `github-release` failed: the packages are already published. Re-run that job, or run the script by hand.
+- `github-release` failed: the packages are already published. Re-run that job, or run the script by hand. For a tag older than this job, start the workflow from `main`: the old tag's own `release.yml` does not have it.
 - A bad image: push a fixed tag; re-point `:latest` with a new release.
 
 ## 5. After the repo transfer (Phase 6, needs G1)
@@ -117,7 +117,7 @@ git push origin v0.8.1
 gh run watch "$(gh run list --workflow release.yml --limit 1 --json databaseId -q '.[0].databaseId')"
 ```
 
-Expected: `pypi-afinar` → `pypi-shim` and `ghcr`. Then verify on clean machines as in section 3 with `0.8.1` (`afinar version` prints 0.8.1; `pip install -U skillgate-ai` gives `skillgate-ai` 0.8.1 and `afinar` 0.8.1). Check that the GHCR package `ghcr.io/vigneshm1995personal/afinar` exists, is public and is linked to this repo. After a release from `vigneshm1995personal/afinar` has published both dists, remove any PyPI trusted publisher that still names Repository `skillgate` on `afinar` and `skillgate-ai`.
+Expected: `pypi-afinar` → `pypi-shim` and `ghcr` → `github-release`. Then verify on clean machines as in section 3 with `0.8.1` (`afinar version` prints 0.8.1; `pip install -U skillgate-ai` gives `skillgate-ai` 0.8.1 and `afinar` 0.8.1). Check that the GHCR package `ghcr.io/vigneshm1995personal/afinar` exists, is public and is linked to this repo. After a release from `vigneshm1995personal/afinar` has published both dists, remove any PyPI trusted publisher that still names Repository `skillgate` on `afinar` and `skillgate-ai`.
 
 ### Move the floating Action tag `v1` (owner only, needs explicit confirmation)
 

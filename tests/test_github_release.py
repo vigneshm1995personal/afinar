@@ -44,8 +44,10 @@ def gh(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
 
     def fake(args: list[str], stdin: str | None = None) -> str:
         calls.append((args, stdin))
-        # `gh api --paginate --slurp` returns a list of pages.
-        return json.dumps([releases[:1], releases[1:]]) if args[0] == "api" else ""
+        if args[0] != "api":
+            return ""
+        assert args[1:3] == ["--paginate", "--slurp"], "without both, later pages are lost"
+        return json.dumps([releases[:1], releases[1:]])
 
     monkeypatch.setattr(github_release, "_gh", fake)
 
@@ -58,34 +60,42 @@ def gh(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     return run
 
 
-def test_newest_tag_is_created_as_latest_with_its_own_notes(gh) -> None:
+def _latest(tag: str) -> tuple[list[str], None]:
+    return ["release", "edit", tag, "--repo", "o/r", "--latest"], None
+
+
+def test_new_release_gets_its_own_notes_and_becomes_latest(gh) -> None:
     # v1.0.0 is the GitHub Action, not a newer package.
-    ((args, notes),) = gh("v0.11.1", _release("v1.0.0"), _release("v0.9.1"))
+    (args, notes), latest = gh("v0.11.1", _release("v1.0.0"), _release("v0.9.1"))
     assert args[:3] == ["release", "create", "v0.11.1"]
-    assert {"--verify-tag", "--latest=true"} <= set(args)
+    assert {"--verify-tag", "--latest=false"} <= set(args)
     assert args[args.index("--title") + 1] == "afinar 0.11.1"
     assert notes == "- newest fix\n"
+    assert latest == _latest("v0.11.1")
 
 
-def test_rerun_of_an_older_tag_never_takes_latest(gh) -> None:
-    ((args, notes),) = gh("v0.11.0", _release("v0.11.1"))
-    assert "--latest=false" in args
+def test_older_tag_points_latest_at_the_newest_release(gh) -> None:
+    """Also repairs a Latest that two close releases, or a person, left on the wrong one."""
+    (args, notes), latest = gh("v0.11.0", _release("v0.9.1"), _release("v0.11.1"))
+    assert args[:3] == ["release", "create", "v0.11.0"]
     assert notes == "- older feature\n"
-    assert gh("v0.11.0", _release("v0.11.1"), _release("v0.11.0")) == []
+    assert latest == _latest("v0.11.1")
 
 
-def test_versions_compare_as_numbers_and_drafts_do_not_count(gh) -> None:
-    assert "--latest=true" in gh("v0.11.1", _release("v0.9.1"))[0][0]
-    assert "--latest=true" in gh("v0.11.0", _release("v0.11.1", draft=True))[0][0]
-    assert "--latest=true" in gh("v0.11.0", _release("v0.11.1", prerelease=True))[0][0]
+def test_existing_release_keeps_its_notes(gh) -> None:
+    others = (_release("v0.9.1"), _release("v0.11.1"), _release("v0.11.0"))
+    assert gh("v0.11.0", *others) == [_latest("v0.11.1")]
 
 
-def test_rerun_keeps_existing_notes_and_restores_latest(gh) -> None:
-    calls = gh("v0.11.1", _release("v0.9.1"), _release("v0.11.1"))
-    assert calls == [(["release", "edit", "v0.11.1", "--repo", "o/r", "--latest"], None)]
+@pytest.mark.parametrize("state", ["draft", "prerelease"])
+def test_unpublished_releases_are_never_latest(gh, state: str) -> None:
+    newer = _release("v0.11.1", **{state: True})
+    assert gh("v0.11.0", newer)[-1] == _latest("v0.11.0")
+    with pytest.raises(SystemExit, match="v0.11.1 is a draft or pre-release"):
+        gh("v0.11.1", newer)
 
 
-@pytest.mark.parametrize("tag", ["v1.0.0", "v1", "0.11.1", "v0.11", "v0.11.1-rc1"])
+@pytest.mark.parametrize("tag", ["v1.0.0", "v1", "0.11.1", "v0.11", "v0.11.1-rc1", "v0.01.1"])
 def test_only_package_tags_are_accepted(gh, tag: str) -> None:
     with pytest.raises(SystemExit, match="v0"):
         gh(tag)
