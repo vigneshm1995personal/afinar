@@ -38,8 +38,10 @@ from afinar.harness.cursor_env import (
     prepare_cursor_macos_seatbelt,
 )
 from afinar.harness.messages import (
+    AGENT_NOT_STARTED_MESSAGE,
     AGENT_PERMISSION_MESSAGE,
     _raise_if_cannot_run,
+    _raise_if_never_started,
     permission_crash_detail,
     permission_errors_as_cannot_run,
 )
@@ -474,9 +476,15 @@ _CLAUDE_EXECUTION_ERROR = json.dumps(
 )
 
 
+_TRUST_FAILED = "Error: Failed to trust workspace at /Users/someone/ws. Please check permissions.\n"
+
+
 @pytest.mark.parametrize(
     ("stdout", "stderr"),
     [
+        pytest.param("", _TRUST_FAILED, id="cursor-hides-the-errno"),
+        pytest.param("", "/Users/someone/node: Permission denied\n", id="launcher-denied"),
+        pytest.param("", "", id="silent-crash"),
         pytest.param("", _EPERM, id="stderr"),
         pytest.param("", _EPERM + "Error: Not logged in\n", id="with-auth-text"),
         pytest.param("", _EPERM + "Weekly usage limit reached\n", id="with-quota-text"),
@@ -499,7 +507,7 @@ _CLAUDE_EXECUTION_ERROR = json.dumps(
         pytest.param(_CLAUDE_EXECUTION_ERROR, _EPERM, id="claude-execution-error-and-stderr"),
     ],
 )
-def test_permission_crash_is_excluded_from_filing_ready(
+def test_agent_crash_is_excluded_from_filing_ready(
     stdout: str, stderr: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from afinar.filing_gate import _bucket_for
@@ -531,7 +539,8 @@ def test_permission_crash_is_excluded_from_filing_ready(
     assert result.exit_code == 2
     assert result.report is None
     assert result.error is not None
-    assert result.error["message"] == AGENT_PERMISSION_MESSAGE
+    expected = AGENT_PERMISSION_MESSAGE if "EPERM" in stdout + stderr else AGENT_NOT_STARTED_MESSAGE
+    assert result.error["message"] == expected
 
     (history,) = (pack / "evals" / "history").glob("*.jsonl")
     text = history.read_text(encoding="utf-8")
@@ -539,3 +548,35 @@ def test_permission_crash_is_excluded_from_filing_ready(
     (row,) = [json.loads(line) for line in text.splitlines()]
     assert row["passed"] is None
     assert _bucket_for(row, None, None, None)[0] == "error"
+
+
+@pytest.mark.parametrize("returncode", [0, None, -15, -9, 137, 143])
+def test_clean_exits_and_signals_are_not_startup_crashes(returncode: int | None) -> None:
+    _raise_if_never_started("", returncode)
+
+
+def test_an_agent_that_sent_any_event_is_still_scored() -> None:
+    _raise_if_never_started('notice\n{"type":"system","subtype":"init"}\n', 1)
+    with pytest.raises(HarnessError) as caught:
+        _raise_if_never_started("plain text only\n[1]\n{}\n", 1)
+    assert caught.value.exit_code == 2
+
+
+@pytest.mark.parametrize("harness_cls", [CursorAgentHarness, CodexCliHarness, ClaudeCodeHarness])
+def test_every_harness_reports_a_startup_crash_as_cannot_run(
+    harness_cls: type, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for kind in ("cursor", "codex", "claude"):
+        monkeypatch.setattr(f"afinar.harness.auth._{kind}_ready", lambda _c: True)
+    for name in ("agent", "codex", "claude"):
+        monkeypatch.setattr(f"afinar.harness.bins._resolve_{name}_bin", lambda _p: "/bin/agent")
+    monkeypatch.setattr(
+        "afinar.harness.agents._sandbox_run",
+        lambda _s, command, **_k: subprocess.CompletedProcess(command, 126, "", "boom /x/someone"),
+    )
+    with pytest.raises(HarnessError) as caught:
+        harness_cls(_cfg(cursor_api_key="cur-test")).run(
+            LocalSandbox(tmp_path / "ws"), "task", [], 5
+        )
+    assert caught.value.message == AGENT_NOT_STARTED_MESSAGE
+    assert "someone" not in str(caught.value.hint)

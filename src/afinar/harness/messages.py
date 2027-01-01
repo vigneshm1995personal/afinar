@@ -265,6 +265,34 @@ def permission_crash_detail(stdout: str, stderr: str, returncode: int | None) ->
     return found
 
 
+AGENT_NOT_STARTED_MESSAGE = "The agent stopped before it started working. This check cannot run."
+
+
+def _raise_if_never_started(stdout: str, returncode: int | None) -> None:
+    """An agent CLI that fails before its first event did no work, so there is nothing to score.
+
+    Independent of error wording, which differs by CLI and version. Codes over 128 and negative
+    codes are signals: stop and skip end a run that way and are reported as such.
+    """
+    if returncode is None or not 0 < returncode <= 128:
+        return
+    for line in stdout.split("\n"):
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(event, dict) and event.get("type"):
+            return
+    raise HarnessError(
+        AGENT_NOT_STARTED_MESSAGE,
+        hint=(
+            "Afinar AI did not score this run. Retry it, or run the agent's CLI in a terminal "
+            f"to see what is wrong. Exit code: {returncode}."
+        ),
+        exit_code=2,
+    )
+
+
 def agent_permission_error(detail: str) -> HarnessError:
     return HarnessError(
         AGENT_PERMISSION_MESSAGE,
