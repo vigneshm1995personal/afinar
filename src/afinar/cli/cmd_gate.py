@@ -11,6 +11,7 @@ import typer
 
 import afinar.cli.base as base
 from afinar.cli.gate_output import _exit_with_error, _finish_gate
+from afinar.engine.models import infra_lost_sec
 from afinar.errors import AfinarError, timeout_harness_error
 from afinar.gate import run_check
 from afinar.no_skill_baseline import run_default_baseline
@@ -210,7 +211,8 @@ def _run_gate(
         _exit_with_error(blocked, machine=machine)
     except PathTraversalError as exc:
         _exit_with_error(AfinarError(str(exc), exit_code=2), machine=machine)
-    skill_wall = round(time.monotonic() - started, 3)
+    lost_sec = infra_lost_sec(result.report.tasks) if result.report else 0.0
+    skill_wall = round(time.monotonic() - started - lost_sec, 3)
     no_skill = None
     if default_baseline:
         no_skill = run_default_baseline(

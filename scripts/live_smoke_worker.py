@@ -19,6 +19,7 @@ import argparse
 import contextlib
 import dataclasses
 import fcntl
+import functools
 import hashlib
 import json
 import os
@@ -58,6 +59,13 @@ MAX_RETRIES_LIMIT = 3
 STALE_RUN_SEC = 24 * 3600  # live runs touch their dir per harness, at most 2 h apart
 COMMENT_TAIL_CHARS = 2000
 ATTEMPT_LABEL_CHARS = 20
+# Last codex release the live smoke ran on. Not a fix for openai/codex#53537: no release has one.
+TESTED_CODEX_VERSION = "0.180.0"
+AGENT_CLI_NAMES: dict[str, tuple[str, ...]] = {
+    "cursor-agent": ("agent", "cursor-agent"),
+    "claude": ("claude",),
+    "codex": ("codex",),
+}
 
 _VERSION_LINE_RE = re.compile(r'^__version__\s*=\s*["\'][^"\']+["\']\s*$', re.MULTILINE)
 _SHIM_AFINAR_PIN_RE = re.compile(r"^afinar\s*([<>=!~].*)?$", re.IGNORECASE)
@@ -119,6 +127,8 @@ class SmokeOutcome:
     status_state: str
     status_description: str
     target_url: str | None = None
+    cli_versions: dict[str, str] = dataclasses.field(default_factory=dict)
+    env_rebuilds: int = 0
 
 
 def _utc_now() -> datetime:
@@ -737,6 +747,19 @@ def format_status_description(
     return _truncate(f"FAIL: {', '.join(failed)}{suffix}")
 
 
+def _environment_lines(outcome: SmokeOutcome) -> list[str]:
+    lines: list[str] = []
+    if outcome.cli_versions:
+        shown = ", ".join(f"{name} `{ver}`" for name, ver in outcome.cli_versions.items())
+        lines.append(f"- **Agent CLIs:** {shown}")
+    codex = outcome.cli_versions.get("codex")
+    if codex and TESTED_CODEX_VERSION not in codex.split():
+        lines.append(f"- **Note:** codex differs from the last tested `{TESTED_CODEX_VERSION}`")
+    if outcome.env_rebuilds:
+        lines.append(f"- **Environment:** rebuilt {outcome.env_rebuilds}x (files went missing)")
+    return lines
+
+
 def format_pr_comment(
     outcome: SmokeOutcome,
     *,
@@ -756,6 +779,7 @@ def format_pr_comment(
         "",
         f"- **Commit:** `{outcome.sha[:12]}`",
         f"- **Mode:** {mode}",
+        *_environment_lines(outcome),
         "",
         "| Harness | Result | Attempts | Duration |",
         "| --- | --- | ---: | ---: |",
@@ -905,6 +929,153 @@ def install_checkout_venv(worktree_dir: Path, venv_dir: Path, *, python_spec: st
     return venv_python
 
 
+class EnvironmentNotReadyError(RuntimeError):
+    """The smoke environment is broken and one rebuild did not fix it. Says nothing about a PR."""
+
+
+class RunEnvironment:
+    """A checkout + venv that is verified before every use and rebuilt when damaged."""
+
+    def __init__(
+        self,
+        *,
+        roots: Sequence[Path],
+        build: Callable[[], None],
+        probe: Callable[[], str | None],
+    ) -> None:
+        self._roots = tuple(roots)
+        self._build = build
+        self._probe = probe
+        self._manifest: frozenset[Path] | None = None
+        self._builds = 0
+
+    @property
+    def rebuilds(self) -> int:
+        return max(0, self._builds - 1)
+
+    def damaged(self) -> list[Path]:
+        """Files from the last build that no longer exist."""
+        return sorted((self._manifest or frozenset()) - self._files())
+
+    def ensure(self) -> None:
+        """Return with a working environment, or raise EnvironmentNotReadyError."""
+        problem = self._make() if self._manifest is None else self._problem()
+        if problem is not None:
+            problem = self._make()
+        if problem is not None:
+            raise EnvironmentNotReadyError(problem)
+
+    def _files(self) -> frozenset[Path]:
+        return frozenset(
+            Path(folder, name)
+            for root in self._roots
+            for folder, _dirs, names in os.walk(root)
+            if not folder.endswith("__pycache__")
+            for name in names
+            if not name.endswith((".pyc", ".pyo"))
+        )
+
+    def _problem(self) -> str | None:
+        lost = self.damaged()
+        return f"{len(lost)} file(s) vanished, first {lost[0]}" if lost else self._probe()
+
+    def _make(self) -> str | None:
+        self._builds += 1
+        try:
+            self._build()
+        except (RuntimeError, OSError, subprocess.TimeoutExpired) as exc:
+            return f"build failed: {exc}"
+        self._manifest = self._files()
+        return self._probe()
+
+
+def guard_runner(
+    runner: Callable[[str], tuple[bool, float, str]], env: RunEnvironment
+) -> Callable[[str], tuple[bool, float, str]]:
+    """Check `env` before each attempt; redo an attempt whose environment broke under it."""
+
+    def _run(harness: str) -> tuple[bool, float, str]:
+        env.ensure()
+        result = runner(harness)
+        if result[0] or not env.damaged():
+            return result
+        env.ensure()
+        result = runner(harness)
+        lost = env.damaged()
+        if not result[0] and lost:
+            raise EnvironmentNotReadyError(f"files keep vanishing mid-run, first {lost[0]}")
+        return result
+
+    return _run
+
+
+def _agent_cli_path(harness: str) -> str | None:
+    """Same lookup order as afinar.harness.bins, so the check covers what the run will use."""
+    names = AGENT_CLI_NAMES[harness]
+    if harness == "codex" and os.environ.get("CODEX_BIN", "").strip():
+        names = (os.environ["CODEX_BIN"].strip(), *names)
+    found = next(filter(None, map(shutil.which, names)), None)
+    if found or harness == "claude":
+        return found
+    home_bin = Path.home() / ".local" / "bin"
+    return next(filter(None, (shutil.which(name, path=str(home_bin)) for name in names)), None)
+
+
+def check_agent_clis(harnesses: Sequence[str]) -> dict[str, str]:
+    """Return each agent CLI's version; raise when one is missing or cannot start."""
+    versions: dict[str, str] = {}
+    for harness in harnesses:
+        path = _agent_cli_path(harness)
+        if path is None:
+            raise EnvironmentNotReadyError(f"{harness} CLI not found")
+        try:
+            proc = _run_cmd([path, "--version"], env=_sanitized_child_env(), timeout=60)
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            raise EnvironmentNotReadyError(f"{harness} --version: {type(exc).__name__}") from exc
+        if proc.returncode != 0:
+            raise EnvironmentNotReadyError(f"{harness} --version exited {proc.returncode}")
+        versions[harness] = (proc.stdout.strip().splitlines() or ["unknown"])[0][:60]
+    return versions
+
+
+def make_run_environment(
+    *,
+    tmp_path: Path,
+    worktree_dir: Path,
+    export_checkout: Callable[[], None] | None,
+    python_spec: str,
+) -> RunEnvironment:
+    """Environment for one run. `export_checkout` is None for a caller-owned checkout."""
+    venv_dir = tmp_path / "venv"
+    exported = False
+
+    def build() -> None:
+        nonlocal exported
+        shutil.rmtree(venv_dir, ignore_errors=True)
+        if export_checkout is not None and exported:
+            shutil.rmtree(worktree_dir, ignore_errors=True)
+            export_checkout()
+        exported = True
+        install_checkout_venv(worktree_dir, venv_dir, python_spec=python_spec)
+
+    def probe() -> str | None:
+        python = str(venv_dir / "bin" / "python")
+        for args in (["-m", "pytest", "--version"], ["-c", "import afinar.cli"]):
+            try:
+                proc = _run_cmd(
+                    [python, *args], cwd=worktree_dir, env=_sanitized_child_env(), timeout=120
+                )
+            except (OSError, subprocess.TimeoutExpired) as exc:
+                return f"venv python {' '.join(args)}: {type(exc).__name__}"
+            if proc.returncode != 0:
+                last_line = (proc.stderr.strip().splitlines() or ["no output"])[-1]
+                return f"venv python {' '.join(args)}: {last_line}"
+        return None
+
+    roots = (venv_dir,) if export_checkout is None else (worktree_dir, venv_dir)
+    return RunEnvironment(roots=roots, build=build, probe=probe)
+
+
 def run_harness_with_retry(
     harness: str,
     *,
@@ -1016,16 +1187,19 @@ def execute_target(
 
     with tempfile.TemporaryDirectory(prefix="run-", dir=work_root) as tmp_root:
         tmp_path = Path(tmp_root)
+        export_checkout: Callable[[], None] | None = None
         if local_checkout is not None:
             worktree_dir = local_checkout
         else:
             worktree_dir = tmp_path / "checkout"
-            prepare_clean_checkout(
+            export_checkout = functools.partial(
+                prepare_clean_checkout,
                 mirror_dir=mirror_dir,
                 repo_url=repo_url,
                 sha=target.sha,
                 dest_dir=worktree_dir,
             )
+            export_checkout()
 
         content_hash = compute_content_hash(worktree_dir)
         cached_entry = (
@@ -1076,16 +1250,26 @@ def execute_target(
                 target_url=target.pr_url,
             )
 
+        cli_versions: dict[str, str] = {}
+        run_env: RunEnvironment | None = None
         try:
             if harness_runner_override is not None:
                 runner = harness_runner_override
             else:
-                venv_dir = tmp_path / "venv"
-                venv_python = install_checkout_venv(worktree_dir, venv_dir, python_spec=python_spec)
-                runner = make_pytest_harness_runner(
+                cli_versions = check_agent_clis(harnesses)
+                run_env = make_run_environment(
+                    tmp_path=tmp_path,
                     worktree_dir=worktree_dir,
-                    venv_python=venv_python,
-                    keyed_root=keyed_root,
+                    export_checkout=export_checkout,
+                    python_spec=python_spec,
+                )
+                runner = guard_runner(
+                    make_pytest_harness_runner(
+                        worktree_dir=worktree_dir,
+                        venv_python=tmp_path / "venv" / "bin" / "python",
+                        keyed_root=keyed_root,
+                    ),
+                    run_env,
                 )
 
             results = []
@@ -1094,7 +1278,12 @@ def execute_target(
                 results.append(run_harness_with_retry(h, runner=runner, max_retries=max_retries))
         # BLE001: catch install/harness error so status transitions to error instead of pending.
         except Exception as exc:  # noqa: BLE001
-            err_msg = redact_output(f"{type(exc).__name__}: {exc}", keyed_root=keyed_root)
+            kind = (
+                "environment not ready"
+                if isinstance(exc, EnvironmentNotReadyError)
+                else type(exc).__name__
+            )
+            err_msg = redact_output(f"{kind}: {exc}", keyed_root=keyed_root)
             err_desc = _truncate(f"ERROR: {err_msg}")
             if not dry_run and gh is not None:
                 with contextlib.suppress(urllib.error.URLError):
@@ -1137,6 +1326,8 @@ def execute_target(
             status_state=state,
             status_description=desc,
             target_url=target.pr_url,
+            cli_versions=cli_versions,
+            env_rebuilds=run_env.rebuilds if run_env else 0,
         )
         if not dry_run and gh is not None:
             comment_url = (

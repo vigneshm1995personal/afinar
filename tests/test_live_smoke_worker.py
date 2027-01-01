@@ -19,6 +19,14 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import live_smoke_worker as lsw  # noqa: E402
 
 
+def _fake_cli(bin_dir: Path, name: str, body: str) -> Path:
+    bin_dir.mkdir(parents=True, exist_ok=True)
+    path = bin_dir / name
+    path.write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8")
+    path.chmod(0o755)
+    return path
+
+
 def _make_sample_repo(base: Path) -> Path:
     (base / "src" / "afinar").mkdir(parents=True)
     (base / "src" / "afinar" / "__init__.py").write_text(
@@ -547,13 +555,14 @@ class TestExecuteTargetEndToEnd:
 
         def fake_venv(_worktree: Path, venv_dir: Path, **_kwargs: Any) -> Path:
             seen["venv"] = venv_dir
-            return venv_dir / "bin" / "python"
+            return _fake_cli(venv_dir / "bin", "python", "exit 0")
 
         monkeypatch.setattr(lsw, "prepare_clean_checkout", fake_checkout)
         monkeypatch.setattr(lsw, "install_checkout_venv", fake_venv)
         monkeypatch.setattr(
             lsw, "make_pytest_harness_runner", lambda **_kwargs: lambda _h: (True, 1.0, "")
         )
+        monkeypatch.setattr(lsw, "check_agent_clis", lambda _names: {"codex": "codex-cli 9.9.9"})
         out = lsw.execute_target(
             lsw.CandidateTarget(
                 sha="4444444444444444", pr_number=None, pr_url=None, branch=None, author=None
@@ -567,6 +576,9 @@ class TestExecuteTargetEndToEnd:
             gh=None,
         )
         assert out.passed is True
+        comment = lsw.format_pr_comment(out)
+        assert "codex `codex-cli 9.9.9`" in comment
+        assert f"last tested `{lsw.TESTED_CODEX_VERSION}`" in comment
         work_root = state_dir / "work"
         assert seen["checkout"].is_relative_to(work_root)
         assert seen["venv"].is_relative_to(work_root)
@@ -759,3 +771,196 @@ class TestLaunchdAssets:
         assert plist["LowPriorityIO"] is True
         assert plist["ProcessType"] == "Background"
         assert "--keyed-root" in plist["ProgramArguments"]
+
+
+def _write_files(root: Path, *names: str) -> None:
+    for name in names:
+        path = root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(name, encoding="utf-8")
+
+
+class TestRunEnvironment:
+    def _env(
+        self, tmp_path: Path, *, probe: list[bool] | None = None
+    ) -> tuple[lsw.RunEnvironment, list[int]]:
+        builds: list[int] = []
+        probes = iter(probe or [])
+
+        def build() -> None:
+            builds.append(1)
+            _write_files(tmp_path / "checkout", "src/a.py")
+            _write_files(tmp_path / "venv", "lib/pytest/__init__.py", "lib/pytest/__main__.py")
+
+        def run_probe() -> str | None:
+            return None if next(probes, True) else "No module named pytest"
+
+        env = lsw.RunEnvironment(
+            roots=(tmp_path / "checkout", tmp_path / "venv"), build=build, probe=run_probe
+        )
+        return env, builds
+
+    def test_builds_once_while_intact(self, tmp_path: Path) -> None:
+        env, builds = self._env(tmp_path)
+        env.ensure()
+        env.ensure()
+        assert len(builds) == 1
+        assert env.rebuilds == 0
+
+    @pytest.mark.parametrize("victim", ["venv/lib/pytest/__main__.py", "checkout/src/a.py"])
+    def test_rebuilds_when_any_file_disappears(self, tmp_path: Path, victim: str) -> None:
+        env, builds = self._env(tmp_path)
+        env.ensure()
+        (tmp_path / victim).unlink()
+        assert env.damaged()
+        env.ensure()
+        assert (tmp_path / victim).is_file()
+        assert len(builds) == 2
+        assert env.rebuilds == 1
+
+    def test_ignores_bytecode_churn(self, tmp_path: Path) -> None:
+        env, builds = self._env(tmp_path)
+        _write_files(tmp_path / "venv", "lib/__pycache__/x.pyc")
+        env.ensure()
+        _write_files(tmp_path / "venv", "lib/__pycache__/y.pyc")
+        (tmp_path / "venv/lib/__pycache__/y.pyc").unlink()
+        env.ensure()
+        assert len(builds) == 1
+
+    def test_rebuilds_once_when_the_probe_fails(self, tmp_path: Path) -> None:
+        env, builds = self._env(tmp_path, probe=[False, True])
+        env.ensure()
+        assert len(builds) == 2
+
+    def test_gives_up_with_a_clear_error(self, tmp_path: Path) -> None:
+        env, _builds = self._env(tmp_path, probe=[False, False])
+        with pytest.raises(lsw.EnvironmentNotReadyError, match="No module named pytest"):
+            env.ensure()
+
+
+class TestGuardedRunner:
+    def _guarded(
+        self, tmp_path: Path, outcomes: list[tuple[bool, bool]]
+    ) -> tuple[Any, list[str], lsw.RunEnvironment]:
+        """Each outcome is (passed, a file vanishes during the attempt)."""
+        calls: list[str] = []
+        steps = iter(outcomes)
+
+        def build() -> None:
+            _write_files(tmp_path / "venv", "pytest.py")
+
+        env = lsw.RunEnvironment(roots=(tmp_path / "venv",), build=build, probe=lambda: None)
+
+        def runner(harness: str) -> tuple[bool, float, str]:
+            calls.append(harness)
+            passed, vanish = next(steps)
+            if vanish:
+                (tmp_path / "venv" / "pytest.py").unlink()
+            return passed, 1.0, "tail"
+
+        return lsw.guard_runner(runner, env), calls, env
+
+    def test_mid_run_damage_does_not_cost_an_attempt(self, tmp_path: Path) -> None:
+        run, calls, env = self._guarded(tmp_path, [(False, True), (True, False)])
+        res = lsw.run_harness_with_retry("codex", runner=run, max_retries=0)
+        assert res.passed is True
+        assert res.attempts == 1
+        assert calls == ["codex", "codex"]
+        assert env.rebuilds == 1
+
+    def test_real_failure_is_not_rerun(self, tmp_path: Path) -> None:
+        run, calls, _env = self._guarded(tmp_path, [(False, False)])
+        assert run("codex")[0] is False
+        assert calls == ["codex"]
+
+    def test_repeated_damage_is_an_environment_error(self, tmp_path: Path) -> None:
+        run, _calls, _env = self._guarded(tmp_path, [(False, True), (False, True)])
+        with pytest.raises(lsw.EnvironmentNotReadyError, match="pytest.py"):
+            run("codex")
+
+
+class TestSelfHealEndToEnd:
+    def _execute(self, tmp_path: Path, gh: Any) -> lsw.SmokeOutcome:
+        return lsw.execute_target(
+            lsw.CandidateTarget(
+                sha="5555555555555555", pr_number=None, pr_url=None, branch=None, author=None
+            ),
+            repo="o/r",
+            repo_url="https://example.invalid/r.git",
+            state_dir=tmp_path / "state",
+            keyed_root=tmp_path,
+            harnesses=("claude", "codex"),
+            cache=lsw.SmokeCache(tmp_path / "cache.json"),
+            gh=gh,
+        )
+
+    def test_purge_between_harnesses_is_rebuilt(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Replays the 0.11.0 failure: files of the run vanish before the codex leg."""
+        runs: list[str] = []
+
+        def runner_factory(*, worktree_dir: Path, venv_python: Path, **_kwargs: Any) -> Any:
+            def run(harness: str) -> tuple[bool, float, str]:
+                runs.append(harness)
+                intact = venv_python.is_file() and (worktree_dir / "pyproject.toml").is_file()
+                if harness == "claude":
+                    venv_python.unlink()
+                    (worktree_dir / "pyproject.toml").unlink()
+                return intact, 1.0, "No module named pytest"
+
+            return run
+
+        monkeypatch.setattr(
+            lsw, "prepare_clean_checkout", lambda *, dest_dir, **_k: _make_sample_repo(dest_dir)
+        )
+        monkeypatch.setattr(
+            lsw,
+            "install_checkout_venv",
+            lambda _tree, venv, **_k: _fake_cli(venv / "bin", "python", "exit 0"),
+        )
+        monkeypatch.setattr(lsw, "make_pytest_harness_runner", runner_factory)
+        monkeypatch.setattr(lsw, "check_agent_clis", lambda _names: {})
+        out = self._execute(tmp_path, None)
+        assert out.passed is True
+        assert runs == ["claude", "codex"]
+        assert out.env_rebuilds == 1
+        assert "rebuilt 1x" in lsw.format_pr_comment(out)
+
+    def test_environment_problem_is_an_error_not_a_failure(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(
+            lsw, "prepare_clean_checkout", lambda *, dest_dir, **_k: _make_sample_repo(dest_dir)
+        )
+
+        def no_cli(_names: Any) -> dict[str, str]:
+            raise lsw.EnvironmentNotReadyError("codex CLI not found")
+
+        monkeypatch.setattr(lsw, "check_agent_clis", no_cli)
+        out = self._execute(tmp_path, None)
+        assert out.status_state == "error"
+        assert out.status_description == "ERROR: environment not ready: codex CLI not found"
+
+
+class TestAgentCliCheck:
+    def test_reports_versions(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        _fake_cli(tmp_path / "bin", "codex", "echo codex-cli 1.2.3")
+        _fake_cli(tmp_path / "bin", "cursor-agent", "echo 2026.12.29-abc")
+        monkeypatch.setenv("PATH", f"{tmp_path / 'bin'}:/usr/bin:/bin")
+        monkeypatch.setenv("HOME", str(tmp_path))
+        assert lsw.check_agent_clis(("cursor-agent", "codex")) == {
+            "cursor-agent": "2026.12.29-abc",
+            "codex": "codex-cli 1.2.3",
+        }
+
+    @pytest.mark.parametrize("body", ["exit 3", None])
+    def test_missing_or_broken_cli_is_an_environment_error(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, body: str | None
+    ) -> None:
+        if body is not None:
+            _fake_cli(tmp_path / "bin", "claude", body)
+        monkeypatch.setenv("PATH", f"{tmp_path / 'bin'}:/usr/bin:/bin")
+        monkeypatch.setenv("HOME", str(tmp_path))
+        with pytest.raises(lsw.EnvironmentNotReadyError, match="claude"):
+            lsw.check_agent_clis(("claude",))

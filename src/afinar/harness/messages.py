@@ -109,6 +109,9 @@ _CLAUDE_SESSION_LIMIT = re.compile(
     re.IGNORECASE,
 )
 
+# Codex banner. On stdout, trusted only inside a JSONL failure event: agents can quote it.
+_CODEX_USAGE_LIMIT = re.compile(r"You['\u2019]ve hit your usage limit", re.IGNORECASE)
+
 _MODEL_UNAVAILABLE_RE = re.compile(
     r"cannot use this model(?:\s*:\s*\S+)?",
     re.IGNORECASE,
@@ -127,12 +130,29 @@ def _usage_limit_plaintext(text: str) -> bool:
     return bool(_USAGE_LIMIT_RE.search(text) and "usage limit" in text.lower())
 
 
+def _codex_usage_limited(blob: str) -> bool:
+    for line in blob.splitlines():
+        if not line.lstrip().startswith("{") or "usage limit" not in line:
+            continue
+        try:
+            obj = json.loads(line, strict=False)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(obj, dict) or obj.get("type") not in {"error", "turn.failed"}:
+            continue
+        if _CODEX_USAGE_LIMIT.search(f"{obj.get('message')} {obj.get('error')}"):
+            return True
+    return False
+
+
 def usage_limit_message(stdout: str, stderr: str = "", transcript: str = "") -> str | None:
     """Agent quota / usage-limit text is cannot-run, not a quality red."""
     blob = "\n".join(part for part in (stdout, stderr, transcript) if part)
     if not blob:
         return None
     if stderr and (_USAGE_LIMIT_RE.search(stderr) or _CLAUDE_SESSION_LIMIT.search(stderr)):
+        return USAGE_LIMIT_MESSAGE
+    if _CODEX_USAGE_LIMIT.search(stderr or "") or _codex_usage_limited(blob):
         return USAGE_LIMIT_MESSAGE
     if "ActionRequiredError" in blob:
         return USAGE_LIMIT_MESSAGE

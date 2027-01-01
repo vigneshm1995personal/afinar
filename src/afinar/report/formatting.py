@@ -7,6 +7,7 @@ from afinar.eval_config import customer_run_details
 from afinar.judge_bank import UNSURE_REVIEW
 from afinar.report.lines import (
     _extra_source_lines,
+    _infra_event_lines,
     _task_fail_line,
     _task_happened,
     _task_warnings,
@@ -40,7 +41,7 @@ def format_cli(report: SuiteReport) -> str:
         lines.append(cost)
     lines.append("")
     for task in report.tasks:
-        access = _workspace_access_lines(task)
+        access = [*_infra_event_lines(task), *_workspace_access_lines(task)]
         if task.passed is True and getattr(task, "review", False):
             lines.append(f"  REVIEW  {task.task_id} — {UNSURE_REVIEW}")
             lines.extend(f"       {item}" for item in access)
@@ -154,6 +155,11 @@ def format_github(report: SuiteReport) -> str:
             access_rows.append(f"- `{task.task_id}`: {item}")
     if access_rows:
         lines += ["", "### Workspace access (logged, did not void the run)", ""] + access_rows
+    infra_rows = [
+        f"- `{task.task_id}`: {item}" for task in report.tasks for item in _infra_event_lines(task)
+    ]
+    if infra_rows:
+        lines += ["", "### Infrastructure faults (not skill failures)", "", *infra_rows]
     failed = report.failed_tasks
     if failed:
         lines += ["", "### Failed tasks — what to change", ""]

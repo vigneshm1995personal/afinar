@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
+    from afinar.errors import InfraEvent
     from afinar.workspace_guard_policy import WorkspaceAccessLog
 
 from afinar.advice import FixAdvice
@@ -40,9 +42,15 @@ class TaskReport:
     model: str | None = None
     review: bool = False
     workspace_access: WorkspaceAccessLog | None = None
+    infra_events: list[InfraEvent] = field(default_factory=list)
 
     def failed_scorers(self) -> list[Score]:
         return [s for s in self.scores if not s.passed]
+
+
+def infra_lost_sec(tasks: Iterable[TaskReport]) -> float:
+    """Wall time lost to harness faults, which arm comparisons must not count."""
+    return sum(event["lost_sec"] for task in tasks for event in task.infra_events)
 
 
 @dataclass

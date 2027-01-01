@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import cast
 
 from afinar.engine import SuiteReport
+from afinar.engine.models import infra_lost_sec
 from afinar.errors import AGENT_TIMEOUT_MESSAGE, AfinarError
 from afinar.gate import CheckResult, run_check
 from afinar.history import append_no_skill_baseline
@@ -385,7 +386,8 @@ def run_default_baseline(
             eval_config_extra={"skill_arm": "none", "baseline_arm": "none"},
             comparison_only=True,
         )
-        control_wall = round(time.monotonic() - started, 3)
+        lost_sec = infra_lost_sec(control_result.report.tasks) if control_result.report else 0.0
+        control_wall = round(time.monotonic() - started - lost_sec, 3)
     except (AfinarError, PathTraversalError, subprocess.TimeoutExpired, OSError) as exc:
         logger.exception("No-skill baseline failed: %s", exc)
         reason = "timeout" if isinstance(exc, subprocess.TimeoutExpired) else "error"

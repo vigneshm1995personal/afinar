@@ -22,6 +22,7 @@ from afinar.harness.base import (
     HarnessResult,
     harness_usage,
 )
+from afinar.harness.codex_stall import run_codex
 from afinar.harness.commands import (
     _CLAUDE_PREAMBLE,
     _claude_code_exec_command,
@@ -227,7 +228,7 @@ class CodexCliHarness:
         codex_home = os.environ.get("CODEX_HOME", "").strip()
         if codex_home:
             env["CODEX_HOME"] = codex_home
-        proc = _sandbox_run(sandbox, command, env=env, timeout=timeout_sec)
+        proc, faults = run_codex(sandbox, command, env=env, timeout=timeout_sec)
         _raise_if_cannot_run(proc.stdout or "", proc.stderr or "", returncode=proc.returncode)
         transcript = _codex_transcript(proc.stdout or "", proc.stderr or "")
         if _codex_rejected_chatgpt_model(proc.stdout or "", proc.stderr or ""):
@@ -256,6 +257,8 @@ class CodexCliHarness:
             usage=harness_usage(proc.stdout or ""),
             auth_mode=AUTH_API_KEY if key else AUTH_CLI_LOGIN,
             model=_codex_used_model(proc.stdout or "", model),
+            infra_events=faults.infra,
+            voided_stdout=faults.voided_stdout,
         )
 
 

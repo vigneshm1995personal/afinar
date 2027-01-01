@@ -30,6 +30,7 @@ from afinar.compare_control import (
     clear_compare_cancel,
     create_compare_control,
 )
+from afinar.engine.models import infra_lost_sec
 from afinar.gate import run_check
 from afinar.history import append_compare
 from afinar.live import create_control, drop_control
@@ -113,7 +114,8 @@ def _run_arm(
     finally:
         drop_control(run_id)
         job_control.set_current_run(None)
-    duration_sec = round(time.monotonic() - started, 3)
+    lost_sec = infra_lost_sec(result.report.tasks) if result.report else 0.0
+    duration_sec = round(time.monotonic() - started - lost_sec, 3)
     if result.error or result.report is None:
         err = CompareError(
             result.error.get("message") if result.error else "Compare arm failed to run.",
