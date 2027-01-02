@@ -22,6 +22,7 @@ from afinar.judge_spec.builtin_advisory import (
     builtin_advisories,
 )
 from afinar.judge_spec.model import JudgeQuestion, JudgeSpec
+from afinar.judge_spec.unsure import fail_word
 
 
 def spec_verdict(
@@ -151,7 +152,8 @@ def extra_question_passed(question: JudgeQuestion, answer: Any) -> tuple[bool, s
         threshold = _gte(question.pass_if, default=0.8)
         if probability >= threshold:
             return True, None
-        return False, _extra_fail_detail(question, "No", answer)
+        word = fail_word(question, probability, threshold)
+        return False, _extra_fail_detail(question, word, answer)
     if question.type == "score":
         score = _extract_score(answer)
         if score is None:

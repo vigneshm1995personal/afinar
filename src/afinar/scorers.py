@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import re
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -14,6 +14,10 @@ from afinar.extras import PDF_SCORING_FEATURE, import_extra
 from afinar.suite import FileExpect, RubricCheck, ScorerSpec, TaskSpec
 
 _LOG = logging.getLogger(__name__)
+
+
+# (prompt, description) -> covers it by meaning; None when unknown.
+DescriptionFit = Callable[[str, str], bool | None]
 
 
 @dataclass
@@ -48,10 +52,12 @@ def score_task(
     artifacts: RunArtifacts,
     *,
     skills: list | None = None,
+    judge: object | None = None,
 ) -> list[Score]:
+    fits = getattr(judge, "description_fits", None)
     skip_output = task.expect_skill is None
     scores = [
-        score_one(spec, task, artifacts, skills=skills)
+        score_one(spec, task, artifacts, skills=skills, fits=fits)
         for spec in task.scorers
         if not (skip_output and spec.type in {"task_completion", "rubric", "answer_contains"})
     ]
@@ -66,9 +72,10 @@ def score_one(
     artifacts: RunArtifacts,
     *,
     skills: list | None = None,
+    fits: DescriptionFit | None = None,
 ) -> Score:
     if spec.type == "skill_trigger":
-        return score_skill_trigger(task, artifacts.trigger, skills=skills)
+        return score_skill_trigger(task, artifacts.trigger, skills=skills, fits=fits)
     if spec.type == "task_completion":
         return score_task_completion(spec.files, artifacts.workspace)
     if spec.type == "rubric":
@@ -120,13 +127,16 @@ def score_skill_trigger(
     evidence: TriggerEvidence,
     *,
     skills: list | None = None,
+    fits: DescriptionFit | None = None,
 ) -> Score:
     """Did the expected skill activate for this request?
 
     In pinned mode Gate pre-selects ``selected.json`` and tells the agent to
     read ``SKILL.md`` first, so selection/reading alone is not enough: the
     skill's description must still fit the prompt (keeps sabotaged-description
-    suites red). In trigger mode the agent genuinely chose the skill from disk,
+    suites red). Shared words are enough; without any, ``fits`` asks the judge
+    whether the description covers the request by meaning. In trigger mode
+    the agent genuinely chose the skill from disk,
     so a real read of the expected ``SKILL.md`` is not vetoed by lexical
     description matching.
 
@@ -173,12 +183,22 @@ def score_skill_trigger(
             None,
         )
         if matched is not None and not description_fits_request(task.prompt, matched):
+            if fits is None or not fits(task.prompt, matched.description):
+                return Score(
+                    scorer="skill_trigger",
+                    passed=False,
+                    detail=(
+                        f"Did not trigger `{expected}` (description does not match this request)"
+                    ),
+                    expected=expected,
+                    actual="none",
+                )
             return Score(
                 scorer="skill_trigger",
-                passed=False,
-                detail=(f"Did not trigger `{expected}` (description does not match this request)"),
+                passed=True,
+                detail=f"Triggered `{expected}` (the judge says its description covers this)",
                 expected=expected,
-                actual="none",
+                actual=expected,
             )
 
     passed = inferred == expected

@@ -347,7 +347,7 @@ def _execute_check(
 
     notice: str | None = None
     red = not report.passed
-    if expect_fail:
+    if expect_fail and report.passed is not None:
         if red:
             notice = "Suite failed as expected (intentional fail)."
             return CheckResult(
@@ -390,7 +390,7 @@ def _execute_check(
 def _quality_scoring_errored(report: SuiteReport) -> bool:
     for task in report.tasks:
         judge = task.judge if isinstance(task.judge, dict) else None
-        if isinstance(judge, dict) and str(judge.get("status") or "") == "error":
+        if judge and (str(judge.get("status") or "") == "error" or judge.get("quality_unscored")):
             return True
     return False
 
