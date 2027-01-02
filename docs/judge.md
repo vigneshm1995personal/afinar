@@ -153,7 +153,7 @@ A red names the failing check and includes the judge's reason. Example: `Got the
 
 ## Unsure answers and the description check
 
-**Near misses on your own questions.** A Yes/No question with the default 80% bar that comes back at 50% to 79% is shown as `Unsure (78% yes, needs 80%)`, not `No`. When that is the only thing wrong, the case is **not scored**: `afinar check` exits 2, also with `--expect-fail`, and `afinar filing-ready` does not count the run. A clear `No`, any other failure on the case, and a question with its own `pass_if` other than 0.8 still fail it.
+**Near misses on your own questions.** A blocking Yes/No question with the default 80% bar that comes back at 50% to 79% is shown as `Unsure (78% yes, needs 80%)`, not `No`. When that is the only thing wrong with the case, the case is **not scored**, and `afinar filing-ready` does not count that run of it. If no other case failed, `afinar check` exits 2, also with `--expect-fail`. If another case did fail, the suite counts as failed as usual (exit 0 with `--expect-fail`). A clear `No`, any other failure on the case, and a question with its own `pass_if` other than 0.8 still fail it.
 
 **Description check.** A pinned check fails a case when the skill's `description` does not cover the request. Sharing no words with the prompt is not enough on its own: in that case the decision model is asked whether the description covers the request by meaning. The check still fails if the answer is no, the request errors, or no decision model is set up. This is one extra judge request, not counted in the run's judge usage.
 
