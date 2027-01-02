@@ -262,7 +262,7 @@ def test_unsure_suite_cannot_pass_a_check(
     assert result.exit_code == 2
 
 
-def test_optimize_does_not_treat_unsure_as_a_skill_failure(tmp_path: Path) -> None:
+def test_optimize_marks_an_unsure_case_errored(tmp_path: Path) -> None:
     result = CheckResult(report=_unsure_report(tmp_path), exit_code=2, run_id="r")
     outcome = _outcomes_from_check(result).outcomes[0]
     assert (outcome.passed, outcome.errored) == (False, True)
