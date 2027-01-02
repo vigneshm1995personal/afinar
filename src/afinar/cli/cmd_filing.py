@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-from functools import partial
 from pathlib import Path
 
 import typer
@@ -13,9 +12,9 @@ from afinar.allow_root import set_cli_allow_root
 from afinar.cli.gate_output import _exit_with_error
 from afinar.errors import AfinarError
 from afinar.filing_gate import RUN_BUCKET, FilingReport, evaluate_filing_readiness
+from afinar.pack_io import is_pack_file
 from afinar.path_traversal import PathTraversalError
 from afinar.paths import project_root, resolve_user_path
-from afinar.safeguards import SafeguardVerdict, decision_reviewer, skill_files
 
 
 def _print_text_report(report: FilingReport) -> None:
@@ -74,7 +73,7 @@ def _optimize_original(pack: Path) -> Path | None:
     original = out / "original" / pack.name
     if pack.parent.name != "pack" or not (original / "SKILL.md").is_file():
         return None
-    # A link would point the comparison, and the upload, at some other folder.
+    # A link would run some other folder's scripts as the original.
     if any(p.is_symlink() for p in (original.parent, original, original / "SKILL.md")):
         return None
     try:
@@ -85,27 +84,12 @@ def _optimize_original(pack: Path) -> Path | None:
     return original if str(schema).startswith("afinar.optimize/") else None
 
 
-def _compare_safeguards(
-    pack: Path, original: Path | None, candidate: Path | None
-) -> SafeguardVerdict:
-    asked = original is not None
-    if original is None:
-        original = _optimize_original(pack)
-    if original is None:
-        return SafeguardVerdict("unchecked", detail="pass --original <folder of the old skill>")
-    root = project_root()
-    try:
-        old = skill_files(resolve_user_path(original, root))
-        new = skill_files(resolve_user_path(candidate, root) if candidate else pack)
-    except (OSError, PathTraversalError) as exc:
-        message = f"Cannot read a skill folder to compare: {exc}"
-        if asked:
-            raise AfinarError(message, exit_code=2) from exc
-        # Nobody asked for this comparison, so it must not break the command.
-        return SafeguardVerdict("unchecked", detail=message)
-    if old == new:
-        return SafeguardVerdict("ok", probability=0.0)
-    return decision_reviewer(root=root)(old, new)
+def _skill_folder(path: Path, root: Path) -> Path:
+    folder = resolve_user_path(path, root)
+    if not is_pack_file(folder, "SKILL.md"):
+        hint = "Pass --allow-root if the folder is outside the project."
+        raise AfinarError(f"No readable SKILL.md in {folder}", hint=hint, exit_code=2)
+    return folder
 
 
 def filing_ready_cmd(
@@ -129,7 +113,7 @@ def filing_ready_cmd(
         None, "--after-run", help="Run id tested the new skill (repeatable)"
     ),
     original: Path | None = typer.Option(
-        None, "--original", help="Old skill folder, to check no protection was loosened"
+        None, "--original", help="Old skill folder, whose scripts the new ones are probed against"
     ),
     candidate: Path | None = typer.Option(
         None, "--candidate", help="New skill folder (default: the pack)"
@@ -146,8 +130,10 @@ def filing_ready_cmd(
         set_cli_allow_root(allow_root.expanduser().resolve())
     dest = resolve_user_path(pack, project_root())
     try:
-        check = partial(
-            evaluate_filing_readiness,
+        root = project_root()
+        # A folder found automatically may be unreadable; the probes then say so.
+        old = _skill_folder(original, root) if original else _optimize_original(dest)
+        report = evaluate_filing_readiness(
             dest,
             ref=ref,
             min_runs=min_runs,
@@ -155,10 +141,9 @@ def filing_ready_cmd(
             trap_cases=trap_case or [],
             before_runs=before_run or [],
             after_runs=after_run or [],
+            original_skill=old,
+            candidate_skill=_skill_folder(candidate, root) if candidate else None,
         )
-        # Reject bad input before either skill version is sent to the decision model.
-        check()
-        report = check(safeguards=_compare_safeguards(dest, original, candidate))
     except AfinarError as exc:
         _exit_with_error(exc, machine=json_out)
     except PathTraversalError as exc:

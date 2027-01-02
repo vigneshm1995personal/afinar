@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-import dataclasses
 import tempfile
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Sequence
 from functools import partial
 from pathlib import Path
 
+from afinar.case_pack.store import load_case_pack
 from afinar.errors import AfinarError
 from afinar.guard_roots import extra_protected_roots
 from afinar.optimize.cases import load_case_records, split_cases
@@ -19,14 +19,22 @@ from afinar.optimize.checkpoint import (
 )
 from afinar.optimize.editable import EditableSet, load_editable_set
 from afinar.optimize.leak_check import preflight_leak_check
-from afinar.optimize.loop import run_optimize_loop
-from afinar.optimize.models import OptimizeConfig, OptimizeOutcome, OptimizeStatus, SplitResult
+from afinar.optimize.loop import ProbeFn, run_optimize_loop
+from afinar.optimize.models import (
+    OptimizeConfig,
+    OptimizeOutcome,
+    OptimizeStatus,
+    SplitResult,
+    SuiteEvalRun,
+)
 from afinar.optimize.proposer import HarnessOptimizerAgent, OptimizerAgent
 from afinar.optimize.report import REPORT_SCHEMA, write_optimize_outputs
 from afinar.optimize.scoring import GateScorer, Scorer
 from afinar.pack import skill_pack_hash
+from afinar.pack_schema import ArtifactProbe
 from afinar.paths import is_skill_pack
-from afinar.safeguards import Reviewer, SafeguardVerdict, decision_reviewer
+from afinar.probe_sandbox import unavailable_reason
+from afinar.probes import ProbeReport, RunUnit, compare_probes
 
 
 def _validate_out_dir(cfg: OptimizeConfig) -> None:
@@ -75,6 +83,13 @@ def preflight(cfg: OptimizeConfig) -> tuple[EditableSet, SplitResult]:
         trap_overrides=cfg.trap,
     )
     split = split_cases(records, holdout=cfg.holdout, seed=cfg.seed)
+    blocked_here = unavailable_reason() if _declared_probes(cfg.pack) else None
+    if blocked_here:
+        raise AfinarError(
+            f"This pack declares probes, but {blocked_here}.",
+            hint="Run optimize on macOS, or remove `probes` from evals/cases.yaml.",
+            exit_code=2,
+        )
     preflight_leak_check(
         train=split.train,
         held_out=split.held_out,
@@ -107,26 +122,40 @@ def build_plan(cfg: OptimizeConfig, editable: EditableSet, split: SplitResult) -
     }
 
 
-def _checkpointed_review(checkpoint: Checkpoint, review: Reviewer) -> Reviewer:
-    def saved(original: Mapping[str, str], candidate: Mapping[str, str]) -> SafeguardVerdict:
-        return checkpoint.step(
-            "safeguards",
-            [dict(original), dict(candidate)],
-            lambda: review(original, candidate),
-            dataclasses.asdict,
-            lambda data: SafeguardVerdict(**data),
-            # Nothing was judged, so ask again on resume.
-            keep=lambda verdict: verdict.status != "unchecked",
+def _run_units(runs: Sequence[SuiteEvalRun]) -> list[RunUnit]:
+    units: list[RunUnit] = []
+    for run in runs:
+        errored = {o.case_id for o in run.outcomes if o.errored}
+        tasks = (run.raw_report or {}).get("tasks")
+        for task in tasks if isinstance(tasks, list) else []:
+            outputs = task.get("outputs")
+            if isinstance(outputs, list) and task.get("id") not in errored:
+                label = f"run {run.run_id} (case {task.get('id')})"
+                units.append(RunUnit(label, str(task.get("id")), outputs))
+    return units
+
+
+def _declared_probes(pack: Path) -> list[ArtifactProbe]:
+    loaded = load_case_pack(pack)
+    return list(loaded.probes or []) if loaded else []
+
+
+def _probe_fn(pack: Path) -> ProbeFn:
+    probes = _declared_probes(pack)
+
+    def check(old: Sequence[SuiteEvalRun], new: Sequence[SuiteEvalRun]) -> ProbeReport:
+        if not probes:
+            return ProbeReport()
+        # Optimize edits SKILL.md and references only, so both sides ship the same scripts.
+        return compare_probes(
+            probes,
+            original_skill=pack,
+            revised_skill=pack,
+            original_runs=_run_units(old),
+            revised_runs=_run_units(new),
         )
 
-    return saved
-
-
-def _default_reviewer(cfg: OptimizeConfig, *, live: bool) -> Reviewer:
-    if live and not cfg.no_judge:
-        return decision_reviewer(root=cfg.root, pack=cfg.pack)
-    detail = "--no-judge was passed" if cfg.no_judge else "no reviewer was configured"
-    return lambda _original, _candidate: SafeguardVerdict("unchecked", detail=detail)
+    return check
 
 
 def run_optimize(
@@ -134,7 +163,6 @@ def run_optimize(
     *,
     scorer: Scorer | None = None,
     agent: OptimizerAgent | None = None,
-    reviewer: Reviewer | None = None,
     echo: Callable[[str], None] = lambda _msg: None,
 ) -> OptimizeOutcome:
     editable, split = preflight(cfg)
@@ -152,8 +180,6 @@ def run_optimize(
     out = cfg.out.expanduser().resolve()
     checkpoint = Checkpoint.open(out, run_fingerprint(cfg, split), resume=cfg.resume, pack=cfg.pack)
     base_scorer = scorer or GateScorer(cfg)
-    # An injected scorer means no live judge was asked for either.
-    review = reviewer or _default_reviewer(cfg, live=scorer is None)
     active_agent = agent or HarnessOptimizerAgent(
         project_root=cfg.root,
         pack_root=cfg.pack,
@@ -181,7 +207,7 @@ def run_optimize(
                 echo=echo,
                 propose_fn=partial(checkpointed_propose, checkpoint),
                 on_round=checkpoint.write_rounds,
-                review_fn=_checkpointed_review(checkpoint, review),
+                probe_fn=_probe_fn(cfg.pack),
             )
 
         if skill_pack_hash(cfg.pack) != pack_hash_before:

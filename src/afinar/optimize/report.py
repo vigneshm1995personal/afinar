@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import contextlib
-import dataclasses
 import json
 import shlex
 from collections.abc import Mapping, Sequence
@@ -174,7 +173,7 @@ def write_optimize_outputs(
                     min_runs=cfg.verify_runs,
                     guard_cases=cfg.guard,
                     trap_cases=cfg.trap,
-                    safeguards=result.safeguards,
+                    original_skill=orig_dir,
                 )
                 filing_summary = dict(filing.to_dict())
             except AfinarError:
@@ -259,7 +258,6 @@ def write_optimize_outputs(
         "filing_ready": filing_summary,
         "warnings": list(result.warnings),
         "regressions": list(result.regressions),
-        "safeguards": dataclasses.asdict(result.safeguards) if result.safeguards else None,
     }
 
     if resume is not None:

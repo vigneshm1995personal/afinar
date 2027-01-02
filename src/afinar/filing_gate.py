@@ -20,8 +20,8 @@ from afinar.filing_types import ArmCaseDict, FilingReportDict
 from afinar.history import latest_human_verdicts, load_all_history
 from afinar.pack_io import is_pack_file, read_pack_text
 from afinar.paths import is_skill_pack
-from afinar.regressions import against_original
-from afinar.safeguards import SafeguardVerdict
+from afinar.probes import Runner, RunUnit, probe_pack
+from afinar.regressions import case_regressions
 
 ARMS: tuple[str, str] = ("before", "after")
 RUN_BUCKET = "__run__"
@@ -378,7 +378,9 @@ def evaluate_filing_readiness(
     trap_cases: Sequence[str] = (),
     before_runs: Sequence[str] = (),
     after_runs: Sequence[str] = (),
-    safeguards: SafeguardVerdict | None = None,
+    original_skill: Path | None = None,
+    candidate_skill: Path | None = None,
+    probe_runner: Runner | None = None,
 ) -> FilingReport:
     root = Path(pack_root)
     rows = load_all_history(root, require_readable=True)
@@ -417,6 +419,7 @@ def evaluate_filing_readiness(
             arms[arm][cid] = CaseArmCounts()
 
     unassigned: list[UnassignedRun] = []
+    made: dict[str, list[RunUnit]] = {arm: [] for arm in ARMS}  # what counted runs left behind
     human_used = 0
 
     for row in run_rows:
@@ -453,6 +456,10 @@ def evaluate_filing_readiness(
                 counts.excluded.empty += 1
             else:
                 counts.counted += 1
+                outputs = task.get("outputs") if task is not None else None
+                if case_id is not None and isinstance(outputs, list):
+                    label = f"{arm} run {run_id} (case {case_id})"
+                    made[arm].append(RunUnit(label, case_id, outputs))
                 if verdict == "pass":
                     counts.passed += 1
                 else:
@@ -506,9 +513,17 @@ def evaluate_filing_readiness(
     before_results, after_results = (
         {c: (_cnt(arm, c).passed, _cnt(arm, c).counted) for c in others} for arm in ARMS
     )
-    extra_reasons, extra_warnings = against_original(before_results, after_results, safeguards)
-    reasons.extend(extra_reasons)
-    warnings.extend(extra_warnings)
+    reasons.extend(f"regression {line}" for line in case_regressions(before_results, after_results))
+    probe_reasons, probe_warnings = probe_pack(
+        root,
+        made["before"],
+        made["after"],
+        original_skill=original_skill,
+        candidate_skill=candidate_skill,
+        runner=probe_runner,
+    )
+    reasons.extend(probe_reasons)
+    warnings.extend(probe_warnings)
 
     trap_before_passed = sum(_cnt("before", c).passed for c in trap_ids)
     trap_before_counted = sum(_cnt("before", c).counted for c in trap_ids)

@@ -8,7 +8,14 @@ from pathlib import Path
 from typing import Any, Literal
 
 import yaml
-from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
 
 from afinar.errors import SuiteError, friendly_validation_error
 
@@ -74,6 +81,25 @@ class ExtraQuestion(BaseModel):
             return _on_fail_value(value, default="block")
         except SuiteError as exc:
             raise ValueError(exc.message) from exc
+
+
+class ArtifactProbe(BaseModel):
+    """Scripts to run directly, and inputs a revised skill must keep blocking."""
+
+    model_config = ConfigDict(extra="forbid")
+    artifacts: list[str] = Field(min_length=1)  # shipped in the skill, or written by a run
+    inputs: list[str] = Field(min_length=1)
+    stdin_field: str | None = None  # dotted JSON key for the input; none means plain stdin
+    block_exit: int = Field(default=2, ge=1, le=255)
+    mutate: Literal["shell", "none"] = "shell"
+
+    @field_validator("artifacts")
+    @classmethod
+    def _inside_the_skill(cls, value: list[str]) -> list[str]:
+        for item in value:
+            if item.startswith("/") or "\\" in item or ".." in item.split("/") or not item:
+                raise ValueError(f"`{item}` must be a relative path without `..`")
+        return value
 
 
 class JudgeBlock(BaseModel):

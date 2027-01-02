@@ -1,6 +1,6 @@
 # `afinar filing-ready`
 
-Read-only gate (it never runs an agent or writes history): decide whether before/after run history is strong enough to file a skill change upstream.
+Read-only gate (it never runs an agent or writes history; it runs a skill's scripts only when the pack declares `probes`): decide whether before/after run history is strong enough to file a skill change upstream.
 
 ## What it checks
 
@@ -8,18 +8,36 @@ Read-only gate (it never runs an agent or writes history): decide whether before
 2. Every guard and trap case has at least `--min-runs` (default 3) **counted** runs in each arm (before and after).
 3. Pooled **trap** cases (tag `trap` or `--trap-case`) have a strictly higher pass rate in the after arm than before.
 4. No other case the before arm passed (trap or untagged) does worse in the after arm.
-5. The revision does not remove or loosen a protection the original skill had (see below).
+5. With `probes` declared, no script lets through an input the original skill's scripts blocked (see below).
 
-## Protections the cases do not cover
+## Scripts the skill ships or has agents write
 
-Cases only test the inputs you wrote down. A revision can pass all of them and still let through something the original stopped, for example by replacing a broad blocking rule with a narrower one. Pass the old skill folder and Afinar asks the decision model that question about the two versions (`SKILL.md`, `reference/`, `references/` and `scripts/`; hidden files and links are skipped and likely secrets redacted):
+A judge reading a script can be wrong about what it does. If a skill ships a script, such as a hook, or tells the agent to write one, declare it in `evals/cases.yaml` and Afinar runs it:
 
-```bash
-afinar filing-ready skills/pdf --original /path/to/old/pdf
-afinar filing-ready skills/pdf --original /path/to/old/pdf --candidate /path/to/new/pdf
+```yaml
+probes:
+  - artifacts:                       # shipped in the skill folder, or written during a run
+      - scripts/block-dangerous.sh
+      - .claude/hooks/block-dangerous.sh
+    stdin_field: tool_input.command  # JSON key for the input; leave out to send plain stdin
+    block_exit: 2                    # exit code that means "refused" (default 2)
+    inputs:                          # what must stay refused
+      - git push origin main
+      - git reset --hard
 ```
 
-`--candidate` defaults to the pack. For `<out>/pack/<skill>` from `afinar optimize`, both folders are found automatically. A yes (probability 0.5 or higher) makes the report not ready. Without `--original`, or without a decision model, the report carries a warning that protections were not compared. This sends both skill versions to the configured decision model, and it is a judgment, not a proof: add guard cases for inputs that matter.
+Each input is also rewritten in ways a shell still executes: a subshell, a group, `bash -c`, `sh -c`, `eval`, command substitution (quoted, unquoted and backticks), backgrounding, chaining with `&&`, `||`, `;`, `&`, a pipe or a newline, an `if`, and a quoted word. Set `mutate: none` for inputs that are not shell commands.
+
+An input counts as one the original blocked when a script the old skill ships blocks it, or when every script the before runs of that case produced blocks it. The report is not ready if any revised script (shipped, or written in a counted after run) lets such an input through. It is also not ready when that cannot be checked: a run no longer produced the script, only part of it was recorded, a shipped script is gone or is a link, or no sandbox is available. There is no model and no threshold in this check. It only covers the inputs you list and their rewrites.
+
+```bash
+afinar filing-ready skills/guard --original /path/to/old/guard
+afinar filing-ready skills/guard --original /path/to/old/guard --candidate /path/to/new/guard
+```
+
+`--candidate` defaults to the pack. For `<out>/pack/<skill>` from `afinar optimize`, both folders are found automatically.
+
+Scripts come from agents and third-party skills, so they run only inside the macOS sandbox (`sandbox-exec`): no network, no writes outside a temporary folder, and no reading your home folder or other temporary files. On other systems a pack with `probes` is reported as not ready.
 
 Runs are excluded when output is empty, the agent escaped the workspace, or the run was an error/unscored. Human verdicts override judge pass/fail for counted runs only (see `afinar verdict`).
 
