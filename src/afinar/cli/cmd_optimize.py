@@ -101,6 +101,11 @@ def optimize_cmd(
         "--out",
         help="Output folder for fixed SKILL.md, runnable pack, diff, and report",
     ),
+    resume: Path | None = typer.Option(
+        None,
+        "--resume",
+        help="--out folder of a stopped run: reuse its finished steps (same pack and options)",
+    ),
     sandbox: str = typer.Option("local", "--sandbox", help=base._SANDBOX_HELP),
     timeout: int | None = typer.Option(None, "--timeout", help="Per-task timeout seconds"),
     no_judge: bool = typer.Option(False, "--no-judge", help="Skip the decision model"),
@@ -133,6 +138,14 @@ def optimize_cmd(
             ),
             machine=json_out,
         )
+    if resume is not None:
+        resume = resume.expanduser().resolve()
+        if out is not None and out.expanduser().resolve() != resume:
+            _exit_with_error(
+                AfinarError("--resume and --out name different folders.", exit_code=2),
+                machine=json_out,
+            )
+        out = resume
     out_dir = (
         out.expanduser().resolve() if out is not None else _default_out_dir(root, resolved_pack)
     )
@@ -154,6 +167,7 @@ def optimize_cmd(
         trap=tuple(trap or ()),
         guard=tuple(guard or ()),
         dry_run=dry_run,
+        resume=resume is not None,
         command=_format_invoked_command(),
         source="cli",
     )

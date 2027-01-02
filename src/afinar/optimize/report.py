@@ -141,6 +141,7 @@ def write_optimize_outputs(
     editable: EditableSet,
     split: SplitResult,
     result: LoopResult,
+    resume: Mapping[str, object] | None = None,
 ) -> dict[str, object]:
     out = cfg.out.expanduser().resolve()
     out.mkdir(parents=True, exist_ok=True)
@@ -253,6 +254,9 @@ def write_optimize_outputs(
         "filing_ready": filing_summary,
         "warnings": list(result.warnings),
     }
+
+    if resume is not None:
+        report["resume"] = dict(resume)
 
     (out / "report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     (out / "report.md").write_text(_format_markdown(report), encoding="utf-8")

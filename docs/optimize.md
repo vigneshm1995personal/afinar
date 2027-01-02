@@ -36,7 +36,24 @@ Under `--out`:
 - `optimized/<skill>/SKILL.md` — the fixed skill (and any edited `reference/` files)
 - `pack/<skill>/` — self-contained copy of the pack with the fixed `SKILL.md` and `evals/history/` containing the stamped `before` and `after` runs
 - `combined.diff` — unified diff from original to optimized
+- `checkpoint/` — each finished evaluation and proposal, and `rounds.json` with every round's gate or eval verdict
 - `report.json` & `report.md` — schema `afinar.optimize/v1`, recording the exact `command`, `harness`, `agent_model`, `optimizer_harness`, `optimizer_model`, `judge`, `split`, `before`, `after`, `rounds`, `before_run_ids`, `after_run_ids`, `delta_command`, `filing_ready_command`, and `filing_ready` summary
+
+## Resuming a stopped run
+
+Each evaluation and each proposal is saved under `<out>/checkpoint/` as soon as it finishes. If the run stops (timeout, crash, a blocked harness, a voided check, or a killed process), run the same command with `--resume`:
+
+```bash
+afinar optimize skills/my-skill --harness cursor-agent --verify-runs 3 --resume /tmp/my-skill-opt
+```
+
+- Finished steps are reused, not run again. The step that was running when the run stopped is run from the start.
+- The pack files, split, options and Afinar version must match the checkpoint. Anything that changed is named and the resume is refused (exit 2).
+- A resumed report has a `resume` block and a warning with the number of resumes, the number of reused steps, and what stopped the run. A voided check stays on the record this way, even though the resumed run checks it again.
+- A run into an `--out` that holds an unfinished checkpoint is refused, so finished steps are not thrown away by accident.
+- The checkpoint includes held-out case results. It is a protected folder for the proposer.
+
+The `optimize_skill` MCP tool writes checkpoints too; resuming is CLI-only.
 
 ## Downstream verification
 

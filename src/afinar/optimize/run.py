@@ -4,10 +4,17 @@ from __future__ import annotations
 
 import tempfile
 from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 
 from afinar.errors import AfinarError
 from afinar.optimize.cases import load_case_records, split_cases
+from afinar.optimize.checkpoint import (
+    Checkpoint,
+    CheckpointScorer,
+    checkpointed_propose,
+    run_fingerprint,
+)
 from afinar.optimize.editable import EditableSet, load_editable_set
 from afinar.optimize.leak_check import preflight_leak_check
 from afinar.optimize.loop import run_optimize_loop
@@ -116,44 +123,63 @@ def run_optimize(
         )
 
     pack_hash_before = skill_pack_hash(cfg.pack)
-    active_scorer = scorer or GateScorer(cfg)
+    out = cfg.out.expanduser().resolve()
+    checkpoint = Checkpoint.open(out, run_fingerprint(cfg, split), resume=cfg.resume)
+    base_scorer = scorer or GateScorer(cfg)
     active_agent = agent or HarnessOptimizerAgent(
         project_root=cfg.root,
         pack_root=cfg.pack,
         harness_name=cfg.optimizer_harness or cfg.harness,
         model=cfg.optimizer_model or cfg.model,
         timeout_sec=cfg.timeout or 300,
-        protected_roots=(cfg.pack.resolve(),),
+        # The checkpoint holds held-out results, which the proposer must never read.
+        protected_roots=(cfg.pack.resolve(), checkpoint.path),
     )
 
-    with tempfile.TemporaryDirectory(prefix="afinar-opt-proposer-") as tmp:
-        loop_result = run_optimize_loop(
+    echo(f"Saving each step; if the run stops, continue with --resume {out}")
+    try:
+        active_scorer = CheckpointScorer(base_scorer, checkpoint)
+        with tempfile.TemporaryDirectory(prefix="afinar-opt-proposer-") as tmp:
+            loop_result = run_optimize_loop(
+                cfg,
+                editable=editable,
+                split=split,
+                scorer=active_scorer,
+                agent=active_agent,
+                proposer_ws=Path(tmp).resolve(),
+                echo=echo,
+                propose_fn=partial(checkpointed_propose, checkpoint),
+                on_round=checkpoint.write_rounds,
+            )
+
+        if skill_pack_hash(cfg.pack) != pack_hash_before:
+            raise AfinarError(
+                "Source skill pack was modified during optimize.",
+                exit_code=2,
+            )
+
+        warning = checkpoint.resume_warning()
+        if warning:
+            loop_result.warnings.append(warning)
+        report = write_optimize_outputs(
             cfg,
             editable=editable,
             split=split,
-            scorer=active_scorer,
-            agent=active_agent,
-            proposer_ws=Path(tmp).resolve(),
-            echo=echo,
+            result=loop_result,
+            resume=checkpoint.resume_summary(),
         )
-
-    if skill_pack_hash(cfg.pack) != pack_hash_before:
-        raise AfinarError(
-            "Source skill pack was modified during optimize.",
-            exit_code=2,
-        )
-
-    report = write_optimize_outputs(
-        cfg,
-        editable=editable,
-        split=split,
-        result=loop_result,
-    )
+    except BaseException as exc:
+        checkpoint.interrupted(exc)
+        if isinstance(exc, AfinarError) and checkpoint.saved_steps:
+            saved = f"Finished steps are saved; continue with --resume {out}."
+            exc.hint = f"{exc.hint}\n{saved}" if exc.hint else saved
+        raise
+    checkpoint.finish()
     status: OptimizeStatus = "pass" if loop_result.passed else "fail"
     return OptimizeOutcome(
         status=status,
         exit_code=0 if loop_result.passed else 1,
         stopped_reason=loop_result.stopped_reason,
-        out_dir=cfg.out.expanduser().resolve(),
+        out_dir=out,
         report=report,
     )
