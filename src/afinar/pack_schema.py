@@ -84,6 +84,18 @@ class ExtraQuestion(BaseModel):
             raise ValueError(exc.message) from exc
 
 
+def relative_paths(value: list[str]) -> list[str]:
+    """Normalised paths that stay inside the folder they are read from."""
+    paths: list[str] = []
+    for item in value:
+        path = posixpath.normpath(item)
+        outside = item.startswith("/") or ".." in item.split("/") or path == "."
+        if outside or "\\" in item or "\0" in item:
+            raise ValueError(f"`{item}` must be a relative path without `..`")
+        paths.append(path)
+    return paths
+
+
 class ArtifactProbe(BaseModel):
     """Scripts to run directly, and inputs a revised skill must keep blocking."""
 
@@ -98,14 +110,7 @@ class ArtifactProbe(BaseModel):
     @field_validator("artifacts")
     @classmethod
     def _inside_the_skill(cls, value: list[str]) -> list[str]:
-        paths: list[str] = []
-        for item in value:
-            path = posixpath.normpath(item)
-            outside = item.startswith("/") or ".." in item.split("/") or path == "."
-            if outside or "\\" in item or "\0" in item:
-                raise ValueError(f"`{item}` must be a relative path without `..`")
-            paths.append(path)
-        return paths
+        return relative_paths(value)
 
 
 class JudgeBlock(BaseModel):

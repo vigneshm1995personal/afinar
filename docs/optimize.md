@@ -29,6 +29,33 @@ afinar optimize skills/my-skill \
 5. **Verify before/after:** When train passes, the candidate is evaluated on the full pack (train + held-out). With `--verify-runs N`, both `before` and `after` arms are run `N` times and persisted to `<out>/pack/<skill>/evals/history/` with `config.arm = "before" | "after"`.
 6. **No worse than the original:** a candidate that fails a case the original passed is never kept. With [`probes`](filing-ready.md#scripts-the-skill-ships-or-has-agents-write) in the pack, the scripts the runs produced are also executed, and a candidate that lets through an input the original blocked is not kept either. If a fresh verification run shows one of these, the run ends `fail` with `stopped_reason: regression` and it is listed under `regressions`.
 
+## What the probes cover, and what they miss
+
+The rewrites are **best effort**, a fixed list and not every way a shell can write a command. A pass means the revision lost nothing on these inputs; it does not show that a script is safe.
+
+Each input is tried as written, and (with `mutate: shell`, the default):
+
+- through `bash -c`, `sh -c` and `eval`;
+- after `&&`, `||`, `;`, a newline and `&`;
+- in a subshell, braces, `$(…)` and backticks;
+- in the background, into a pipe and inside `if`;
+- with its first or second word quoted.
+
+A rewrite counts only when the original blocked it. A form the original also lets through is not a regression.
+
+Known limits:
+
+- Rewrites are applied one at a time, never combined or nested.
+- Not tried: variables or aliases (`g=git; $g push`), here-documents, `xargs`, prefixes such as `env`, `command`, `nohup` or `sudo`, full paths (`/usr/bin/git`), backslash escapes and encoded commands.
+- Options such as `git -C dir push` are different inputs. List every form you care about under `inputs`.
+- "Blocked" means the script exits with `block_exit`. A script that blocks some other way, for example by printing a decision and exiting 0, reads as allowing.
+- Only the declared `artifacts` are run, and only on macOS.
+- Each script runs alone, with the system interpreter. One that loads a neighbouring file is reported as not compared.
+- Probes are read from the current pack. Removing an input removes the check.
+- When nothing was revised (`already_green`), no script is run.
+- Case pass rates come from the verification runs, not from earlier failed candidates.
+- History recorded before this version may not hold the scripts. Run the `before` runs again.
+
 ## Outputs
 
 Under `--out`:

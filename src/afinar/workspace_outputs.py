@@ -261,19 +261,28 @@ def _output_row(workspace: Path, rel: str, expected: set[str]) -> dict[str, Any]
     return enrich_output_row(row, dest)
 
 
+def _is_linked(workspace: Path, rel: str) -> bool:
+    """A link is never followed: it could point at any file on this machine."""
+    path = workspace / rel
+    return os.path.realpath(path) != os.path.join(os.path.realpath(workspace), rel)
+
+
+def _linked_rows(workspace: Path, paths: set[str]) -> list[dict[str, object]]:
+    return [
+        {"path": rel, "present": True, "body": None, "omitted": "link"}
+        for rel in sorted(paths)
+        if os.path.lexists(workspace / rel) and _is_linked(workspace, rel)
+    ]
+
+
 def _probed_rows(
     workspace: Path, paths: set[str], baseline: dict[str, tuple[int, int]] | None
 ) -> list[dict[str, object]]:
     """Scripts the pack probes, read by name: no folder is skipped and no judge limit applies."""
     rows: list[dict[str, object]] = []
-    root = os.path.realpath(workspace)
     for rel in sorted(paths):
         path = workspace / rel
-        # A link is never followed: it could point at any file on this machine.
-        if os.path.realpath(path) != os.path.join(root, rel):
-            if os.path.lexists(path):
-                rows.append({"path": rel, "present": True, "body": None, "omitted": "link"})
-        elif path.is_file() and _agent_changed(rel, path, baseline):
+        if path.is_file() and _agent_changed(rel, path, baseline):
             rows.append(_output_row(workspace, rel, {rel}))
     return rows
 
@@ -322,6 +331,9 @@ def collect_workspace_outputs(
         body_bytes += extra
         rows.append(row)
 
+    for row in _linked_rows(workspace, probed):
+        seen.add(str(row["path"]))  # so no later rule reads through the link
+        rows.append(row)
     for rel in expected_list:
         take(rel, force=True)
     for rel in preferred + others:

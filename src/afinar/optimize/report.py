@@ -163,6 +163,7 @@ def write_optimize_outputs(
     copy_pack_tree(cfg.pack, pack_dir, include_evals=True)
     _write_files(pack_dir, result.best_files)
 
+    (out / "report.json").unlink(missing_ok=True)  # an old run's findings are not this one's
     need_temp_allow = not out.is_relative_to(cfg.root.resolve())
     allow_ctx = temporary_allow_root(out) if need_temp_allow else contextlib.nullcontext()
     with allow_ctx:

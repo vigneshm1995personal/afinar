@@ -35,8 +35,10 @@ def interpreter(name: str, body: str) -> list[str] | None:
         words = first[2:].split()
         for index, word in enumerate(words):
             for known in _INTERPRETERS:
-                if Path(word).name == known or Path(word).name.startswith(f"{known}."):
-                    program = shutil.which(known, path=_PATH)
+                name = Path(word).name
+                if name == known or name.startswith(f"{known}."):
+                    # The version it asks for or nothing: another one may read it differently.
+                    program = shutil.which(name, path=_PATH)
                     return [program, *words[index + 1 :]] if program else None
         return None
     known_name = _SUFFIXES.get(Path(name).suffix)

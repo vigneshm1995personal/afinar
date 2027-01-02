@@ -21,7 +21,7 @@ from afinar.history import latest_human_verdicts, load_all_history
 from afinar.pack_io import is_pack_file, read_pack_text
 from afinar.paths import is_skill_pack
 from afinar.probes import Runner, RunUnit, probe_pack
-from afinar.regressions import case_regressions
+from afinar.regressions import case_regressions, optimize_findings
 
 ARMS: tuple[str, str] = ("before", "after")
 RUN_BUCKET = "__run__"
@@ -453,7 +453,7 @@ def evaluate_filing_readiness(
                 outputs = task.get("outputs") if task is not None else None
                 label = f"{arm} run {run_id} (case {case_id})"
                 kept = outputs if isinstance(outputs, list) else []
-                scored = bucket not in {"escaped", "error", "empty"}
+                scored = bucket not in {"escaped", "error"}  # "empty" still owes its script
                 made[arm].append(RunUnit(label, case_id, kept, scored=scored))
             if bucket == "escaped":
                 counts.excluded.escaped += 1
@@ -517,6 +517,7 @@ def evaluate_filing_readiness(
         {c: (_cnt(arm, c).passed, _cnt(arm, c).counted) for c in others} for arm in ARMS
     )
     reasons.extend(f"regression {line}" for line in case_regressions(before_results, after_results))
+    reasons.extend(optimize_findings(root))
     probe_reasons, probe_warnings = probe_pack(
         root,
         made["before"],

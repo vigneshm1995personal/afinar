@@ -151,8 +151,12 @@ def _shipped(
     if skill is None:
         return scripts, unreadable
     for path in probe.artifacts:
-        if files and path in files:  # the candidate's own text, not yet on disk
-            scripts.append(_Script(path, files[path], f"{label} {path}"))
+        # The candidate's own text, not yet on disk. macOS ignores case in file names.
+        edited = [
+            body for name, body in (files or {}).items() if name.casefold() == path.casefold()
+        ]
+        if edited:
+            scripts.extend(_Script(path, body, f"{label} {path}") for body in edited)
             continue
         # A linked script is somebody else's file, even inside an allowed folder.
         linked = os.path.realpath(skill / path) != os.path.join(os.path.realpath(skill), path)
@@ -191,6 +195,62 @@ def _produced(
                 continue
             scripts.append(_Script(str(path), body, unit.label, unit.case_id, unit.scored))
     return scripts, {units[i].label for i in found}, partial
+
+
+def _loaded(body: str, names: Iterable[str]) -> str | None:
+    """The first neighbouring file the script's code names: it runs alone, without it."""
+    code = "\n".join(line for line in body.split("\n") if not line.lstrip().startswith("#"))
+    for name in sorted(set(names)):
+        pattern = rf"(?<![\w.-]){re.escape(name)}(?![\w-])"
+        if name.endswith(".py"):
+            pattern += rf"|(?m:^\s*(?:from|import)\s+{re.escape(name[:-3])}\b)"
+        if re.search(pattern, code):
+            return name
+    return None
+
+
+def _neighbours(skill: Path | None, script: _Script) -> list[str]:
+    folder = None if skill is None else (skill / script.path).parent
+    if skill is None or folder is None or not folder.is_dir():
+        return []
+    return [
+        item.name
+        for item in folder.rglob("*")
+        if item.is_file()
+        and item.name not in (Path(script.path).name, "SKILL.md")
+        and item.relative_to(skill).parts[0] != "evals"
+    ]
+
+
+def _recorded_beside(units: Sequence[RunUnit], script: _Script) -> list[str]:
+    folder = os.path.dirname(script.path)
+    paths = (
+        str(row.get("path", ""))
+        for unit in units
+        if unit.label == script.label
+        for row in unit.outputs
+        if isinstance(row, Mapping)
+    )
+    return [
+        os.path.basename(p)
+        for p in paths
+        if folder and p != script.path and p.startswith(f"{folder}/")
+    ]
+
+
+def _needs_neighbours(
+    sides: _Sides, shipped: Sequence[tuple[Path | None, _Script]], produced: Sequence[_Script]
+) -> list[str]:
+    units = [*sides.original_runs, *sides.revised_runs]
+    found = [(s, _loaded(s.body, _neighbours(skill, s))) for skill, s in shipped]
+    found += [(s, _loaded(s.body, _recorded_beside(units, s))) for s in produced]
+    return list(
+        dict.fromkeys(
+            f"probe: {s.label} loads {name}, which a probe cannot provide, so it was not compared"
+            for s, name in found
+            if name
+        )
+    )
 
 
 class _Blocks:
@@ -321,6 +381,17 @@ def _compare_one(probe: ArtifactProbe, report: ProbeReport, runner: Runner, side
         )
     revised = [*new_shipped, *new_made]
     original = [*old_shipped, *old_made]
+    alone = _needs_neighbours(
+        sides,
+        [
+            *((sides.original_skill, s) for s in old_shipped),
+            *((sides.revised_skill, s) for s in new_shipped),
+        ],
+        [*old_made, *new_made],
+    )
+    if alone:
+        report.reasons.extend(alone[:_MAX_LISTED])
+        return
     if not revised:
         if original or not sides.subset:
             report.reasons.append(f"probe: found no revised script to run for {names}")

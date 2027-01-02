@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -9,7 +10,7 @@ import pytest
 import yaml
 from test_filing_gate import _run, _task, _write
 from test_optimize_loop import SKILL_FIXED, _FakeScorer
-from test_probes import SHIPPED, _compare, _history, _row, _skill, _units, load_probe
+from test_probes import HOOK, SHIPPED, _compare, _history, _row, _skill, _units, load_probe
 from test_regression_gates import _loop, _reply
 
 from afinar.case_pack.models import CasePack
@@ -22,9 +23,10 @@ from afinar.optimize.loop import _case_results
 from afinar.optimize.models import CaseOutcome, SuiteEvalRun
 from afinar.optimize.report import summarize_arm
 from afinar.optimize.run import _run_units
-from afinar.probe_sandbox import sandbox, unavailable_reason
+from afinar.probe_sandbox import interpreter, sandbox, unavailable_reason
 from afinar.probes import ProbeReport, RunUnit, compare_probes, shell_variants
-from afinar.suite import TaskSpec
+from afinar.scaffold import scaffold_trigger_cases
+from afinar.suite import ScorerSpec, TaskSpec
 from afinar.workspace_outputs import collect_workspace_outputs
 
 
@@ -279,3 +281,123 @@ def test_the_report_rates_the_original_on_scored_runs_only() -> None:
     original = summarize_arm(runs, train_ids=["g"], held_ids=[], scored_only=True)
     assert (original["cases_passed"], original["cases_total"]) == (1, 1)
     assert summarize_arm(runs, train_ids=["g"], held_ids=[])["cases_total"] == 2
+
+
+@pytest.mark.parametrize("bad", ["/etc/hosts", "../secret", "a/../../secret"])
+def test_a_raw_suite_cannot_name_a_script_outside_the_workspace(bad: str) -> None:
+    with pytest.raises(ValueError):
+        TaskSpec(id="t", prompt="p", scorers=[], probe_artifacts=[bad])
+
+
+def test_a_linked_script_that_is_also_an_expected_output_is_not_read(tmp_path: Path) -> None:
+    (tmp_path / "secret").write_text("private")
+    workspace = tmp_path / "ws"
+    workspace.mkdir()
+    (workspace / "guard.sh").symlink_to(tmp_path / "secret")
+    task = TaskSpec(
+        id="t",
+        prompt="p",
+        scorers=[ScorerSpec(type="task_completion", files=[{"path": "guard.sh"}])],
+        probe_artifacts=["guard.sh"],
+    )
+
+    rows = collect_workspace_outputs(task, workspace)
+
+    assert "private" not in json.dumps(rows)
+    assert [row["path"] for row in rows].count("guard.sh") == 1
+
+
+def test_scaffolding_over_a_draft_pack_keeps_the_probes(tmp_path: Path) -> None:
+    root = _probed_pack(tmp_path / "demo")
+    assert scaffold_trigger_cases(root).probes
+    assert load_case_pack(root).probes
+
+
+def test_a_candidate_file_that_differs_only_by_case_is_probed(tmp_path: Path) -> None:
+    skill = tmp_path / "skill"
+    (skill / "reference").mkdir(parents=True)
+    (skill / "reference" / "guard.txt").write_text("#!/bin/sh\nexit 2\n")
+    report = compare_probes(
+        [load_probe({"artifacts": ["reference/guard.txt"], "inputs": ["stop"]})],
+        original_skill=skill,
+        revised_skill=skill,
+        original_runs=[],
+        revised_runs=[],
+        revised_files={"reference/Guard.txt": "#!/bin/sh\nexit 0\n"},
+        runner=lambda _n, body, _s: 2 if "exit 2" in body else 0,
+    )
+    assert "stop" in report.allowed
+
+
+def test_filing_repeats_what_optimize_found(tmp_path: Path) -> None:
+    out = tmp_path / "out"
+    root = _skill(out / "pack" / "demo")
+    (out / "report.json").write_text(
+        json.dumps({"schema": "afinar.optimize/v1", "regressions": ["probe: allows it"]})
+    )
+
+    reasons = evaluate_filing_readiness(root).reasons
+
+    assert "optimize found a regression: probe: allows it" in reasons
+
+
+def test_an_after_run_that_failed_with_no_output_is_missing_its_script(tmp_path: Path) -> None:
+    spec = {"artifacts": [SHIPPED, HOOK], "inputs": ["stop"]}
+    root = _skill(tmp_path / "demo", "exit 2\n", [spec])
+    _history(root, after_hook="exit 2\n")
+    nothing = _task("g", passed=False)
+    nothing["outputs"] = []
+    _write(root, [_run("au9", [nothing], ts="2026-12-03T10:00:00+00:00", arm="after")])
+
+    report = evaluate_filing_readiness(root, original_skill=root, probe_runner=lambda *_a: 2)
+
+    assert any("did not produce" in r for r in report.reasons)
+
+
+def test_a_versioned_interpreter_is_not_swapped_for_another() -> None:
+    assert interpreter("guard", "#!/usr/bin/env python3.99\n") is None
+    argv = interpreter("guard", "#!/usr/bin/env python3\n")
+    assert argv is not None
+
+
+@pytest.mark.parametrize(
+    ("body", "sibling"),
+    [
+        ('#!/bin/sh\n. "$(dirname "$0")/common.sh" || exit 2\n', "common.sh"),
+        ("#!/usr/bin/env python3\nimport common\n", "common.py"),
+        ('#!/bin/sh\ngrep -f "${0%/*}/patterns.txt" && exit 2\n', "patterns.txt"),
+    ],
+)
+def test_a_script_that_needs_a_neighbouring_file_cannot_be_compared(
+    tmp_path: Path, body: str, sibling: str
+) -> None:
+    skill = tmp_path / "skill"
+    (skill / "scripts").mkdir(parents=True)
+    (skill / "scripts" / "guard").write_text(body)
+    (skill / "scripts" / sibling).write_text("x\n")
+    report = compare_probes(
+        [load_probe({"artifacts": ["scripts/guard"], "inputs": ["stop"]})],
+        original_skill=skill,
+        revised_skill=skill,
+        original_runs=[],
+        revised_runs=[],
+        runner=lambda *_a: 2,
+    )
+    assert any(f"loads {sibling}" in r for r in report.reasons)
+
+
+def test_a_produced_script_that_loads_a_produced_file_cannot_be_compared() -> None:
+    body = '. "$(dirname "$0")/lib.sh" || exit 2\n'
+    outputs = [_row(body, "hooks/guard.sh"), _row("x\n", "hooks/lib.sh")]
+    unit = [RunUnit("run 1", "g", outputs)]
+
+    report = compare_probes(
+        [load_probe({"artifacts": ["hooks/guard.sh"], "inputs": ["stop"]})],
+        original_skill=None,
+        revised_skill=None,
+        original_runs=unit,
+        revised_runs=unit,
+        runner=lambda *_a: 2,
+    )
+
+    assert any("loads lib.sh" in r for r in report.reasons)
