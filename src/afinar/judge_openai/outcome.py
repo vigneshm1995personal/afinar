@@ -24,6 +24,7 @@ from afinar.judge_bank import (
 from afinar.judge_context import workspace_files_for_judge
 from afinar.judge_images import collect_images
 from afinar.judge_openai.backend import DEFAULT_TIMEOUT_SEC, DISPLAY_NAME
+from afinar.judge_openai.description_fit import description_fits
 from afinar.judge_openai.judge_usage import _sum_judge_usage
 from afinar.judge_openai.payload import (
     _cell_entry,
@@ -41,6 +42,7 @@ from afinar.judge_spec import (
     spec_verdict,
 )
 from afinar.judge_spec.builtin_advisory import BuiltinAdvisory, builtin_advisories
+from afinar.judge_spec.unsure import is_unsure
 from afinar.span_facts import resolve_log_facts
 from afinar.span_facts.resolve import coerce_expected_output_paths
 from afinar.supplied_inputs import rescind_grounded_invention, supplied_state
@@ -86,6 +88,7 @@ class JudgePayload(TypedDict):
     scoring_endpoint: NotRequired[str]
     upstream: NotRequired[str]
     extra_failure_ids: NotRequired[dict[str, str]]
+    unsure_failures: NotRequired[list[str]]
     votes: NotRequired[list[Any]]
 
 
@@ -110,6 +113,8 @@ def _extra_cell(question: JudgeQuestion, raw: Any) -> tuple[ExtraCell, Mapping[s
             except (TypeError, ValueError):
                 threshold = 0.8
         cell["choice"] = "Yes" if probability >= threshold else "No"
+        if is_unsure(question, probability, threshold):
+            cell["choice"] = "Unsure"
     elif isinstance(raw, Mapping) and raw.get("score") is not None:
         cell["score"] = raw.get("score")
         cell["choice"] = str(raw.get("score"))
@@ -514,6 +519,11 @@ class OutcomeJudge:
             extra_failures=extra_failures,
         )
         payload["extra_failure_ids"] = dict(extra_map)
+        payload["unsure_failures"] = [
+            extra_map[q.id]
+            for q in resolved.extras
+            if q.id in extra_map and cells[q.id].get("choice") == "Unsure"
+        ]
         payload["review"] = bool(passed) and (
             any(
                 isinstance(cell, dict) and cell.get("status") == "unsure" for cell in cells.values()
@@ -546,6 +556,10 @@ class OutcomeJudge:
         payload["score_no_trigger"] = spec.score_no_trigger
         payload["extra_failures"] = list(extra_failures or [])
         return payload
+
+    def description_fits(self, prompt: str, description: str) -> bool | None:
+        """Does this skill description cover the request? None when the judge can't say."""
+        return description_fits(self.backend, prompt, description, timeout_sec=self.timeout_sec)
 
     def explain_fail(
         self,

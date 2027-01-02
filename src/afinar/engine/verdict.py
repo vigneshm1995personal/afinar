@@ -239,6 +239,13 @@ def _no_trigger_skipped_judge(judge: Judge | None) -> dict[str, Any]:
     }
 
 
+def _only_unsure(judge: Mapping[str, Any], extra: list[str]) -> bool:
+    """Every reason to fail is a near-miss Yes/No answer."""
+    unsure = {str(item).strip() for item in (judge.get("unsure_failures") or [])}
+    reasons = {str(item).strip() for item in (judge.get("reasons") or [])}
+    return bool(extra) and (set(extra) | reasons) <= unsure
+
+
 def _live_verdict(
     judge: dict[str, Any] | None,
     expect_skill: str | None,
@@ -265,6 +272,18 @@ def _live_verdict(
     warnings = [str(item) for item in (judge.get("warnings") or []) if str(item).strip()]
     stamped = {**judge, "warnings": warnings}
     extra = [str(item).strip() for item in (judge.get("extra_failures") or []) if str(item).strip()]
+    scored = expect_skill is not None or bool(judge.get("score_no_trigger"))
+    if scored and det_passed and not mismatch and _only_unsure(judge, extra):
+        reason = f"Not scored, the judge was not sure: {'; '.join(extra)}"
+        unscored = {
+            **stamped,
+            "passed": None,
+            "quality_unscored": True,
+            "reason": reason,
+            "reasons": [reason],
+            "extra_failures": [],
+        }
+        return None, [reason], unscored  # type: ignore[return-value]  # tri-state verdict: None = unscored
     if expect_skill is None:
         if judge.get("score_no_trigger") and extra:
             return False, extra, stamped

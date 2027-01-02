@@ -378,7 +378,7 @@ def _score_and_judge_task(
         stdout=result.stdout,
         stderr=result.stderr,
     )
-    scores = score_task(task, artifacts, skills=skills)
+    scores = score_task(task, artifacts, skills=skills, judge=judge)
     spans = getattr(result, "spans", None) or _spans_from_transcript(result.transcript)
     scores = [
         *scores,
