@@ -174,7 +174,10 @@ def run_optimize(
             saved = f"Finished steps are saved; continue with --resume {out}."
             exc.hint = f"{exc.hint}\n{saved}" if exc.hint else saved
         raise
-    checkpoint.finish()
+    else:
+        checkpoint.finish()
+    finally:
+        checkpoint.close()
     status: OptimizeStatus = "pass" if loop_result.passed else "fail"
     return OptimizeOutcome(
         status=status,

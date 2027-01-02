@@ -274,6 +274,93 @@ def test_cli_resume_flag(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Non
     resumed = runner.invoke(app, [*args, "--resume", str(out)])
     assert resumed.exit_code == 0, resumed.stdout
     assert json.loads(resumed.stdout)["resume"]["replayed_steps"] == 2
+    worlds = iter([_World(die_on=3), _World()])
+    text_out = str(tmp_path / "text-out")
+    runner.invoke(app, [*args, "--out", text_out])
+    plain = runner.invoke(app, [a for a in args if a != "--json"] + ["--resume", text_out])
+    assert "This run was resumed" in plain.stdout
 
     clash = runner.invoke(app, [*args, "--resume", str(out), "--out", str(tmp_path / "other")])
     assert clash.exit_code == 2
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [("CURSOR_MODEL", "some-other-model"), ("AFINAR_JUDGE_MIN_CONFIDENCE", "0.91")],
+)
+def test_resume_refuses_changed_environment_settings(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str, value: str
+) -> None:
+    monkeypatch.delenv(name, raising=False)
+    with pytest.raises(AfinarError):
+        _run(_cfg(tmp_path), _World(die_on=3))
+    monkeypatch.setenv(name, value)
+    with pytest.raises(AfinarError, match="agent or judge settings"):
+        _run(_cfg(tmp_path, resume=True), _World())
+
+
+def test_resume_refuses_changed_file_mode(tmp_path: Path) -> None:
+    cfg = _cfg(tmp_path)
+    script = cfg.pack / "scripts" / "run.sh"
+    script.parent.mkdir()
+    script.write_text("#!/bin/sh\n", encoding="utf-8")
+    script.chmod(0o755)
+    with pytest.raises(AfinarError):
+        _run(cfg, _World(die_on=3))
+    script.chmod(0o644)
+    with pytest.raises(AfinarError, match="pack files"):
+        _run(_cfg(tmp_path, resume=True), _World())
+
+
+def test_evaluation_error_is_not_retried_on_resume(tmp_path: Path) -> None:
+    class _FlakyAfter(_World):
+        def evaluate(self, candidate_files, *, case_ids=None, arm=None):  # type: ignore[no-untyped-def]
+            run = super().evaluate(candidate_files, case_ids=case_ids, arm=arm)
+            if arm != "after":
+                return run
+            return SuiteEvalRun(
+                run_id="broken", passed=False, outcomes=(), error={"message": "judge down"}
+            )
+
+    # Call 9 is the second "after" repeat: the first one errored without outcomes.
+    first = _FlakyAfter(die_on=9)
+    with pytest.raises(AfinarError):
+        _run(_cfg(tmp_path), first)
+    second = _World()
+    outcome = _run(_cfg(tmp_path, resume=True), second)
+    assert second.live == ["evaluate"]
+    assert outcome.exit_code == 1
+
+
+def test_fresh_run_never_deletes_files_it_did_not_write(tmp_path: Path) -> None:
+    _run(_cfg(tmp_path), _World())
+    notes = tmp_path / "out" / "checkpoint" / "notes.txt"
+    notes.write_text("keep me", encoding="utf-8")
+    with pytest.raises(AfinarError, match="notes.txt"):
+        _run(_cfg(tmp_path), _World())
+    assert notes.read_text(encoding="utf-8") == "keep me"
+    assert _steps(tmp_path) == 9
+
+
+def test_second_process_cannot_use_the_same_checkpoint(tmp_path: Path) -> None:
+    seen: list[str] = []
+
+    class _Reentrant(_World):
+        def evaluate(self, candidate_files, *, case_ids=None, arm=None):  # type: ignore[no-untyped-def]
+            if not seen:
+                with pytest.raises(AfinarError, match="Another optimize run") as exc:
+                    _run(_cfg(tmp_path, resume=True), _World())
+                seen.append(str(exc.value))
+            return super().evaluate(candidate_files, case_ids=case_ids, arm=arm)
+
+    assert _run(_cfg(tmp_path), _Reentrant()).exit_code == 0
+    assert seen
+
+
+def test_markdown_report_shows_what_stopped_the_run(tmp_path: Path) -> None:
+    with pytest.raises(WorkspaceEscapeError):
+        _run(_cfg(tmp_path), _World(die_on=3, error=WorkspaceEscapeError(["/private/tmp/x"])))
+    _run(_cfg(tmp_path, resume=True), _World())
+    markdown = (tmp_path / "out" / "report.md").read_text(encoding="utf-8")
+    assert "## Warnings" in markdown
+    assert "WorkspaceEscapeError" in markdown

@@ -11,18 +11,21 @@ import dataclasses
 import hashlib
 import json
 import os
-import shutil
+import re
 import tempfile
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
-from typing import Any, TypeVar
+from typing import Any, TextIO, TypedDict, TypeVar, cast
 
 from afinar import __version__
+from afinar.config import LLMConfig, get_llm_config, load_env
 from afinar.errors import AfinarError
+from afinar.harness import live_harness_or_error
 from afinar.optimize.editable import copy_pack_tree
 from afinar.optimize.models import (
     CaseOutcome,
+    CaseRecord,
     OptimizeConfig,
     RoundRecord,
     SplitResult,
@@ -32,11 +35,28 @@ from afinar.optimize.proposer import OptimizerAgent, Proposal, propose
 from afinar.optimize.scoring import Scorer
 from afinar.redact import redact_harness_text
 
+try:
+    import fcntl
+except ImportError:  # Windows has no flock; two resumes of one folder are not detected there.
+    fcntl = None  # type: ignore[assignment]  # Windows has no fcntl
+
 CHECKPOINT_DIRNAME = "checkpoint"
 CHECKPOINT_SCHEMA = "afinar.optimize.checkpoint/v1"
 _MAX_INTERRUPTION_CHARS = 800
+_LOCK_NAME = "lock"
+_OWNED_FILE = re.compile(r"(state|rounds)\.json(\.tmp)?")
+_OWNED_STEP = re.compile(r"(evaluate|propose)-[0-9a-f]{24}-\d+\.json(\.tmp)?")
+_SECRET_FIELD = re.compile(r"(^|_)(api_key|key|token|secret)(_|$)")
 
 T = TypeVar("T")
+
+
+class _State(TypedDict):
+    schema: str
+    fingerprint: dict[str, object]
+    finished: bool
+    resumes: int
+    interruptions: list[str]
 
 
 def _jsonable(value: object) -> object:
@@ -62,15 +82,53 @@ def _read_json(path: Path) -> Any:
 
 
 def _pack_digest(pack: Path) -> str:
-    """Hash the files candidates and cases can see (history, dot-dirs and .env excluded)."""
+    """Hash the skill and eval files, with their executable bits (history is excluded)."""
     digest = hashlib.sha256()
     with tempfile.TemporaryDirectory(prefix="afinar-opt-digest-") as tmp:
         copy = Path(tmp).resolve() / "pack"
         copy_pack_tree(pack, copy)
         for path in sorted(p for p in copy.rglob("*") if p.is_file()):
-            digest.update(path.relative_to(copy).as_posix().encode("utf-8") + b"\0")
+            mode = "x" if path.stat().st_mode & 0o111 else "-"
+            digest.update(f"{path.relative_to(copy).as_posix()}\0{mode}\0".encode())
             digest.update(hashlib.sha256(path.read_bytes()).digest())
     return digest.hexdigest()
+
+
+def _cases_digest(records: Sequence[CaseRecord]) -> str:
+    """Hash each case as loaded, including fixtures the pack copy leaves out."""
+    rows = [
+        [
+            rec.id,
+            rec.role,
+            rec.case.model_dump(mode="json"),
+            {name: hashlib.sha256(blob).hexdigest() for name, blob in rec.files.items()},
+        ]
+        for rec in records
+    ]
+    return hashlib.sha256(json.dumps(rows, sort_keys=True).encode("utf-8")).hexdigest()
+
+
+def _harness_name(pref: str | None, llm: LLMConfig) -> str:
+    wanted = pref or llm.harness_pref or "auto"
+    try:
+        return live_harness_or_error(wanted, llm).name
+    except AfinarError:
+        return wanted
+
+
+def _settings_digest(cfg: OptimizeConfig) -> str:
+    """Hash the resolved agent and judge settings (env and config files), without secrets."""
+    load_env(cfg.root)
+    llm = get_llm_config(cfg.root)
+    settings = {
+        f.name: getattr(llm, f.name)
+        for f in dataclasses.fields(llm)
+        if not _SECRET_FIELD.search(f.name)
+    }
+    settings["agent harness"] = _harness_name(cfg.harness, llm)
+    settings["proposer harness"] = _harness_name(cfg.optimizer_harness or cfg.harness, llm)
+    canonical = json.dumps(settings, sort_keys=True, default=str)
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
 def run_fingerprint(cfg: OptimizeConfig, split: SplitResult) -> dict[str, object]:
@@ -78,6 +136,8 @@ def run_fingerprint(cfg: OptimizeConfig, split: SplitResult) -> dict[str, object
     return {
         "Afinar version": __version__,
         "pack files": _pack_digest(cfg.pack),
+        "cases": _cases_digest([*split.train, *split.held_out]),
+        "agent or judge settings": _settings_digest(cfg),
         "train split": [r.id for r in split.train],
         "held-out split": [r.id for r in split.held_out],
         "harness": cfg.harness,
@@ -96,55 +156,109 @@ def run_fingerprint(cfg: OptimizeConfig, split: SplitResult) -> dict[str, object
     }
 
 
+def _lock(path: Path) -> TextIO:
+    """Hold this output folder for the whole run."""
+    # Held open for the whole run; Checkpoint.close releases it.
+    handle = open(path / _LOCK_NAME, "a+", encoding="utf-8")  # noqa: SIM115
+    if fcntl is None:
+        return handle
+    try:
+        fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        handle.close()
+        raise AfinarError(
+            "Another optimize run is using this --out folder.",
+            hint="Wait for it to finish, or pick another --out.",
+            exit_code=2,
+        ) from None
+    return handle
+
+
+def _clear(path: Path) -> None:
+    """Remove a finished checkpoint's own files. Anything else in the folder stops the run."""
+    steps = path / "steps"
+    has_steps = steps.is_dir() and not steps.is_symlink()
+    top = [p for p in path.iterdir() if p.name != _LOCK_NAME and not (has_steps and p == steps)]
+    saved = list(steps.iterdir()) if has_steps else []
+    foreign = [p for p in top if not (p.is_file() and _OWNED_FILE.fullmatch(p.name))]
+    foreign += [p for p in saved if not (p.is_file() and _OWNED_STEP.fullmatch(p.name))]
+    if foreign:
+        raise AfinarError(
+            f"{path} holds files optimize did not write: {foreign[0].name}.",
+            hint="Move them, or pick another --out.",
+            exit_code=2,
+        )
+    for owned in [*top, *saved]:
+        owned.unlink()
+
+
 class Checkpoint:
-    def __init__(self, path: Path, state: dict[str, Any]) -> None:
+    def __init__(self, path: Path, state: _State, lock: TextIO) -> None:
         self.path = path
         self.replayed = 0
         self._state = state
+        self._lock = lock
         self._seen: Counter[str] = Counter()
 
     @classmethod
     def open(cls, out: Path, fingerprint: Mapping[str, object], *, resume: bool) -> Checkpoint:
         path = out / CHECKPOINT_DIRNAME
         state_file = path / "state.json"
-        state = _read_json(state_file) if state_file.is_file() else None
-        if state is not None and state.get("schema") != CHECKPOINT_SCHEMA:
-            state = None
-        if state is None and path.exists() and any(path.iterdir()):
+        if resume and not state_file.is_file():
             raise AfinarError(
-                f"{path} exists but is not an optimize checkpoint.",
-                hint="Pick another --out folder.",
+                f"No checkpoint to resume in {out}.",
+                hint="Pass the --out folder of the stopped run.",
                 exit_code=2,
             )
-        if resume:
-            state = cls._check_resumable(out, state, fingerprint)
-        else:
-            if state is not None and not state["finished"]:
-                raise AfinarError(
-                    f"{out} holds an unfinished optimize run.",
-                    hint=f"Continue it with --resume {out}, or pick another --out.",
-                    exit_code=2,
+        not_ours = AfinarError(
+            f"{path} exists but is not an optimize checkpoint.",
+            hint="Pick another --out folder.",
+            exit_code=2,
+        )
+        if path.exists() and not path.is_dir():
+            raise not_ours
+        path.mkdir(parents=True, exist_ok=True)
+        lock = _lock(path)
+        try:
+            state = cast(_State, _read_json(state_file)) if state_file.is_file() else None
+            if state is not None and state.get("schema") != CHECKPOINT_SCHEMA:
+                state = None
+            if state is None and any(p.name != _LOCK_NAME for p in path.iterdir()):
+                raise not_ours
+            if resume:
+                state = cls._check_resumable(out, state, fingerprint)
+            else:
+                if state is not None and not state["finished"]:
+                    raise AfinarError(
+                        f"{out} holds an unfinished optimize run.",
+                        hint=f"Continue it with --resume {out}, or pick another --out.",
+                        exit_code=2,
+                    )
+                _clear(path)
+                state = _State(
+                    schema=CHECKPOINT_SCHEMA,
+                    fingerprint=dict(fingerprint),
+                    finished=False,
+                    resumes=0,
+                    interruptions=[],
                 )
-            if path.exists():
-                shutil.rmtree(path)
-            state = {
-                "schema": CHECKPOINT_SCHEMA,
-                "fingerprint": dict(fingerprint),
-                "finished": False,
-                "resumes": 0,
-                "interruptions": [],
-            }
-        (path / "steps").mkdir(parents=True, exist_ok=True)
-        checkpoint = cls(path, state)
-        checkpoint._save()
+            (path / "steps").mkdir(exist_ok=True)
+            checkpoint = cls(path, state, lock)
+            checkpoint._save()
+        except BaseException:
+            lock.close()
+            raise
         return checkpoint
+
+    def close(self) -> None:
+        self._lock.close()
 
     @staticmethod
     def _check_resumable(
         out: Path,
-        state: dict[str, Any] | None,
+        state: _State | None,
         fingerprint: Mapping[str, object],
-    ) -> dict[str, Any]:
+    ) -> _State:
         if state is None:
             raise AfinarError(
                 f"No checkpoint to resume in {out}.",
@@ -272,8 +386,11 @@ class CheckpointScorer:
             lambda: self.inner.evaluate(candidate_files, case_ids=case_ids, arm=arm),
             _encode_run,
             _decode_run,
-            # A check that produced no results is not a finished step.
-            keep=lambda run: not (run.error and not run.outcomes),
+            # A baseline with no results stops the run, so run it again on resume. Any later
+            # result, errored or not, was used by the loop and must not be retried.
+            keep=lambda run: (
+                self.checkpoint.saved_steps > 0 or not (run.error and not run.outcomes)
+            ),
         )
 
 

@@ -58,6 +58,9 @@ def _print_text_summary(report: dict[str, object]) -> None:
             f"held-out {after.get('held_out_passed', 0)}/{after.get('held_out_total', 0)})",
             markup=False,
         )
+    warnings = report.get("warnings")
+    for warning in warnings if isinstance(warnings, list) else []:
+        base.console.print(f"Warning: {warning}", markup=False, soft_wrap=True)
     base.console.print(f"Output: {report.get('out_dir')}", markup=False)
     base.console.print(f"Fixed SKILL.md: {report.get('optimized_skill_path')}", markup=False)
     base.console.print(f"Delta: {report.get('delta_command')}", markup=False)

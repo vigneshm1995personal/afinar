@@ -121,6 +121,9 @@ def _format_markdown(report: Mapping[str, object]) -> str:
                 "",
             ]
         )
+    warnings = report.get("warnings")
+    if isinstance(warnings, Sequence) and warnings:
+        lines.extend(["## Warnings", "", *(f"- {w}" for w in warnings), ""])
     lines.extend(
         [
             "## Downstream Commands",
