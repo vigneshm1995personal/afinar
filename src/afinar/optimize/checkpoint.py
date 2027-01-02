@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any, TextIO, TypedDict, TypeVar, cast
 
 from afinar import __version__
+from afinar.compat_env import LEGACY_PREFIX, NEW_PREFIX
 from afinar.config import LLMConfig, get_llm_config, load_env
 from afinar.errors import AfinarError
 from afinar.harness import live_harness_or_error
@@ -131,7 +132,7 @@ def _settings_digest(cfg: OptimizeConfig) -> str:
         settings[f.name] = bool(value) if _SECRET_FIELD.search(f.name) else value
     # Harness switches such as AFINAR_CLAUDE_NATIVE_SKILLS are read straight from the env.
     for name, value in os.environ.items():
-        if name.startswith(("AFINAR_", "SKILLGATE_")) and not name.endswith("_ROOT"):
+        if name.startswith((NEW_PREFIX, LEGACY_PREFIX)) and not name.endswith("_ROOT"):
             settings[name] = bool(value) if _SECRET_FIELD.search(name.lower()) else value
     settings["agent harness"] = _harness_name(cfg.harness, llm)
     settings["proposer harness"] = _harness_name(cfg.optimizer_harness or cfg.harness, llm)
