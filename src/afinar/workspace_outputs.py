@@ -274,6 +274,7 @@ def collect_workspace_outputs(
     """
     expected_list = expected_output_paths(task)
     expected = set(expected_list)
+    probed = set(task.probe_artifacts)
     changed: list[str] = []
     for path in iter_workspace_files(workspace):
         if not path.is_file():
@@ -296,7 +297,7 @@ def collect_workspace_outputs(
             return
         if not force and len(seen) >= MAX_SCORED_FILES:
             return
-        row = _output_row(workspace, rel, expected)
+        row = _output_row(workspace, rel, expected | probed)
         extra = len(str(row.get("body") or ""))
         if not force and extra and body_bytes + extra > MAX_SCORED_BODY_BYTES:
             return
@@ -305,6 +306,8 @@ def collect_workspace_outputs(
         rows.append(row)
 
     for rel in expected_list:
+        take(rel, force=True)
+    for rel in sorted(probed.intersection(changed)):
         take(rel, force=True)
     for rel in preferred + others:
         take(rel, force=False)

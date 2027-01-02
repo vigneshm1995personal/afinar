@@ -41,13 +41,23 @@ class LoopResult:
 
 
 # Runs the pack's declared probes: (runs of the original, runs of a candidate, cases or all).
+# (original runs, candidate runs, cases to look at or None for all, candidate files)
 ProbeFn = Callable[
-    [Sequence[SuiteEvalRun], Sequence[SuiteEvalRun], Collection[str] | None], ProbeReport
+    [
+        Sequence[SuiteEvalRun],
+        Sequence[SuiteEvalRun],
+        Collection[str] | None,
+        Mapping[str, str],
+    ],
+    ProbeReport,
 ]
 
 
 def _no_probes(
-    _old: Sequence[SuiteEvalRun], _new: Sequence[SuiteEvalRun], _cases: Collection[str] | None
+    _old: Sequence[SuiteEvalRun],
+    _new: Sequence[SuiteEvalRun],
+    _cases: Collection[str] | None,
+    _candidate: Mapping[str, str],
 ) -> ProbeReport:
     return ProbeReport()
 
@@ -68,10 +78,14 @@ def _breaks(passing: set[str], outcomes: Sequence[CaseOutcome]) -> bool:
     return bool(passing - {o.case_id for o in outcomes if o.passed and not o.errored})
 
 
-def _case_results(runs: Sequence[SuiteEvalRun]) -> dict[str, tuple[int, int]]:
+def _case_results(
+    runs: Sequence[SuiteEvalRun], *, scored_only: bool = False
+) -> dict[str, tuple[int, int]]:
     out: dict[str, tuple[int, int]] = {}
     for run in runs:
         for o in run.outcomes:
+            if scored_only and o.errored:
+                continue
             passed, total = out.get(o.case_id, (0, 0))
             out[o.case_id] = (passed + int(o.passed and not o.errored), total + 1)
     return out
@@ -192,6 +206,7 @@ def run_optimize_loop(
         )
 
     best_files = dict(original_files)
+    best_runs: list[SuiteEvalRun] = []  # every run that chose the best candidate
     best_train_score = _pass_count(train_base)
     best_held_score = _pass_count(held_base)
     passed_before = {o.case_id for o in baseline_run.outcomes if o.passed and not o.errored}
@@ -277,10 +292,11 @@ def run_optimize_loop(
                     optimizer_model=proposal.model,
                 )
             )
-            probe = probe_fn(before_runs, [train_run], train_ids)
+            probe = probe_fn(before_runs, [train_run], train_ids, proposal.files)
             kept = not probe.reasons and not _breaks(passed_before & set(train_ids), train_out)
             if t_pass > best_train_score and train_out and kept:
                 best_files = dict(proposal.files)
+                best_runs = [train_run]
                 best_train_score = t_pass
                 current_failures = [o for o in train_out if not (o.passed and not o.errored)]
             feedback = (
@@ -297,7 +313,7 @@ def run_optimize_loop(
         full_train, full_held = _split_outcomes(full_run, train_ids, held_ids)
         ft_pass = _pass_count(full_train)
         h_pass = _pass_count(full_held)
-        probe = probe_fn(before_runs, [full_run], None)
+        probe = probe_fn(before_runs, [train_run, full_run], None, proposal.files)
         cases_ok = _all_passed(full_train) and (not held_ids or _all_passed(full_held))
         all_ok = cases_ok and not probe.reasons
 
@@ -319,6 +335,7 @@ def run_optimize_loop(
         better = (ft_pass, h_pass) >= (best_train_score, best_held_score)
         if better and not probe.reasons and not _breaks(passed_before, full_run.outcomes):
             best_files = dict(proposal.files)
+            best_runs = [train_run, full_run]
             best_train_score = ft_pass
             best_held_score = h_pass
             current_failures = [o for o in full_train if not (o.passed and not o.errored)]
@@ -331,7 +348,11 @@ def run_optimize_loop(
             "Make the rule more general and less tied to the specific train examples."
         )
         # Only what train cases show goes back to the proposer.
-        seen = probe_fn(before_runs, [full_run], train_ids) if probe.reasons else probe
+        seen = (
+            probe_fn(before_runs, [train_run, full_run], train_ids, proposal.files)
+            if probe.reasons
+            else probe
+        )
         if seen.reasons:
             feedback = told(seen)
 
@@ -350,11 +371,15 @@ def run_optimize_loop(
     all_after_pass = bool(after_runs) and all(r.passed for r in after_runs)
     # No after runs means nothing was edited, not that every case disappeared.
     regressions = (
-        case_regressions(_case_results(before_runs), _case_results(after_runs))
+        case_regressions(_case_results(before_runs, scored_only=True), _case_results(after_runs))
         if after_runs
         else []
     )
-    probe = probe_fn(before_runs, after_runs, None) if after_runs else ProbeReport()
+    probe = (
+        probe_fn(before_runs, [*best_runs, *after_runs], None, best_files)
+        if after_runs
+        else ProbeReport()
+    )
     regressions.extend(probe.reasons)
     if edited and all_after_pass and not regressions:
         stopped_reason = "passed"

@@ -59,6 +59,8 @@ class TaskSpec(BaseModel):
     budgets: CaseBudgets | None = None
     trigger_mode: bool = False
     tool_checks: TaskToolChecks | None = None
+    # Scripts the pack probes: recorded whole, whatever the judge's output limits.
+    probe_artifacts: list[str] = Field(default_factory=list)
 
     @field_validator("id")
     @classmethod

@@ -126,10 +126,10 @@ def test_candidate_whose_scripts_fail_the_probes_is_not_kept(tmp_path: Path) -> 
 
 def test_probe_failure_in_verification_fails_the_run(tmp_path: Path) -> None:
     def probe_fn(
-        old: Sequence[SuiteEvalRun], new: Sequence[SuiteEvalRun], _cases: object
+        old: Sequence[SuiteEvalRun], new: Sequence[SuiteEvalRun], _cases: object, _files: object
     ) -> ProbeReport:
-        # Clean while searching, when only the baseline run exists on the old side.
-        verifying = len(new) > 0 and new[0].run_id != "run-2" and new[0].run_id != "run-3"
+        # Clean while searching, which looks at the train run and then the full run.
+        verifying = len(new) > 2
         return ProbeReport(reasons=["probe: allows it"]) if verifying else ProbeReport()
 
     result = _loop(tmp_path, _FakeScorer(), [_reply(SKILL_FIXED)], probe_fn=probe_fn)
@@ -201,7 +201,10 @@ def test_a_failure_only_held_out_runs_show_is_not_told_to_the_proposer(tmp_path:
     calls: list[object] = []
 
     def probe_fn(
-        _old: Sequence[SuiteEvalRun], _new: Sequence[SuiteEvalRun], cases: object
+        _old: Sequence[SuiteEvalRun],
+        _new: Sequence[SuiteEvalRun],
+        cases: object,
+        _files: object,
     ) -> ProbeReport:
         calls.append(cases)
         if len(calls) == 1:

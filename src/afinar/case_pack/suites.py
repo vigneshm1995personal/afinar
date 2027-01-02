@@ -187,6 +187,8 @@ def suite_from_pack(pack: CasePack, skill_rel: str) -> SuiteSpec:
             "scorers": scorers,
             "trigger_mode": trigger_mode,
         }
+        if pack.probes:
+            task_raw["probe_artifacts"] = sorted({a for p in pack.probes for a in p.artifacts})
         effective = merge_budgets(pack.budgets, case.budgets)
         if effective is not None:
             task_raw["budgets"] = effective.to_sparse_dict()

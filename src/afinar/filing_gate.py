@@ -448,6 +448,13 @@ def evaluate_filing_readiness(
                 arms[arm][bucket_key] = CaseArmCounts()
             counts = arms[arm][bucket_key]
             bucket, verdict, from_human = _bucket_for(row, task, hv_case, hv_run)
+            if case_id is not None:
+                # Scripts are run whatever the judge said, and also when it said nothing.
+                outputs = task.get("outputs") if task is not None else None
+                label = f"{arm} run {run_id} (case {case_id})"
+                kept = outputs if isinstance(outputs, list) else []
+                scored = bucket not in {"escaped", "error", "empty"}
+                made[arm].append(RunUnit(label, case_id, kept, scored=scored))
             if bucket == "escaped":
                 counts.excluded.escaped += 1
             elif bucket == "error":
@@ -456,11 +463,6 @@ def evaluate_filing_readiness(
                 counts.excluded.empty += 1
             else:
                 counts.counted += 1
-                outputs = task.get("outputs") if task is not None else None
-                if case_id is not None:
-                    label = f"{arm} run {run_id} (case {case_id})"
-                    rows = outputs if isinstance(outputs, list) else []
-                    made[arm].append(RunUnit(label, case_id, rows))
                 if verdict == "pass":
                     counts.passed += 1
                 else:

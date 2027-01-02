@@ -103,7 +103,8 @@ class Sandbox:
                 os.killpg(proc.pid, signal.SIGKILL)
             with contextlib.suppress(subprocess.TimeoutExpired):
                 proc.wait(timeout=5)
-        return proc.returncode
+        # A signal is not an answer: reading it as "allowed" would excuse a weaker script.
+        return proc.returncode if proc.returncode >= 0 else None
 
 
 @contextlib.contextmanager

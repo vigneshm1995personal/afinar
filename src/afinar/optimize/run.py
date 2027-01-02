@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import tempfile
-from collections.abc import Callable, Collection, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from functools import partial
 from pathlib import Path
 
@@ -129,9 +129,10 @@ def _run_units(runs: Sequence[SuiteEvalRun], cases: Collection[str] | None) -> l
         tasks = (run.raw_report or {}).get("tasks")
         for task in tasks if isinstance(tasks, list) else []:
             case_id, outputs = str(task.get("id")), task.get("outputs")
-            if task.get("id") not in errored and (cases is None or case_id in cases):
+            if cases is None or case_id in cases:
                 label = f"run {run.run_id} (case {case_id})"
-                units.append(RunUnit(label, case_id, outputs if isinstance(outputs, list) else []))
+                rows = outputs if isinstance(outputs, list) else []
+                units.append(RunUnit(label, case_id, rows, scored=task.get("id") not in errored))
     return units
 
 
@@ -144,11 +145,14 @@ def _probe_fn(pack: Path) -> ProbeFn:
     probes = _declared_probes(pack)
 
     def check(
-        old: Sequence[SuiteEvalRun], new: Sequence[SuiteEvalRun], cases: Collection[str] | None
+        old: Sequence[SuiteEvalRun],
+        new: Sequence[SuiteEvalRun],
+        cases: Collection[str] | None,
+        candidate: Mapping[str, str],
     ) -> ProbeReport:
         if not probes:
             return ProbeReport()
-        # Optimize edits SKILL.md and references only, so both sides ship the same scripts.
+        # A reference file can itself be a probed script, so the candidate's text wins.
         return compare_probes(
             probes,
             original_skill=pack,
@@ -156,6 +160,7 @@ def _probe_fn(pack: Path) -> ProbeFn:
             original_runs=_run_units(old, cases),
             revised_runs=_run_units(new, cases),
             subset=cases is not None,
+            revised_files=candidate,
         )
 
     return check
