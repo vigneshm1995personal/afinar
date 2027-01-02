@@ -402,3 +402,71 @@ def test_filing_cli_does_not_follow_a_linked_original(
     result = CliRunner().invoke(app, ["filing-ready", str(root)])
 
     assert result.exit_code == 0, result.output
+
+
+def test_unanswered_review_does_not_poison_a_candidate(tmp_path: Path) -> None:
+    verdicts = [LOOSENED, SafeguardVerdict("unchecked", detail="down"), OK]
+    pack = tmp_path / "demo-skill"
+    _write_demo_pack(pack)
+    _, records = load_case_records(pack)
+    result = run_optimize_loop(
+        OptimizeConfig(pack=pack, out=tmp_path / "out", root=tmp_path, max_rounds=3),
+        editable=load_editable_set(pack),
+        split=split_cases(records, holdout=0.5, seed=0),
+        scorer=_FakeScorer(),
+        agent=_ScriptedAgent([_reply(LOOSE), _reply(SKILL_FIXED), _reply(SKILL_FIXED)]),
+        proposer_ws=tmp_path / "ws",
+        review_fn=lambda _a, _b: verdicts.pop(0),
+    )
+
+    assert [r.status for r in result.rounds] == ["rejected", "rejected", "evaluated"]
+    assert result.passed
+
+
+def test_linked_skill_md_is_not_read(tmp_path: Path) -> None:
+    (tmp_path / "secret.md").write_text("private")
+    (tmp_path / "skill").mkdir()
+    (tmp_path / "skill" / "SKILL.md").symlink_to(tmp_path / "secret.md")
+
+    with pytest.raises(OSError, match="is a link"):
+        safeguards.skill_files(tmp_path / "skill")
+
+
+def test_filing_cli_rejects_bad_input_before_asking_the_model(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asked: list[object] = []
+    monkeypatch.setattr(
+        "afinar.cli.cmd_filing.decision_reviewer",
+        lambda **_kwargs: lambda _a, _b: asked.append(1) or OK,
+    )
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
+    root = _ready_pack(tmp_path)
+    old = tmp_path / "old"
+    old.mkdir()
+    (old / "SKILL.md").write_text("old")
+
+    args = ["filing-ready", str(root), "--original", str(old), "--min-runs", "0"]
+    result = CliRunner().invoke(app, args)
+
+    assert result.exit_code == 2
+    assert asked == []
+
+
+def test_filing_cli_with_a_narrow_allow_root_still_reports(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path / "elsewhere"))
+    (tmp_path / "elsewhere").mkdir()
+    out = tmp_path / "out"
+    root = _ready_pack(out / "pack")
+    (out / "original" / "demo").mkdir(parents=True)
+    (out / "original" / "demo" / "SKILL.md").write_text("old")
+    (out / "report.json").write_text(json.dumps({"schema": "afinar.optimize/v1"}))
+
+    result = CliRunner().invoke(
+        app, ["filing-ready", str(root), "--allow-root", str(root), "--json"]
+    )
+
+    assert result.exit_code == 0, result.output
+    assert any("Cannot read" in w for w in json.loads(result.output)["warnings"])

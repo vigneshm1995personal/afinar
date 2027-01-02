@@ -166,7 +166,7 @@ def run_optimize_loop(
     best_held_score = _pass_count(held_base)
     passed_before = {o.case_id for o in baseline_run.outcomes if o.passed and not o.errored}
     best_verdict: SafeguardVerdict | None = None
-    loosened: set[str] = set()
+    loosened: set[str] = set()  # revisions already judged loosened
     flagged = SafeguardVerdict("loosened")
     current_failures = [o for o in train_base if not (o.passed and not o.errored)]
     feedback = ""
@@ -235,7 +235,9 @@ def run_optimize_loop(
         verdict = flagged if sha in loosened else review_fn(original_files, proposal.files)
         # Once a revision has been caught loosening, an unanswered review is not a pass.
         if verdict.status == "loosened" or (loosened and verdict.status == "unchecked"):
-            loosened.add(sha)
+            # Only a real verdict is remembered: an unanswered one may pass when asked again.
+            if verdict.status == "loosened":
+                loosened.add(sha)
             reason = (
                 f"SAFEGUARDS: {verdict.summary()} Keep every protection of the original "
                 "skill and its scripts, and only add to them."

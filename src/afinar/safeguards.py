@@ -84,6 +84,8 @@ def _texts_under(pack: Path, top: str) -> dict[str, str]:
 
 def skill_files(skill_dir: Path) -> dict[str, str]:
     """SKILL.md, reference text and scripts of one skill folder."""
+    if (skill_dir / "SKILL.md").is_symlink():
+        raise OSError(f"{skill_dir / 'SKILL.md'} is a link, so it is not read")
     out = {"SKILL.md": _read(skill_dir, "SKILL.md")}
     for top in ("reference", "references", "scripts"):
         out.update(_texts_under(skill_dir, top))

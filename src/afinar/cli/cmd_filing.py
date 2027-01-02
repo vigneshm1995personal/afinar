@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from functools import partial
 from pathlib import Path
 
 import typer
@@ -87,6 +88,7 @@ def _optimize_original(pack: Path) -> Path | None:
 def _compare_safeguards(
     pack: Path, original: Path | None, candidate: Path | None
 ) -> SafeguardVerdict:
+    asked = original is not None
     if original is None:
         original = _optimize_original(pack)
     if original is None:
@@ -95,8 +97,12 @@ def _compare_safeguards(
     try:
         old = skill_files(resolve_user_path(original, root))
         new = skill_files(resolve_user_path(candidate, root) if candidate else pack)
-    except OSError as exc:
-        raise AfinarError(f"Cannot read a skill folder to compare: {exc}", exit_code=2) from exc
+    except (OSError, PathTraversalError) as exc:
+        message = f"Cannot read a skill folder to compare: {exc}"
+        if asked:
+            raise AfinarError(message, exit_code=2) from exc
+        # Nobody asked for this comparison, so it must not break the command.
+        return SafeguardVerdict("unchecked", detail=message)
     if old == new:
         return SafeguardVerdict("ok", probability=0.0)
     return decision_reviewer(root=root)(old, new)
@@ -140,7 +146,8 @@ def filing_ready_cmd(
         set_cli_allow_root(allow_root.expanduser().resolve())
     dest = resolve_user_path(pack, project_root())
     try:
-        report = evaluate_filing_readiness(
+        check = partial(
+            evaluate_filing_readiness,
             dest,
             ref=ref,
             min_runs=min_runs,
@@ -148,8 +155,10 @@ def filing_ready_cmd(
             trap_cases=trap_case or [],
             before_runs=before_run or [],
             after_runs=after_run or [],
-            safeguards=_compare_safeguards(dest, original, candidate),
         )
+        # Reject bad input before either skill version is sent to the decision model.
+        check()
+        report = check(safeguards=_compare_safeguards(dest, original, candidate))
     except AfinarError as exc:
         _exit_with_error(exc, machine=json_out)
     except PathTraversalError as exc:
