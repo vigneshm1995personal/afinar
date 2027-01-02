@@ -246,10 +246,11 @@ def run_baseline_comparison(
         )
     baseline_m = metrics_by_arm.get("baseline")
     if isinstance(skill_m, dict) and isinstance(baseline_m, dict):
-        _, base_pct, _, _ = compare_pass_maps(skill_map, arm_results.get("baseline", {}))
+        # Both rates come from the cases these two arms share, not the no-skill match.
+        _, on_base_pct, base_pct, _ = compare_pass_maps(skill_map, arm_results.get("baseline", {}))
         q_base = None
-        if skill_pct is not None and base_pct is not None:
-            q_base = round(skill_pct - base_pct, 1)
+        if on_base_pct is not None and base_pct is not None:
+            q_base = round(on_base_pct - base_pct, 1)
         deltas_out["skill_vs_baseline"] = compute_deltas(
             cast(ArmMetricsDict, skill_m),
             cast(ArmMetricsDict, baseline_m),
