@@ -12,6 +12,7 @@ from afinar.optimize.editable import EditableSet
 from afinar.optimize.fixture_text import scan_leakage
 from afinar.optimize.leak_check import preflight_leak_check
 from afinar.optimize.models import CaseRecord
+from afinar.pack_schema import JudgeBlock
 
 SKILL = (
     "---\nname: git-guardrails-claude-code\n"
@@ -241,3 +242,25 @@ def test_first_word_of_a_quoted_sentence_is_not_a_name() -> None:
 def test_name_after_an_abbreviation_is_caught_at_a_sentence_start(title: str) -> None:
     records = [_record("held-case", "held_out", f"Ask {title} Zorvak for the total.")]
     assert "Zorvak" in _scan("\nZorvak asked for a refund.\n", records)
+
+
+@pytest.mark.parametrize("order", [("a-opens", "b-uses"), ("b-opens", "a-uses")])
+def test_mid_sentence_use_in_any_held_out_case_makes_a_name(order: tuple[str, str]) -> None:
+    opens, uses = order
+    records = [
+        _record(opens, "held_out", "Zorvak requested a refund."),
+        _record(uses, "held_out", "Check the ledger and refund Zorvak."),
+    ]
+    records.sort(key=lambda r: r.id)
+    assert "Zorvak" in _scan("\nZorvak should be refunded.\n", records)
+
+
+def test_mid_sentence_use_in_a_fixture_or_judge_ask_makes_a_name() -> None:
+    base = _record("held-case", "held_out", "Zorvak requested a refund.")
+    fixture = dataclasses.replace(base, files={"evals/fixtures/n.txt": b"Please refund Zorvak."})
+    judge = JudgeBlock.model_validate(
+        {"extra_questions": [{"id": "q", "type": "predicate", "ask": "Did it refund Zorvak?"}]}
+    )
+    asked = dataclasses.replace(base, case=base.case.model_copy(update={"judge": judge}))
+    for record in (fixture, asked):
+        assert "Zorvak" in _scan("\nZorvak should be refunded.\n", [record])

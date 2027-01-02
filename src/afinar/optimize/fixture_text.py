@@ -17,6 +17,7 @@ from afinar.optimize.names import (
     capitalized_words,
     contains_token,
     identifiers,
+    mid_sentence_words,
     opening_words,
     proper_names,
     quoted_literals,
@@ -158,9 +159,11 @@ def build_fixture_index(
     ngrams: dict[tuple[str, ...], Split] = {}
 
     def add_lit(lit: str, kind: LiteralKind, split: Split) -> None:
-        if lit:
-            literals.setdefault(lit, (kind, split))
+        # A later name outranks an "opener": any mid-sentence use settles what the word is.
+        if lit and (lit not in literals or (kind == "name" and literals[lit][0] == "opener")):
+            literals[lit] = (kind, split)
 
+    used_mid = set().union(*(mid_sentence_words(_record_text(r)) for r in records))
     for rec in records:
         text = _record_text(rec)
         sp = rec.split
@@ -170,7 +173,7 @@ def build_fixture_index(
         for name in proper_names(text, prompt_rubric, f"{context}\n{original_skill}"):
             add_lit(name, "name", sp)
         for word in opening_words(prompt_rubric, f"{context}\n{original_skill}\n{text}"):
-            add_lit(word, "opener", sp)
+            add_lit(word, "name" if word in used_mid else "opener", sp)
         for num in _l2_from_text(text):
             add_lit(num, "number", sp)
         for dt in _l3_from_text(text):

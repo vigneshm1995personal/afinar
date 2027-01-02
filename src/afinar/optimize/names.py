@@ -39,7 +39,7 @@ def _opens_sentence(text: str, start: int) -> bool:
     return _LIST_MARKER.fullmatch(head[head.rfind("\n") + 1 :]) is not None
 
 
-def _mid_sentence_words(text: str) -> set[str]:
+def mid_sentence_words(text: str) -> set[str]:
     return {m.group() for m in _CAP_WORD.finditer(text) if not _opens_sentence(text, m.start())}
 
 
@@ -66,7 +66,7 @@ def proper_names(record_text: str, prompt_rubric: str, context: str = "") -> set
             names.add(" ".join(parts))
         if len(parts) >= 3 and _opens_sentence(prompt_rubric, match.start()):
             names.add(" ".join(parts[1:]))
-    names.update(w for w in _mid_sentence_words(prompt_rubric) if rare(w))
+    names.update(w for w in mid_sentence_words(prompt_rubric) if rare(w))
     for line in record_text.splitlines():
         head = line.split(",", 1)[0].strip()
         if "," in line and _CSV_NAME_RE.match(head):
@@ -78,7 +78,7 @@ def opening_words(prompt_rubric: str, context: str = "") -> set[str]:
     """Words capitalised only where any word would be, so the held-out text cannot say
     whether they are names. The candidate can: see `used_as_name`."""
     common = lower_words(f"{prompt_rubric}\n{context}")
-    words = capitalized_words(prompt_rubric) - _mid_sentence_words(prompt_rubric)
+    words = capitalized_words(prompt_rubric) - mid_sentence_words(prompt_rubric)
     return {w for w in words if len(w) >= 3 and w.lower() not in common} - _STATE_TOKENS
 
 
@@ -86,7 +86,7 @@ def used_as_name(added_lines: list[str]) -> set[str]:
     """Words the candidate capitalises mid-sentence and never writes in lowercase."""
     text = "\n".join(line for line in added_lines if not line.lstrip().startswith("#"))
     common = lower_words(text)
-    return {w for w in _mid_sentence_words(text) if w.lower() not in common}
+    return {w for w in mid_sentence_words(text) if w.lower() not in common}
 
 
 def capitalized_words(text: str) -> set[str]:
