@@ -26,7 +26,9 @@ afinar optimize skills/my-skill \
    - Pass strict `SKILL.md` validation and preserve `name:`,
    - Modify the `SKILL.md` body (or `reference/`), not just the YAML description,
    - Pass the held-out leakage scan (`scan_leakage`) with zero leaked held-out literals, names, identifiers, backticked strings, numbers, dates, filenames, or n-grams. Only held-out-specific text counts: anything the train cases or the skill already contain is ignored, and a capitalised word is a name only when no case or skill text writes it in lowercase and it appears capitalised mid-sentence (or as a fixture label or CSV name). A word the held-out case only uses to open a sentence is flagged only when the candidate capitalises it mid-sentence.
+   - Not remove or loosen a protection the original skill had. The decision model compares the two versions; a yes rejects the candidate before it is scored and tells the proposer to keep the original protections. With `--no-judge` or no decision model, the report warns that this was not checked.
 5. **Verify before/after:** When train passes, the candidate is evaluated on the full pack (train + held-out). With `--verify-runs N`, both `before` and `after` arms are run `N` times and persisted to `<out>/pack/<skill>/evals/history/` with `config.arm = "before" | "after"`.
+6. **No worse than the original:** a candidate that fails a case the original passed is never kept. If a fresh verification run shows one, the run ends `fail` with `stopped_reason: regression` and the cases are listed under `regressions`.
 
 ## Outputs
 
@@ -37,7 +39,7 @@ Under `--out`:
 - `pack/<skill>/` — self-contained copy of the pack with the fixed `SKILL.md` and `evals/history/` containing the stamped `before` and `after` runs
 - `combined.diff` — unified diff from original to optimized
 - `checkpoint/` — each finished evaluation and proposal, and `rounds.json` with every round's gate or eval verdict
-- `report.json` & `report.md` — schema `afinar.optimize/v1`, recording the exact `command`, `harness`, `agent_model`, `optimizer_harness`, `optimizer_model`, `judge`, `split`, `before`, `after`, `rounds`, `before_run_ids`, `after_run_ids`, `delta_command`, `filing_ready_command`, and `filing_ready` summary
+- `report.json` & `report.md` — schema `afinar.optimize/v1`, recording the exact `command`, `harness`, `agent_model`, `optimizer_harness`, `optimizer_model`, `judge`, `split`, `before`, `after`, `rounds`, `before_run_ids`, `after_run_ids`, `delta_command`, `filing_ready_command`, `filing_ready` summary, `regressions`, and `safeguards`
 
 ## Resuming a stopped run
 

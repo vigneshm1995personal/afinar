@@ -137,6 +137,8 @@ class OptimizeOutcomeDict(TypedDict, total=False):
     filing_ready_command: str
     filing_ready: dict[str, object] | None
     warnings: list[str]
+    regressions: list[str]
+    safeguards: dict[str, object] | None
     resume: dict[str, object]
 
 

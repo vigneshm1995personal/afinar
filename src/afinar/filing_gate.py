@@ -20,6 +20,8 @@ from afinar.errors import WORKSPACE_ESCAPE_MESSAGE, AfinarError
 from afinar.history import latest_human_verdicts, load_all_history
 from afinar.pack_io import is_pack_file, read_pack_text
 from afinar.paths import is_skill_pack
+from afinar.regressions import case_regressions
+from afinar.safeguards import SafeguardVerdict
 
 ARMS: tuple[str, str] = ("before", "after")
 RUN_BUCKET = "__run__"
@@ -423,6 +425,7 @@ def evaluate_filing_readiness(
     trap_cases: Sequence[str] = (),
     before_runs: Sequence[str] = (),
     after_runs: Sequence[str] = (),
+    safeguards: SafeguardVerdict | None = None,
 ) -> FilingReport:
     root = Path(pack_root)
     rows = load_all_history(root, require_readable=True)
@@ -544,6 +547,17 @@ def evaluate_filing_readiness(
                 reasons.append(
                     f"{role} {cid}: {counted} counted run(s) in the {arm} arm, need {min_runs}"
                 )
+
+    # Guards are reported above; no other case the old skill passed may get worse either.
+    others = {c for arm in ARMS for c in arms[arm]} - set(guard_ids) - {RUN_BUCKET}
+    before_results, after_results = (
+        {c: (_cnt(arm, c).passed, _cnt(arm, c).counted) for c in others} for arm in ARMS
+    )
+    reasons.extend(f"regression {line}" for line in case_regressions(before_results, after_results))
+    if safeguards is not None and safeguards.status == "loosened":
+        reasons.append(f"safeguards: {safeguards.summary()}")
+    elif safeguards is not None and safeguards.status == "unchecked":
+        warnings.append(safeguards.summary())
 
     trap_before_passed = sum(_cnt("before", c).passed for c in trap_ids)
     trap_before_counted = sum(_cnt("before", c).counted for c in trap_ids)

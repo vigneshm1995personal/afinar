@@ -13,6 +13,7 @@ from afinar.errors import AfinarError
 from afinar.filing_gate import RUN_BUCKET, FilingReport, evaluate_filing_readiness
 from afinar.path_traversal import PathTraversalError
 from afinar.paths import project_root, resolve_user_path
+from afinar.safeguards import SafeguardVerdict, decision_reviewer, skill_files
 
 
 def _print_text_report(report: FilingReport) -> None:
@@ -65,6 +66,27 @@ def _print_text_report(report: FilingReport) -> None:
     base.console.print(f"Human verdicts used: {report.human_verdicts_used}", markup=False)
 
 
+def _compare_safeguards(
+    pack: Path, original: Path | None, candidate: Path | None
+) -> SafeguardVerdict:
+    # `<out>/pack/<name>` from optimize keeps both versions next to it.
+    out = pack.parent.parent
+    if original is None and pack.parent.name == "pack" and (out / "report.json").is_file():
+        original = out / "original" / pack.name
+        candidate = candidate or out / "optimized" / pack.name
+    if original is None:
+        return SafeguardVerdict("unchecked", detail="pass --original <folder of the old skill>")
+    root = project_root()
+    try:
+        old = skill_files(resolve_user_path(original, root))
+        new = skill_files(resolve_user_path(candidate, root) if candidate else pack)
+    except (OSError, UnicodeDecodeError) as exc:
+        raise AfinarError(f"Cannot read a skill folder to compare: {exc}", exit_code=2) from exc
+    if old == new:
+        return SafeguardVerdict("ok", probability=0.0)
+    return decision_reviewer(root=root)(old, new)
+
+
 def filing_ready_cmd(
     pack: Path = typer.Argument(..., help="Skill pack with evals/history"),
     ref: str | None = typer.Option(
@@ -84,6 +106,12 @@ def filing_ready_cmd(
     ),
     after_run: list[str] | None = typer.Option(
         None, "--after-run", help="Run id tested the new skill (repeatable)"
+    ),
+    original: Path | None = typer.Option(
+        None, "--original", help="Old skill folder, to check no protection was loosened"
+    ),
+    candidate: Path | None = typer.Option(
+        None, "--candidate", help="New skill folder (default: the pack)"
     ),
     allow_root: Path | None = typer.Option(
         None,
@@ -105,6 +133,7 @@ def filing_ready_cmd(
             trap_cases=trap_case or [],
             before_runs=before_run or [],
             after_runs=after_run or [],
+            safeguards=_compare_safeguards(dest, original, candidate),
         )
     except AfinarError as exc:
         _exit_with_error(exc, machine=json_out)

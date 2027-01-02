@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+import dataclasses
 import tempfile
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from functools import partial
 from pathlib import Path
 
@@ -25,6 +26,7 @@ from afinar.optimize.report import REPORT_SCHEMA, write_optimize_outputs
 from afinar.optimize.scoring import GateScorer, Scorer
 from afinar.pack import skill_pack_hash
 from afinar.paths import is_skill_pack
+from afinar.safeguards import Reviewer, SafeguardVerdict, decision_reviewer
 
 
 def _validate_out_dir(cfg: OptimizeConfig) -> None:
@@ -105,11 +107,34 @@ def build_plan(cfg: OptimizeConfig, editable: EditableSet, split: SplitResult) -
     }
 
 
+def _checkpointed_review(checkpoint: Checkpoint, review: Reviewer) -> Reviewer:
+    def saved(original: Mapping[str, str], candidate: Mapping[str, str]) -> SafeguardVerdict:
+        return checkpoint.step(
+            "safeguards",
+            [dict(original), dict(candidate)],
+            lambda: review(original, candidate),
+            dataclasses.asdict,
+            lambda data: SafeguardVerdict(**data),
+            # Nothing was judged, so ask again on resume.
+            keep=lambda verdict: verdict.status != "unchecked",
+        )
+
+    return saved
+
+
+def _default_reviewer(cfg: OptimizeConfig, *, live: bool) -> Reviewer:
+    if live and not cfg.no_judge:
+        return decision_reviewer(root=cfg.root, pack=cfg.pack)
+    detail = "--no-judge was passed" if cfg.no_judge else "no reviewer was configured"
+    return lambda _original, _candidate: SafeguardVerdict("unchecked", detail=detail)
+
+
 def run_optimize(
     cfg: OptimizeConfig,
     *,
     scorer: Scorer | None = None,
     agent: OptimizerAgent | None = None,
+    reviewer: Reviewer | None = None,
     echo: Callable[[str], None] = lambda _msg: None,
 ) -> OptimizeOutcome:
     editable, split = preflight(cfg)
@@ -127,6 +152,8 @@ def run_optimize(
     out = cfg.out.expanduser().resolve()
     checkpoint = Checkpoint.open(out, run_fingerprint(cfg, split), resume=cfg.resume, pack=cfg.pack)
     base_scorer = scorer or GateScorer(cfg)
+    # An injected scorer means no live judge was asked for either.
+    review = reviewer or _default_reviewer(cfg, live=scorer is None)
     active_agent = agent or HarnessOptimizerAgent(
         project_root=cfg.root,
         pack_root=cfg.pack,
@@ -154,6 +181,7 @@ def run_optimize(
                 echo=echo,
                 propose_fn=partial(checkpointed_propose, checkpoint),
                 on_round=checkpoint.write_rounds,
+                review_fn=_checkpointed_review(checkpoint, review),
             )
 
         if skill_pack_hash(cfg.pack) != pack_hash_before:

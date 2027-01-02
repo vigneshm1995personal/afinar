@@ -800,7 +800,7 @@ SUB_COMMANDS: dict[str, tuple[str, ...]] = {
     "verdict": ("set", "clear", "list"),
     "traces": ("export", "import"),
 }
-CLI_SURFACE_SHA256 = "ecdbff749d5a85e293e46da260661d386624f962a61e70c007676bdc0d3a7968"
+CLI_SURFACE_SHA256 = "4d39eb067855de1e29bcadcdf957098d537ea530f62c1dbe8d3bb3d63727b18d"
 
 _ALL = [(m, n) for m, names in REGISTRY.items() for n in names]
 _ALL += [(m, n) for m, names in PASS_THROUGH.items() for n in names]

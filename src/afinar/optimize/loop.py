@@ -21,6 +21,8 @@ from afinar.optimize.models import (
 )
 from afinar.optimize.proposer import OptimizerAgent, Proposal, propose
 from afinar.optimize.scoring import Scorer
+from afinar.regressions import case_regressions
+from afinar.safeguards import Reviewer, SafeguardVerdict
 
 
 @dataclass
@@ -34,6 +36,26 @@ class LoopResult:
     rounds: list[RoundRecord] = field(default_factory=list)
     optimizer_model: str | None = None
     warnings: list[str] = field(default_factory=list)
+    regressions: list[str] = field(default_factory=list)
+    safeguards: SafeguardVerdict | None = None
+
+
+def _no_review(_original: Mapping[str, str], _candidate: Mapping[str, str]) -> SafeguardVerdict:
+    return SafeguardVerdict("unchecked", detail="no reviewer was configured")
+
+
+def _breaks(passing: set[str], outcomes: Sequence[CaseOutcome]) -> bool:
+    """True when a case the original skill passed now fails."""
+    return any(o.case_id in passing and not (o.passed and not o.errored) for o in outcomes)
+
+
+def _case_results(runs: Sequence[SuiteEvalRun]) -> dict[str, tuple[int, int]]:
+    out: dict[str, tuple[int, int]] = {}
+    for run in runs:
+        for o in run.outcomes:
+            passed, total = out.get(o.case_id, (0, 0))
+            out[o.case_id] = (passed + int(o.passed and not o.errored), total + 1)
+    return out
 
 
 def _split_outcomes(
@@ -97,6 +119,7 @@ def run_optimize_loop(
     echo: Callable[[str], None] = lambda _msg: None,
     propose_fn: Callable[..., Proposal] = propose,
     on_round: Callable[[Sequence[RoundRecord]], None] = lambda _rounds: None,
+    review_fn: Reviewer = _no_review,
 ) -> LoopResult:
     train_ids = [r.id for r in split.train]
     held_ids = [r.id for r in split.held_out]
@@ -141,6 +164,8 @@ def run_optimize_loop(
     best_files = dict(original_files)
     best_train_score = _pass_count(train_base)
     best_held_score = _pass_count(held_base)
+    passed_before = {o.case_id for o in baseline_run.outcomes if o.passed and not o.errored}
+    best_verdict: SafeguardVerdict | None = None
     current_failures = [o for o in train_base if not (o.passed and not o.errored)]
     feedback = ""
     rounds: list[RoundRecord] = []
@@ -204,6 +229,26 @@ def run_optimize_loop(
             feedback = gate_err
             continue
 
+        verdict = review_fn(original_files, proposal.files)
+        if verdict.status == "loosened":
+            reason = (
+                f"SAFEGUARDS: {verdict.summary()} Keep every protection of the original "
+                "skill and its scripts, and only add to them."
+            )
+            record(
+                RoundRecord(
+                    round_no=round_no,
+                    status="rejected",
+                    reason=reason,
+                    hypothesis=proposal.hypothesis,
+                    general_rule=proposal.general_rule,
+                    changed_files=changed,
+                    optimizer_model=proposal.model,
+                )
+            )
+            feedback = reason
+            continue
+
         echo(f"Round {round_no}: evaluating candidate on {len(train_ids)} train case(s)...")
         train_run = scorer.evaluate(proposal.files, case_ids=train_ids)
         train_out, _ = _split_outcomes(train_run, train_ids, held_ids)
@@ -223,8 +268,9 @@ def run_optimize_loop(
                     optimizer_model=proposal.model,
                 )
             )
-            if t_pass > best_train_score and train_out:
+            if t_pass > best_train_score and train_out and not _breaks(passed_before, train_out):
                 best_files = dict(proposal.files)
+                best_verdict = verdict
                 best_train_score = t_pass
                 current_failures = [o for o in train_out if not (o.passed and not o.errored)]
             feedback = (
@@ -256,8 +302,10 @@ def run_optimize_loop(
                 optimizer_model=proposal.model,
             )
         )
-        if (ft_pass, h_pass) >= (best_train_score, best_held_score):
+        better = (ft_pass, h_pass) >= (best_train_score, best_held_score)
+        if better and not _breaks(passed_before, full_run.outcomes):
             best_files = dict(proposal.files)
+            best_verdict = verdict
             best_train_score = ft_pass
             best_held_score = h_pass
             current_failures = [o for o in full_train if not (o.passed and not o.errored)]
@@ -283,15 +331,21 @@ def run_optimize_loop(
             after_runs.append(scorer.evaluate(best_files, case_ids=None, arm="after"))
 
     all_after_pass = bool(after_runs) and all(r.passed for r in after_runs)
-    if edited and all_after_pass:
+    regressions = case_regressions(_case_results(before_runs), _case_results(after_runs))
+    if edited and all_after_pass and not regressions:
         stopped_reason = "passed"
+    elif regressions:
+        stopped_reason = "regression"
     elif not edited:
         stopped_reason = "no_valid_candidate"
     else:
         stopped_reason = "verify_failed" if found_all_pass else "max_rounds_exhausted"
 
+    warnings = [f"Worse than the original skill: {line}" for line in regressions]
+    if best_verdict is not None and best_verdict.status == "unchecked":
+        warnings.append(best_verdict.summary())
     return LoopResult(
-        passed=edited and all_after_pass,
+        passed=edited and all_after_pass and not regressions,
         edited=edited,
         stopped_reason=stopped_reason,
         best_files=best_files,
@@ -299,4 +353,7 @@ def run_optimize_loop(
         after_runs=after_runs,
         rounds=rounds,
         optimizer_model=used_opt_model,
+        warnings=warnings,
+        regressions=regressions,
+        safeguards=best_verdict if edited else None,
     )
