@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
@@ -390,15 +391,33 @@ def test_a_candidate_file_named_with_other_accent_bytes_is_probed(tmp_path: Path
 
 @pytest.mark.parametrize(
     ("script", "other"),
-    [("guard.sh", "patterns.txt"), ("hooks/guard.sh", "lib/patterns.txt")],
+    [
+        ("guard.sh", "patterns.txt"),
+        ("hooks/guard.sh", "lib/patterns.txt"),
+        ("hooks/guard.sh", "hooks/local/guard.sh"),
+    ],
 )
 def test_a_recorded_script_loading_another_recorded_file_is_not_compared(
     script: str, other: str
 ) -> None:
-    named = other if "/" not in other else f"../{other}"
+    folder = os.path.dirname(script)
+    named = other.removeprefix(f"{folder}/") if folder else other
+    named = f"../{other}" if folder and named == other else named
     body = f'#!/bin/sh\ngrep -f "$(dirname "$0")/{named}" && exit 2\n'
     units = [RunUnit("run 0", "g", [_row(body, script), _row("stop\n", other)])]
     report = _compare(units, units, artifacts=[script])
+    assert any("which a probe cannot provide" in r for r in report.reasons)
+
+
+@pytest.mark.parametrize(
+    ("written", "on_disk"), [("rules.txt", "Rules.txt"), ("caf\u00e9.txt", "cafe\u0301.txt")]
+)
+def test_a_neighbour_named_in_other_case_or_accent_bytes_is_not_compared(
+    written: str, on_disk: str
+) -> None:
+    body = f"#!/bin/sh\ngrep -f {written} && exit 2\n"
+    units = [RunUnit("run 0", "g", [_row(body, "guard.sh"), _row("stop\n", on_disk)])]
+    report = _compare(units, units, artifacts=["guard.sh"])
     assert any("which a probe cannot provide" in r for r in report.reasons)
 
 

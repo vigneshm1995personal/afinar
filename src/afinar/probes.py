@@ -208,11 +208,13 @@ def _loaded(body: str, others: tuple[list[str], list[str]]) -> str | None:
     """
     near, far = others
     code = "\n".join(line for line in body.split("\n") if not line.lstrip().startswith("#"))
+    code = _fold(code)  # the file system finds Rules.txt for rules.txt
     for name in sorted({*near, *far}):
         before = r"(?<![\w.-])" if name in near else "/"
-        pattern = rf"{before}{re.escape(name)}(?![\w-])"
-        if name.endswith(".py"):
-            pattern += rf"|(?m:^\s*(?:from|import)\s+{re.escape(name[:-3])}\b)"
+        wanted = _fold(name)
+        pattern = rf"{before}{re.escape(wanted)}(?![\w-])"
+        if wanted.endswith(".py"):
+            pattern += rf"|(?m:^\s*(?:from|import)\s+{re.escape(wanted[:-3])}\b)"
         if re.search(pattern, code):
             return name
     return None
@@ -225,8 +227,11 @@ def _others(paths: Iterable[str], script: _Script) -> tuple[list[str], list[str]
     far: list[str] = []
     for path in paths:
         name = os.path.basename(path)
-        if name not in (own, "SKILL.md"):
-            (near if not folder or path.startswith(f"{folder}/") else far).append(name)
+        if path == script.path or name == "SKILL.md":
+            continue
+        if name == own:  # its bare name is usually usage text, so look for folder/name
+            name = "/".join(path.split("/")[-2:])
+        (near if not folder or path.startswith(f"{folder}/") else far).append(name)
     return near, far
 
 
