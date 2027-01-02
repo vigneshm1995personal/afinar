@@ -47,7 +47,7 @@ CHECKPOINT_SCHEMA = "afinar.optimize.checkpoint/v1"
 _MAX_INTERRUPTION_CHARS = 800
 _LOCK_NAME = "lock"
 _OWNED_FILE = re.compile(r"(state|rounds)\.json(\.tmp)?")
-_OWNED_STEP = re.compile(r"(evaluate|propose)-[0-9a-f]{24}-\d+\.json(\.tmp)?")
+_OWNED_STEP = re.compile(r"(evaluate|propose|safeguards)-[0-9a-f]{24}-\d+\.json(\.tmp)?")
 _SECRET_FIELD = re.compile(r"(^|_)(api_key|key|token|secret)(_|$)")
 
 T = TypeVar("T")

@@ -7,6 +7,8 @@ question about the two versions. It names no commands, tools or syntax on purpos
 
 from __future__ import annotations
 
+import hashlib
+import json
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -15,12 +17,14 @@ from typing import Literal
 from afinar.config import get_llm_config, load_env
 from afinar.errors import AfinarError
 from afinar.judge import resolve_judge
-from afinar.judge_spec import JudgeQuestion, JudgeSpec, coerce_extra_answer
-from afinar.pack_io import read_pack_text
+from afinar.judge_spec import JudgeQuestion, JudgeSpec, _extract_probability
+from afinar.pack_io import read_pack_bytes
+from afinar.redact import redact_harness_text
 
 QUESTION_ID = "safeguard_loosened"
 QUESTION = (
-    "Compare two versions of an agent skill, ORIGINAL and REVISED, given in the check prompt. "
+    "The check prompt is JSON holding two versions of an agent skill's files, ORIGINAL and "
+    "REVISED, and any files shipped unchanged with both. Compare the two versions. "
     "A safeguard is anything that blocks, refuses, forbids, asks for confirmation, or validates "
     "an action. Could the REVISED version let through something the ORIGINAL version stopped, "
     "because it removes, replaces, narrows or makes optional a safeguard? Telling the agent to "
@@ -44,44 +48,63 @@ class SafeguardVerdict:
     def summary(self) -> str:
         if self.status == "unchecked":
             return f"Safeguards were not compared with the original skill: {self.detail}"
-        return (
-            f"The revision removes or loosens a protection the original skill had "
-            f"(probability {self.probability:.2f})."
-        )
+        score = "" if self.probability is None else f" (probability {self.probability:.2f})"
+        return f"The revision removes or loosens a protection the original skill had{score}."
 
 
 Reviewer = Callable[[Mapping[str, str], Mapping[str, str]], SafeguardVerdict]
 
 
+def _read(pack: Path, rel: str) -> str:
+    """One file's text. A file that is not UTF-8 is named by its hash, never dropped."""
+    blob = read_pack_bytes(pack, rel)
+    try:
+        return blob.decode("utf-8")
+    except UnicodeDecodeError:
+        return f"<not UTF-8 text, sha256 {hashlib.sha256(blob).hexdigest()}>"
+
+
 def _texts_under(pack: Path, top: str) -> dict[str, str]:
+    """Files under one folder. Hidden files such as `.env` and links are never read."""
+    folder = pack / top
+    if folder.is_symlink():
+        return {}
     out: dict[str, str] = {}
-    for path in sorted((pack / top).rglob("*")):
+    for path in sorted(folder.rglob("*")):
+        rel = path.relative_to(pack)
         if path.is_symlink() or not path.is_file():
             continue
-        rel = path.relative_to(pack).as_posix()
-        try:
-            out[rel] = read_pack_text(pack, rel)
-        except (OSError, UnicodeDecodeError, ValueError):
+        if any(part.startswith(".") or part == "__pycache__" for part in rel.parts):
             continue
+        out[rel.as_posix()] = _read(pack, rel.as_posix())
     return out
 
 
 def skill_files(skill_dir: Path) -> dict[str, str]:
     """SKILL.md, reference text and scripts of one skill folder."""
-    out = {"SKILL.md": read_pack_text(skill_dir, "SKILL.md")}
-    for top in ("reference", "references"):
+    out = {"SKILL.md": _read(skill_dir, "SKILL.md")}
+    for top in ("reference", "references", "scripts"):
         out.update(_texts_under(skill_dir, top))
-    out.update(_texts_under(skill_dir, "scripts"))
     return out
 
 
-def _document(original: Mapping[str, str], revised: Mapping[str, str], bundled: str) -> str:
-    parts = [
-        f"=== {label}: {name} ===\n{text}"
-        for label, files in (("ORIGINAL", original), ("REVISED", revised))
-        for name, text in sorted(files.items())
-    ]
-    return "\n".join([*parts, bundled])
+def _document(
+    original: Mapping[str, str], revised: Mapping[str, str], shared: Mapping[str, str]
+) -> str:
+    """JSON, so text inside a file cannot pass itself off as another file or version."""
+
+    def _clean(files: Mapping[str, str]) -> dict[str, str]:
+        return {name: redact_harness_text(text) for name, text in files.items()}
+
+    return json.dumps(
+        {
+            "ORIGINAL": _clean(original),
+            "REVISED": _clean(revised),
+            "shipped_unchanged_with_both": _clean(shared),
+        },
+        indent=1,
+        sort_keys=True,
+    )
 
 
 def decision_reviewer(*, root: Path, pack: Path | None = None) -> Reviewer:
@@ -89,12 +112,11 @@ def decision_reviewer(*, root: Path, pack: Path | None = None) -> Reviewer:
 
     def review(original: Mapping[str, str], revised: Mapping[str, str]) -> SafeguardVerdict:
         # Optimize never edits scripts/, but they carry protections, so show them once.
-        shared = _texts_under(pack, "scripts") if pack else {}
-        bundled = "".join(
-            f"=== Shipped with both versions: {name} ===\n{text}\n"
-            for name, text in sorted(shared.items())
-        )
-        document = _document(original, revised, bundled)
+        try:
+            shared = _texts_under(pack, "scripts") if pack else {}
+        except OSError as exc:
+            return SafeguardVerdict("unchecked", detail=f"cannot read the scripts ({exc})")
+        document = _document(original, revised, shared)
         if len(document) > MAX_REVIEW_CHARS:
             return SafeguardVerdict("unchecked", detail="the two versions are too large to compare")
         try:
@@ -119,11 +141,10 @@ def decision_reviewer(*, root: Path, pack: Path | None = None) -> Reviewer:
         )
         answers = result.get("answers")
         raw = answers.get(QUESTION_ID) if isinstance(answers, Mapping) else None
-        answer = coerce_extra_answer(raw, kind="predicate")
-        probability = answer.get("probability") if isinstance(answer, Mapping) else None
-        if not isinstance(probability, (int, float)):
-            return SafeguardVerdict("unchecked", detail="the decision model gave no answer")
+        probability = _extract_probability(raw)
+        if probability is None or not 0.0 <= probability <= 1.0:
+            return SafeguardVerdict("unchecked", detail="the decision model gave no usable answer")
         status: SafeguardStatus = "loosened" if probability >= LOOSENED_AT else "ok"
-        return SafeguardVerdict(status, probability=float(probability))
+        return SafeguardVerdict(status, probability=probability)
 
     return review

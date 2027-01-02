@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import typer
@@ -66,21 +67,32 @@ def _print_text_report(report: FilingReport) -> None:
     base.console.print(f"Human verdicts used: {report.human_verdicts_used}", markup=False)
 
 
+def _optimize_original(pack: Path) -> Path | None:
+    """`<out>/pack/<name>` from optimize keeps the old skill in `<out>/original/<name>`."""
+    out = pack.parent.parent
+    original = out / "original" / pack.name
+    if pack.parent.name != "pack" or not (original / "SKILL.md").is_file():
+        return None
+    try:
+        report = json.loads((out / "report.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    schema = report.get("schema") if isinstance(report, dict) else None
+    return original if str(schema).startswith("afinar.optimize/") else None
+
+
 def _compare_safeguards(
     pack: Path, original: Path | None, candidate: Path | None
 ) -> SafeguardVerdict:
-    # `<out>/pack/<name>` from optimize keeps both versions next to it.
-    out = pack.parent.parent
-    if original is None and pack.parent.name == "pack" and (out / "report.json").is_file():
-        original = out / "original" / pack.name
-        candidate = candidate or out / "optimized" / pack.name
+    if original is None:
+        original = _optimize_original(pack)
     if original is None:
         return SafeguardVerdict("unchecked", detail="pass --original <folder of the old skill>")
     root = project_root()
     try:
         old = skill_files(resolve_user_path(original, root))
         new = skill_files(resolve_user_path(candidate, root) if candidate else pack)
-    except (OSError, UnicodeDecodeError) as exc:
+    except OSError as exc:
         raise AfinarError(f"Cannot read a skill folder to compare: {exc}", exit_code=2) from exc
     if old == new:
         return SafeguardVerdict("ok", probability=0.0)

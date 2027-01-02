@@ -549,7 +549,7 @@ def evaluate_filing_readiness(
                 )
 
     # Guards are reported above; no other case the old skill passed may get worse either.
-    others = {c for arm in ARMS for c in arms[arm]} - set(guard_ids) - {RUN_BUCKET}
+    others = {c for arm in ARMS for c in arms[arm]} - set(guard_ids)
     before_results, after_results = (
         {c: (_cnt(arm, c).passed, _cnt(arm, c).counted) for c in others} for arm in ARMS
     )

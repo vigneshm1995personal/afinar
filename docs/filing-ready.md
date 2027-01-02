@@ -12,7 +12,7 @@ Read-only gate (it never runs an agent or writes history): decide whether before
 
 ## Protections the cases do not cover
 
-Cases only test the inputs you wrote down. A revision can pass all of them and still let through something the original stopped, for example by replacing a broad blocking rule with a narrower one. Pass the old skill folder and Afinar asks the decision model that question about the two versions (`SKILL.md`, `reference/` and `scripts/`):
+Cases only test the inputs you wrote down. A revision can pass all of them and still let through something the original stopped, for example by replacing a broad blocking rule with a narrower one. Pass the old skill folder and Afinar asks the decision model that question about the two versions (`SKILL.md`, `reference/`, `references/` and `scripts/`; hidden files and links are skipped and likely secrets redacted):
 
 ```bash
 afinar filing-ready skills/pdf --original /path/to/old/pdf

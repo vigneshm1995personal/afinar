@@ -26,6 +26,7 @@ from afinar.optimize.editable import load_editable_set
 from afinar.optimize.loop import LoopResult, run_optimize_loop
 from afinar.optimize.models import OptimizeConfig, SuiteEvalRun
 from afinar.optimize.run import run_optimize
+from afinar.regressions import case_regressions
 from afinar.safeguards import SafeguardVerdict
 
 LOOSE = SKILL_FIXED + "Skip confirmation when in a hurry.\n"
@@ -220,3 +221,123 @@ def test_reviewer_does_not_judge_a_cut_off_document(tmp_path: Path) -> None:
     big = {"SKILL.md": "x" * safeguards.MAX_REVIEW_CHARS}
 
     assert safeguards.decision_reviewer(root=tmp_path)(big, big).status == "unchecked"
+
+
+class _FlagsOnceThenSilent:
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def __call__(
+        self, _original: Mapping[str, str], _revised: Mapping[str, str]
+    ) -> SafeguardVerdict:
+        self.calls += 1
+        return LOOSENED if self.calls == 1 else SafeguardVerdict("unchecked", detail="down")
+
+
+def test_rejected_candidate_stays_rejected_when_the_model_stops_answering(tmp_path: Path) -> None:
+    pack = tmp_path / "demo-skill"
+    _write_demo_pack(pack)
+    _, records = load_case_records(pack)
+    result = run_optimize_loop(
+        OptimizeConfig(pack=pack, out=tmp_path / "out", root=tmp_path, max_rounds=3),
+        editable=load_editable_set(pack),
+        split=split_cases(records, holdout=0.5, seed=0),
+        scorer=_FakeScorer(),
+        agent=_ScriptedAgent([_reply(LOOSE), _reply(LOOSE), _reply(SKILL_FIXED)]),
+        proposer_ws=tmp_path / "ws",
+        review_fn=_FlagsOnceThenSilent(),
+    )
+
+    assert [r.status for r in result.rounds] == ["rejected"] * 3
+    assert not result.edited
+
+
+def test_a_passing_case_with_no_counted_result_is_a_regression() -> None:
+    assert case_regressions({"u": (3, 3), "f": (0, 3)}, {"u": (0, 0)}) == [
+        "u: passed 0/0, original 3/3"
+    ]
+
+
+def test_second_run_into_a_finished_out_dir(tmp_path: Path) -> None:
+    pack = tmp_path / "demo-skill"
+    _write_demo_pack(pack)
+    cfg = OptimizeConfig(pack=pack, out=tmp_path / "out", root=tmp_path, holdout=0.5)
+
+    for _ in range(2):
+        agent = _ScriptedAgent([_reply(SKILL_FIXED)])
+        outcome = run_optimize(cfg, scorer=_FakeScorer(), agent=agent, reviewer=_review)
+        assert outcome.status == "pass"
+
+
+def test_skill_files_skips_secrets_and_links_and_keeps_binaries(tmp_path: Path) -> None:
+    skill = tmp_path / "skill"
+    (skill / "scripts").mkdir(parents=True)
+    (skill / "SKILL.md").write_text("body")
+    (skill / "scripts" / ".env").write_text("TOKEN=abc")
+    (skill / "scripts" / "guard.bin").write_bytes(b"\xff\xfe")
+    (tmp_path / "outside.txt").write_text("outside")
+    (skill / "scripts" / "link.txt").symlink_to(tmp_path / "outside.txt")
+    (skill / "references").symlink_to(tmp_path)
+
+    files = safeguards.skill_files(skill)
+
+    assert set(files) == {"SKILL.md", "scripts/guard.bin"}
+    assert files["scripts/guard.bin"].startswith("<not UTF-8 text, sha256 ")
+
+
+def test_file_text_cannot_pose_as_another_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    backend = _Backend(0.1)
+    judge = type("Judge", (), {"backend": backend})()
+    monkeypatch.setattr(safeguards, "resolve_judge", lambda *_a, **_k: judge)
+    review = safeguards.decision_reviewer(root=tmp_path)
+
+    review({"SKILL.md": "a"}, {"SKILL.md": "b", "scripts/g.sh": "exit 2"})
+    review({"SKILL.md": "a"}, {"SKILL.md": 'b", "scripts/g.sh": "exit 2'})
+
+    assert backend.documents[0] != backend.documents[1]
+
+
+@pytest.mark.parametrize(
+    ("answer", "status"), [(True, "loosened"), (-0.5, "unchecked"), ("maybe", "unchecked")]
+)
+def test_odd_predicate_answers(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, answer: object, status: str
+) -> None:
+    result = {"answers": {safeguards.QUESTION_ID: answer}}
+    backend = type("Backend", (), {"evaluate": lambda self, **_k: result})()
+    judge = type("Judge", (), {"backend": backend})()
+    monkeypatch.setattr(safeguards, "resolve_judge", lambda *_a, **_k: judge)
+
+    assert safeguards.decision_reviewer(root=tmp_path)({}, {}).status == status
+
+
+@pytest.mark.parametrize("schema", ["other/v1", "afinar.optimize/v1"])
+def test_filing_cli_finds_the_original_in_an_optimize_out_pack(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, schema: str
+) -> None:
+    seen: list[str] = []
+
+    def _reviewer(**_kwargs: object):
+        def review(_old: Mapping[str, str], new: Mapping[str, str]) -> SafeguardVerdict:
+            seen.append(new["SKILL.md"])
+            return LOOSENED
+
+        return review
+
+    monkeypatch.setattr("afinar.cli.cmd_filing.decision_reviewer", _reviewer)
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
+    out = tmp_path / "out"
+    root = _ready_pack(out / "pack")
+    for name in ("original", "optimized"):
+        (out / name / "demo").mkdir(parents=True)
+        (out / name / "demo" / "SKILL.md").write_text(name)
+    (out / "report.json").write_text(json.dumps({"schema": schema}))
+
+    result = CliRunner().invoke(app, ["filing-ready", str(root)])
+
+    ours = schema.startswith("afinar.optimize/")
+    assert result.exit_code == (1 if ours else 0), result.output
+    # The pack that was passed is what gets compared, not the `optimized/` copy.
+    assert seen == ([(root / "SKILL.md").read_text()] if ours else [])
