@@ -17,8 +17,10 @@ from afinar.optimize.names import (
     capitalized_words,
     contains_token,
     identifiers,
+    opening_words,
     proper_names,
     quoted_literals,
+    used_as_name,
 )
 
 FIXTURE_NGRAM = 8
@@ -62,7 +64,7 @@ _FILE_RE = re.compile(r"\b[a-z0-9][a-z0-9._/-]*\.(?:csv|md|txt|yaml|yml|json|py)
 _WORD_RE = re.compile(r"[a-z0-9]+")
 
 
-LiteralKind = Literal["name", "number", "date", "file", "case_id", "quoted"]
+LiteralKind = Literal["name", "number", "date", "file", "case_id", "quoted", "opener"]
 
 
 @dataclass(frozen=True)
@@ -167,6 +169,8 @@ def build_fixture_index(
             add_lit(quoted, "quoted", sp)
         for name in proper_names(text, prompt_rubric, f"{context}\n{original_skill}"):
             add_lit(name, "name", sp)
+        for word in opening_words(prompt_rubric, f"{context}\n{original_skill}\n{text}"):
+            add_lit(word, "opener", sp)
         for num in _l2_from_text(text):
             add_lit(num, "number", sp)
         for dt in _l3_from_text(text):
@@ -255,12 +259,16 @@ def scan_leakage(
     hits: list[FixtureHit] = []
 
     for path, lines in added.items():
+        as_names = used_as_name(lines)
         joined = "\n".join(lines)
         joined_lower = joined.lower()
         for lit, (kind, split) in index.literals.items():
             if lit in index.exempt or (kind != "case_id" and _train_has(train_text, lit, kind)):
                 continue
-            if kind == "file":
+            if kind == "opener":
+                if lit in as_names and lit not in orig_blob:
+                    hits.append(FixtureHit(kind="name", literal=lit, split=split, path=path))
+            elif kind == "file":
                 if lit in orig_lower:
                     continue
                 if any(lit in line.lower() for line in lines):

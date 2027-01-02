@@ -200,3 +200,33 @@ def test_preflight_ignores_quoted_fixture_text_the_skill_already_has() -> None:
         held_out=[held],
         editable_files={"SKILL.md": SKILL + "\nNever run `git reset --hard`.\n"},
     )
+
+
+@pytest.mark.parametrize(
+    ("held_out", "candidate"),
+    [
+        ("Email Zorvak at billing@zorvak.example today.", "Email the report when finished."),
+        ("Ask Alice for the total.", "Ask the user before editing."),
+        ("Then Claude asked for a refund.", "Then verify the variants."),
+        ('Customer ticket: "Thanks for fixing it."', "Thanks are not proof of a fix."),
+        ("Pass if ALL hold: Then the hook exits 2.", "Then verify the variants."),
+    ],
+)
+def test_opening_words_stay_ordinary_when_the_candidate_opens_with_them(
+    held_out: str, candidate: str
+) -> None:
+    records = [_record("held-case", "held_out", held_out)]
+    assert _scan(f"\n## Then Check\n\n- {candidate}\n", records) == []
+
+
+@pytest.mark.parametrize(
+    "held_out",
+    [
+        "Zorvak asked for a refund.",
+        "Ask Prof. Zorvak for the total.",
+        "Please contact            Zorvak today.",
+    ],
+)
+def test_opening_word_copied_mid_sentence_is_caught(held_out: str) -> None:
+    records = [_record("held-case", "held_out", held_out)]
+    assert "Zorvak" in _scan("\n- When asked, reply to Zorvak.\n", records)

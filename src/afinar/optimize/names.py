@@ -12,12 +12,9 @@ _CSV_NAME_RE = re.compile(r"^[A-Z][a-z]+ [A-Z][a-z]+$")
 _STATE_TOKENS = frozenset({"California", "Colorado", "Nevada", "Alaska", "Texas"})
 # A standalone prose word: "acme" inside "billing@acme.com" or "acme_id" is not one.
 _PROSE_LOWER = re.compile(r"(?<![\w.@/\\-])[a-z]{2,}(?![\w@/\\-]|\.\w)")
-# What may precede a word that is capitalised only because it opens a sentence or list item.
-# The period of "Mr." or "e.g." does not end a sentence, and a colon does not start one.
-_SENTENCE_OPENING = re.compile(
-    r"(?:\A|[!?;\n]|(?<!\b[A-Za-z])(?<!\b[A-Z][a-z])(?<!\b[A-Z][a-z]{2})\."
-    r"|\(\w{1,2}\)|(?:\A|\n)[ \t]*(?:[-*#>]+|\d+[.)]))[ \t\"'`*_(\[]*\Z"
-)
+# Before a word that is capitalised only because it opens a sentence or list item.
+_LIST_MARKER = re.compile(r"[ \t]*[-*#>]+")
+_NUMBERED = re.compile(r"\(\w{1,2}\)\Z")
 _ID_LEAK_RE = re.compile(r"\b[A-Za-z][A-Za-z0-9_-]{5,}\b")
 _QUOTED_RE = re.compile(r"`([^`\n]{6,})`")
 
@@ -27,7 +24,12 @@ def lower_words(text: str) -> set[str]:
 
 
 def _opens_sentence(text: str, start: int) -> bool:
-    return _SENTENCE_OPENING.search(text[max(0, start - 12) : start]) is not None
+    head = text[:start].rstrip(" \t\"'`*_([")
+    if not head or head[-1] in ".!?:;\n":
+        return True
+    if _NUMBERED.search(head[-5:]):
+        return True
+    return _LIST_MARKER.fullmatch(head[head.rfind("\n") + 1 :]) is not None
 
 
 def _mid_sentence_words(text: str) -> set[str]:
@@ -55,21 +57,29 @@ def proper_names(record_text: str, prompt_rubric: str, context: str = "") -> set
         parts = [p for p in match.group().split() if rare(p)]
         if len(parts) >= 2:
             names.add(" ".join(parts))
-        if not _opens_sentence(prompt_rubric, match.start()):
-            continue
-        if len(parts) >= 3:
+        if len(parts) >= 3 and _opens_sentence(prompt_rubric, match.start()):
             names.add(" ".join(parts[1:]))
-        # "Zorvak Melquin asked" names Zorvak; "Then Claude" beside "Then test" does not name Then.
-        first = match.group().split()[0]
-        opens_prose = re.search(rf"\b{first}\s+[a-z]", prompt_rubric)
-        if len(parts) >= 2 and rare(first) and not opens_prose:
-            names.add(first)
     names.update(w for w in _mid_sentence_words(prompt_rubric) if rare(w))
     for line in record_text.splitlines():
         head = line.split(",", 1)[0].strip()
         if "," in line and _CSV_NAME_RE.match(head):
             names.update(p for p in head.split() if rare(p))
     return names
+
+
+def opening_words(prompt_rubric: str, context: str = "") -> set[str]:
+    """Words capitalised only where any word would be, so the held-out text cannot say
+    whether they are names. The candidate can: see `used_as_name`."""
+    common = lower_words(f"{prompt_rubric}\n{context}")
+    words = capitalized_words(prompt_rubric) - _mid_sentence_words(prompt_rubric)
+    return {w for w in words if len(w) >= 3 and w.lower() not in common} - _STATE_TOKENS
+
+
+def used_as_name(added_lines: list[str]) -> set[str]:
+    """Words the candidate capitalises mid-sentence and never writes in lowercase."""
+    text = "\n".join(line for line in added_lines if not line.lstrip().startswith("#"))
+    common = lower_words(text)
+    return {w for w in _mid_sentence_words(text) if w.lower() not in common}
 
 
 def capitalized_words(text: str) -> set[str]:
