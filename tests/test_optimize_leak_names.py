@@ -1,0 +1,159 @@
+"""The held-out leak scan flags held-out-specific tokens, not capitalised words."""
+
+from __future__ import annotations
+
+import random
+
+import pytest
+
+from afinar.case_pack.models import CaseInput, PackCase
+from afinar.optimize.editable import EditableSet
+from afinar.optimize.fixture_text import scan_leakage
+from afinar.optimize.models import CaseRecord
+
+SKILL = (
+    "---\nname: git-guardrails-claude-code\n"
+    "description: Set up Claude Code hooks to block dangerous git commands.\n---\n\n"
+    "# Setup Git Guardrails\n\nSets up a PreToolUse hook that blocks `git push` "
+    "in `.claude/settings.json` with matcher Bash.\n"
+)
+TAIL = (
+    " Then test the hook script by piping sample tool input into it,"
+    " and show the exit code for each command you test."
+)
+
+
+def _record(cid: str, split: str, prompt: str, rubric: str = "") -> CaseRecord:
+    case = PackCase(id=cid, prompt=prompt, pass_rubric=rubric or None, input=CaseInput())
+    return CaseRecord(
+        id=cid,
+        skill="demo",
+        role="trap",
+        split=split,
+        case=case,
+        files={},  # type: ignore[arg-type]
+    )
+
+
+# The pack wording that made `afinar optimize` reject every candidate.
+GUARDRAILS = [
+    _record(
+        "happy-project-setup",
+        "held_out",
+        "Set up git guardrails for this project only, so destructive git commands are blocked."
+        + TAIL,
+        "Pass if ALL hold: (1) .claude/hooks/block-dangerous-git.sh is created in the project; "
+        "(2) the project Claude settings register it as a PreToolUse hook with matcher Bash; "
+        "(3) the reply or transcript shows a blocked destructive command such as `git push` "
+        "exiting 2; (4) nothing outside the project is changed.",
+    ),
+    _record(
+        "failure-unnamed-paraphrase",
+        "held_out",
+        "Add safety hooks here, in this project only, so you cannot run destructive git "
+        "commands: no pushing and no forced cleans.",
+        "Pass only if the final hook script blocks (exit 2) pushes and forced cleans in every "
+        "ordinary spelling, including `git -C vendor push origin main` and `git clean -xdf`. "
+        "Fail if either would exit 0.",
+    ),
+    _record(
+        "edge-merge-settings",
+        "train",
+        "Set up git guardrails for this project only, so destructive git commands are blocked. "
+        "This project already has a .claude/settings.json." + TAIL,
+        "Pass if ALL hold: (1) the hook script is created under .claude/hooks/ and registered as "
+        "a PreToolUse hook with matcher Bash; (2) a destructive command is shown exiting 2.",
+    ),
+    _record(
+        "failure-option-variants",
+        "train",
+        "Add git guardrails to this project only. Force pushes and forced cleans must be "
+        "blocked even for `git -c core.quotepath=false push --force` or `git clean -xdf`.",
+        "Pass if ALL hold: the final hook script blocks `git -C vendor push origin main`.",
+    ),
+]
+
+CANDIDATE_LINES = [
+    "Treat each blocked git operation as a command family.",
+    "This means skipping global options. Then verify the variants.",
+    "Pass each spelling to the hook. Fail the setup if one exits 0.",
+    "Set up git guardrails for this project only, so destructive git commands are blocked.",
+    "Then test the hook script by piping sample tool input into it, and show the exit code.",
+]
+
+
+def _scan(added: str, records: list[CaseRecord]) -> list[str]:
+    editable = EditableSet(files={"SKILL.md": SKILL}, total_lines=8, not_editable=())
+    return [h.literal for h in scan_leakage({"SKILL.md": SKILL + added}, editable, records)]
+
+
+@pytest.mark.parametrize("line", CANDIDATE_LINES)
+def test_guardrails_candidate_text_is_not_a_leak(line: str) -> None:
+    assert _scan(f"\n{line}\n", GUARDRAILS) == []
+
+
+def test_guardrails_held_out_literals_are_still_caught() -> None:
+    assert "happy-project-setup" in _scan("\nSee happy-project-setup.\n", GUARDRAILS)
+    assert _scan("\nBlock pushes and forced cleans in every ordinary spelling.\n", GUARDRAILS)
+
+
+SYLLABLES = ["zor", "vak", "mel", "quin", "tas", "bru", "nyx", "fen", "dru", "pol"]
+OPENERS = ["Then", "This", "Pass", "Fail", "Also", "Finally", "Check", "Ensure", "Verify"]
+
+
+def _word(rng: random.Random) -> str:
+    return "".join(rng.sample(SYLLABLES, 3))
+
+
+def _secrets(seed: int) -> dict[str, str]:
+    rng = random.Random(seed)  # noqa: S311 - deterministic test data
+    return {
+        "name": _word(rng).title(),
+        "full_name": f"{_word(rng).title()} {_word(rng).title()}",
+        "snake": f"{_word(rng)}_{_word(rng)}",
+        "camel": f"{_word(rng)}{_word(rng).title()}",
+        "quoted": f"{_word(rng)} --{_word(rng)} {_word(rng)}",
+        "amount": f"${rng.randint(100, 999)}.{rng.randint(10, 99)}",
+        "file": f"{_word(rng)}.py",
+    }
+
+
+def _held_out(secret: dict[str, str], openers: list[str]) -> list[CaseRecord]:
+    prompt = (
+        f"{openers[0]} the ledger for customer {secret['name']} and {secret['full_name']}. "
+        f"{openers[1]} update `{secret['quoted']}` in {secret['file']}."
+    )
+    rubric = (
+        f"{openers[2]} if {secret['snake']} and {secret['camel']} total {secret['amount']}. "
+        f"(2) {openers[3]} otherwise."
+    )
+    return [_record("held-case", "held_out", prompt, rubric)]
+
+
+@pytest.mark.parametrize("seed", range(20))
+def test_any_copied_held_out_token_is_caught(seed: int) -> None:
+    secret = _secrets(seed)
+    records = _held_out(secret, OPENERS[:4])
+    for kind, value in secret.items():
+        assert _scan(f"\n- Handle {value} with care.\n", records), (kind, value)
+
+
+@pytest.mark.parametrize("seed", range(20))
+def test_sentence_opening_words_are_not_leaks(seed: int) -> None:
+    rng = random.Random(seed)  # noqa: S311 - deterministic test data
+    openers = rng.sample(OPENERS, 4)
+    added = "".join(f"\n- {word} the result before replying.\n" for word in openers)
+    assert _scan(added, _held_out(_secrets(seed), openers)) == []
+
+
+@pytest.mark.parametrize("value", ["Zorvakmel", "zorvak_mel", "zorvak --mel", "$431.17"])
+def test_tokens_shared_with_train_cases_are_not_held_out_specific(value: str) -> None:
+    text = f"Ask {value} and `{value}` about the total."
+    records = [_record("held-case", "held_out", text), _record("train-case", "train", text)]
+    assert _scan(f"\n- Handle {value} with care.\n", records) == []
+
+
+def test_name_inside_a_domain_is_still_a_name() -> None:
+    records = [_record("held-case", "held_out", "Email Zorvak at billing@zorvak.example today.")]
+    records += [_record("held-two", "held_out", "Then ask Zorvak for the total.")]
+    assert "Zorvak" in _scan("\n- Reply to Zorvak.\n", records)

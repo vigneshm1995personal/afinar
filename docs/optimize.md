@@ -25,7 +25,7 @@ afinar optimize skills/my-skill \
 4. **Propose & gate:** On train failures, the proposer (`--optimizer-harness` / `--optimizer-model`, defaulting to the eval harness/model) proposes a general `SKILL.md` body edit. Each candidate must:
    - Pass strict `SKILL.md` validation and preserve `name:`,
    - Modify the `SKILL.md` body (or `reference/`), not just the YAML description,
-   - Pass the held-out leakage scan (`scan_leakage`) with zero leaked held-out literals, names, numbers, dates, filenames, or n-grams.
+   - Pass the held-out leakage scan (`scan_leakage`) with zero leaked held-out literals, names, identifiers, backticked strings, numbers, dates, filenames, or n-grams. Only held-out-specific text counts: anything the train cases or the skill already contain is ignored, and a capitalised word is a name only when no case or skill text writes it in lowercase and it appears capitalised mid-sentence (or as a fixture label or CSV name).
 5. **Verify before/after:** When train passes, the candidate is evaluated on the full pack (train + held-out). With `--verify-runs N`, both `before` and `after` arms are run `N` times and persisted to `<out>/pack/<skill>/evals/history/` with `config.arm = "before" | "after"`.
 
 ## Outputs
