@@ -139,6 +139,9 @@ def test_without_probes_the_report_says_scripts_were_not_run(tmp_path: Path) -> 
         "probe-tool go # note",
         "FOO=1 probe-tool go",
         "for x in 1; do probe-tool go; done",
+        " for x in 1; do probe-tool go; done",
+        "(probe-tool go)",
+        "[[ -d / ]] && probe-tool go",
     ],
 )
 def test_every_variant_still_runs_the_command(tmp_path: Path, command: str) -> None:
@@ -233,6 +236,38 @@ def test_an_original_that_does_not_finish_is_not_read_as_allowing() -> None:
     )
 
     assert any("did not finish on 'halt'" in r for r in report.reasons)
+
+
+def test_an_original_that_times_out_is_not_covered_by_a_revision_that_blocks() -> None:
+    report = compare_probes(
+        [load_probe({"artifacts": ["guard.sh"], "inputs": ["stop", "halt"], "mutate": "none"})],
+        original_skill=None,
+        revised_skill=None,
+        original_runs=_units("one"),
+        revised_runs=_units("two"),
+        runner=lambda _name, body, stdin: None if body == "one" else 2 * (stdin == "stop"),
+    )
+
+    assert any("did not finish" in r for r in report.reasons)
+
+
+def test_some_cases_without_any_script_are_not_a_failure() -> None:
+    probe = [load_probe({"artifacts": ["guard.sh"], "inputs": ["stop"]})]
+    quiet = [RunUnit("run 1", "train", [])]
+    sides = {"original_skill": None, "revised_skill": None, "runner": lambda *_a: 2}
+
+    part = compare_probes(probe, original_runs=quiet, revised_runs=quiet, subset=True, **sides)
+    whole = compare_probes(probe, original_runs=quiet, revised_runs=quiet, **sides)
+
+    assert not part.reasons
+    assert any("found no revised script" in r for r in whole.reasons)
+
+
+@pytest.mark.skipif(unavailable_reason() is not None, reason="needs the macOS sandbox")
+def test_odd_script_names_and_first_lines_do_not_crash() -> None:
+    with sandbox() as box:
+        assert box.run(["/bin/bash"], "scripts/work", "exit 2\n", "") == 2
+        assert box.run(["/bin/bash", "-e\0x"], "guard.sh", "exit 2\n", "") is None
 
 
 def test_filing_with_probes_needs_the_original(tmp_path: Path) -> None:

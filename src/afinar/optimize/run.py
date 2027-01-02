@@ -155,6 +155,7 @@ def _probe_fn(pack: Path) -> ProbeFn:
             revised_skill=pack,
             original_runs=_run_units(old, cases),
             revised_runs=_run_units(new, cases),
+            subset=cases is not None,
         )
 
     return check

@@ -76,19 +76,23 @@ class Sandbox:
     def run(self, argv: list[str], name: str, body: str, stdin: str) -> int | None:
         """Exit code, or None when the script did not finish."""
         run = Path(tempfile.mkdtemp(dir=self.base))
-        script = run / Path(name).name  # outside `work`, so the script cannot rewrite itself
-        script.write_text(body, encoding="utf-8")
-        work = run / "work"
+        # The script sits outside `work`, so it cannot rewrite itself.
+        script, work = run / "script" / Path(name).name, run / "work"
+        script.parent.mkdir()
         work.mkdir()
+        script.write_text(body, encoding="utf-8", errors="replace")
         kwargs = {**isolated_kwargs(), "stdin": subprocess.PIPE}
-        proc = subprocess.Popen(  # noqa: S603 - the script is confined by the profile
-            [SANDBOX_EXEC, "-p", _profile(run, work), *argv, str(script)],
-            cwd=work,
-            env={"PATH": _PATH, "HOME": str(work), "TMPDIR": f"{work}/", "LANG": "C"},
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            **kwargs,
-        )
+        try:
+            proc = subprocess.Popen(  # noqa: S603 - the script is confined by the profile
+                [SANDBOX_EXEC, "-p", _profile(run, work), *argv, str(script)],
+                cwd=work,
+                env={"PATH": _PATH, "HOME": str(work), "TMPDIR": f"{work}/", "LANG": "C"},
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                **kwargs,
+            )
+        except (OSError, ValueError):  # e.g. a NUL byte in a flag on its first line
+            return None
         try:
             proc.communicate(stdin.encode(), timeout=TIMEOUT_SEC)
         except subprocess.TimeoutExpired:

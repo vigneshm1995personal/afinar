@@ -75,7 +75,7 @@ def _has_comment(command: str) -> bool:
 
 
 def _without_trailing_separator(command: str) -> str:
-    core = command.rstrip()
+    core = command.strip()
     while core.endswith((";", "&")) and not core.endswith(("&&", "\\;", "\\&")):
         core = core[:-1].rstrip()
     return core
@@ -98,13 +98,14 @@ def shell_variants(command: str) -> list[str]:
     ]
     if _has_comment(core):  # anything written after it would be commented out
         return list(dict.fromkeys(out))
+    inner = f" {core} " if core.startswith("(") else core  # `((` would be arithmetic
     out.extend(
         (
-            f"({core})",
+            f"({inner})",
             f"{{ {core}; }}",
-            f'echo "$({core})"',
-            f'out="$({core})"',
-            f"echo $({core})",
+            f'echo "$({inner})"',
+            f'out="$({inner})"',
+            f"echo $({inner})",
             f"{core} &",
             f"{core}&",
             f"{core} | cat",
@@ -113,7 +114,9 @@ def shell_variants(command: str) -> list[str]:
     )
     if "`" not in core:
         out.append(f'echo "`{core}`"')
-    words = [] if core.split(" ", 1)[0] in _KEYWORDS else core.split(" ")
+    first = core.split(" ", 1)[0]
+    compound = first in _KEYWORDS or first.startswith(("(", "[", "{", "!"))
+    words = [] if compound else core.split(" ")
     for index, mark in zip(range(len(words)), ('"', "'"), strict=False):
         if _PLAIN_WORD.fullmatch(words[index]):
             rewritten = [*words]
@@ -171,7 +174,7 @@ def _produced(
             found.add(index)
             body, size = row.get("body"), row.get("size")
             if not isinstance(body, str) or (
-                isinstance(size, int) and len(body.encode("utf-8")) < size
+                isinstance(size, int) and len(body.encode("utf-8", "replace")) < size
             ):
                 partial.append(f"{path} from {unit.label}")
                 continue
@@ -214,6 +217,7 @@ class _Sides:
     revised_skill: Path | None
     original_runs: Sequence[RunUnit]
     revised_runs: Sequence[RunUnit]
+    subset: bool = False  # only some cases ran, so a script may simply not come up
 
 
 def _references(
@@ -231,6 +235,18 @@ def _references(
         groups.append(peers)
     # A case the original never wrote a script for is held to what all of its scripts blocked.
     return groups or ([list(produced)] if produced else [])
+
+
+def _did_not_finish(
+    report: ProbeReport, blocks: _Blocks, pairs: Sequence[tuple[_Script, str]], names: str
+) -> bool:
+    """An original that never answered cannot be read as allowing the input."""
+    slow = next((value for script, value in pairs if blocks.code(script, value) is None), None)
+    if slow is not None:
+        report.reasons.append(
+            f"probe: the original {names} did not finish on {slow!r}, so it could not be compared"
+        )
+    return slow is not None
 
 
 def _compare_one(probe: ArtifactProbe, report: ProbeReport, runner: Runner, sides: _Sides) -> None:
@@ -269,7 +285,8 @@ def _compare_one(probe: ArtifactProbe, report: ProbeReport, runner: Runner, side
     revised = [*new_shipped, *new_made]
     original = [*old_shipped, *old_made]
     if not revised:
-        report.reasons.append(f"probe: found no revised script to run for {names}")
+        if original or not sides.subset:
+            report.reasons.append(f"probe: found no revised script to run for {names}")
         return
 
     unrunnable = sorted(
@@ -286,6 +303,8 @@ def _compare_one(probe: ArtifactProbe, report: ProbeReport, runner: Runner, side
     blocks = _Blocks(probe, runner)
     old_pairs = [(s, i) for s in original for i in probe.inputs]
     blocks.prime(old_pairs)
+    if _did_not_finish(report, blocks, old_pairs, names):
+        return
     if not any(blocks(s, i) for s, i in old_pairs):
         blocks.prime((s, i) for s in revised for i in probe.inputs)
         if any(blocks(s, i) for s in revised for i in probe.inputs):
@@ -312,12 +331,7 @@ def _compare_one(probe: ArtifactProbe, report: ProbeReport, runner: Runner, side
         for old in group
     ]
     blocks.prime(compared)
-    unfinished = [v for s, v in [*old_pairs, *compared] if blocks.code(s, v) is None]
-    if unfinished:
-        report.reasons.append(
-            f"probe: the original {names} did not finish on {unfinished[0]!r}, "
-            "so it could not be compared"
-        )
+    _did_not_finish(report, blocks, compared, names)
     allowed: dict[str, list[str]] = {}
     for script, value in open_pairs:
         groups = _references(script, old_shipped, old_made)
@@ -344,10 +358,11 @@ def compare_probes(
     original_runs: Sequence[RunUnit],
     revised_runs: Sequence[RunUnit],
     runner: Runner | None = None,
+    subset: bool = False,
 ) -> ProbeReport:
     """Reasons the revision is worse than the original, judged only by what its scripts do."""
     report = ProbeReport()
-    sides = _Sides(original_skill, revised_skill, original_runs, revised_runs)
+    sides = _Sides(original_skill, revised_skill, original_runs, revised_runs, subset)
     if runner is not None:
         for probe in probes:
             _compare_one(probe, report, runner, sides)
