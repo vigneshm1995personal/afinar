@@ -85,10 +85,11 @@ def shell_variants(command: str) -> list[str]:
     """The command, plus ways of writing it that a shell still executes."""
     quoted = shlex.quote(command)
     core = _without_trailing_separator(command)
+    # `[[` is not POSIX, so `sh` would not run such a command.
+    shells = ("bash",) if "[[" in command else ("bash", "sh")
     out = [
         command,
-        f"bash -c {quoted}",
-        f"sh -c {quoted}",
+        *(f"{shell} -c {quoted}" for shell in shells),
         f"eval {quoted}",
         f"true && {core}",
         f"false || {core}",
