@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import typer
@@ -11,6 +12,7 @@ from afinar.allow_root import set_cli_allow_root
 from afinar.cli.gate_output import _exit_with_error
 from afinar.errors import AfinarError
 from afinar.filing_gate import RUN_BUCKET, FilingReport, evaluate_filing_readiness
+from afinar.pack_io import is_pack_file
 from afinar.path_traversal import PathTraversalError
 from afinar.paths import project_root, resolve_user_path
 
@@ -65,6 +67,31 @@ def _print_text_report(report: FilingReport) -> None:
     base.console.print(f"Human verdicts used: {report.human_verdicts_used}", markup=False)
 
 
+def _optimize_original(pack: Path) -> Path | None:
+    """`<out>/pack/<name>` from optimize keeps the old skill in `<out>/original/<name>`."""
+    out = pack.parent.parent
+    original = out / "original" / pack.name
+    if pack.parent.name != "pack" or not (original / "SKILL.md").is_file():
+        return None
+    # A link would run some other folder's scripts as the original.
+    if any(p.is_symlink() for p in (original.parent, original, original / "SKILL.md")):
+        return None
+    try:
+        report = json.loads((out / "report.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    schema = report.get("schema") if isinstance(report, dict) else None
+    return original if str(schema).startswith("afinar.optimize/") else None
+
+
+def _skill_folder(path: Path, root: Path) -> Path:
+    folder = resolve_user_path(path, root)
+    if not is_pack_file(folder, "SKILL.md"):
+        hint = "Pass --allow-root if the folder is outside the project."
+        raise AfinarError(f"No readable SKILL.md in {folder}", hint=hint, exit_code=2)
+    return folder
+
+
 def filing_ready_cmd(
     pack: Path = typer.Argument(..., help="Skill pack with evals/history"),
     ref: str | None = typer.Option(
@@ -85,6 +112,12 @@ def filing_ready_cmd(
     after_run: list[str] | None = typer.Option(
         None, "--after-run", help="Run id tested the new skill (repeatable)"
     ),
+    original: Path | None = typer.Option(
+        None, "--original", help="Old skill folder, whose scripts the new ones are probed against"
+    ),
+    candidate: Path | None = typer.Option(
+        None, "--candidate", help="New skill folder (default: the pack)"
+    ),
     allow_root: Path | None = typer.Option(
         None,
         "--allow-root",
@@ -97,6 +130,9 @@ def filing_ready_cmd(
         set_cli_allow_root(allow_root.expanduser().resolve())
     dest = resolve_user_path(pack, project_root())
     try:
+        root = project_root()
+        # A folder found automatically may be unreadable; the probes then say so.
+        old = _skill_folder(original, root) if original else _optimize_original(dest)
         report = evaluate_filing_readiness(
             dest,
             ref=ref,
@@ -105,6 +141,8 @@ def filing_ready_cmd(
             trap_cases=trap_case or [],
             before_runs=before_run or [],
             after_runs=after_run or [],
+            original_skill=old,
+            candidate_skill=_skill_folder(candidate, root) if candidate else None,
         )
     except AfinarError as exc:
         _exit_with_error(exc, machine=json_out)

@@ -261,6 +261,32 @@ def _output_row(workspace: Path, rel: str, expected: set[str]) -> dict[str, Any]
     return enrich_output_row(row, dest)
 
 
+def _is_linked(workspace: Path, rel: str) -> bool:
+    """A link is never followed: it could point at any file on this machine."""
+    path = workspace / rel
+    return os.path.realpath(path) != os.path.join(os.path.realpath(workspace), rel)
+
+
+def _linked_rows(workspace: Path, paths: set[str]) -> list[dict[str, object]]:
+    return [
+        {"path": rel, "present": True, "body": None, "omitted": "link"}
+        for rel in sorted(paths)
+        if os.path.lexists(workspace / rel) and _is_linked(workspace, rel)
+    ]
+
+
+def _probed_rows(
+    workspace: Path, paths: set[str], baseline: dict[str, tuple[int, int]] | None
+) -> list[dict[str, object]]:
+    """Scripts the pack probes, read by name: no folder is skipped and no judge limit applies."""
+    rows: list[dict[str, object]] = []
+    for rel in sorted(paths):
+        path = workspace / rel
+        if path.is_file() and _agent_changed(rel, path, baseline):
+            rows.append(_output_row(workspace, rel, {rel}))
+    return rows
+
+
 def collect_workspace_outputs(
     task: TaskSpec,
     workspace: Path,
@@ -274,6 +300,7 @@ def collect_workspace_outputs(
     """
     expected_list = expected_output_paths(task)
     expected = set(expected_list)
+    probed = set(task.probe_artifacts)
     changed: list[str] = []
     for path in iter_workspace_files(workspace):
         if not path.is_file():
@@ -304,10 +331,15 @@ def collect_workspace_outputs(
         body_bytes += extra
         rows.append(row)
 
+    for row in _linked_rows(workspace, probed):
+        seen.add(str(row["path"]))  # so no later rule reads through the link
+        rows.append(row)
     for rel in expected_list:
         take(rel, force=True)
     for rel in preferred + others:
-        take(rel, force=False)
+        if rel not in probed:
+            take(rel, force=False)
+    rows.extend(_probed_rows(workspace, probed - seen, baseline))
     rows.extend(_git_text_artifacts(workspace))
     return rows
 

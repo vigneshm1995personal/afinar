@@ -21,6 +21,7 @@ from afinar.optimize.models import (
     SplitResult,
     SuiteEvalRun,
 )
+from afinar.regressions import record_regressions
 
 REPORT_SCHEMA = "afinar.optimize/v1"
 
@@ -57,6 +58,7 @@ def summarize_arm(
     *,
     train_ids: Sequence[str],
     held_ids: Sequence[str],
+    scored_only: bool = False,
 ) -> ArmSummaryDict:
     per_case: dict[str, dict[str, int]] = {}
     all_ids = [*train_ids, *held_ids]
@@ -64,6 +66,8 @@ def summarize_arm(
         per_case[cid] = {"passed": 0, "total": 0}
     for run in runs:
         for outcome in run.outcomes:
+            if scored_only and outcome.errored:
+                continue
             bucket = per_case.setdefault(outcome.case_id, {"passed": 0, "total": 0})
             bucket["total"] += 1
             if outcome.passed and not outcome.errored:
@@ -160,6 +164,7 @@ def write_optimize_outputs(
     copy_pack_tree(cfg.pack, pack_dir, include_evals=True)
     _write_files(pack_dir, result.best_files)
 
+    record_regressions(pack_dir, result.regressions)
     need_temp_allow = not out.is_relative_to(cfg.root.resolve())
     allow_ctx = temporary_allow_root(out) if need_temp_allow else contextlib.nullcontext()
     with allow_ctx:
@@ -173,6 +178,7 @@ def write_optimize_outputs(
                     min_runs=cfg.verify_runs,
                     guard_cases=cfg.guard,
                     trap_cases=cfg.trap,
+                    original_skill=orig_dir,
                 )
                 filing_summary = dict(filing.to_dict())
             except AfinarError:
@@ -184,7 +190,10 @@ def write_optimize_outputs(
 
     train_ids = [r.id for r in split.train]
     held_ids = [r.id for r in split.held_out]
-    before_summary = summarize_arm(result.before_runs, train_ids=train_ids, held_ids=held_ids)
+    # As in the regression gate: a run that was not scored says nothing about the original.
+    before_summary = summarize_arm(
+        result.before_runs, train_ids=train_ids, held_ids=held_ids, scored_only=True
+    )
     after_summary = summarize_arm(result.after_runs, train_ids=train_ids, held_ids=held_ids)
 
     sample_runs = result.after_runs or result.before_runs
@@ -256,6 +265,7 @@ def write_optimize_outputs(
         "filing_ready_command": filing_cmd,
         "filing_ready": filing_summary,
         "warnings": list(result.warnings),
+        "regressions": list(result.regressions),
     }
 
     if resume is not None:

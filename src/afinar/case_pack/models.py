@@ -25,6 +25,7 @@ from afinar.pack_schema import (
     SEED_CASE_IDS,
     SEED_LOCK_HINT,
     SEED_LOCK_MESSAGE,
+    ArtifactProbe,
     JudgeBlock,
     reject_missing_seed_cases,
 )
@@ -152,6 +153,7 @@ class CasePack(BaseModel):
     budgets: CaseBudgets | None = None
     judge: JudgeBlock | None = None
     tool_checks: PackToolChecks | None = None
+    probes: list[ArtifactProbe] | None = None
 
     @model_validator(mode="after")
     def _tool_check_patterns_ok(self) -> CasePack:

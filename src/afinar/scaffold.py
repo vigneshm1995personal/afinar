@@ -5,7 +5,7 @@ from __future__ import annotations
 import shutil
 from pathlib import Path
 
-from afinar.case_pack import CasePack, PackCase, load_case_pack, save_case_pack
+from afinar.case_pack import CasePack, PackCase, cases_path, load_case_pack, save_case_pack
 from afinar.compat_paths import PROJECT_DIRNAMES
 from afinar.errors import IngestError
 from afinar.ingest import NAME_RE, ingest_skill
@@ -59,6 +59,7 @@ def scaffold_trigger_cases(pack: str | Path) -> CasePack:
     root = skill_pack_root(pack)
     skill = ingest_skill(root, strict=False)
     prompt = _prompt_from_description(skill.name, skill.description)
+    existing = load_case_pack(root) if cases_path(root).is_file() else None
     cases = CasePack(
         schema=1,
         skill=skill.name,
@@ -76,6 +77,7 @@ def scaffold_trigger_cases(pack: str | Path) -> CasePack:
                 should_trigger=False,
             ),
         ],
+        probes=existing.probes if existing else None,
     )
     save_case_pack(root, cases)
     return cases
@@ -116,6 +118,7 @@ def clone_pdf_layout(dest: str | Path, *, source: str | Path) -> Path:
             skill=dst.name,
             cases=pack.cases,
             budgets=pack.budgets,
+            probes=pack.probes,
         )
         save_case_pack(dst, rewritten)
     return dst

@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field, ValidationError, field_validator
 
 from afinar.errors import SuiteError, friendly_validation_error
 from afinar.metrics import CaseBudgets
+from afinar.pack_schema import relative_paths
 from afinar.tool_check_schema import TaskToolChecks
 
 # Live cursor-agent / Codex tasks routinely need >120s. Env SKILLGATE_TASK_TIMEOUT_SEC still wins.
@@ -59,6 +60,13 @@ class TaskSpec(BaseModel):
     budgets: CaseBudgets | None = None
     trigger_mode: bool = False
     tool_checks: TaskToolChecks | None = None
+    # Scripts the pack probes: recorded whole, whatever the judge's output limits.
+    probe_artifacts: list[str] = Field(default_factory=list)
+
+    @field_validator("probe_artifacts")
+    @classmethod
+    def _probe_paths_inside(cls, value: list[str]) -> list[str]:
+        return relative_paths(value)
 
     @field_validator("id")
     @classmethod

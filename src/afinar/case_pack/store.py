@@ -161,6 +161,10 @@ def _dump_pack(pack: CasePack) -> str:
         payload.pop("tool_checks", None)
     else:
         payload["tool_checks"] = pack.tool_checks.to_sparse_dict()
+    if pack.probes:
+        payload["probes"] = [probe.model_dump(exclude_defaults=True) for probe in pack.probes]
+    else:
+        payload.pop("probes", None)
     dumped_cases = payload.get("cases") or []
     for item, case in zip(dumped_cases, pack.cases):  # noqa: B905
         if not isinstance(item, dict):
