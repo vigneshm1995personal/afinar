@@ -50,6 +50,7 @@ class OptimizeConfig:
     trap: tuple[str, ...] = ()
     guard: tuple[str, ...] = ()
     dry_run: bool = False
+    resume: bool = False
     command: str = ""
     source: str = "cli"
 
@@ -136,6 +137,7 @@ class OptimizeOutcomeDict(TypedDict, total=False):
     filing_ready_command: str
     filing_ready: dict[str, object] | None
     warnings: list[str]
+    resume: dict[str, object]
 
 
 @dataclass(frozen=True)

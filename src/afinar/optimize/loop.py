@@ -19,7 +19,7 @@ from afinar.optimize.models import (
     SplitResult,
     SuiteEvalRun,
 )
-from afinar.optimize.proposer import OptimizerAgent, propose
+from afinar.optimize.proposer import OptimizerAgent, Proposal, propose
 from afinar.optimize.scoring import Scorer
 
 
@@ -95,6 +95,8 @@ def run_optimize_loop(
     agent: OptimizerAgent,
     proposer_ws: Path,
     echo: Callable[[str], None] = lambda _msg: None,
+    propose_fn: Callable[..., Proposal] = propose,
+    on_round: Callable[[Sequence[RoundRecord]], None] = lambda _rounds: None,
 ) -> LoopResult:
     train_ids = [r.id for r in split.train]
     held_ids = [r.id for r in split.held_out]
@@ -145,9 +147,13 @@ def run_optimize_loop(
     used_opt_model: str | None = None
     found_all_pass = False
 
+    def record(entry: RoundRecord) -> None:
+        rounds.append(entry)
+        on_round(rounds)
+
     for round_no in range(1, cfg.max_rounds + 1):
         echo(f"Round {round_no}/{cfg.max_rounds}: proposing general SKILL.md fix...")
-        proposal = propose(
+        proposal = propose_fn(
             agent,
             workspace=proposer_ws / f"round-{round_no}",
             pack=cfg.pack,
@@ -163,7 +169,7 @@ def run_optimize_loop(
             used_opt_model = proposal.model
         if proposal.files is None:
             status: str = "no_change" if proposal.error == "NO_CHANGE" else "proposer_error"
-            rounds.append(
+            record(
                 RoundRecord(
                     round_no=round_no,
                     status="no_change" if status == "no_change" else "proposer_error",
@@ -184,7 +190,7 @@ def run_optimize_loop(
         )
         changed = changed_paths(original_files, proposal.files)
         if gate_err:
-            rounds.append(
+            record(
                 RoundRecord(
                     round_no=round_no,
                     status="rejected",
@@ -204,7 +210,7 @@ def run_optimize_loop(
         t_pass = _pass_count(train_out)
 
         if not _all_passed(train_out):
-            rounds.append(
+            record(
                 RoundRecord(
                     round_no=round_no,
                     status="evaluated",
@@ -235,7 +241,7 @@ def run_optimize_loop(
         h_pass = _pass_count(full_held)
         all_ok = _all_passed(full_train) and (not held_ids or _all_passed(full_held))
 
-        rounds.append(
+        record(
             RoundRecord(
                 round_no=round_no,
                 status="evaluated",

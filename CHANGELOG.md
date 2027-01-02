@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `afinar optimize`: save each finished evaluation and proposal under `<out>/checkpoint/`, and add `--resume <out>` so a stopped run continues instead of starting over. Resume is refused if the pack, split, options or Afinar version changed, and the report states how often a run was resumed and what stopped it. A run into an `--out` with an unfinished checkpoint is now refused.
 - `afinar optimize`: fix the held-out leak check rejecting candidates that leaked nothing. It treated ordinary capitalised words (`Then`, `This`, `Pass`, `Fail`) as held-out names, and counted text the train cases share with held-out cases as a leak. A word now counts as a name only when no case or skill text writes it in lowercase and it is capitalised mid-sentence; identifiers and backticked strings from held-out prompts and rubrics are now caught. A word the held-out case only uses to open a sentence is flagged only when the candidate capitalises it mid-sentence.
 
 ## [0.11.1] - 2027-01-01
