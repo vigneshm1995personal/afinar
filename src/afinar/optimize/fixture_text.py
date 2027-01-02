@@ -240,8 +240,10 @@ def scan_leakage(
     if not protected:
         return []
     # Text that train cases also hold is not held-out-specific: the proposer already sees it.
-    train_text = "\n".join(_record_text(r) for r in records if r.split not in protected_splits)
-    train_words = " ".join(_WORD_RE.findall(train_text.lower()))
+    train_texts = [_record_text(r) for r in records if r.split not in protected_splits]
+    train_text = "\n".join(train_texts)
+    # Per case, so a phrase spanning two train cases is not treated as train-shared.
+    train_words = " | ".join(" ".join(_WORD_RE.findall(t.lower())) for t in train_texts)
     index = build_leakage_index(protected, original_files=original.files, context=train_text)
     added = added_lines_per_file(original.files, candidate)
     if not added:
@@ -249,7 +251,7 @@ def scan_leakage(
 
     orig_blob = "\n".join(original.files.values())
     orig_lower = orig_blob.lower()
-    exempt_ng = _exempt_ngrams(orig_blob) | _exempt_ngrams(train_text)
+    exempt_ng = _exempt_ngrams(orig_blob).union(*map(_exempt_ngrams, train_texts))
     hits: list[FixtureHit] = []
 
     for path, lines in added.items():

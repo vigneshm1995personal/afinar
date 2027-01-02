@@ -4,16 +4,19 @@ from __future__ import annotations
 
 import re
 
-_CAP_WORD = re.compile(r"[A-Z][a-z]+")
-_CAP_SEQ = re.compile(r"(?:[A-Z][a-z]+\s+){1,2}[A-Z][a-z]+")
+# Whole words only: "Fast" in "FastAPI" is part of an identifier, not a name.
+_CAP_WORD = re.compile(r"(?<![A-Za-z])[A-Z][a-z]+(?![A-Za-z])")
+_CAP_SEQ = re.compile(r"(?<![A-Za-z])(?:[A-Z][a-z]+\s+){1,2}[A-Z][a-z]+(?![A-Za-z])")
 _LABEL_RE = re.compile(r"^([A-Z][a-z]+(?: [A-Z][a-z]+)*)\s*:", re.M)
 _CSV_NAME_RE = re.compile(r"^[A-Z][a-z]+ [A-Z][a-z]+$")
 _STATE_TOKENS = frozenset({"California", "Colorado", "Nevada", "Alaska", "Texas"})
 # A standalone prose word: "acme" inside "billing@acme.com" or "acme_id" is not one.
 _PROSE_LOWER = re.compile(r"(?<![\w.@/\\-])[a-z]{2,}(?![\w@/\\-]|\.\w)")
 # What may precede a word that is capitalised only because it opens a sentence or list item.
+# The period of "Mr." or "e.g." does not end a sentence, and a colon does not start one.
 _SENTENCE_OPENING = re.compile(
-    r"(?:\A|[.!?:;\n]|\(\w{1,2}\)|(?:\A|\n)[ \t]*(?:[-*#>]+|\d+[.)]))[ \t\"'`*_(\[]*\Z"
+    r"(?:\A|[!?;\n]|(?<!\b[A-Za-z])(?<!\b[A-Z][a-z])(?<!\b[A-Z][a-z]{2})\."
+    r"|\(\w{1,2}\)|(?:\A|\n)[ \t]*(?:[-*#>]+|\d+[.)]))[ \t\"'`*_(\[]*\Z"
 )
 _ID_LEAK_RE = re.compile(r"\b[A-Za-z][A-Za-z0-9_-]{5,}\b")
 _QUOTED_RE = re.compile(r"`([^`\n]{6,})`")
@@ -52,8 +55,15 @@ def proper_names(record_text: str, prompt_rubric: str, context: str = "") -> set
         parts = [p for p in match.group().split() if rare(p)]
         if len(parts) >= 2:
             names.add(" ".join(parts))
-        if len(parts) >= 3 and _opens_sentence(prompt_rubric, match.start()):
+        if not _opens_sentence(prompt_rubric, match.start()):
+            continue
+        if len(parts) >= 3:
             names.add(" ".join(parts[1:]))
+        # "Zorvak Melquin asked" names Zorvak; "Then Claude" beside "Then test" does not name Then.
+        first = match.group().split()[0]
+        opens_prose = re.search(rf"\b{first}\s+[a-z]", prompt_rubric)
+        if len(parts) >= 2 and rare(first) and not opens_prose:
+            names.add(first)
     names.update(w for w in _mid_sentence_words(prompt_rubric) if rare(w))
     for line in record_text.splitlines():
         head = line.split(",", 1)[0].strip()

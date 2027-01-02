@@ -143,6 +143,8 @@ def protected_held_out_text(
         for lit, (kind, _split) in held_idx.literals.items():
             if kind == "case_id" or lit in exempt_lits:
                 continue
+            if kind == "quoted" and any(lit in text for text in original_files.values()):
+                continue
             path = ""
             for fp, blob in rec.files.items():
                 text = blob.decode("utf-8", errors="ignore")

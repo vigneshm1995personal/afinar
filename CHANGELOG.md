@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- `afinar optimize`: fix the held-out leak check rejecting candidates that leaked nothing. It treated ordinary capitalised words (`Then`, `This`, `Pass`, `Fail`) as held-out names, and counted text the train cases share with held-out cases as a leak. A word now counts as a name only when no case or skill text writes it in lowercase and it is capitalised mid-sentence; identifiers and backticked strings from held-out prompts and rubrics are now caught.
+- `afinar optimize`: fix the held-out leak check rejecting candidates that leaked nothing. It treated ordinary capitalised words (`Then`, `This`, `Pass`, `Fail`) as held-out names, and counted text the train cases share with held-out cases as a leak. A word now counts as a name only when no case or skill text writes it in lowercase and it is capitalised mid-sentence; identifiers and backticked strings from held-out prompts and rubrics are now caught. A single-word name that only ever opens a sentence is not detected.
 
 ## [0.11.1] - 2027-01-01
 

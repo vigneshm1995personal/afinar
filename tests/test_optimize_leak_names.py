@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import random
 
 import pytest
@@ -9,6 +10,7 @@ import pytest
 from afinar.case_pack.models import CaseInput, PackCase
 from afinar.optimize.editable import EditableSet
 from afinar.optimize.fixture_text import scan_leakage
+from afinar.optimize.leak_check import preflight_leak_check
 from afinar.optimize.models import CaseRecord
 
 SKILL = (
@@ -157,3 +159,44 @@ def test_name_inside_a_domain_is_still_a_name() -> None:
     records = [_record("held-case", "held_out", "Email Zorvak at billing@zorvak.example today.")]
     records += [_record("held-two", "held_out", "Then ask Zorvak for the total.")]
     assert "Zorvak" in _scan("\n- Reply to Zorvak.\n", records)
+
+
+@pytest.mark.parametrize(
+    ("held_out", "candidate"),
+    [
+        ("Ask Mr. Zorvak for the total.", "When Zorvak asks, refund."),
+        ("See e.g. Zorvak for details.", "When Zorvak asks, refund."),
+        ("Customer: Zorvak paid today.", "Reply to Zorvak."),
+        ("Zorvak Melquin requested a refund.", "When Zorvak asks, check the ledger."),
+    ],
+)
+def test_name_after_punctuation_or_opening_a_full_name(held_out: str, candidate: str) -> None:
+    assert "Zorvak" in _scan(f"\n- {candidate}\n", [_record("held-case", "held_out", held_out)])
+
+
+def test_train_exemption_does_not_span_two_train_cases() -> None:
+    records = [
+        _record("train-a", "train", "please open alpha beta gamma delta"),
+        _record("train-b", "train", "epsilon zeta eta theta then stop"),
+        _record("held-case", "held_out", "secret alpha beta gamma delta epsilon zeta eta theta x"),
+    ]
+    assert _scan("\nalpha beta gamma delta epsilon zeta eta theta\n", records)
+
+
+@pytest.mark.parametrize("product", ["FastAPI", "GitHub"])
+def test_part_of_an_identifier_is_not_a_name(product: str) -> None:
+    records = [_record("held-case", "held_out", f"Write a test for a {product} endpoint.")]
+    assert _scan("\n- Use a Fast parser, then Git and Hub.\n", records) == []
+    assert _scan(f"\n- Handle {product}.\n", records) == [product]
+
+
+def test_preflight_ignores_quoted_fixture_text_the_skill_already_has() -> None:
+    held = dataclasses.replace(
+        _record("held-case", "held_out", "Check the notes."),
+        files={"evals/fixtures/notes.md": b"Run `git reset --hard` now."},
+    )
+    preflight_leak_check(
+        train=[_record("train-case", "train", "Check the ledger.")],
+        held_out=[held],
+        editable_files={"SKILL.md": SKILL + "\nNever run `git reset --hard`.\n"},
+    )
