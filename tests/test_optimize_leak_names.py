@@ -230,3 +230,14 @@ def test_opening_words_stay_ordinary_when_the_candidate_opens_with_them(
 def test_opening_word_copied_mid_sentence_is_caught(held_out: str) -> None:
     records = [_record("held-case", "held_out", held_out)]
     assert "Zorvak" in _scan("\n- When asked, reply to Zorvak.\n", records)
+
+
+def test_first_word_of_a_quoted_sentence_is_not_a_name() -> None:
+    records = [_record("held-case", "held_out", 'A PDF with the sentence "All systems are go."')]
+    assert _scan("\n- All pages must be present.\n", records) == []
+
+
+@pytest.mark.parametrize("title", ["Mr.", "Dr.", "e.g."])
+def test_name_after_an_abbreviation_is_caught_at_a_sentence_start(title: str) -> None:
+    records = [_record("held-case", "held_out", f"Ask {title} Zorvak for the total.")]
+    assert "Zorvak" in _scan("\nZorvak asked for a refund.\n", records)

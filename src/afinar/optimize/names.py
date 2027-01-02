@@ -15,6 +15,9 @@ _PROSE_LOWER = re.compile(r"(?<![\w.@/\\-])[a-z]{2,}(?![\w@/\\-]|\.\w)")
 # Before a word that is capitalised only because it opens a sentence or list item.
 _LIST_MARKER = re.compile(r"[ \t]*[-*#>]+")
 _NUMBERED = re.compile(r"\(\w{1,2}\)\Z")
+_OPENING_QUOTE = re.compile(r"(?:\A|[\s(\[])[\"'“‘]\Z")
+# The period of "Mr." or "e.g." does not end a sentence.
+_ABBREVIATION = re.compile(r"\b(?:[A-Z][a-z]|[a-z])\.\Z")
 _ID_LEAK_RE = re.compile(r"\b[A-Za-z][A-Za-z0-9_-]{5,}\b")
 _QUOTED_RE = re.compile(r"`([^`\n]{6,})`")
 
@@ -24,7 +27,11 @@ def lower_words(text: str) -> set[str]:
 
 
 def _opens_sentence(text: str, start: int) -> bool:
+    if _OPENING_QUOTE.search(text[max(0, start - 2) : start]):
+        return True
     head = text[:start].rstrip(" \t\"'`*_([")
+    if _ABBREVIATION.search(head[-4:]):
+        return False
     if not head or head[-1] in ".!?:;\n":
         return True
     if _NUMBERED.search(head[-5:]):
