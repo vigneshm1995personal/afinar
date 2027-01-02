@@ -68,6 +68,57 @@ def test_legacy_comparison_reports_arm_metrics_and_deltas(
     assert table.count("wall") >= 3
 
 
+@pytest.mark.parametrize(
+    ("baseline_passes", "expected"),
+    [
+        ({"c1"}, 50.0),
+        ({"c1", "c2", "c3"}, 0.0),
+        ({"c1", "c2", "c3", "c4"}, -25.0),
+    ],
+)
+def test_quality_pts_against_the_baseline_skill_uses_both_pass_rates(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    baseline_passes: set[str],
+    expected: float,
+) -> None:
+    old = tmp_path / "old"
+    old.mkdir()
+    passing = {"none": set(), "skill": {"c1", "c2", "c3"}, "baseline": baseline_passes}
+
+    def fake_run_check(_pack, **kwargs):
+        arm = str((kwargs.get("eval_config_extra") or {}).get("baseline_arm", "none"))
+        tasks = [
+            TaskReport(
+                task_id=cid,
+                prompt="p",
+                expect_skill=None,
+                passed=cid in passing[arm],
+                scores=[],
+                selected_skill=None,
+                usage={"tokens_in": 10, "tokens_out": 5, "cost_usd": 0.01},
+            )
+            for cid in ("c1", "c2", "c3", "c4")
+        ]
+        report = SuiteReport(
+            suite="s",
+            title="t",
+            skill="sk",
+            harness="h",
+            sandbox="local",
+            passed=False,
+            tasks=tasks,
+            config={"model": "m", "harness": "h"},
+        )
+        return CheckResult(report=report, exit_code=0)
+
+    monkeypatch.setattr("afinar.baseline.run_check", fake_run_check)
+    deltas = run_baseline_comparison(tmp_path, baseline_skill=old).to_dict()["deltas"]
+
+    assert deltas["skill_vs_baseline"]["quality_pts"] == expected
+    assert deltas["skill_vs_none"]["quality_pts"] == 75.0
+
+
 def test_load_recorded_baseline_without_arm_metrics(tmp_path: Path) -> None:
     data = {
         "pack": str(tmp_path),
