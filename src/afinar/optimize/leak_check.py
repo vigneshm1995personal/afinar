@@ -16,7 +16,6 @@ from afinar.optimize.fixture_text import (
     _WORD_RE,
     FIXTURE_NGRAM,
     GENERIC_MULTIPLIER,
-    _l1_names,
     _l2_from_text,
     _line_has_literal,
     _line_has_number,
@@ -24,6 +23,7 @@ from afinar.optimize.fixture_text import (
     build_leakage_index,
 )
 from afinar.optimize.models import CaseOutcome, CaseRecord
+from afinar.optimize.names import capitalized_words
 
 MIN_WHOLE_FIELD_CHARS = 12
 
@@ -96,7 +96,7 @@ def _exempt_fixture_text(
     skill_blob = "\n".join(original_files.values())
     exempt_lits: set[str] = set(GENERIC_MULTIPLIER)
     exempt_lits.update(_l2_from_text(skill_blob))
-    exempt_lits.update(_l1_names(skill_blob, skill_blob))
+    exempt_lits.update(capitalized_words(skill_blob))
     exempt_lits.update(build_leakage_index([], original_files=original_files).exempt)
     exempt_lits.update(train_idx.literals.keys())
     toks = _WORD_RE.findall(skill_blob.lower())
@@ -142,6 +142,8 @@ def protected_held_out_text(
         held_idx = _fixture_only_index([rec])
         for lit, (kind, _split) in held_idx.literals.items():
             if kind == "case_id" or lit in exempt_lits:
+                continue
+            if kind == "quoted" and any(lit in text for text in original_files.values()):
                 continue
             path = ""
             for fp, blob in rec.files.items():

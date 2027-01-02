@@ -13,13 +13,22 @@ import yaml
 from afinar.optimize.diff_gate import added_lines_per_file
 from afinar.optimize.editable import EditableSet
 from afinar.optimize.models import CaseRecord, Split
+from afinar.optimize.names import (
+    capitalized_words,
+    contains_token,
+    identifiers,
+    mid_sentence_words,
+    opening_words,
+    proper_names,
+    quoted_literals,
+    used_as_name,
+)
 
 FIXTURE_NGRAM = 8
 RUBRIC_NGRAM = 6
 GENERIC_MULTIPLIER = frozenset({"1.5", "2", "2.0", "1.50", "2.00"})
 GENERIC_TIMESTAMPS = frozenset({"0:00", "00:00", "0:00:00"})
 LEAK_PROTECTED_SPLITS: frozenset[Split] = frozenset({"held_out"})
-_STATE_TOKENS = frozenset({"California", "Colorado", "Nevada", "Alaska", "Texas"})
 _STOP = frozenset(
     {
         "the",
@@ -43,8 +52,6 @@ _STOP = frozenset(
     }
 )
 
-_CAP_WORD = re.compile(r"[A-Z][a-z]+")
-_CAP_SEQ = re.compile(r"(?:[A-Z][a-z]+\s+){1,2}[A-Z][a-z]+")
 _DOLLAR_RE = re.compile(r"\$[\d,]+(?:\.\d{2})")
 _DECIMAL_RE = re.compile(r"\b\d+\.\d+\b")
 _INT3_RE = re.compile(r"\b\d{3,}\b")
@@ -56,12 +63,16 @@ _DATE_RE = re.compile(
 )
 _FILE_RE = re.compile(r"\b[a-z0-9][a-z0-9._/-]*\.(?:csv|md|txt|yaml|yml|json|py)\b", re.I)
 _WORD_RE = re.compile(r"[a-z0-9]+")
-_ID_LEAK_RE = re.compile(r"\b[A-Za-z][A-Za-z0-9_-]{5,}\b")
+
+
+LiteralKind = Literal["name", "number", "date", "file", "case_id", "quoted", "opener"]
 
 
 @dataclass(frozen=True)
 class FixtureHit:
-    kind: Literal["name", "number", "date", "file", "case_id", "ngram", "rubric", "golden"]
+    kind: Literal[
+        "name", "number", "date", "file", "case_id", "quoted", "ngram", "rubric", "golden"
+    ]
     literal: str
     split: Split
     path: str
@@ -69,7 +80,7 @@ class FixtureHit:
 
 @dataclass(frozen=True)
 class FixtureIndex:
-    literals: Mapping[str, tuple[Literal["name", "number", "date", "file", "case_id"], Split]]
+    literals: Mapping[str, tuple[LiteralKind, Split]]
     ngrams: Mapping[tuple[str, ...], Split]
     exempt: frozenset[str]
 
@@ -97,47 +108,6 @@ def _record_text(rec: CaseRecord) -> str:
         for jq in rec.case.judge.extra_questions:
             parts.append(jq.ask)
     return "\n".join(parts)
-
-
-def _lower_words(text: str) -> set[str]:
-    caps = {w.lower() for w in _CAP_WORD.findall(text)}
-    common: set[str] = set()
-    for match in re.finditer(r"(?<![A-Za-z])([a-z]{2,})(?![A-Za-z])", text):
-        word = match.group(1)
-        if word not in caps:
-            common.add(word)
-    return common
-
-
-def _l1_names(record_text: str, prompt_rubric: str) -> set[str]:
-    pr_common = _lower_words(prompt_rubric)
-    names: set[str] = set()
-    for match in re.finditer(r"^([A-Z][a-z]+(?: [A-Z][a-z]+)*)\s*:", record_text, flags=re.M):
-        phrase = match.group(1)
-        names.add(phrase)
-        for part in phrase.split():
-            if len(part) >= 2 and part not in _STATE_TOKENS:
-                names.add(part)
-    for seq in _CAP_SEQ.findall(prompt_rubric):
-        parts = [p for p in seq.split() if p.lower() not in pr_common and p not in _STATE_TOKENS]
-        if len(parts) >= 2:
-            names.add(" ".join(parts))
-            for part in parts:
-                if len(part) >= 3:
-                    names.add(part)
-    for tok in _CAP_WORD.findall(prompt_rubric):
-        if len(tok) < 3 or tok in _STATE_TOKENS or tok.lower() in pr_common:
-            continue
-        names.add(tok)
-    for line in record_text.splitlines():
-        if "," not in line:
-            continue
-        head = line.split(",", 1)[0].strip()
-        if re.match(r"^[A-Z][a-z]+ [A-Z][a-z]+$", head):
-            for part in head.split():
-                if len(part) >= 3:
-                    names.add(part)
-    return names
 
 
 def _l2_from_text(text: str) -> set[str]:
@@ -182,24 +152,28 @@ def _exempt_ngrams(skill: str) -> set[tuple[str, ...]]:
     }
 
 
-def build_fixture_index(records: Sequence[CaseRecord], *, original_skill: str) -> FixtureIndex:
-    literals: dict[str, tuple[Literal["name", "number", "date", "file", "case_id"], Split]] = {}
+def build_fixture_index(
+    records: Sequence[CaseRecord], *, original_skill: str, context: str = ""
+) -> FixtureIndex:
+    literals: dict[str, tuple[LiteralKind, Split]] = {}
     ngrams: dict[tuple[str, ...], Split] = {}
 
-    def add_lit(
-        lit: str,
-        kind: Literal["name", "number", "date", "file", "case_id"],
-        split: Split,
-    ) -> None:
-        if lit:
-            literals.setdefault(lit, (kind, split))
+    def add_lit(lit: str, kind: LiteralKind, split: Split) -> None:
+        # A later name outranks an "opener": any mid-sentence use settles what the word is.
+        if lit and (lit not in literals or (kind == "name" and literals[lit][0] == "opener")):
+            literals[lit] = (kind, split)
 
+    used_mid = set().union(*(mid_sentence_words(_record_text(r)) for r in records))
     for rec in records:
         text = _record_text(rec)
         sp = rec.split
         prompt_rubric = rec.case.prompt + "\n" + (rec.case.pass_rubric or "")
-        for name in _l1_names(text, prompt_rubric):
+        for quoted in quoted_literals(text) | identifiers(prompt_rubric):
+            add_lit(quoted, "quoted", sp)
+        for name in proper_names(text, prompt_rubric, f"{context}\n{original_skill}"):
             add_lit(name, "name", sp)
+        for word in opening_words(prompt_rubric, f"{context}\n{original_skill}\n{text}"):
+            add_lit(word, "name" if word in used_mid else "opener", sp)
         for num in _l2_from_text(text):
             add_lit(num, "number", sp)
         for dt in _l3_from_text(text):
@@ -213,7 +187,7 @@ def build_fixture_index(records: Sequence[CaseRecord], *, original_skill: str) -
 
     exempt: set[str] = set(GENERIC_MULTIPLIER) | GENERIC_TIMESTAMPS
     exempt.update(_l2_from_text(original_skill))
-    exempt.update(_l1_names(original_skill, original_skill))
+    exempt.update(capitalized_words(original_skill))
     exempt.update(_DOLLAR_RE.findall(original_skill))
     exempt.update(_DECIMAL_RE.findall(original_skill))
     return FixtureIndex(literals=literals, ngrams=ngrams, exempt=frozenset(exempt))
@@ -223,8 +197,10 @@ def build_leakage_index(
     records: Sequence[CaseRecord],
     *,
     original_files: Mapping[str, str],
+    context: str = "",
 ) -> FixtureIndex:
-    return build_fixture_index(records, original_skill=original_files.get("SKILL.md", ""))
+    skill = original_files.get("SKILL.md", "")
+    return build_fixture_index(records, original_skill=skill, context=context)
 
 
 def _line_has_number(line: str, lit: str) -> bool:
@@ -252,13 +228,12 @@ def _yaml_string_leaves(obj: object, out: set[str]) -> None:
         out.add(obj)
 
 
-def _id_leak_literals(text: str) -> set[str]:
-    found: set[str] = set()
-    for token in _ID_LEAK_RE.findall(text):
-        inner_upper = any(ch.isupper() for ch in token[1:])
-        if any(ch.isdigit() for ch in token) or "_" in token or inner_upper:
-            found.add(token)
-    return found
+def _train_has(train_text: str, lit: str, kind: str) -> bool:
+    if kind == "number":
+        return _line_has_number(train_text, lit)
+    if kind == "file" or (kind == "golden" and " " in lit):
+        return lit.lower() in train_text.lower()
+    return contains_token(train_text, lit)
 
 
 def scan_leakage(
@@ -271,23 +246,32 @@ def scan_leakage(
     protected = [r for r in records if r.split in protected_splits]
     if not protected:
         return []
-    index = build_leakage_index(protected, original_files=original.files)
+    # Text that train cases also hold is not held-out-specific: the proposer already sees it.
+    train_texts = [_record_text(r) for r in records if r.split not in protected_splits]
+    train_text = "\n".join(train_texts)
+    # Per case, so a phrase spanning two train cases is not treated as train-shared.
+    train_words = " | ".join(" ".join(_WORD_RE.findall(t.lower())) for t in train_texts)
+    index = build_leakage_index(protected, original_files=original.files, context=train_text)
     added = added_lines_per_file(original.files, candidate)
     if not added:
         return []
 
     orig_blob = "\n".join(original.files.values())
     orig_lower = orig_blob.lower()
-    exempt_ng = _exempt_ngrams(orig_blob)
+    exempt_ng = _exempt_ngrams(orig_blob).union(*map(_exempt_ngrams, train_texts))
     hits: list[FixtureHit] = []
 
     for path, lines in added.items():
+        as_names = used_as_name(lines)
         joined = "\n".join(lines)
         joined_lower = joined.lower()
         for lit, (kind, split) in index.literals.items():
-            if lit in index.exempt:
+            if lit in index.exempt or (kind != "case_id" and _train_has(train_text, lit, kind)):
                 continue
-            if kind == "file":
+            if kind == "opener":
+                if lit in as_names and lit not in orig_blob:
+                    hits.append(FixtureHit(kind="name", literal=lit, split=split, path=path))
+            elif kind == "file":
                 if lit in orig_lower:
                     continue
                 if any(lit in line.lower() for line in lines):
@@ -296,6 +280,9 @@ def scan_leakage(
                 if lit in orig_lower:
                     continue
                 if any(_line_has_number(line, lit) for line in lines):
+                    hits.append(FixtureHit(kind=kind, literal=lit, split=split, path=path))
+            elif kind == "quoted":
+                if lit not in orig_blob and any(contains_token(line, lit) for line in lines):
                     hits.append(FixtureHit(kind=kind, literal=lit, split=split, path=path))
             else:
                 if lit in orig_blob:
@@ -326,7 +313,7 @@ def scan_leakage(
             if sum(1 for t in ng if t in _STOP) >= 3:
                 continue
             phrase = " ".join(ng)
-            if phrase in orig_lower:
+            if phrase in orig_lower or phrase in train_words:
                 continue
             for path, lines in added.items():
                 if phrase in " ".join(lines).lower():
@@ -347,7 +334,7 @@ def scan_leakage(
         for dt in _l3_from_text(gtext):
             if dt not in exempt and dt not in orig_blob:
                 golden_lits.add((dt, "golden"))
-        for ident in _id_leak_literals(gtext):
+        for ident in identifiers(gtext):
             if ident not in orig_blob:
                 golden_lits.add((ident, "golden"))
         leaves: set[str] = set()
@@ -358,6 +345,8 @@ def scan_leakage(
                 golden_lits.add((leaf, "golden"))
         for lit, gkind in golden_lits:
             if lit in orig_blob or (gkind == "number" and lit in orig_lower):
+                continue
+            if _train_has(train_text, lit, gkind):
                 continue
             ci = gkind == "golden" and " " in lit
             needle = lit.lower() if ci else lit

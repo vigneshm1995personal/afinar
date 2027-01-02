@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `afinar optimize`: fix the held-out leak check rejecting candidates that leaked nothing. It treated ordinary capitalised words (`Then`, `This`, `Pass`, `Fail`) as held-out names, and counted text the train cases share with held-out cases as a leak. A word now counts as a name only when no case or skill text writes it in lowercase and it is capitalised mid-sentence; identifiers and backticked strings from held-out prompts and rubrics are now caught. A word the held-out case only uses to open a sentence is flagged only when the candidate capitalises it mid-sentence.
+
 ## [0.11.1] - 2027-01-01
 
 - Cursor agent & macOS Seatbelt: fix a random `EPERM: operation not permitted, mkdir '~/.cursor/projects/…'` crash at startup (about 1 run in 37). Each run now gets its own private, temporary `CURSOR_DATA_DIR`, and the sandbox allows that folder instead of predicting the folder names `cursor-agent` picks, so a change to those names cannot bring the crash back. Runs no longer read or write `~/.cursor/projects`, and also work when `$HOME` is long, when `~/.cursor` is a symlink, and when Cursor has never run on the machine. (#161)
