@@ -25,6 +25,7 @@ from afinar.agent_roots import (
 )
 from afinar.allow_root import get_cli_allow_root
 from afinar.errors import WorkspaceEscapeError
+from afinar.guard_roots import EXTRA_PROTECTED
 from afinar.sandbox import WORKSPACE_PREFIX
 from afinar.workspace_guard_policy import (
     BUCKET_RANK,
@@ -114,7 +115,7 @@ class WorkspaceScope:
 def protected_roots_for(
     project_root: Path, suite_dir: Path, skills: Sequence[Skill]
 ) -> tuple[Path, ...]:
-    roots: list[Path] = [project_root, suite_dir]
+    roots: list[Path] = [project_root, suite_dir, *EXTRA_PROTECTED.get()]
     for skill in skills:
         roots.append(skill.path)
         parent = skill.path.parent

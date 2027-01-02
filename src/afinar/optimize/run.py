@@ -8,6 +8,7 @@ from functools import partial
 from pathlib import Path
 
 from afinar.errors import AfinarError
+from afinar.guard_roots import extra_protected_roots
 from afinar.optimize.cases import load_case_records, split_cases
 from afinar.optimize.checkpoint import (
     Checkpoint,
@@ -124,7 +125,7 @@ def run_optimize(
 
     pack_hash_before = skill_pack_hash(cfg.pack)
     out = cfg.out.expanduser().resolve()
-    checkpoint = Checkpoint.open(out, run_fingerprint(cfg, split), resume=cfg.resume)
+    checkpoint = Checkpoint.open(out, run_fingerprint(cfg, split), resume=cfg.resume, pack=cfg.pack)
     base_scorer = scorer or GateScorer(cfg)
     active_agent = agent or HarnessOptimizerAgent(
         project_root=cfg.root,
@@ -139,7 +140,10 @@ def run_optimize(
     echo(f"Saving each step; if the run stops, continue with --resume {out}")
     try:
         active_scorer = CheckpointScorer(base_scorer, checkpoint)
-        with tempfile.TemporaryDirectory(prefix="afinar-opt-proposer-") as tmp:
+        with (
+            extra_protected_roots(checkpoint.path),
+            tempfile.TemporaryDirectory(prefix="afinar-opt-proposer-") as tmp,
+        ):
             loop_result = run_optimize_loop(
                 cfg,
                 editable=editable,

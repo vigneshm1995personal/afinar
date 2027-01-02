@@ -51,8 +51,8 @@ afinar optimize skills/my-skill --harness cursor-agent --verify-runs 3 --resume 
 - The pack files, cases, split, options, agent and judge settings, and Afinar version must match the checkpoint. Anything that changed is named and the resume is refused (exit 2).
 - A resumed report has a `resume` block and a warning with the number of resumes, the number of reused steps, and what stopped the run. A voided check stays on the record this way, even though the resumed run checks it again.
 - A run into an `--out` that holds an unfinished checkpoint is refused, so finished steps are not thrown away by accident.
-- The checkpoint includes held-out case results. It is protected from the proposer the same way the pack is: blocked by the sandbox where there is one (`cursor-agent` on macOS), and otherwise a proposal that read it is thrown away.
-- One run at a time can use an `--out` folder. A new run removes only files optimize wrote there.
+- The checkpoint includes held-out case results. It is protected the same way the pack is, from the proposer and from the agent under test: blocked by the sandbox where there is one (`cursor-agent` on macOS), and otherwise the guard voids the run that read it.
+- One run at a time can use an `--out` folder (not enforced on Windows). A new run removes only files optimize wrote there.
 
 The `optimize_skill` MCP tool writes checkpoints too; resuming is CLI-only.
 

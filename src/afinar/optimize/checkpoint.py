@@ -12,6 +12,7 @@ import hashlib
 import json
 import os
 import re
+import stat
 import tempfile
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
@@ -66,7 +67,10 @@ def _jsonable(value: object) -> object:
 def _write_json(path: Path, data: object) -> None:
     """Write atomically: a killed process leaves the old file or the new one."""
     partial = path.with_name(path.name + ".tmp")
-    partial.write_text(json.dumps(data, indent=2, default=_jsonable) + "\n", encoding="utf-8")
+    partial.unlink(missing_ok=True)
+    # "x" refuses to follow a link left where the partial file goes.
+    with open(partial, "x", encoding="utf-8") as handle:
+        handle.write(json.dumps(data, indent=2, default=_jsonable) + "\n")
     os.replace(partial, path)
 
 
@@ -82,14 +86,14 @@ def _read_json(path: Path) -> Any:
 
 
 def _pack_digest(pack: Path) -> str:
-    """Hash the skill and eval files, with their executable bits (history is excluded)."""
+    """Hash the skill and eval files and their permissions (history is excluded)."""
     digest = hashlib.sha256()
     with tempfile.TemporaryDirectory(prefix="afinar-opt-digest-") as tmp:
         copy = Path(tmp).resolve() / "pack"
         copy_pack_tree(pack, copy)
         for path in sorted(p for p in copy.rglob("*") if p.is_file()):
-            mode = "x" if path.stat().st_mode & 0o111 else "-"
-            digest.update(f"{path.relative_to(copy).as_posix()}\0{mode}\0".encode())
+            mode = stat.S_IMODE(path.stat().st_mode)
+            digest.update(f"{path.relative_to(copy).as_posix()}\0{mode:o}\0".encode())
             digest.update(hashlib.sha256(path.read_bytes()).digest())
     return digest.hexdigest()
 
@@ -117,14 +121,18 @@ def _harness_name(pref: str | None, llm: LLMConfig) -> str:
 
 
 def _settings_digest(cfg: OptimizeConfig) -> str:
-    """Hash the resolved agent and judge settings (env and config files), without secrets."""
+    """Hash the resolved agent and judge settings, without secret values."""
     load_env(cfg.root)
     llm = get_llm_config(cfg.root)
-    settings = {
-        f.name: getattr(llm, f.name)
-        for f in dataclasses.fields(llm)
-        if not _SECRET_FIELD.search(f.name)
-    }
+    settings: dict[str, object] = {}
+    for f in dataclasses.fields(llm):
+        value = getattr(llm, f.name)
+        # Which keys exist picks the auth mode and default model; their values do not.
+        settings[f.name] = bool(value) if _SECRET_FIELD.search(f.name) else value
+    # Harness switches such as AFINAR_CLAUDE_NATIVE_SKILLS are read straight from the env.
+    for name, value in os.environ.items():
+        if name.startswith(("AFINAR_", "SKILLGATE_")) and not name.endswith("_ROOT"):
+            settings[name] = bool(value) if _SECRET_FIELD.search(name.lower()) else value
     settings["agent harness"] = _harness_name(cfg.harness, llm)
     settings["proposer harness"] = _harness_name(cfg.optimizer_harness or cfg.harness, llm)
     canonical = json.dumps(settings, sort_keys=True, default=str)
@@ -193,15 +201,23 @@ def _clear(path: Path) -> None:
 
 
 class Checkpoint:
-    def __init__(self, path: Path, state: _State, lock: TextIO) -> None:
+    def __init__(self, path: Path, state: _State, lock: TextIO, pack: Path | None) -> None:
         self.path = path
+        self._pack = pack
         self.replayed = 0
         self._state = state
         self._lock = lock
         self._seen: Counter[str] = Counter()
 
     @classmethod
-    def open(cls, out: Path, fingerprint: Mapping[str, object], *, resume: bool) -> Checkpoint:
+    def open(
+        cls,
+        out: Path,
+        fingerprint: Mapping[str, object],
+        *,
+        resume: bool,
+        pack: Path | None = None,
+    ) -> Checkpoint:
         path = out / CHECKPOINT_DIRNAME
         state_file = path / "state.json"
         if resume and not state_file.is_file():
@@ -215,6 +231,12 @@ class Checkpoint:
             hint="Pick another --out folder.",
             exit_code=2,
         )
+        if any(p.is_symlink() for p in (path, path / "steps", path / _LOCK_NAME)):
+            raise AfinarError(
+                f"{path} is or holds a symlink.",
+                hint="Pick another --out folder.",
+                exit_code=2,
+            )
         if path.exists() and not path.is_dir():
             raise not_ours
         path.mkdir(parents=True, exist_ok=True)
@@ -243,7 +265,7 @@ class Checkpoint:
                     interruptions=[],
                 )
             (path / "steps").mkdir(exist_ok=True)
-            checkpoint = cls(path, state, lock)
+            checkpoint = cls(path, state, lock, pack)
             checkpoint._save()
         except BaseException:
             lock.close()
@@ -309,6 +331,9 @@ class Checkpoint:
             self.replayed += 1
             return decode(_read_json(saved))
         result = compute()
+        # Never save a result measured against a pack that changed underneath the run.
+        if self._pack and _pack_digest(self._pack) != self._state["fingerprint"]["pack files"]:
+            raise AfinarError("Source skill pack was modified during optimize.", exit_code=2)
         if keep(result):
             _write_json(saved, encode(result))
         return result

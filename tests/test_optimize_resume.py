@@ -364,3 +364,89 @@ def test_markdown_report_shows_what_stopped_the_run(tmp_path: Path) -> None:
     markdown = (tmp_path / "out" / "report.md").read_text(encoding="utf-8")
     assert "## Warnings" in markdown
     assert "WorkspaceEscapeError" in markdown
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [("AFINAR_CLAUDE_NATIVE_SKILLS", "0"), ("AFINAR_CODEX_API_KEY", "sk-test-switch-auth-mode")],
+)
+def test_resume_refuses_changed_env_flags_and_auth_mode(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str, value: str
+) -> None:
+    monkeypatch.delenv(name, raising=False)
+    with pytest.raises(AfinarError):
+        _run(_cfg(tmp_path), _World(die_on=3))
+    monkeypatch.setenv(name, value)
+    with pytest.raises(AfinarError, match="agent or judge settings"):
+        _run(_cfg(tmp_path, resume=True), _World())
+    state = (tmp_path / "out" / "checkpoint" / "state.json").read_text(encoding="utf-8")
+    assert "sk-test" not in state
+
+
+def test_checkpoint_is_protected_from_evaluation_runs(tmp_path: Path) -> None:
+    from afinar.workspace_guard import protected_roots_for
+
+    seen: list[bool] = []
+    checkpoint = (tmp_path / "out" / "checkpoint").resolve()
+
+    class _Guarded(_World):
+        def evaluate(self, candidate_files, *, case_ids=None, arm=None):  # type: ignore[no-untyped-def]
+            seen.append(checkpoint in protected_roots_for(tmp_path, tmp_path, ()))
+            return super().evaluate(candidate_files, case_ids=case_ids, arm=arm)
+
+    _run(_cfg(tmp_path), _Guarded())
+    assert seen and all(seen)
+    assert checkpoint not in protected_roots_for(tmp_path, tmp_path, ())
+
+
+def test_symlinks_in_checkpoint_are_never_written_through(tmp_path: Path) -> None:
+    with pytest.raises(AfinarError):
+        _run(_cfg(tmp_path), _World(die_on=3))
+    victim = tmp_path / "victim.txt"
+    victim.write_text("keep me", encoding="utf-8")
+    (tmp_path / "out" / "checkpoint" / "state.json.tmp").symlink_to(victim)
+    assert _run(_cfg(tmp_path, resume=True), _World()).exit_code == 0
+    assert victim.read_text(encoding="utf-8") == "keep me"
+
+
+def test_symlinked_checkpoint_folder_is_refused(tmp_path: Path) -> None:
+    (tmp_path / "elsewhere").mkdir()
+    (tmp_path / "out").mkdir()
+    (tmp_path / "out" / "checkpoint").symlink_to(tmp_path / "elsewhere")
+    with pytest.raises(AfinarError, match="symlink"):
+        _run(_cfg(tmp_path), _World())
+    assert list((tmp_path / "elsewhere").iterdir()) == []
+
+
+def test_results_from_a_modified_pack_are_not_saved(tmp_path: Path) -> None:
+    cfg = _cfg(tmp_path)
+    cases = cfg.pack / "evals" / "cases.yaml"
+    original = cases.read_text(encoding="utf-8")
+
+    class _Editing(_World):
+        def evaluate(self, candidate_files, *, case_ids=None, arm=None):  # type: ignore[no-untyped-def]
+            run = super().evaluate(candidate_files, case_ids=case_ids, arm=arm)
+            if len(self.live) == 3:
+                cases.write_text(original.replace("off-by-one", "fencepost"), encoding="utf-8")
+            return run
+
+    with pytest.raises(AfinarError, match="modified during optimize"):
+        _run(cfg, _Editing())
+    assert _steps(tmp_path) == 2
+    cases.write_text(original, encoding="utf-8")
+    world = _World()
+    assert _run(_cfg(tmp_path, resume=True), world).exit_code == 0
+    assert len(world.live) == 7
+
+
+def test_resume_refuses_lost_owner_execute_bit(tmp_path: Path) -> None:
+    cfg = _cfg(tmp_path)
+    script = cfg.pack / "scripts" / "run.sh"
+    script.parent.mkdir()
+    script.write_text("#!/bin/sh\n", encoding="utf-8")
+    script.chmod(0o755)
+    with pytest.raises(AfinarError):
+        _run(cfg, _World(die_on=3))
+    script.chmod(0o655)
+    with pytest.raises(AfinarError, match="pack files"):
+        _run(_cfg(tmp_path, resume=True), _World())
