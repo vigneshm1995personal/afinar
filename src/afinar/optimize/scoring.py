@@ -67,7 +67,11 @@ def _outcomes_from_check(result: CheckResult) -> SuiteEvalRun:
                         "content": str(out.get("body") or "")[:2000],
                     }
                 )
-        errored = bool(task.skipped) or judge_dict.get("status") == "error"
+        errored = bool(
+            task.skipped
+            or judge_dict.get("status") == "error"
+            or judge_dict.get("quality_unscored")
+        )
         usage_dict = task.usage if isinstance(task.usage, Mapping) else {}
         raw_cost = usage_dict.get("cost_usd")
         task_cost = float(raw_cost) if isinstance(raw_cost, (int, float)) else None

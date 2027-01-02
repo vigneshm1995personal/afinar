@@ -94,6 +94,8 @@ class JudgeSpec:
     min_confidence: float = DEFAULT_MIN_CONFIDENCE
     builtin_block_confidence: float = BUILTIN_BLOCK_MIN_CONFIDENCE
     score_no_trigger: bool = False
+    # Ask only these questions: no built-ins, no grading rules added to the wording.
+    solo: bool = False
 
     @property
     def extras(self) -> tuple[JudgeQuestion, ...]:

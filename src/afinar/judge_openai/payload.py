@@ -168,8 +168,9 @@ def _finished_answers(
     *,
     model: str,
     usage: Any = None,
+    builtins: bool = True,
 ) -> dict[str, Any]:
-    if unusable_answers(answers):
+    if builtins and unusable_answers(answers):
         return {
             "status": "error",
             "reason": UNUSABLE_ANSWER,

@@ -11,6 +11,8 @@ from afinar.judge_spec.parse import _extra_list
 
 
 def spec_decisions_questions(spec: JudgeSpec, *, include_path: bool = True) -> list[dict[str, Any]]:
+    if spec.solo:
+        return [{**q.to_decisions(), "instructions": q.ask} for q in spec.extras]
     questions = decisions_questions(include_path=include_path)
     for question in spec.extras:
         if question.include_when == "path_recorded" and not include_path:

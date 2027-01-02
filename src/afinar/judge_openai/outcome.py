@@ -522,7 +522,7 @@ class OutcomeJudge:
         payload["unsure_failures"] = [
             extra_map[q.id]
             for q in resolved.extras
-            if q.id in extra_map and cells[q.id].get("choice") == "Unsure"
+            if q.type == "predicate" and extra_map.get(q.id, "").startswith(f"{q.ask} Unsure (")
         ]
         payload["review"] = bool(passed) and (
             any(

@@ -112,6 +112,7 @@ class DecisionsBackend(_OpenAIPosted):
             ),
             model=model_name,
             usage=usage,
+            builtins=not resolved.solo,
         )
         finished["scoring_endpoint"] = "decisions"
         return finished

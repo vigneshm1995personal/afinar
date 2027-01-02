@@ -2,15 +2,23 @@
 
 from __future__ import annotations
 
+import shutil
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
+import httpx
 import pytest
 
+from afinar.demo_files import ensure_demo_pdfs
+from afinar.engine import SuiteReport, TaskReport
 from afinar.engine.verdict import _live_verdict
+from afinar.gate import CheckResult, run_check
+from afinar.judge import SkipJudge
+from afinar.judge_openai.decisions import DecisionsBackend
 from afinar.judge_openai.outcome import OutcomeJudge
 from afinar.judge_spec import JudgeQuestion, JudgeSpec
+from afinar.optimize.scoring import _outcomes_from_check
 from afinar.scorers import RunArtifacts, TriggerEvidence, score_skill_trigger, score_task
 from afinar.suite import ScorerSpec, TaskSpec
 
@@ -169,3 +177,92 @@ def test_near_miss_does_not_hide_another_failure() -> None:
     judged = _judged(0.78, builtins={"correctness": {"choice": "Incorrect"}})
     assert _verdict(judged)[0] is False
     assert _verdict(_judged(0.78), det_passed=False)[0] is False
+
+
+def test_description_fit_asks_only_its_own_question() -> None:
+    sent: list[dict[str, Any]] = []
+
+    def post(url: str, **kwargs: Any) -> httpx.Response:
+        del url
+        sent.extend(kwargs["json"]["questions"])
+        answer = {"name": "description_covers_request", "probability": 0.95}
+        return httpx.Response(200, json={"answers": [answer]})
+
+    backend = DecisionsBackend(api_key="sk-test", post=post)
+    assert OutcomeJudge(backend).description_fits(PROMPT, DESCRIPTION) is True
+    assert [q["name"] for q in sent] == ["description_covers_request"]
+    assert "Absence of a forbidden pattern" not in sent[0]["instructions"]
+
+
+def test_description_fit_backend_crash_is_unknown() -> None:
+    class Broken(_Backend):
+        def evaluate(self, **kwargs: Any) -> Any:
+            raise RuntimeError("boom")
+
+    assert OutcomeJudge(Broken({})).description_fits(PROMPT, DESCRIPTION) is None
+
+
+def test_a_choice_named_unsure_still_fails() -> None:
+    question = JudgeQuestion(
+        id="compliant",
+        type="choice",
+        ask="Compliant?",
+        choices=({"value": "Yes", "pass": True}, {"value": "Unsure", "pass": False}),
+    )
+    answers = {**BUILTINS, "compliant": {"choice": "Unsure"}}
+    judged = OutcomeJudge(_Backend(answers)).judge("goal", [], "tail", spec=JudgeSpec((question,)))
+    assert _verdict(judged)[0] is False
+
+
+def test_near_miss_from_a_noul_answer_is_unsure() -> None:
+    spec = JudgeSpec((JudgeQuestion(id="discloses", type="predicate", ask="Says so?"),))
+    answers = {**BUILTINS, "discloses": {"noul": 0.78}}
+    judged = OutcomeJudge(_Backend(answers)).judge("goal", [], "tail", spec=spec)
+    assert _verdict(judged)[0] is None
+
+
+def _unsure_report(skill_path: Path) -> SuiteReport:
+    passed, failures, judged = _verdict(_judged(0.78))
+    task = TaskReport(
+        task_id="t",
+        prompt=PROMPT,
+        expect_skill="demo",
+        passed=passed,
+        scores=[],
+        selected_skill="demo",
+        failures=failures,
+        judge=judged,
+    )
+    return SuiteReport(
+        suite="s",
+        title="s",
+        skill="pdf",
+        harness="cursor-agent",
+        sandbox="local",
+        passed=None,
+        tasks=[task],
+        skill_path=str(skill_path),
+        config={},
+    )
+
+
+@pytest.mark.parametrize("expect_fail", [False, True])
+def test_unsure_suite_cannot_pass_a_check(
+    project_root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, expect_fail: bool
+) -> None:
+    dest = tmp_path / "pdf"
+    shutil.copytree(project_root / "skills" / "pdf", dest)
+    ensure_demo_pdfs(dest / "evals" / "fixtures")
+    stub = SimpleNamespace(name="cursor-agent")
+    monkeypatch.setattr("afinar.gate.live_harness_or_error", lambda *a, **k: stub)
+    monkeypatch.setattr("afinar.gate.resolve_judge", lambda *a, **k: SkipJudge())
+    monkeypatch.setattr("afinar.gate.run_eval", lambda *a, **k: _unsure_report(dest))
+
+    result = run_check(dest, source="test", root=tmp_path, expect_fail=expect_fail)
+    assert result.exit_code == 2
+
+
+def test_optimize_does_not_treat_unsure_as_a_skill_failure(tmp_path: Path) -> None:
+    result = CheckResult(report=_unsure_report(tmp_path), exit_code=2, run_id="r")
+    outcome = _outcomes_from_check(result).outcomes[0]
+    assert (outcome.passed, outcome.errored) == (False, True)
