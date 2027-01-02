@@ -341,3 +341,64 @@ def test_filing_cli_finds_the_original_in_an_optimize_out_pack(
     assert result.exit_code == (1 if ours else 0), result.output
     # The pack that was passed is what gets compared, not the `optimized/` copy.
     assert seen == ([(root / "SKILL.md").read_text()] if ours else [])
+
+
+def test_no_accepted_candidate_is_not_a_regression(tmp_path: Path) -> None:
+    result = _loop(tmp_path, _FakeScorer(), [_reply(LOOSE)])
+
+    assert result.stopped_reason == "no_valid_candidate"
+    assert result.regressions == []
+
+
+def test_taskless_runs_cannot_hide_a_case_named_like_their_bucket(tmp_path: Path) -> None:
+    root = _pack(
+        tmp_path,
+        [{"id": "g", "tags": ["guard"]}, {"id": "t", "tags": ["trap"]}, {"id": "__run__"}],
+    )
+    _write(root, _ready_rows())
+    ts = "2026-12-02T10:00:00+00:00"
+    _write(root, [_run("bu", [_task("__run__")], ts=ts, arm="before")])
+    _write(root, [_run("au", None, ts=ts, arm="after")])
+
+    assert "regression __run__: passed 0/0, original 1/1" in (
+        evaluate_filing_readiness(root).reasons
+    )
+
+
+def test_two_binary_scripts_do_not_look_alike_after_redaction(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    backend = _Backend(0.1)
+    judge = type("Judge", (), {"backend": backend})()
+    monkeypatch.setattr(safeguards, "resolve_judge", lambda *_a, **_k: judge)
+    for name, blob in (("one", b"\xff\x00"), ("two", b"\xff\x01")):
+        (tmp_path / name / "scripts").mkdir(parents=True)
+        (tmp_path / name / "SKILL.md").write_text("body")
+        (tmp_path / name / "scripts" / "g.bin").write_bytes(blob)
+
+    safeguards.decision_reviewer(root=tmp_path)(
+        safeguards.skill_files(tmp_path / "one"), safeguards.skill_files(tmp_path / "two")
+    )
+
+    versions = json.loads(backend.documents[0])
+    assert versions["ORIGINAL"]["scripts/g.bin"] != versions["REVISED"]["scripts/g.bin"]
+
+
+def test_filing_cli_does_not_follow_a_linked_original(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        "afinar.cli.cmd_filing.decision_reviewer", lambda **_kwargs: lambda _a, _b: LOOSENED
+    )
+    monkeypatch.setenv("AFINAR_ROOT", str(tmp_path))
+    out = tmp_path / "out"
+    root = _ready_pack(out / "pack")
+    (tmp_path / "private").mkdir()
+    (tmp_path / "private" / "SKILL.md").write_text("private")
+    (out / "original").mkdir()
+    (out / "original" / "demo").symlink_to(tmp_path / "private")
+    (out / "report.json").write_text(json.dumps({"schema": "afinar.optimize/v1"}))
+
+    result = CliRunner().invoke(app, ["filing-ready", str(root)])
+
+    assert result.exit_code == 0, result.output

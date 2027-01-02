@@ -9,7 +9,6 @@ import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TypedDict
 
 import yaml
 
@@ -17,10 +16,11 @@ from afinar.case_pack.models import CASES_REL
 from afinar.case_pack.store import load_case_pack
 from afinar.deploy_gate import row_is_tryout
 from afinar.errors import WORKSPACE_ESCAPE_MESSAGE, AfinarError
+from afinar.filing_types import ArmCaseDict, FilingReportDict
 from afinar.history import latest_human_verdicts, load_all_history
 from afinar.pack_io import is_pack_file, read_pack_text
 from afinar.paths import is_skill_pack
-from afinar.regressions import case_regressions
+from afinar.regressions import against_original
 from afinar.safeguards import SafeguardVerdict
 
 ARMS: tuple[str, str] = ("before", "after")
@@ -32,53 +32,6 @@ _VALID_TASK_STATUS = frozenset({"pass", "fail", "unsure"})
 HistoryRow = Mapping[str, object]
 TaskRow = Mapping[str, object]
 HumanVerdict = Mapping[str, object]
-
-
-class _ExcludedDict(TypedDict):
-    empty: int
-    escaped: int
-    error: int
-
-
-class _ArmCaseDict(TypedDict):
-    counted: int
-    passed: int
-    failed: int
-    excluded: _ExcludedDict
-
-
-class _UnassignedDict(TypedDict):
-    run_id: str
-    case_id: str | None
-    ts: str | None
-    reason: str
-
-
-class _GuardDict(TypedDict):
-    cases: list[str]
-    ok: bool
-
-
-class _TrapDict(TypedDict):
-    cases: list[str]
-    before_passed: int
-    after_passed: int
-    already_passed_before: list[str]
-    before_counted: int
-    after_counted: int
-
-
-class FilingReportDict(TypedDict):
-    ready: bool
-    reasons: list[str]
-    arms: dict[str, dict[str, _ArmCaseDict]]
-    guard: _GuardDict
-    trap: _TrapDict
-    unassigned_runs: list[_UnassignedDict]
-    human_verdicts_used: int
-    warnings: list[str]
-    min_runs: int
-    ref: str | None
 
 
 @dataclass
@@ -134,7 +87,7 @@ class FilingReport:
     ref: str | None
 
     def to_dict(self) -> FilingReportDict:
-        def _arm_case(_case_id: str, counts: CaseArmCounts) -> _ArmCaseDict:
+        def _arm_case(_case_id: str, counts: CaseArmCounts) -> ArmCaseDict:
             return {
                 "counted": counts.counted,
                 "passed": counts.passed,
@@ -146,7 +99,7 @@ class FilingReport:
                 },
             }
 
-        arms_out: dict[str, dict[str, _ArmCaseDict]] = {}
+        arms_out: dict[str, dict[str, ArmCaseDict]] = {}
         for arm in ARMS:
             arms_out[arm] = {
                 cid: _arm_case(cid, counts)
@@ -553,11 +506,9 @@ def evaluate_filing_readiness(
     before_results, after_results = (
         {c: (_cnt(arm, c).passed, _cnt(arm, c).counted) for c in others} for arm in ARMS
     )
-    reasons.extend(f"regression {line}" for line in case_regressions(before_results, after_results))
-    if safeguards is not None and safeguards.status == "loosened":
-        reasons.append(f"safeguards: {safeguards.summary()}")
-    elif safeguards is not None and safeguards.status == "unchecked":
-        warnings.append(safeguards.summary())
+    extra_reasons, extra_warnings = against_original(before_results, after_results, safeguards)
+    reasons.extend(extra_reasons)
+    warnings.extend(extra_warnings)
 
     trap_before_passed = sum(_cnt("before", c).passed for c in trap_ids)
     trap_before_counted = sum(_cnt("before", c).counted for c in trap_ids)

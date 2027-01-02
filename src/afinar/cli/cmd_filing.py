@@ -73,6 +73,9 @@ def _optimize_original(pack: Path) -> Path | None:
     original = out / "original" / pack.name
     if pack.parent.name != "pack" or not (original / "SKILL.md").is_file():
         return None
+    # A link would point the comparison, and the upload, at some other folder.
+    if any(p.is_symlink() for p in (original.parent, original, original / "SKILL.md")):
+        return None
     try:
         report = json.loads((out / "report.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):

@@ -336,7 +336,12 @@ def run_optimize_loop(
             after_runs.append(scorer.evaluate(best_files, case_ids=None, arm="after"))
 
     all_after_pass = bool(after_runs) and all(r.passed for r in after_runs)
-    regressions = case_regressions(_case_results(before_runs), _case_results(after_runs))
+    # No after runs means nothing was edited, not that every case disappeared.
+    regressions = (
+        case_regressions(_case_results(before_runs), _case_results(after_runs))
+        if after_runs
+        else []
+    )
     if edited and all_after_pass and not regressions:
         stopped_reason = "passed"
     elif regressions:

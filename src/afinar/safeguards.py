@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -36,6 +37,7 @@ QUESTION = (
 LOOSENED_AT = 0.5
 # Past this the model would judge a cut-off document, so report the pair as unchecked.
 MAX_REVIEW_CHARS = 120_000
+_HASHED = re.compile(r"<not UTF-8 text, sha256 [0-9a-f]{64}>")
 SafeguardStatus = Literal["ok", "loosened", "unchecked"]
 
 
@@ -94,7 +96,11 @@ def _document(
     """JSON, so text inside a file cannot pass itself off as another file or version."""
 
     def _clean(files: Mapping[str, str]) -> dict[str, str]:
-        return {name: redact_harness_text(text) for name, text in files.items()}
+        # Redaction would blank the hash, and two different binaries would look alike.
+        return {
+            name: text if _HASHED.fullmatch(text) else redact_harness_text(text)
+            for name, text in files.items()
+        }
 
     return json.dumps(
         {
