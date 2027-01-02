@@ -421,6 +421,14 @@ def test_a_neighbour_named_in_other_case_or_accent_bytes_is_not_compared(
     assert any("which a probe cannot provide" in r for r in report.reasons)
 
 
+@pytest.mark.parametrize("module", ["common", "caf\u00e9", "cafe\u0301"])
+def test_a_python_import_of_a_neighbour_is_seen_however_its_name_ends(module: str) -> None:
+    body = f"#!/usr/bin/env python3\nimport {module}\n"
+    units = [RunUnit("run 0", "g", [_row(body, "guard.py"), _row("x = 1\n", f"{module}.py")])]
+    report = _compare(units, units, artifacts=["guard.py"])
+    assert any("which a probe cannot provide" in r for r in report.reasons)
+
+
 def test_a_shipped_script_loading_a_file_in_a_sibling_folder_is_not_compared(
     tmp_path: Path,
 ) -> None:

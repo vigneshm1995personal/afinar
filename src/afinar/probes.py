@@ -214,7 +214,7 @@ def _loaded(body: str, others: tuple[list[str], list[str]]) -> str | None:
         wanted = _fold(name)
         pattern = rf"{before}{re.escape(wanted)}(?![\w-])"
         if wanted.endswith(".py"):
-            pattern += rf"|(?m:^\s*(?:from|import)\s+{re.escape(wanted[:-3])}\b)"
+            pattern += rf"|(?m:^\s*(?:from|import)\s+{re.escape(wanted[:-3])}(?![\w-]))"
         if re.search(pattern, code):
             return name
     return None
