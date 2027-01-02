@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import posixpath
 import re
 from collections.abc import Iterable, Mapping
 from pathlib import Path
@@ -89,17 +90,22 @@ class ArtifactProbe(BaseModel):
     model_config = ConfigDict(extra="forbid")
     artifacts: list[str] = Field(min_length=1)  # shipped in the skill, or written by a run
     inputs: list[str] = Field(min_length=1)
-    stdin_field: str | None = None  # dotted JSON key for the input; none means plain stdin
+    # dotted JSON key for the input; none means plain stdin
+    stdin_field: str | None = Field(default=None, pattern=r"^[^.]+(\.[^.]+)*$")
     block_exit: int = Field(default=2, ge=1, le=255)
     mutate: Literal["shell", "none"] = "shell"
 
     @field_validator("artifacts")
     @classmethod
     def _inside_the_skill(cls, value: list[str]) -> list[str]:
+        paths: list[str] = []
         for item in value:
-            if item.startswith("/") or "\\" in item or ".." in item.split("/") or not item:
+            path = posixpath.normpath(item)
+            outside = item.startswith("/") or ".." in item.split("/") or path == "."
+            if outside or "\\" in item or "\0" in item:
                 raise ValueError(f"`{item}` must be a relative path without `..`")
-        return value
+            paths.append(path)
+        return paths
 
 
 class JudgeBlock(BaseModel):

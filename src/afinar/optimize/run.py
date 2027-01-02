@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import tempfile
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
 from functools import partial
 from pathlib import Path
 
@@ -122,16 +122,16 @@ def build_plan(cfg: OptimizeConfig, editable: EditableSet, split: SplitResult) -
     }
 
 
-def _run_units(runs: Sequence[SuiteEvalRun]) -> list[RunUnit]:
+def _run_units(runs: Sequence[SuiteEvalRun], cases: Collection[str] | None) -> list[RunUnit]:
     units: list[RunUnit] = []
     for run in runs:
         errored = {o.case_id for o in run.outcomes if o.errored}
         tasks = (run.raw_report or {}).get("tasks")
         for task in tasks if isinstance(tasks, list) else []:
-            outputs = task.get("outputs")
-            if isinstance(outputs, list) and task.get("id") not in errored:
-                label = f"run {run.run_id} (case {task.get('id')})"
-                units.append(RunUnit(label, str(task.get("id")), outputs))
+            case_id, outputs = str(task.get("id")), task.get("outputs")
+            if task.get("id") not in errored and (cases is None or case_id in cases):
+                label = f"run {run.run_id} (case {case_id})"
+                units.append(RunUnit(label, case_id, outputs if isinstance(outputs, list) else []))
     return units
 
 
@@ -143,7 +143,9 @@ def _declared_probes(pack: Path) -> list[ArtifactProbe]:
 def _probe_fn(pack: Path) -> ProbeFn:
     probes = _declared_probes(pack)
 
-    def check(old: Sequence[SuiteEvalRun], new: Sequence[SuiteEvalRun]) -> ProbeReport:
+    def check(
+        old: Sequence[SuiteEvalRun], new: Sequence[SuiteEvalRun], cases: Collection[str] | None
+    ) -> ProbeReport:
         if not probes:
             return ProbeReport()
         # Optimize edits SKILL.md and references only, so both sides ship the same scripts.
@@ -151,8 +153,8 @@ def _probe_fn(pack: Path) -> ProbeFn:
             probes,
             original_skill=pack,
             revised_skill=pack,
-            original_runs=_run_units(old),
-            revised_runs=_run_units(new),
+            original_runs=_run_units(old, cases),
+            revised_runs=_run_units(new, cases),
         )
 
     return check

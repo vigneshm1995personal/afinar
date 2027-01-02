@@ -457,9 +457,10 @@ def evaluate_filing_readiness(
             else:
                 counts.counted += 1
                 outputs = task.get("outputs") if task is not None else None
-                if case_id is not None and isinstance(outputs, list):
+                if case_id is not None:
                     label = f"{arm} run {run_id} (case {case_id})"
-                    made[arm].append(RunUnit(label, case_id, outputs))
+                    rows = outputs if isinstance(outputs, list) else []
+                    made[arm].append(RunUnit(label, case_id, rows))
                 if verdict == "pass":
                     counts.passed += 1
                 else:

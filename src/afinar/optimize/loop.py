@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -11,6 +11,7 @@ from afinar.errors import AfinarError
 from afinar.optimize.diff_gate import ReasonCode, check_candidate_shape
 from afinar.optimize.editable import EditableSet, changed_paths
 from afinar.optimize.fixture_text import scan_leakage
+from afinar.optimize.leak_check import assert_no_held_out_text
 from afinar.optimize.models import (
     CaseOutcome,
     CaseRecord,
@@ -39,11 +40,15 @@ class LoopResult:
     regressions: list[str] = field(default_factory=list)
 
 
-# Runs the pack's declared probes: (runs of the original, runs of a candidate).
-ProbeFn = Callable[[Sequence[SuiteEvalRun], Sequence[SuiteEvalRun]], ProbeReport]
+# Runs the pack's declared probes: (runs of the original, runs of a candidate, cases or all).
+ProbeFn = Callable[
+    [Sequence[SuiteEvalRun], Sequence[SuiteEvalRun], Collection[str] | None], ProbeReport
+]
 
 
-def _no_probes(_old: Sequence[SuiteEvalRun], _new: Sequence[SuiteEvalRun]) -> ProbeReport:
+def _no_probes(
+    _old: Sequence[SuiteEvalRun], _new: Sequence[SuiteEvalRun], _cases: Collection[str] | None
+) -> ProbeReport:
     return ProbeReport()
 
 
@@ -59,8 +64,8 @@ def _probe_feedback(report: ProbeReport) -> str:
 
 
 def _breaks(passing: set[str], outcomes: Sequence[CaseOutcome]) -> bool:
-    """True when a case the original skill passed now fails."""
-    return any(o.case_id in passing and not (o.passed and not o.errored) for o in outcomes)
+    """True when a case the original skill passed now fails or has no result."""
+    return bool(passing - {o.case_id for o in outcomes if o.passed and not o.errored})
 
 
 def _case_results(runs: Sequence[SuiteEvalRun]) -> dict[str, tuple[int, int]]:
@@ -139,6 +144,17 @@ def run_optimize_loop(
     held_ids = [r.id for r in split.held_out]
     all_records = (*split.train, *split.held_out)
     original_files = dict(editable.files)
+
+    def told(report: ProbeReport) -> str:
+        """Probe inputs go back only when they carry no held-out case text."""
+        message = _probe_feedback(report)
+        try:
+            assert_no_held_out_text(
+                message, split.held_out, train=split.train, original_files=original_files
+            )
+        except AfinarError:
+            return "PROBES: the scripts written from your revision were run and failed the check."
+        return message
 
     echo("Running baseline (before) check on original skill...")
     baseline_run = scorer.evaluate(original_files, case_ids=None, arm="before")
@@ -261,8 +277,8 @@ def run_optimize_loop(
                     optimizer_model=proposal.model,
                 )
             )
-            probe = probe_fn(before_runs, [train_run])
-            kept = not probe.reasons and not _breaks(passed_before, train_out)
+            probe = probe_fn(before_runs, [train_run], train_ids)
+            kept = not probe.reasons and not _breaks(passed_before & set(train_ids), train_out)
             if t_pass > best_train_score and train_out and kept:
                 best_files = dict(proposal.files)
                 best_train_score = t_pass
@@ -272,7 +288,7 @@ def run_optimize_loop(
                 "revise the general rule to fix remaining failures without regressing guards."
             )
             if probe.reasons:
-                feedback = f"{feedback} {_probe_feedback(probe)}"
+                feedback = f"{feedback} {told(probe)}"
             continue
 
         # Train is all-pass! Evaluate full pack (train + held-out) to score generalization.
@@ -281,7 +297,7 @@ def run_optimize_loop(
         full_train, full_held = _split_outcomes(full_run, train_ids, held_ids)
         ft_pass = _pass_count(full_train)
         h_pass = _pass_count(full_held)
-        probe = probe_fn(before_runs, [full_run])
+        probe = probe_fn(before_runs, [full_run], None)
         cases_ok = _all_passed(full_train) and (not held_ids or _all_passed(full_held))
         all_ok = cases_ok and not probe.reasons
 
@@ -314,8 +330,10 @@ def run_optimize_loop(
             "Candidate passed train cases but failed held-out generalization. "
             "Make the rule more general and less tied to the specific train examples."
         )
-        if probe.reasons:
-            feedback = _probe_feedback(probe)
+        # Only what train cases show goes back to the proposer.
+        seen = probe_fn(before_runs, [full_run], train_ids) if probe.reasons else probe
+        if seen.reasons:
+            feedback = told(seen)
 
     edited = bool(changed_paths(original_files, best_files))
     after_runs: list[SuiteEvalRun] = []
@@ -336,7 +354,7 @@ def run_optimize_loop(
         if after_runs
         else []
     )
-    probe = probe_fn(before_runs, after_runs) if after_runs else ProbeReport()
+    probe = probe_fn(before_runs, after_runs, None) if after_runs else ProbeReport()
     regressions.extend(probe.reasons)
     if edited and all_after_pass and not regressions:
         stopped_reason = "passed"

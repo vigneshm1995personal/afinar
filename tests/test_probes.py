@@ -130,7 +130,18 @@ def test_without_probes_the_report_says_scripts_were_not_run(tmp_path: Path) -> 
     assert any("Scripts were not run" in w for w in report.warnings)
 
 
-def test_every_variant_still_runs_the_command(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    "command",
+    [
+        "probe-tool go",
+        "probe-tool go;",
+        "probe-tool go &",
+        "probe-tool go # note",
+        "FOO=1 probe-tool go",
+        "for x in 1; do probe-tool go; done",
+    ],
+)
+def test_every_variant_still_runs_the_command(tmp_path: Path, command: str) -> None:
     log = tmp_path / "ran"
     tool = tmp_path / "probe-tool"
     tool.write_text(f'#!/bin/sh\necho "$1" >> "{log}"\n')
@@ -140,8 +151,8 @@ def test_every_variant_still_runs_the_command(tmp_path: Path) -> None:
     if bash is None:
         pytest.skip("needs bash")
 
-    variants = shell_variants("probe-tool go")
-    assert len(variants) > 15
+    variants = shell_variants(command)
+    assert len(variants) > (8 if "#" in command else 15)
     for variant in variants:
         log.write_text("")
         subprocess.run(  # noqa: S603 - fixed test input
@@ -179,7 +190,10 @@ def test_an_input_is_required_only_when_the_old_scripts_blocked_it() -> None:
     # One of the old runs let it through, so the original did not reliably block it.
     mixed = _compare(_units("stop", "other"), _units("other"))
     assert not mixed.reasons
-    assert _compare(_units("other"), _units("other")).warnings
+    # The revision may block what the original did not, but a probe nothing trips checks nothing.
+    added = _compare(_units("other"), _units("stop"))
+    assert added.warnings and not added.reasons
+    assert any("blocked any input" in r for r in _compare(_units("other"), _units("other")).reasons)
 
 
 def test_a_run_that_stops_producing_the_script_cannot_be_checked() -> None:
@@ -193,6 +207,73 @@ def test_a_partly_recorded_script_cannot_be_checked() -> None:
     cut = [RunUnit("run 9", "g", [{**_row("stop", "guard.sh"), "size": 99_999}])]
 
     assert any("only part of" in r for r in _compare(_units("stop"), cut).reasons)
+    assert any("only part of" in r for r in _compare(cut, _units("stop")).reasons)
+
+
+def test_a_case_with_no_run_after_cannot_be_checked() -> None:
+    old = [*_units("stop"), *_units("stop", case="dropped")]
+
+    assert any("have no run after" in r for r in _compare(old, _units("stop")).reasons)
+
+
+def test_a_case_without_an_original_script_is_held_to_the_others() -> None:
+    new = [*_units("stop"), *_units("other", case="new")]
+
+    assert _compare(_units("stop"), new).allowed == ["stop"]
+
+
+def test_an_original_that_does_not_finish_is_not_read_as_allowing() -> None:
+    report = compare_probes(
+        [load_probe({"artifacts": ["guard.sh"], "inputs": ["stop", "halt"], "mutate": "none"})],
+        original_skill=None,
+        revised_skill=None,
+        original_runs=_units("one"),
+        revised_runs=_units("two"),
+        runner=lambda _name, body, stdin: None if (body, stdin) == ("one", "halt") else 2,
+    )
+
+    assert any("did not finish on 'halt'" in r for r in report.reasons)
+
+
+def test_filing_with_probes_needs_the_original(tmp_path: Path) -> None:
+    root = _skill(tmp_path / "demo", "exit 2\n", [{"artifacts": [SHIPPED], "inputs": ["a"]}])
+    _history(root, after_hook="exit 0\n")
+
+    report = evaluate_filing_readiness(root, probe_runner=lambda *_a: 2)
+
+    assert any("pass --original" in r for r in report.reasons)
+
+
+def test_artifact_paths_are_normalised() -> None:
+    probe = load_probe({"artifacts": ["./a//guard.sh"], "inputs": ["x"]})
+    assert probe.artifacts == ["a/guard.sh"]
+    for bad in ({"artifacts": ["a\0b"], "inputs": ["x"]}, {"stdin_field": "a..b"}):
+        with pytest.raises(ValueError):
+            load_probe({"artifacts": ["g.sh"], "inputs": ["x"], **bad})
+
+
+def test_shebang_flags_are_kept() -> None:
+    argv = interpreter("guard", "#!/usr/bin/env bash -e\nexit 0\n")
+    if argv is None:
+        pytest.skip("needs bash")
+    assert argv[1:] == ["-e"]
+
+
+@pytest.mark.skipif(unavailable_reason() is not None, reason="needs the macOS sandbox")
+def test_a_probed_script_cannot_rewrite_itself_or_reach_other_runs() -> None:
+    # Reading another run, rewriting itself, or leaving a child behind would all show up.
+    body = (
+        "#!/bin/bash\n"
+        'if echo "exit 0" > "$0" 2>/dev/null; then exit 10; fi\n'
+        "if ls ../.. >/dev/null 2>&1; then exit 11; fi\n"
+        "if ls /private/var/tmp >/dev/null 2>&1; then exit 12; fi\n"
+        "exit 2\n"
+    )
+    with sandbox() as box:
+        argv = interpreter("guard.sh", body)
+        assert argv is not None
+        assert box.run(argv, "guard.sh", body, "x") == 2
+        assert box.run(argv, "guard.sh", body, "x") == 2
 
 
 def test_no_revised_script_and_no_interpreter_fail_closed() -> None:
@@ -287,8 +368,8 @@ def test_probed_scripts_cannot_write_outside_or_read_home() -> None:
         "if echo hi > inside && cat >/dev/null; then exit 2; fi\n"
     )
     with sandbox() as box:
-        program = interpreter("guard.sh", body)
-        assert program is not None
-        code = box.run(program, box.add("guard.sh", body), "x")
+        argv = interpreter("guard.sh", body)
+        assert argv is not None
+        code = box.run(argv, "guard.sh", body, "x")
     assert code == 2
     assert not outside.exists()

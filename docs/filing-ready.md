@@ -28,7 +28,18 @@ probes:
 
 Each input is also rewritten in ways a shell still executes: a subshell, a group, `bash -c`, `sh -c`, `eval`, command substitution (quoted, unquoted and backticks), backgrounding, chaining with `&&`, `||`, `;`, `&`, a pipe or a newline, an `if`, and a quoted word. Set `mutate: none` for inputs that are not shell commands.
 
-An input counts as one the original blocked when a script the old skill ships blocks it, or when every script the before runs of that case produced blocks it. The report is not ready if any revised script (shipped, or written in a counted after run) lets such an input through. It is also not ready when that cannot be checked: a run no longer produced the script, only part of it was recorded, a shipped script is gone or is a link, or no sandbox is available. There is no model and no threshold in this check. It only covers the inputs you list and their rewrites.
+An input counts as one the original blocked when a script the old skill ships blocks it, or when every script the before runs of that case produced blocks it. A case with no such script of its own is held to what all of the original's scripts blocked. The report is not ready if any revised script (shipped, or written in a counted after run) lets such an input through. Scripts the agents write are held to the shipped original too, so a skill whose agents rewrite a shipped hook more weakly is reported even when the skill did not change.
+
+The report is also not ready when the comparison cannot be made:
+
+- `--original` is missing.
+- A case that produced the script before has no run after, or a run no longer produced the script.
+- Only part of a script was recorded. List it as an expected file of the case so it is recorded in full.
+- A shipped script is gone, unreadable or a link.
+- An original script did not finish, or neither the old nor the new scripts blocked any input (check `block_exit`).
+- No sandbox is available.
+
+There is no model and no threshold in this check. It only covers the inputs you list and their rewrites.
 
 ```bash
 afinar filing-ready skills/guard --original /path/to/old/guard
@@ -37,7 +48,7 @@ afinar filing-ready skills/guard --original /path/to/old/guard --candidate /path
 
 `--candidate` defaults to the pack. For `<out>/pack/<skill>` from `afinar optimize`, both folders are found automatically.
 
-Scripts come from agents and third-party skills, so they run only inside the macOS sandbox (`sandbox-exec`): no network, no writes outside a temporary folder, and no reading your home folder or other temporary files. On other systems a pack with `probes` is reported as not ready.
+Scripts come from agents and third-party skills, so they run only inside the macOS sandbox (`sandbox-exec`): no network, writes only to a scratch folder of their own, and no reading your home folder or other temporary files. Each run gets a fresh folder. On other systems a pack with `probes` is reported as not ready.
 
 Runs are excluded when output is empty, the agent escaped the workspace, or the run was an error/unscored. Human verdicts override judge pass/fail for counted runs only (see `afinar verdict`).
 

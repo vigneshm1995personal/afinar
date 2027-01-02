@@ -105,15 +105,14 @@ def test_regression_in_verification_fails_the_run(tmp_path: Path) -> None:
 
 
 def test_candidate_whose_scripts_fail_the_probes_is_not_kept(tmp_path: Path) -> None:
-    verdicts = [
-        ProbeReport(reasons=["probe: after run x (case trap-2) allows it"], allowed=["rm -r"])
-    ]
+    failing = ProbeReport(reasons=["probe: after run x (case trap-2) allows it"], allowed=["rm -r"])
+    verdicts = [failing, failing]  # the candidate's full run, then its train cases alone
     agent = _ScriptedAgent([_reply(LOOSE), _reply(SKILL_FIXED)])
     result = _loop(
         tmp_path,
         _FakeScorer(),
         ["", ""],
-        probe_fn=lambda _old, _new: verdicts.pop(0) if verdicts else ProbeReport(),
+        probe_fn=lambda *_a: verdicts.pop(0) if verdicts else ProbeReport(),
         agent=agent,
     )
 
@@ -126,7 +125,9 @@ def test_candidate_whose_scripts_fail_the_probes_is_not_kept(tmp_path: Path) -> 
 
 
 def test_probe_failure_in_verification_fails_the_run(tmp_path: Path) -> None:
-    def probe_fn(old: Sequence[SuiteEvalRun], new: Sequence[SuiteEvalRun]) -> ProbeReport:
+    def probe_fn(
+        old: Sequence[SuiteEvalRun], new: Sequence[SuiteEvalRun], _cases: object
+    ) -> ProbeReport:
         # Clean while searching, when only the baseline run exists on the old side.
         verifying = len(new) > 0 and new[0].run_id != "run-2" and new[0].run_id != "run-3"
         return ProbeReport(reasons=["probe: allows it"]) if verifying else ProbeReport()
@@ -194,3 +195,21 @@ def test_taskless_runs_cannot_hide_a_case_named_like_their_bucket(tmp_path: Path
     assert "regression __run__: passed 0/0, original 1/1" in (
         evaluate_filing_readiness(root).reasons
     )
+
+
+def test_a_failure_only_held_out_runs_show_is_not_told_to_the_proposer(tmp_path: Path) -> None:
+    calls: list[object] = []
+
+    def probe_fn(
+        _old: Sequence[SuiteEvalRun], _new: Sequence[SuiteEvalRun], cases: object
+    ) -> ProbeReport:
+        calls.append(cases)
+        if len(calls) == 1:
+            return ProbeReport(reasons=["probe: held-out case allows it"], allowed=["rm -r"])
+        return ProbeReport()
+
+    agent = _ScriptedAgent([_reply(LOOSE), _reply(SKILL_FIXED)])
+    _loop(tmp_path, _FakeScorer(), ["", ""], probe_fn=probe_fn, agent=agent)
+
+    assert calls[0] is None and calls[1]  # the full run, then the train cases alone
+    assert "PROBES:" not in agent.prompts[1]

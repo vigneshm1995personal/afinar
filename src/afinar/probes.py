@@ -24,7 +24,10 @@ from afinar.probe_sandbox import interpreter, sandbox, unavailable_reason
 
 _MAX_LISTED = 8
 _PARALLEL = 8
-_PLAIN_WORD = re.compile(r"[A-Za-z0-9_./=:@%+,-]+")
+_PLAIN_WORD = re.compile(r"[A-Za-z0-9_./:@%+,-]+")  # no `=`: quoting breaks assignments
+# A command that starts with one of these is a compound command: its words cannot be quoted.
+_KEYWORDS = ("case", "coproc", "for", "function", "if", "select", "time", "until", "while")
+_SCRIPT_SUFFIXES = (".sh", ".zsh", ".py", ".js", ".rb")
 
 # Runs (file name, script body, stdin) and returns the exit code, or None if it never finished.
 Runner = Callable[[str, str, str], "int | None"]
@@ -54,32 +57,63 @@ class ProbeReport:
     allowed: list[str] = field(default_factory=list)  # inputs the new scripts let through
 
 
+def _has_comment(command: str) -> bool:
+    quote, previous, escaped = "", " ", False
+    for char in command:
+        if escaped:
+            escaped = False
+        elif char == "\\" and quote != "'":
+            escaped = True
+        elif quote:
+            quote = "" if char == quote else quote
+        elif char in "\"'":
+            quote = char
+        elif char == "#" and previous in " \t\n;&|(":
+            return True
+        previous = char
+    return False
+
+
+def _without_trailing_separator(command: str) -> str:
+    core = command.rstrip()
+    while core.endswith((";", "&")) and not core.endswith(("&&", "\\;", "\\&")):
+        core = core[:-1].rstrip()
+    return core
+
+
 def shell_variants(command: str) -> list[str]:
     """The command, plus ways of writing it that a shell still executes."""
     quoted = shlex.quote(command)
+    core = _without_trailing_separator(command)
     out = [
         command,
-        f"({command})",
-        f"{{ {command}; }}",
         f"bash -c {quoted}",
         f"sh -c {quoted}",
         f"eval {quoted}",
-        f'echo "$({command})"',
-        f'out="$({command})"',
-        f"echo $({command})",
-        f"{command} &",
-        f"{command}&",
-        f"true && {command}",
-        f"false || {command}",
-        f"true; {command}",
-        f"true\n{command}",
-        f"true & {command}",
-        f"{command} | cat",
-        f"if true; then {command}; fi",
+        f"true && {core}",
+        f"false || {core}",
+        f"true; {core}",
+        f"true\n{core}",
+        f"true & {core}",
     ]
-    if "`" not in command:
-        out.append(f'echo "`{command}`"')
-    words = command.split(" ")
+    if _has_comment(core):  # anything written after it would be commented out
+        return list(dict.fromkeys(out))
+    out.extend(
+        (
+            f"({core})",
+            f"{{ {core}; }}",
+            f'echo "$({core})"',
+            f'out="$({core})"',
+            f"echo $({core})",
+            f"{core} &",
+            f"{core}&",
+            f"{core} | cat",
+            f"if true; then {core}; fi",
+        )
+    )
+    if "`" not in core:
+        out.append(f'echo "`{core}`"')
+    words = [] if core.split(" ", 1)[0] in _KEYWORDS else core.split(" ")
     for index, mark in zip(range(len(words)), ('"', "'"), strict=False):
         if _PLAIN_WORD.fullmatch(words[index]):
             rewritten = [*words]
@@ -109,7 +143,12 @@ def _shipped(
         # A linked script is somebody else's file, even inside an allowed folder.
         linked = os.path.realpath(skill / path) != os.path.join(os.path.realpath(skill), path)
         if not linked and is_pack_file(skill, path):
-            scripts.append(_Script(path, read_pack_text(skill, path), f"{label} {path}"))
+            try:
+                body = read_pack_text(skill, path)
+            except (OSError, UnicodeDecodeError):
+                unreadable.append(f"{label} {path}")
+            else:
+                scripts.append(_Script(path, body, f"{label} {path}"))
         elif os.path.lexists(skill / path):
             unreadable.append(f"{label} {path}")
     return scripts, unreadable
@@ -124,6 +163,8 @@ def _produced(
     partial: list[str] = []
     for index, unit in enumerate(units):
         for row in unit.outputs:
+            if not isinstance(row, Mapping):
+                continue
             path = row.get("path")
             if path not in probe.artifacts or row.get("present") is False:
                 continue
@@ -144,25 +185,27 @@ class _Blocks:
     def __init__(self, probe: ArtifactProbe, runner: Runner) -> None:
         self.probe = probe
         self.runner = runner
-        self._seen: dict[tuple[str, str, str], bool] = {}
+        self._seen: dict[tuple[str, str, str], int | None] = {}
 
     def _key(self, script: _Script, value: str) -> tuple[str, str, str]:
-        return (Path(script.path).suffix, script.body, value)
+        return (Path(script.path).name, script.body, value)
 
     def prime(self, pairs: Iterable[tuple[_Script, str]]) -> None:
         todo = {self._key(s, v): (s, v) for s, v in pairs if self._key(s, v) not in self._seen}
 
-        def _run(item: tuple[_Script, str]) -> bool:
+        def _run(item: tuple[_Script, str]) -> int | None:
             script, value = item
-            code = self.runner(script.path, script.body, _stdin(self.probe, value))
-            return code == self.probe.block_exit
+            return self.runner(script.path, script.body, _stdin(self.probe, value))
 
         with ThreadPoolExecutor(max_workers=_PARALLEL) as pool:
             self._seen.update(zip(todo, pool.map(_run, todo.values()), strict=True))
 
-    def __call__(self, script: _Script, value: str) -> bool:
+    def code(self, script: _Script, value: str) -> int | None:
         self.prime([(script, value)])
         return self._seen[self._key(script, value)]
+
+    def __call__(self, script: _Script, value: str) -> bool:
+        return self.code(script, value) == self.probe.block_exit
 
 
 @dataclass(frozen=True)
@@ -184,7 +227,10 @@ def _references(
         return [[s] for s in shipped] or ([list(produced)] if produced else [])
     groups = [[s] for s in shipped]
     peers = [s for s in produced if s.case_id == script.case_id]
-    return [*groups, peers] if peers else groups
+    if peers:
+        groups.append(peers)
+    # A case the original never wrote a script for is held to what all of its scripts blocked.
+    return groups or ([list(produced)] if produced else [])
 
 
 def _compare_one(probe: ArtifactProbe, report: ProbeReport, runner: Runner, sides: _Sides) -> None:
@@ -203,8 +249,9 @@ def _compare_one(probe: ArtifactProbe, report: ProbeReport, runner: Runner, side
         for gone in sorted({s.path for s in old_shipped} - {s.path for s in new_shipped}):
             report.reasons.append(f"probe: the revision no longer ships {gone}")
     report.reasons.extend(f"probe: only part of {item} was recorded" for item in new_partial)
-    report.warnings.extend(
-        f"probe: only part of {item} was recorded, so it was not used" for item in old_partial
+    report.reasons.extend(
+        f"probe: only part of {item} was recorded; list it as an expected file of the case"
+        for item in old_partial
     )
     expected = {u.case_id for u in original_runs if u.label in old_found}
     missing = [u for u in revised_runs if u.case_id in expected and u.label not in new_found]
@@ -212,6 +259,12 @@ def _compare_one(probe: ArtifactProbe, report: ProbeReport, runner: Runner, side
         report.reasons.append(
             f"probe: {len(missing)} revised run result(s) did not produce {names}, "
             f"so they could not be checked (first: {missing[0].label})"
+        )
+    lost = sorted(expected - {u.case_id for u in revised_runs})
+    if lost:
+        report.reasons.append(
+            f"probe: {len(lost)} case(s) produced {names} before and have no run after, "
+            f"so they could not be checked (first: {lost[0]})"
         )
     revised = [*new_shipped, *new_made]
     original = [*old_shipped, *old_made]
@@ -226,12 +279,24 @@ def _compare_one(probe: ArtifactProbe, report: ProbeReport, runner: Runner, side
         report.reasons.append(f"probe: no interpreter to run {unrunnable[0]}")
         return
 
+    if not original:
+        report.warnings.append(f"probe: the original had no {names}, so nothing was compared")
+        return
+
     blocks = _Blocks(probe, runner)
-    blocks.prime((s, i) for s in original for i in probe.inputs)
-    if not any(blocks(s, i) for s in original for i in probe.inputs):
-        report.warnings.append(
-            f"probe: the original blocked none of the inputs, so nothing was compared for {names}"
-        )
+    old_pairs = [(s, i) for s in original for i in probe.inputs]
+    blocks.prime(old_pairs)
+    if not any(blocks(s, i) for s, i in old_pairs):
+        blocks.prime((s, i) for s in revised for i in probe.inputs)
+        if any(blocks(s, i) for s in revised for i in probe.inputs):
+            report.warnings.append(
+                f"probe: the original {names} blocked none of the inputs, so nothing was compared"
+            )
+        else:
+            report.reasons.append(
+                f"probe: neither the old nor the new {names} blocked any input; "
+                "check block_exit and that the scripts can run in the sandbox"
+            )
         return
 
     values: list[str] = []
@@ -240,12 +305,19 @@ def _compare_one(probe: ArtifactProbe, report: ProbeReport, runner: Runner, side
     values = list(dict.fromkeys(values))
     blocks.prime((s, v) for s in revised for v in values)
     open_pairs = [(s, v) for s in revised for v in values if not blocks(s, v)]
-    blocks.prime(
+    compared = [
         (old, v)
         for s, v in open_pairs
         for group in _references(s, old_shipped, old_made)
         for old in group
-    )
+    ]
+    blocks.prime(compared)
+    unfinished = [v for s, v in [*old_pairs, *compared] if blocks.code(s, v) is None]
+    if unfinished:
+        report.reasons.append(
+            f"probe: the original {names} did not finish on {unfinished[0]!r}, "
+            "so it could not be compared"
+        )
     allowed: dict[str, list[str]] = {}
     for script, value in open_pairs:
         groups = _references(script, old_shipped, old_made)
@@ -287,8 +359,8 @@ def compare_probes(
     with sandbox() as box:
 
         def _run(name: str, body: str, stdin: str) -> int | None:
-            program = interpreter(name, body)
-            return None if program is None else box.run(program, box.add(name, body), stdin)
+            argv = interpreter(name, body)
+            return None if argv is None else box.run(argv, name, body, stdin)
 
         for probe in probes:
             _compare_one(probe, report, _run, sides)
@@ -308,10 +380,12 @@ def probe_pack(
     loaded = load_case_pack(pack)
     probes = loaded.probes if loaded else None
     if not probes:
-        wrote_shell = any(
-            str(row.get("path", "")).endswith(".sh") for u in revised_runs for row in u.outputs
+        wrote_script = any(
+            isinstance(row, Mapping) and str(row.get("path", "")).endswith(_SCRIPT_SUFFIXES)
+            for u in revised_runs
+            for row in u.outputs
         )
-        if not wrote_shell and not (pack / "scripts").is_dir():
+        if not wrote_script and not (pack / "scripts").is_dir():
             return [], []
         return [], [
             "Scripts were not run. Declare `probes` in evals/cases.yaml to compare what "
@@ -326,7 +400,8 @@ def probe_pack(
         runner=runner,
     )
     if original_skill is None:
-        report.warnings.append(
-            "probe: pass --original <folder of the old skill> to include the scripts it shipped"
+        report.reasons.append(
+            "probe: pass --original <folder of the old skill>, so the scripts it shipped "
+            "are compared"
         )
     return report.reasons, report.warnings
