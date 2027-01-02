@@ -6,16 +6,21 @@ from collections.abc import Sequence
 from pathlib import Path
 
 import pytest
+import yaml
 from test_filing_gate import _run, _task, _write
 from test_optimize_loop import SKILL_FIXED, _FakeScorer
 from test_probes import SHIPPED, _compare, _history, _row, _skill, _units, load_probe
 from test_regression_gates import _loop, _reply
 
 from afinar.case_pack.models import CasePack
-from afinar.case_pack.suites import suite_from_pack
+from afinar.case_pack.pins import pin_case_ids, pin_checks
+from afinar.case_pack.store import load_case_pack
+from afinar.case_pack.suites import suite_from_checks, suite_from_pack
 from afinar.filing_gate import evaluate_filing_readiness
+from afinar.optimize.checkpoint import CHECKPOINT_SCHEMA
 from afinar.optimize.loop import _case_results
 from afinar.optimize.models import CaseOutcome, SuiteEvalRun
+from afinar.optimize.report import summarize_arm
 from afinar.optimize.run import _run_units
 from afinar.probe_sandbox import sandbox, unavailable_reason
 from afinar.probes import ProbeReport, RunUnit, compare_probes, shell_variants
@@ -170,3 +175,107 @@ def test_a_script_killed_by_a_signal_did_not_finish() -> None:
 def test_quoted_brackets_do_not_drop_the_sh_rewrite() -> None:
     assert any(v.startswith("sh -c ") for v in shell_variants("echo '[[hello]]'"))
     assert not any(v.startswith("sh -c ") for v in shell_variants("[[ -n x ]] && echo hi"))
+
+
+PROBE_SPEC = [{"artifacts": ["guard.sh"], "inputs": ["x"]}]
+
+
+def _probed_pack(root: Path) -> Path:
+    (root / "evals").mkdir(parents=True)
+    (root / "SKILL.md").write_text("---\nname: demo\ndescription: Demo skill.\n---\n# Demo\n")
+    (root / "evals" / "cases.yaml").write_text(
+        yaml.safe_dump(
+            {
+                "schema": 1,
+                "skill": "demo",
+                "cases": [{"id": "g", "status": "draft", "prompt": "p", "should_trigger": False}],
+                "probes": PROBE_SPEC,
+            }
+        )
+    )
+    return root
+
+
+def test_rebuilt_suites_and_pinned_packs_keep_the_probes(tmp_path: Path) -> None:
+    root = _probed_pack(tmp_path / "demo")
+    check = {"id": "n", "prompt": "hello", "should_trigger": False}
+
+    assert suite_from_checks(root, [check]).tasks[0].probe_artifacts == ["guard.sh"]
+    assert pin_case_ids(root, ["g"]).probes
+    assert pin_checks(root, [check]).probes
+    assert load_case_pack(root).probes
+
+
+@pytest.mark.parametrize("rel", ["dist/guard.sh", "node_modules/x/guard.sh"])
+def test_declared_scripts_are_read_from_folders_the_judge_skips(tmp_path: Path, rel: str) -> None:
+    (tmp_path / rel).parent.mkdir(parents=True)
+    (tmp_path / rel).write_text("exit 0\n")
+    task = TaskSpec(id="t", prompt="p", scorers=[], probe_artifacts=[rel])
+
+    rows = {row["path"]: row for row in collect_workspace_outputs(task, tmp_path)}
+
+    assert rows[rel]["body"] == "exit 0\n"
+
+
+def test_a_linked_script_is_recorded_without_the_file_it_points_to(tmp_path: Path) -> None:
+    (tmp_path / "secret").write_text("private")
+    workspace = tmp_path / "ws"
+    workspace.mkdir()
+    (workspace / "guard.sh").symlink_to(tmp_path / "secret")
+    task = TaskSpec(id="t", prompt="p", scorers=[], probe_artifacts=["guard.sh"])
+
+    rows = {row["path"]: row for row in collect_workspace_outputs(task, workspace)}
+
+    assert rows["guard.sh"]["present"]
+    assert rows["guard.sh"].get("body") is None
+
+
+def test_a_large_declared_script_does_not_push_out_the_answer(tmp_path: Path) -> None:
+    (tmp_path / "answer.txt").write_text("the answer")
+    (tmp_path / "guard.sh").write_text("#" * 200_000)
+    task = TaskSpec(id="t", prompt="p", scorers=[], probe_artifacts=["guard.sh"])
+
+    paths = [row["path"] for row in collect_workspace_outputs(task, tmp_path)]
+
+    assert {"answer.txt", "guard.sh"} <= set(paths)
+
+
+def test_identical_scripts_that_block_only_a_rewrite_are_not_a_failure() -> None:
+    report = compare_probes(
+        [load_probe({"artifacts": ["guard.sh"], "inputs": ["echo hello"]})],
+        original_skill=None,
+        revised_skill=None,
+        original_runs=_units("same"),
+        revised_runs=_units("same"),
+        runner=lambda _name, _body, stdin: 2 if stdin == "(echo hello)" else 0,
+    )
+    assert not report.reasons
+    assert report.warnings
+
+
+def test_a_candidate_proposed_twice_keeps_what_its_first_try_showed(tmp_path: Path) -> None:
+    def probe_fn(
+        _old: Sequence[SuiteEvalRun], new: Sequence[SuiteEvalRun], _c: object, _files: object
+    ) -> ProbeReport:
+        # Only the first time the candidate ran did it write a weak script.
+        weak = any(run.run_id == "run-2" for run in new)
+        return ProbeReport(reasons=["probe: allows it"]) if weak else ProbeReport()
+
+    result = _loop(tmp_path, _FakeScorer(), [_reply(SKILL_FIXED)] * 2, probe_fn=probe_fn)
+
+    assert not result.passed
+
+
+def test_checkpoints_from_before_these_recordings_are_not_reused() -> None:
+    assert CHECKPOINT_SCHEMA.endswith("/v2")
+
+
+def test_the_report_rates_the_original_on_scored_runs_only() -> None:
+    def run(errored: bool) -> SuiteEvalRun:
+        outcome = CaseOutcome(case_id="g", passed=not errored, errored=errored)
+        return SuiteEvalRun(run_id="r", passed=False, outcomes=(outcome,))
+
+    runs = [run(False), run(True)]
+    original = summarize_arm(runs, train_ids=["g"], held_ids=[], scored_only=True)
+    assert (original["cases_passed"], original["cases_total"]) == (1, 1)
+    assert summarize_arm(runs, train_ids=["g"], held_ids=[])["cases_total"] == 2

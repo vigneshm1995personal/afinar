@@ -261,6 +261,23 @@ def _output_row(workspace: Path, rel: str, expected: set[str]) -> dict[str, Any]
     return enrich_output_row(row, dest)
 
 
+def _probed_rows(
+    workspace: Path, paths: set[str], baseline: dict[str, tuple[int, int]] | None
+) -> list[dict[str, object]]:
+    """Scripts the pack probes, read by name: no folder is skipped and no judge limit applies."""
+    rows: list[dict[str, object]] = []
+    root = os.path.realpath(workspace)
+    for rel in sorted(paths):
+        path = workspace / rel
+        # A link is never followed: it could point at any file on this machine.
+        if os.path.realpath(path) != os.path.join(root, rel):
+            if os.path.lexists(path):
+                rows.append({"path": rel, "present": True, "body": None, "omitted": "link"})
+        elif path.is_file() and _agent_changed(rel, path, baseline):
+            rows.append(_output_row(workspace, rel, {rel}))
+    return rows
+
+
 def collect_workspace_outputs(
     task: TaskSpec,
     workspace: Path,
@@ -297,7 +314,7 @@ def collect_workspace_outputs(
             return
         if not force and len(seen) >= MAX_SCORED_FILES:
             return
-        row = _output_row(workspace, rel, expected | probed)
+        row = _output_row(workspace, rel, expected)
         extra = len(str(row.get("body") or ""))
         if not force and extra and body_bytes + extra > MAX_SCORED_BODY_BYTES:
             return
@@ -307,10 +324,10 @@ def collect_workspace_outputs(
 
     for rel in expected_list:
         take(rel, force=True)
-    for rel in sorted(probed.intersection(changed)):
-        take(rel, force=True)
     for rel in preferred + others:
-        take(rel, force=False)
+        if rel not in probed:
+            take(rel, force=False)
+    rows.extend(_probed_rows(workspace, probed - seen, baseline))
     rows.extend(_git_text_artifacts(workspace))
     return rows
 

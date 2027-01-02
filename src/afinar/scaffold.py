@@ -116,6 +116,7 @@ def clone_pdf_layout(dest: str | Path, *, source: str | Path) -> Path:
             skill=dst.name,
             cases=pack.cases,
             budgets=pack.budgets,
+            probes=pack.probes,
         )
         save_case_pack(dst, rewritten)
     return dst

@@ -57,6 +57,7 @@ def summarize_arm(
     *,
     train_ids: Sequence[str],
     held_ids: Sequence[str],
+    scored_only: bool = False,
 ) -> ArmSummaryDict:
     per_case: dict[str, dict[str, int]] = {}
     all_ids = [*train_ids, *held_ids]
@@ -64,6 +65,8 @@ def summarize_arm(
         per_case[cid] = {"passed": 0, "total": 0}
     for run in runs:
         for outcome in run.outcomes:
+            if scored_only and outcome.errored:
+                continue
             bucket = per_case.setdefault(outcome.case_id, {"passed": 0, "total": 0})
             bucket["total"] += 1
             if outcome.passed and not outcome.errored:
@@ -185,7 +188,10 @@ def write_optimize_outputs(
 
     train_ids = [r.id for r in split.train]
     held_ids = [r.id for r in split.held_out]
-    before_summary = summarize_arm(result.before_runs, train_ids=train_ids, held_ids=held_ids)
+    # As in the regression gate: a run that was not scored says nothing about the original.
+    before_summary = summarize_arm(
+        result.before_runs, train_ids=train_ids, held_ids=held_ids, scored_only=True
+    )
     after_summary = summarize_arm(result.after_runs, train_ids=train_ids, held_ids=held_ids)
 
     sample_runs = result.after_runs or result.before_runs

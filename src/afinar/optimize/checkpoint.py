@@ -43,7 +43,8 @@ except ImportError:  # Windows has no flock; two resumes of one folder are not d
     fcntl = None  # type: ignore[assignment]  # Windows has no fcntl
 
 CHECKPOINT_DIRNAME = "checkpoint"
-CHECKPOINT_SCHEMA = "afinar.optimize.checkpoint/v1"
+# v2: saved runs record probed scripts whole, so a v1 run cannot be replayed.
+CHECKPOINT_SCHEMA = "afinar.optimize.checkpoint/v2"
 _MAX_INTERRUPTION_CHARS = 800
 _LOCK_NAME = "lock"
 _OWNED_FILE = re.compile(r"(state|rounds)\.json(\.tmp)?")

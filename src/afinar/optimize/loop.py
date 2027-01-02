@@ -206,7 +206,9 @@ def run_optimize_loop(
         )
 
     best_files = dict(original_files)
-    best_runs: list[SuiteEvalRun] = []  # every run that chose the best candidate
+    best_runs: list[SuiteEvalRun] = []  # every run of the best candidate
+    # Keyed by the candidate's files: proposing it again does not forget what it did before.
+    tried: dict[tuple[tuple[str, str], ...], list[SuiteEvalRun]] = {}
     best_train_score = _pass_count(train_base)
     best_held_score = _pass_count(held_base)
     passed_before = {o.case_id for o in baseline_run.outcomes if o.passed and not o.errored}
@@ -276,6 +278,8 @@ def run_optimize_loop(
         echo(f"Round {round_no}: evaluating candidate on {len(train_ids)} train case(s)...")
         train_run = scorer.evaluate(proposal.files, case_ids=train_ids)
         train_out, _ = _split_outcomes(train_run, train_ids, held_ids)
+        runs = tried.setdefault(tuple(sorted(proposal.files.items())), [])
+        runs.append(train_run)
         t_pass = _pass_count(train_out)
 
         if not _all_passed(train_out):
@@ -292,11 +296,11 @@ def run_optimize_loop(
                     optimizer_model=proposal.model,
                 )
             )
-            probe = probe_fn(before_runs, [train_run], train_ids, proposal.files)
+            probe = probe_fn(before_runs, list(runs), train_ids, proposal.files)
             kept = not probe.reasons and not _breaks(passed_before & set(train_ids), train_out)
             if t_pass > best_train_score and train_out and kept:
                 best_files = dict(proposal.files)
-                best_runs = [train_run]
+                best_runs = runs
                 best_train_score = t_pass
                 current_failures = [o for o in train_out if not (o.passed and not o.errored)]
             feedback = (
@@ -313,7 +317,8 @@ def run_optimize_loop(
         full_train, full_held = _split_outcomes(full_run, train_ids, held_ids)
         ft_pass = _pass_count(full_train)
         h_pass = _pass_count(full_held)
-        probe = probe_fn(before_runs, [train_run, full_run], None, proposal.files)
+        runs.append(full_run)
+        probe = probe_fn(before_runs, list(runs), None, proposal.files)
         cases_ok = _all_passed(full_train) and (not held_ids or _all_passed(full_held))
         all_ok = cases_ok and not probe.reasons
 
@@ -335,7 +340,7 @@ def run_optimize_loop(
         better = (ft_pass, h_pass) >= (best_train_score, best_held_score)
         if better and not probe.reasons and not _breaks(passed_before, full_run.outcomes):
             best_files = dict(proposal.files)
-            best_runs = [train_run, full_run]
+            best_runs = runs
             best_train_score = ft_pass
             best_held_score = h_pass
             current_failures = [o for o in full_train if not (o.passed and not o.errored)]
@@ -349,9 +354,7 @@ def run_optimize_loop(
         )
         # Only what train cases show goes back to the proposer.
         seen = (
-            probe_fn(before_runs, [train_run, full_run], train_ids, proposal.files)
-            if probe.reasons
-            else probe
+            probe_fn(before_runs, list(runs), train_ids, proposal.files) if probe.reasons else probe
         )
         if seen.reasons:
             feedback = told(seen)

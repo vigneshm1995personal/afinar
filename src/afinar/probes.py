@@ -266,14 +266,13 @@ def _did_not_finish(
 
 
 def _nothing_blocked(
-    report: ProbeReport, blocks: _Blocks, revised: Sequence[_Script], names: str
+    report: ProbeReport, blocks: _Blocks, revised: Sequence[tuple[_Script, str]], names: str
 ) -> None:
     """The original blocked no input and no rewrite the revision lets through."""
-    pairs = [(s, i) for s in revised for i in blocks.probe.inputs]
-    blocks.prime(pairs)
-    if any(blocks(s, i) for s, i in pairs):
+    if any(blocks(s, v) for s, v in revised):
         report.warnings.append(
-            f"probe: the original {names} blocked none of the inputs, so nothing was compared"
+            f"probe: the original {names} blocked none of the inputs the revision lets "
+            "through, so nothing was compared"
         )
     else:
         report.reasons.append(
@@ -363,7 +362,7 @@ def _compare_one(probe: ArtifactProbe, report: ProbeReport, runner: Runner, side
         if any(all(blocks(old, value) for old in group) for group in groups):
             allowed.setdefault(value, []).append(script.label)
     if not allowed and not any(blocks(s, i) for s, i in old_pairs):
-        _nothing_blocked(report, blocks, revised, names)
+        _nothing_blocked(report, blocks, [(s, v) for s in revised for v in values], names)
         return
     for value in [v for v in values if v in allowed][:_MAX_LISTED]:
         labels = allowed[value]
