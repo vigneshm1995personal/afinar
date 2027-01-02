@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [0.12.0] - 2027-01-02
+
 - `afinar optimize` and `afinar filing-ready` now catch a revision that is worse than the original skill. Any case the original passed that does worse afterwards fails the run (`stopped_reason: regression`) and blocks filing. A pack can also declare `probes`: Afinar then runs the scripts the skill ships or has agents write, in a macOS sandbox, on the declared inputs and on shell rewrites of them, and a revision whose scripts let through something the original blocked fails. `filing-ready` takes `--original` / `--candidate` for the shipped scripts (found automatically for an optimize `--out` pack).
 - Checks: a skill is no longer failed with "description does not match this request" just because its description shares no words with the prompt. The judge is asked whether the description covers the request by meaning; the check still fails if it says no, cannot answer, or no judge is set up. This adds one judge request for such a case, not counted in the run's judge usage.
 - Judge: a Yes/No answer that leans yes but misses the default 80% bar (50% to 79%) is shown as `Unsure` and, when it is the only thing wrong, the case is not scored instead of failed. A question with its own `pass_if` bar other than 0.8 still answers a strict No.
