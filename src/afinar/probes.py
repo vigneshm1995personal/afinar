@@ -12,6 +12,7 @@ import json
 import os
 import re
 import shlex
+import unicodedata
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
@@ -142,6 +143,11 @@ def _stdin(probe: ArtifactProbe, value: str) -> str:
     return json.dumps(payload)
 
 
+def _fold(path: str) -> str:
+    """macOS file names ignore case and how accents are encoded."""
+    return unicodedata.normalize("NFD", unicodedata.normalize("NFD", path).casefold())
+
+
 def _shipped(
     skill: Path | None, probe: ArtifactProbe, label: str, files: Mapping[str, str] | None = None
 ) -> tuple[list[_Script], list[str]]:
@@ -151,10 +157,8 @@ def _shipped(
     if skill is None:
         return scripts, unreadable
     for path in probe.artifacts:
-        # The candidate's own text, not yet on disk. macOS ignores case in file names.
-        edited = [
-            body for name, body in (files or {}).items() if name.casefold() == path.casefold()
-        ]
+        # The candidate's own text, not yet on disk.
+        edited = [body for name, body in (files or {}).items() if _fold(name) == _fold(path)]
         if edited:
             scripts.extend(_Script(path, body, f"{label} {path}") for body in edited)
             continue
@@ -197,11 +201,16 @@ def _produced(
     return scripts, {units[i].label for i in found}, partial
 
 
-def _loaded(body: str, names: Iterable[str]) -> str | None:
-    """The first neighbouring file the script's code names: it runs alone, without it."""
+def _loaded(body: str, others: tuple[list[str], list[str]]) -> str | None:
+    """The first other file the script's code names: it runs alone, without it.
+
+    A file in or below its folder counts by name, one elsewhere only when named as a path.
+    """
+    near, far = others
     code = "\n".join(line for line in body.split("\n") if not line.lstrip().startswith("#"))
-    for name in sorted(set(names)):
-        pattern = rf"(?<![\w.-]){re.escape(name)}(?![\w-])"
+    for name in sorted({*near, *far}):
+        before = r"(?<![\w.-])" if name in near else "/"
+        pattern = rf"{before}{re.escape(name)}(?![\w-])"
         if name.endswith(".py"):
             pattern += rf"|(?m:^\s*(?:from|import)\s+{re.escape(name[:-3])}\b)"
         if re.search(pattern, code):
@@ -209,21 +218,25 @@ def _loaded(body: str, names: Iterable[str]) -> str | None:
     return None
 
 
-def _neighbours(skill: Path | None, script: _Script) -> list[str]:
-    folder = None if skill is None else (skill / script.path).parent
-    if skill is None or folder is None or not folder.is_dir():
-        return []
-    return [
-        item.name
-        for item in folder.rglob("*")
-        if item.is_file()
-        and item.name not in (Path(script.path).name, "SKILL.md")
-        and item.relative_to(skill).parts[0] != "evals"
-    ]
+def _others(paths: Iterable[str], script: _Script) -> tuple[list[str], list[str]]:
+    """Names of the other files: in or below the script's folder, and elsewhere."""
+    folder, own = os.path.split(script.path)
+    near: list[str] = []
+    far: list[str] = []
+    for path in paths:
+        name = os.path.basename(path)
+        if name not in (own, "SKILL.md"):
+            (near if not folder or path.startswith(f"{folder}/") else far).append(name)
+    return near, far
 
 
-def _recorded_beside(units: Sequence[RunUnit], script: _Script) -> list[str]:
-    folder = os.path.dirname(script.path)
+def _neighbours(skill: Path | None, script: _Script) -> tuple[list[str], list[str]]:
+    items = () if skill is None else (p for p in skill.rglob("*") if p.is_file())
+    paths = (p.relative_to(skill or p).as_posix() for p in items)
+    return _others((p for p in paths if not p.startswith("evals/")), script)
+
+
+def _recorded_beside(units: Sequence[RunUnit], script: _Script) -> tuple[list[str], list[str]]:
     paths = (
         str(row.get("path", ""))
         for unit in units
@@ -231,11 +244,7 @@ def _recorded_beside(units: Sequence[RunUnit], script: _Script) -> list[str]:
         for row in unit.outputs
         if isinstance(row, Mapping)
     )
-    return [
-        os.path.basename(p)
-        for p in paths
-        if folder and p != script.path and p.startswith(f"{folder}/")
-    ]
+    return _others(paths, script)
 
 
 def _needs_neighbours(

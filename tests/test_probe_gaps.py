@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Sequence
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -18,13 +19,16 @@ from afinar.case_pack.pins import pin_case_ids, pin_checks
 from afinar.case_pack.store import load_case_pack
 from afinar.case_pack.suites import suite_from_checks, suite_from_pack
 from afinar.filing_gate import evaluate_filing_readiness
+from afinar.optimize.cases import load_case_records, split_cases
 from afinar.optimize.checkpoint import CHECKPOINT_SCHEMA
+from afinar.optimize.editable import load_editable_set
 from afinar.optimize.loop import _case_results
-from afinar.optimize.models import CaseOutcome, SuiteEvalRun
-from afinar.optimize.report import summarize_arm
+from afinar.optimize.models import CaseOutcome, OptimizeConfig, SuiteEvalRun
+from afinar.optimize.report import summarize_arm, write_optimize_outputs
 from afinar.optimize.run import _run_units
 from afinar.probe_sandbox import interpreter, sandbox, unavailable_reason
 from afinar.probes import ProbeReport, RunUnit, compare_probes, shell_variants
+from afinar.regressions import optimize_findings, record_regressions
 from afinar.scaffold import scaffold_trigger_cases
 from afinar.suite import ScorerSpec, TaskSpec
 from afinar.workspace_outputs import collect_workspace_outputs
@@ -329,16 +333,93 @@ def test_a_candidate_file_that_differs_only_by_case_is_probed(tmp_path: Path) ->
     assert "stop" in report.allowed
 
 
-def test_filing_repeats_what_optimize_found(tmp_path: Path) -> None:
+def test_filing_repeats_what_optimize_found_for_this_pack_copy(tmp_path: Path) -> None:
     out = tmp_path / "out"
     root = _skill(out / "pack" / "demo")
-    (out / "report.json").write_text(
-        json.dumps({"schema": "afinar.optimize/v1", "regressions": ["probe: allows it"]})
-    )
+    record_regressions(root, ["probe: allows it"])
+    # Another skill optimized into the same folder replaces the report, not this.
+    (out / "report.json").write_text(json.dumps({"regressions": []}))
 
     reasons = evaluate_filing_readiness(root).reasons
 
     assert "optimize found a regression: probe: allows it" in reasons
+
+
+def test_optimize_outputs_carry_their_regressions(tmp_path: Path) -> None:
+    result = replace(_loop(tmp_path, _FakeScorer(), [_reply(SKILL_FIXED)]), regressions=["worse"])
+    pack = tmp_path / "demo-skill"
+    cfg = OptimizeConfig(pack=pack, out=tmp_path / "out", root=tmp_path)
+    split = split_cases(load_case_records(pack)[1], holdout=0.5, seed=0)
+
+    report = write_optimize_outputs(
+        cfg, editable=load_editable_set(pack), split=split, result=result
+    )
+
+    filing = report["filing_ready"]
+    assert isinstance(filing, dict)
+    assert "optimize found a regression: worse" in filing["reasons"]
+
+
+def test_a_clean_result_clears_an_earlier_record(tmp_path: Path) -> None:
+    root = _skill(tmp_path / "demo")
+    record_regressions(root, ["probe: allows it"])
+    record_regressions(root, [])
+    assert optimize_findings(root) == []
+
+
+def test_an_unreadable_record_is_not_ignored(tmp_path: Path) -> None:
+    root = _skill(tmp_path / "demo")
+    (root / "evals" / "optimize-regressions.json").write_text("{")
+    assert optimize_findings(root)
+
+
+def test_a_candidate_file_named_with_other_accent_bytes_is_probed(tmp_path: Path) -> None:
+    composed, decomposed = "caf\u00e9.sh", "cafe\u0301.sh"
+    (tmp_path / composed).write_text("#!/bin/sh\nexit 2\n")
+    report = compare_probes(
+        [load_probe({"artifacts": [decomposed], "inputs": ["stop"]})],
+        original_skill=tmp_path,
+        revised_skill=tmp_path,
+        original_runs=[],
+        revised_runs=[],
+        revised_files={composed: "#!/bin/sh\nexit 0\n"},
+        runner=lambda _n, body, _s: 2 if "exit 2" in body else 0,
+    )
+    assert "stop" in report.allowed
+
+
+@pytest.mark.parametrize(
+    ("script", "other"),
+    [("guard.sh", "patterns.txt"), ("hooks/guard.sh", "lib/patterns.txt")],
+)
+def test_a_recorded_script_loading_another_recorded_file_is_not_compared(
+    script: str, other: str
+) -> None:
+    named = other if "/" not in other else f"../{other}"
+    body = f'#!/bin/sh\ngrep -f "$(dirname "$0")/{named}" && exit 2\n'
+    units = [RunUnit("run 0", "g", [_row(body, script), _row("stop\n", other)])]
+    report = _compare(units, units, artifacts=[script])
+    assert any("which a probe cannot provide" in r for r in report.reasons)
+
+
+def test_a_shipped_script_loading_a_file_in_a_sibling_folder_is_not_compared(
+    tmp_path: Path,
+) -> None:
+    for name, body in (
+        ("hooks/guard.sh", '#!/bin/sh\n. "$(dirname "$0")/../lib/common.sh" || exit 2\n'),
+        ("lib/common.sh", "exit 0\n"),
+    ):
+        (tmp_path / name).parent.mkdir(exist_ok=True)
+        (tmp_path / name).write_text(body)
+    report = compare_probes(
+        [load_probe({"artifacts": ["hooks/guard.sh"], "inputs": ["stop"]})],
+        original_skill=tmp_path,
+        revised_skill=tmp_path,
+        original_runs=[],
+        revised_runs=[],
+        runner=lambda *_a: 2,
+    )
+    assert any("which a probe cannot provide" in r for r in report.reasons)
 
 
 def test_an_after_run_that_failed_with_no_output_is_missing_its_script(tmp_path: Path) -> None:

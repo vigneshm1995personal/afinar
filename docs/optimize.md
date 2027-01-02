@@ -50,7 +50,7 @@ Known limits:
 - Options such as `git -C dir push` are different inputs. List every form you care about under `inputs`.
 - "Blocked" means the script exits with `block_exit`. A script that blocks some other way, for example by printing a decision and exiting 0, reads as allowing.
 - Only the declared `artifacts` are run, and only on macOS.
-- Each script runs alone, with the system interpreter. One that loads a neighbouring file is reported as not compared.
+- Each script runs alone, with the system interpreter. One that names a neighbouring file is reported as not compared, even if it never loads it. A file outside its folder counts only when named as a path.
 - Probes are read from the current pack. Removing an input removes the check.
 - When nothing was revised (`already_green`), no script is run.
 - Case pass rates come from the verification runs, not from earlier failed candidates.

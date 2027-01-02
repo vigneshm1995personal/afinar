@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from pathlib import Path
+
+_FINDINGS = Path("evals") / "optimize-regressions.json"
 
 
 def case_regressions(
@@ -24,21 +26,26 @@ def case_regressions(
     return out
 
 
-def optimize_findings(pack: Path) -> list[str]:
-    """What `optimize` already found, when the pack is its `<out>/pack/<name>` copy.
+def record_regressions(pack: Path, lines: Sequence[str]) -> None:
+    """Keep what `optimize` found inside its pack copy.
 
-    The copy keeps only the before and after runs, so it may not show it again.
+    The copy holds only the before and after runs, so `filing-ready` may not see it again.
     """
-    if pack.parent.name != "pack":
-        return []
+    path = pack / _FINDINGS
+    path.unlink(missing_ok=True)  # the copied pack may carry an earlier result
+    if lines:
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(json.dumps(list(lines), indent=2) + "\n", encoding="utf-8")
+
+
+def optimize_findings(pack: Path) -> list[str]:
+    """Regressions `optimize` recorded for this pack."""
     try:
-        report = json.loads((pack.parent.parent / "report.json").read_text(encoding="utf-8"))
+        found = json.loads((pack / _FINDINGS).read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return []
     except (OSError, ValueError):
-        return []
-    if not isinstance(report, dict):
-        return []
-    if not str(report.get("schema")).startswith("afinar.optimize/"):
-        return []
-    found = report.get("regressions")
-    lines = found if isinstance(found, list) else []
-    return [f"optimize found a regression: {line}" for line in lines]
+        found = None
+    if not isinstance(found, list):
+        return [f"optimize found a regression: cannot read {_FINDINGS.as_posix()}"]
+    return [f"optimize found a regression: {line}" for line in found]
