@@ -151,26 +151,32 @@ Blocking questions fail the check (`on_fail` is Fail the check). By default that
 
 A red names the failing check and includes the judge's reason. Example: `Got the job done? Not completed (need Fully completed) — The refund is impossible, so the bot told the customer.` CLI, GitHub summary, and the What happened column all use that line. After a run is saved, `afinar history show RUN` prints it without calling an agent.
 
+## Unsure answers and the description check
+
+**Near misses on your own questions.** A blocking Yes/No question with the default 80% bar that comes back at 50% to 79% is shown as `Unsure (78% yes, needs 80%)`, not `No`. When that is the only thing wrong with the case, the case is **not scored**, and `afinar filing-ready` does not count that run of it. If no other case failed, `afinar check` exits 2, also with `--expect-fail`. If another case did fail, the suite counts as failed as usual (exit 0 with `--expect-fail`). A clear `No`, any other failure on the case, and a question with its own `pass_if` other than 0.8 still fail it.
+
+**Description check.** A pinned check fails a case when the skill's `description` does not cover the request. Sharing no words with the prompt is not enough on its own: in that case the decision model is asked whether the description covers the request by meaning. The check still fails if the answer is no, the request errors, or no decision model is set up. This is one extra judge request, not counted in the run's judge usage.
+
 ## GitHub Action (optional secret)
 
 ```yaml
 - uses: vigneshm1995personal/afinar@v1
   with:
     path: skills/pdf
-    version: "0.11.1"
+    version: "0.12.0"
     judge: jev
   env:
     AFINAR_JEV_API_KEY: ${{ secrets.AFINAR_JEV_API_KEY }}
 ```
 
-Pin `version: "0.11.1"`. Unset `version` only if you accept whatever PyPI lists as latest. The action reads `AFINAR_*` variables and does not print them. It does not switch to another decision model. Do not add a required scoring secret to merge CI.
+Pin `version: "0.12.0"`. Unset `version` only if you accept whatever PyPI lists as latest. The action reads `AFINAR_*` variables and does not print them. It does not switch to another decision model. Do not add a required scoring secret to merge CI.
 
 A manual install still works:
 
 ```yaml
 - uses: actions/setup-python@v5
   with: { python-version: "3.12" }
-- run: pip install afinar==0.11.1
+- run: pip install afinar==0.12.0
 - run: afinar check . --key-env DECISION_MODEL_API_KEY
   env:
     DECISION_MODEL_API_KEY: ${{ secrets.DECISION_MODEL_API_KEY }}
