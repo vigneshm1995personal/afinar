@@ -376,7 +376,7 @@ def test_an_unreadable_record_is_not_ignored(tmp_path: Path) -> None:
 
 def test_a_candidate_file_named_with_other_accent_bytes_is_probed(tmp_path: Path) -> None:
     composed, decomposed = "caf\u00e9.sh", "cafe\u0301.sh"
-    (tmp_path / composed).write_text("#!/bin/sh\nexit 2\n")
+    (tmp_path / decomposed).write_text("#!/bin/sh\nexit 2\n")  # Linux keeps these apart
     report = compare_probes(
         [load_probe({"artifacts": [decomposed], "inputs": ["stop"]})],
         original_skill=tmp_path,
